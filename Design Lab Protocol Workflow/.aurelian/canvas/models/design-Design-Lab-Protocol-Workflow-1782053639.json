@@ -1,0 +1,493 @@
+{
+  "source" : {
+    "origin" : "sidecar",
+    "format" : "directory",
+    "renderState" : "observed-evidence-extracted",
+    "admitted" : false,
+    "renderedLocator" : "\/Users\/lesz\/Documents\/Aurelian_v2\/Design Lab Protocol Workflow\/Aurelian Design Lab.dc.html",
+    "assetCompleteness" : "observed-local-document",
+    "locator" : "\/Users\/lesz\/Documents\/Aurelian_v2\/Design Lab Protocol Workflow",
+    "kind" : "directory"
+  },
+  "schemaVersion" : "aurelian.design-model.v1",
+  "tokens" : {
+    "borders" : {
+
+    },
+    "colors" : {
+      "observed-color-3" : {
+        "value" : "rgba(255, 252, 245, 0.72)",
+        "count" : 1,
+        "provenance" : "observed"
+      },
+      "observed-color-2" : {
+        "count" : 5,
+        "value" : "rgb(113, 106, 93)",
+        "provenance" : "observed"
+      },
+      "observed-color-1" : {
+        "value" : "rgb(32, 29, 24)",
+        "count" : 5,
+        "provenance" : "observed"
+      }
+    },
+    "motion" : {
+
+    },
+    "effects" : {
+      "observed-effect-1" : {
+        "value" : "rgba(46, 37, 23, 0.13) 0px 22px 70px 0px",
+        "count" : 1,
+        "provenance" : "observed"
+      }
+    },
+    "radius" : {
+      "observed-radius-1" : {
+        "value" : "18px",
+        "count" : 1,
+        "provenance" : "observed"
+      }
+    },
+    "spacing" : {
+      "observed-spacing-2" : {
+        "value" : "0px|9.5px|0px|9.5px|42px|0px|56px|0px",
+        "count" : 1,
+        "provenance" : "observed"
+      },
+      "observed-spacing-6" : {
+        "value" : "0px|0px|10px|0px|0px|0px|0px|0px",
+        "count" : 1,
+        "provenance" : "observed"
+      },
+      "observed-spacing-3" : {
+        "count" : 1,
+        "value" : "26px|0px|0px|0px|0px|0px|0px|0px",
+        "provenance" : "observed"
+      },
+      "observed-spacing-7" : {
+        "value" : "24px|0px|13px|0px|18px|0px|0px|0px",
+        "count" : 1,
+        "provenance" : "observed"
+      },
+      "observed-spacing-4" : {
+        "value" : "0px|0px|0px|0px|20px|20px|20px|20px",
+        "count" : 1,
+        "provenance" : "observed"
+      },
+      "observed-spacing-1" : {
+        "value" : "0px|0px|0px|0px|0px|0px|0px|0px",
+        "count" : 4,
+        "provenance" : "observed"
+      },
+      "observed-spacing-5" : {
+        "count" : 1,
+        "value" : "0px|0px|12px|0px|0px|0px|0px|0px",
+        "provenance" : "observed"
+      }
+    },
+    "typography" : {
+      "observed-type-4" : {
+        "fontSize" : "22px",
+        "letterSpacing" : "-0.55px",
+        "fontWeight" : "500",
+        "count" : 1,
+        "lineHeight" : "34.099998px",
+        "fontFamily" : "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, Georgia, serif",
+        "provenance" : "observed"
+      },
+      "observed-type-1" : {
+        "fontSize" : "16px",
+        "letterSpacing" : "normal",
+        "lineHeight" : "24.799999px",
+        "count" : 4,
+        "fontWeight" : "400",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "provenance" : "observed"
+      },
+      "observed-type-5" : {
+        "fontSize" : "13px",
+        "letterSpacing" : "normal",
+        "lineHeight" : "20.15px",
+        "count" : 1,
+        "fontWeight" : "400",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "provenance" : "observed"
+      },
+      "observed-type-2" : {
+        "fontSize" : "15px",
+        "letterSpacing" : "normal",
+        "fontWeight" : "400",
+        "count" : 3,
+        "lineHeight" : "23.25px",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "provenance" : "observed"
+      },
+      "observed-type-3" : {
+        "fontSize" : "12px",
+        "letterSpacing" : "1.44px",
+        "lineHeight" : "18.6px",
+        "fontWeight" : "400",
+        "count" : 1,
+        "fontFamily" : "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", monospace",
+        "provenance" : "observed"
+      }
+    }
+  },
+  "evidence" : [
+    {
+      "style" : {
+        "margin" : "0px 9.5px 0px 9.5px",
+        "fontSize" : "16px",
+        "color" : "rgb(32, 29, 24)",
+        "letterSpacing" : "normal",
+        "lineHeight" : "24.799999px",
+        "fontWeight" : "400",
+        "borderRadius" : "0px",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "boxShadow" : "",
+        "padding" : "42px 0px 56px 0px",
+        "backgroundColor" : ""
+      },
+      "selector" : "html > body > main.page",
+      "role" : "main",
+      "text" : "INTERACTIVE RESEARCH INSTRUMENT Continuous Valence-Corrected Intelligence A quiet explainer f…",
+      "rect" : {
+        "y" : 0,
+        "x" : 10,
+        "width" : 628,
+        "height" : 3081
+      },
+      "kind" : "observed-layout-style",
+      "provenance" : "observed",
+      "tag" : "main"
+    },
+    {
+      "style" : {
+        "margin" : "26px 0px 0px 0px",
+        "color" : "rgb(32, 29, 24)",
+        "fontSize" : "16px",
+        "letterSpacing" : "normal",
+        "lineHeight" : "24.799999px",
+        "fontWeight" : "400",
+        "borderRadius" : "0px",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "boxShadow" : "",
+        "padding" : "0px 0px 0px 0px",
+        "backgroundColor" : ""
+      },
+      "selector" : "html > body > main.page > section.grid",
+      "role" : "section",
+      "tag" : "section",
+      "text" : "THE SCHEMATIC LOOP 𝒜ₜ = Attend(ℳₜ, 𝒱ₜ, oₜ) aₜ = Act(ℳₜ, 𝒜ₜ, 𝒱ₜ) Cₜ = CorrectionSignal(oₜ₊…",
+      "provenance" : "observed",
+      "kind" : "observed-layout-style",
+      "rect" : {
+        "y" : 357,
+        "x" : 10,
+        "width" : 628,
+        "height" : 2572
+      }
+    },
+    {
+      "style" : {
+        "fontSize" : "16px",
+        "color" : "rgb(32, 29, 24)",
+        "margin" : "0px 0px 0px 0px",
+        "borderRadius" : "0px",
+        "lineHeight" : "24.799999px",
+        "letterSpacing" : "normal",
+        "fontWeight" : "400",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "boxShadow" : "",
+        "padding" : "0px 0px 0px 0px",
+        "backgroundColor" : ""
+      },
+      "selector" : "html > body > main.page > section.grid > aside.side",
+      "role" : "element",
+      "rect" : {
+        "y" : 1385,
+        "x" : 10,
+        "height" : 1544,
+        "width" : 628
+      },
+      "text" : "SELECTED LAYER Valence is orientation 𝒱ₜ is not merely reward. It is the current organizatio…",
+      "kind" : "observed-layout-style",
+      "provenance" : "observed",
+      "tag" : "aside"
+    },
+    {
+      "style" : {
+        "margin" : "0px 0px 0px 0px",
+        "color" : "rgb(32, 29, 24)",
+        "fontSize" : "16px",
+        "letterSpacing" : "normal",
+        "lineHeight" : "24.799999px",
+        "borderRadius" : "18px",
+        "fontWeight" : "400",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "boxShadow" : "rgba(46, 37, 23, 0.13) 0px 22px 70px 0px",
+        "padding" : "20px 20px 20px 20px",
+        "backgroundColor" : "rgba(255, 252, 245, 0.72)"
+      },
+      "selector" : "body > main.page > section.grid > aside.side > section.panel.card:nth-of-type(3)",
+      "role" : "section",
+      "rect" : {
+        "y" : 2744,
+        "x" : 10,
+        "height" : 185,
+        "width" : 628
+      },
+      "tag" : "section",
+      "kind" : "observed-layout-style",
+      "provenance" : "observed",
+      "text" : "CORE DISTINCTION Not reward maximization alone Reward asks: Was this good? Correction asks: H…"
+    },
+    {
+      "style" : {
+        "margin" : "0px 0px 12px 0px",
+        "fontSize" : "12px",
+        "color" : "rgb(113, 106, 93)",
+        "borderRadius" : "0px",
+        "fontWeight" : "400",
+        "letterSpacing" : "1.44px",
+        "lineHeight" : "18.6px",
+        "fontFamily" : "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", monospace",
+        "boxShadow" : "",
+        "padding" : "0px 0px 0px 0px",
+        "backgroundColor" : ""
+      },
+      "selector" : "main.page > section.grid > aside.side > section.panel.card:nth-of-type(3) > p.section-title:nth-of-type(1)",
+      "role" : "element",
+      "tag" : "p",
+      "text" : "CORE DISTINCTION",
+      "provenance" : "observed",
+      "kind" : "observed-layout-style",
+      "rect" : {
+        "y" : 2765,
+        "height" : 18,
+        "x" : 31,
+        "width" : 586
+      }
+    },
+    {
+      "style" : {
+        "margin" : "0px 0px 10px 0px",
+        "color" : "rgb(32, 29, 24)",
+        "fontSize" : "22px",
+        "letterSpacing" : "-0.55px",
+        "fontWeight" : "500",
+        "lineHeight" : "34.099998px",
+        "borderRadius" : "0px",
+        "fontFamily" : "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, Georgia, serif",
+        "boxShadow" : "",
+        "padding" : "0px 0px 0px 0px",
+        "backgroundColor" : ""
+      },
+      "selector" : "main.page > section.grid > aside.side > section.panel.card:nth-of-type(3) > h3",
+      "role" : "heading",
+      "rect" : {
+        "y" : 2795,
+        "x" : 31,
+        "width" : 586,
+        "height" : 34
+      },
+      "text" : "Not reward maximization alone",
+      "provenance" : "observed",
+      "kind" : "observed-layout-style",
+      "tag" : "h3"
+    },
+    {
+      "style" : {
+        "margin" : "0px 0px 0px 0px",
+        "fontSize" : "15px",
+        "color" : "rgb(113, 106, 93)",
+        "borderRadius" : "0px",
+        "fontWeight" : "400",
+        "letterSpacing" : "normal",
+        "lineHeight" : "23.25px",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "boxShadow" : "",
+        "padding" : "0px 0px 0px 0px",
+        "backgroundColor" : ""
+      },
+      "selector" : "main.page > section.grid > aside.side > section.panel.card:nth-of-type(3) > p.explain:nth-of-type(2)",
+      "role" : "element",
+      "text" : "Reward asks: Was this good? Correction asks: How should this change what I believe, notice, v…",
+      "tag" : "p",
+      "kind" : "observed-layout-style",
+      "provenance" : "observed",
+      "rect" : {
+        "y" : 2839,
+        "x" : 31,
+        "width" : 586,
+        "height" : 69
+      }
+    },
+    {
+      "style" : {
+        "fontSize" : "15px",
+        "color" : "rgb(113, 106, 93)",
+        "margin" : "0px 0px 0px 0px",
+        "borderRadius" : "0px",
+        "lineHeight" : "23.25px",
+        "fontWeight" : "400",
+        "letterSpacing" : "normal",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "boxShadow" : "",
+        "padding" : "0px 0px 0px 0px",
+        "backgroundColor" : ""
+      },
+      "selector" : "section.grid > aside.side > section.panel.card:nth-of-type(3) > p.explain:nth-of-type(2) > em:nth-of-type(1)",
+      "role" : "element",
+      "text" : "Was this good?",
+      "rect" : {
+        "y" : 2841,
+        "x" : 125,
+        "width" : 105,
+        "height" : 18
+      },
+      "kind" : "observed-layout-style",
+      "provenance" : "observed",
+      "tag" : "em"
+    },
+    {
+      "style" : {
+        "margin" : "0px 0px 0px 0px",
+        "color" : "rgb(113, 106, 93)",
+        "fontSize" : "15px",
+        "letterSpacing" : "normal",
+        "fontWeight" : "400",
+        "lineHeight" : "23.25px",
+        "borderRadius" : "0px",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "boxShadow" : "",
+        "padding" : "0px 0px 0px 0px",
+        "backgroundColor" : ""
+      },
+      "selector" : "section.grid > aside.side > section.panel.card:nth-of-type(3) > p.explain:nth-of-type(2) > em:nth-of-type(2)",
+      "role" : "element",
+      "tag" : "em",
+      "rect" : {
+        "y" : 2864,
+        "width" : 571,
+        "x" : 31,
+        "height" : 41
+      },
+      "provenance" : "observed",
+      "text" : "How should this change what I believe, notice, value, stabilize, and do next?",
+      "kind" : "observed-layout-style"
+    },
+    {
+      "style" : {
+        "margin" : "24px 0px 13px 0px",
+        "color" : "rgb(113, 106, 93)",
+        "fontSize" : "13px",
+        "borderRadius" : "0px",
+        "fontWeight" : "400",
+        "lineHeight" : "20.15px",
+        "letterSpacing" : "normal",
+        "fontFamily" : "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "boxShadow" : "",
+        "padding" : "18px 0px 0px 0px",
+        "backgroundColor" : ""
+      },
+      "selector" : "html > body > main.page > p.footer-note",
+      "role" : "element",
+      "text" : "This page is intentionally a representation for algorithm design, not a claim that the curren…",
+      "tag" : "p",
+      "kind" : "observed-layout-style",
+      "provenance" : "observed",
+      "rect" : {
+        "y" : 2953,
+        "height" : 59,
+        "x" : 10,
+        "width" : 628
+      }
+    }
+  ],
+  "regions" : [
+    {
+      "id" : "observed-region-1",
+      "selector" : "html > body > main.page",
+      "provenance" : "observed",
+      "rect" : {
+        "y" : 0,
+        "x" : 10,
+        "width" : 628,
+        "height" : 3081
+      },
+      "role" : "main"
+    },
+    {
+      "id" : "observed-region-2",
+      "selector" : "html > body > main.page > section.grid",
+      "provenance" : "observed",
+      "rect" : {
+        "y" : 357,
+        "x" : 10,
+        "width" : 628,
+        "height" : 2572
+      },
+      "role" : "section"
+    },
+    {
+      "id" : "observed-region-3",
+      "selector" : "body > main.page > section.grid > aside.side > section.panel.card:nth-of-type(3)",
+      "provenance" : "observed",
+      "rect" : {
+        "y" : 2744,
+        "x" : 10,
+        "height" : 185,
+        "width" : 628
+      },
+      "role" : "section"
+    }
+  ],
+  "workspace" : "Design Lab Protocol Workflow",
+  "components" : [
+    {
+      "tag" : "h3",
+      "id" : "inferred-component-1",
+      "selector" : "main.page > section.grid > aside.side > section.panel.card:nth-of-type(3) > h3",
+      "provenance" : "observed",
+      "role" : "heading",
+      "text" : "Not reward maximization alone"
+    }
+  ],
+  "provenance" : {
+    "honestyContract" : [
+      "observed",
+      "inferred",
+      "manual",
+      "canonical"
+    ],
+    "modelState" : "observed-evidence-extracted",
+    "lastExtraction" : {
+      "status" : "observed",
+      "schemaVersion" : "aurelian.design-evidence.v1",
+      "extractedAt" : 1782053639,
+      "title" : "Continuous Valence-Corrected Intelligence — Interactive Explainer",
+      "sourcePath" : "\/Users\/lesz\/Documents\/Aurelian_v2\/Design Lab Protocol Workflow\/Aurelian Design Lab.dc.html",
+      "viewport" : {
+        "devicePixelRatio" : 2,
+        "scrollX" : 0,
+        "scrollY" : 2769,
+        "width" : 664,
+        "height" : 312
+      },
+      "url" : "file:\/\/\/Users\/lesz\/Documents\/Twin-Sparrow\/continuous_valence_interactive_explainer.html"
+    }
+  },
+  "artifactKind" : "design-reference-model",
+  "createdAt" : 1782053639,
+  "exports" : {
+    "status" : "not-exported",
+    "targets" : [
+      "design-tokens.json",
+      "component-manifest.json",
+      "layout-schema.json",
+      "source-report.json",
+      "aurelian-design-package.json"
+    ]
+  }
+}

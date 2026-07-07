@@ -1,0 +1,10 @@
+prefix="/Users/lesz/Documents/iTerm2/ThirdParty/libgit2"
+libdir="/Users/lesz/Documents/iTerm2/ThirdParty/libgit2/lib"
+includedir="/Users/lesz/Documents/iTerm2/ThirdParty/libgit2/include"
+
+Name: libgit2
+Description: The git library, take 2
+Version: 1.1.0
+Libs: -L${libdir} -lgit2
+Libs.private: -framework CoreFoundation -framework Security -lz
+Cflags: -I${includedir} 

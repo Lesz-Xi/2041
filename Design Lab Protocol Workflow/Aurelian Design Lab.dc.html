@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{background:#0E0D0B;font-family:'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;}
+  input,select,textarea,button{font-family:inherit;}
+  input,textarea{outline:none;}
+  ::selection{background:rgba(201,163,90,0.30);color:#F4EFE3;}
+  *:focus-visible{outline:2px solid #C9A35A;outline-offset:1px;border-radius:2px;}
+  ::-webkit-scrollbar{width:9px;height:9px;}
+  ::-webkit-scrollbar-thumb{background:#2A2620;border:2px solid #0E0D0B;border-radius:6px;}
+  ::-webkit-scrollbar-thumb:hover{background:#3A342B;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  @keyframes auPulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
+</style>
+</helmet>
+
+<div style="height:100vh;width:100vw;display:flex;flex-direction:column;background:#0E0D0B;color:#E7E2D6;overflow:hidden;font-size:13px;line-height:1.4;">
+
+  <!-- ====================== TOP STATUS BAR ====================== -->
+  <header style="height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#131210;border-bottom:1px solid #2A2620;gap:16px;">
+    <div style="display:flex;align-items:center;gap:18px;min-width:0;">
+      <div style="display:flex;align-items:center;gap:9px;">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#C9A35A" stroke-width="1.4" aria-hidden="true">
+          <rect x="3" y="3" width="7.5" height="7.5"></rect>
+          <rect x="13.5" y="3" width="7.5" height="7.5"></rect>
+          <rect x="3" y="13.5" width="7.5" height="7.5"></rect>
+          <path d="M14 17.25 H21 M17.25 14 V21"></path>
+        </svg>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.06em;color:#E7E2D6;white-space:nowrap;">
+          <span style="font-weight:600;">AURELIAN</span><span style="color:#5A5448;margin:0 5px;">::</span><span style="color:#B9B2A2;">design lab</span>
+        </span>
+      </div>
+      <div style="width:1px;height:18px;background:#2A2620;"></div>
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#5A5448;">source</span>
+        <span style="font-size:12.5px;color:#B9B2A2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ source.name }}</span>
+        <span style="{{ source.kindTagStyle }}">{{ source.kindLabel }}</span>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:4px;padding:3px;background:#0E0D0B;border:1px solid #2A2620;border-radius:3px;" role="tablist" aria-label="Mode">
+      <sc-for list="{{ modes }}" as="m" hint-placeholder-count="3">
+        <button role="tab" style="{{ m.style }}" onClick="{{ m.onClick }}">{{ m.label }}</button>
+      </sc-for>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="display:flex;align-items:center;gap:7px;">
+        <span style="{{ dirtyDotStyle }}"></span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:{{ dirtyTextColor }};">{{ dirtyLabel }}</span>
+      </div>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#5A5448;letter-spacing:0.04em;">v0.1.0</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button onClick="{{ onSave }}" style="font-size:11.5px;color:#B9B2A2;background:#17150F;border:1px solid #2A2620;border-radius:3px;padding:6px 11px;cursor:pointer;transition:all 140ms ease;" style-hover="background:#1C1A14;border-color:#3A342B;color:#E7E2D6;">Save Package</button>
+        <button onClick="{{ onExportMode }}" style="font-size:11.5px;font-weight:500;color:#17150F;background:#C9A35A;border:1px solid #8A6F37;border-radius:3px;padding:6px 12px;cursor:pointer;transition:all 140ms ease;" style-hover="background:#D6B069;">Export Package</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ====================== PIPELINE TRAIL ====================== -->
+  <div style="height:26px;flex:none;display:flex;align-items:center;padding:0 14px;background:#100F0C;border-bottom:1px solid rgba(42,38,32,0.72);">
+    <span style="font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:0.16em;text-transform:uppercase;color:#4C463C;margin-right:14px;flex:none;">pipeline</span>
+    <sc-for list="{{ stages }}" as="st" hint-placeholder-count="6">
+      <div style="{{ st.itemStyle }}">
+        <span style="{{ st.dotStyle }}"></span>
+        <span style="{{ st.labelStyle }}">{{ st.label }}</span>
+        <sc-if value="{{ st.showConnector }}" hint-placeholder-val="{{ true }}">
+          <span style="width:72px;max-width:7vw;height:1px;background:rgba(58,52,43,0.32);margin:0 8px;"></span>
+        </sc-if>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- ====================== SHELL ====================== -->
+  <div style="flex:1;display:flex;min-height:0;">
+
+    <!-- ============ LEFT RAIL ============ -->
+    <aside style="width:270px;flex:none;display:flex;flex-direction:column;background:#131210;border-right:1px solid #2A2620;min-height:0;">
+      <nav style="display:flex;flex:none;padding:0 8px;border-bottom:1px solid #2A2620;" role="tablist">
+        <sc-for list="{{ leftTabs }}" as="t" hint-placeholder-count="3">
+          <button role="tab" style="{{ t.style }}" onClick="{{ t.onClick }}">{{ t.label }}</button>
+        </sc-for>
+      </nav>
+
+      <div style="flex:1;overflow-y:auto;min-height:0;">
+
+        <!-- LAYERS -->
+        <sc-if value="{{ leftLayers }}" hint-placeholder-val="{{ true }}">
+        <div>
+          <!-- SOURCE SECTION -->
+          <div style="padding:14px 14px 13px;border-bottom:1px solid #211E18;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;position:relative;">
+              <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;">Source</span>
+              <button onClick="{{ onToggleImport }}" style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#C9A35A;background:#17150F;border:1px solid #8A6F37;border-radius:2px;padding:4px 8px;cursor:pointer;transition:all 140ms ease;" style-hover="background:rgba(201,163,90,0.1);">+ Import</button>
+
+              <sc-if value="{{ importOpen }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;top:26px;right:0;width:210px;z-index:60;background:#1C1A14;border:1px solid #3A342B;border-radius:3px;box-shadow:0 18px 40px -16px rgba(0,0,0,0.8);padding:5px;">
+                <div style="font-family:'JetBrains Mono',monospace;font-size:8.5px;letter-spacing:0.14em;text-transform:uppercase;color:#5A5448;padding:6px 8px 4px;">import source</div>
+                <sc-for list="{{ importOptions }}" as="o" hint-placeholder-count="5">
+                  <button onClick="{{ o.onClick }}" style="{{ o.style }}">
+                    <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#C9A35A;width:14px;flex:none;">{{ o.glyph }}</span>
+                    <span style="flex:1;text-align:left;font-size:12px;color:{{ o.color }};">{{ o.label }}</span>
+                    <span style="font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:0.08em;color:#5A5448;">{{ o.suffix }}</span>
+                  </button>
+                </sc-for>
+              </div>
+              </sc-if>
+            </div>
+
+            <!-- source preview thumb -->
+            <div style="display:flex;gap:11px;">
+              <div style="{{ source.thumbStyle }}">
+                <span style="{{ source.thumbGlyphStyle }}">{{ source.thumbGlyph }}</span>
+              </div>
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#847D6E;">
+                <div style="display:flex;justify-content:space-between;gap:6px;white-space:nowrap;"><span style="color:#5A5448;">kind</span><span style="color:#B9B2A2;">{{ source.kindLabel }}</span></div>
+                <div style="display:flex;justify-content:space-between;gap:6px;white-space:nowrap;"><span style="color:#5A5448;">render</span><span style="color:#7FAE6F;">{{ source.renderStatus }}</span></div>
+                <div style="display:flex;justify-content:space-between;gap:6px;white-space:nowrap;"><span style="color:#5A5448;">viewport</span><span style="color:#B9B2A2;">{{ source.viewportLabel }}</span></div>
+                <div style="display:flex;justify-content:space-between;gap:6px;white-space:nowrap;"><span style="color:#5A5448;">confidence</span><span style="color:#B9B2A2;">{{ source.confidence }}</span></div>
+              </div>
+            </div>
+
+            <!-- asset completeness -->
+            <div style="margin-top:11px;display:flex;align-items:center;gap:8px;">
+              <span style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#5A5448;">assets</span>
+              <span style="flex:1;height:1px;background:#211E18;"></span>
+              <span style="{{ source.assetTagStyle }}">{{ source.assetLabel }}</span>
+            </div>
+            <sc-if value="{{ source.assetsMissing }}" hint-placeholder-val="{{ false }}">
+            <div style="margin-top:9px;padding:8px 9px;background:rgba(201,138,82,0.045);border:1px solid rgba(201,138,82,0.24);border-radius:2px;">
+              <div style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.08em;text-transform:uppercase;color:#C98A52;margin-bottom:5px;">assets incomplete · 2 of 5 resolved</div>
+              <div style="font-size:10.5px;color:#B98955;line-height:1.45;">Missing linked CSS / font / image assets may limit layout confidence.</div>
+              <button onClick="{{ onResolveAssets }}" style="margin-top:7px;width:100%;font-size:10.5px;color:#C98A52;background:#17150F;border:1px solid rgba(201,138,82,0.34);border-radius:2px;padding:6px;cursor:pointer;transition:all 140ms ease;" style-hover="background:rgba(201,138,82,0.08);">Upload ZIP bundle</button>
+            </div>
+            </sc-if>
+
+            <!-- source actions -->
+            <div style="margin-top:11px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <button onClick="{{ onToggleImport }}" style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#B9B2A2;background:transparent;border:1px solid #2A2620;border-radius:2px;padding:7px 6px;cursor:pointer;transition:all 140ms ease;" style-hover="border-color:#3A342B;color:#E7E2D6;background:rgba(231,226,214,0.03);">Replace</button>
+              <button style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#B9B2A2;background:transparent;border:1px solid #2A2620;border-radius:2px;padding:7px 6px;cursor:pointer;transition:all 140ms ease;" style-hover="border-color:#3A342B;color:#E7E2D6;background:rgba(231,226,214,0.03);">Re-render</button>
+              <button onClick="{{ onCompose }}" style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#B9B2A2;background:transparent;border:1px solid #2A2620;border-radius:2px;padding:7px 6px;cursor:pointer;transition:all 140ms ease;" style-hover="border-color:#3A342B;color:#E7E2D6;background:rgba(231,226,214,0.03);">Extract Layout</button>
+              <button onClick="{{ onExportMode }}" style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#C9A35A;background:transparent;border:1px solid #8A6F37;border-radius:2px;padding:7px 6px;cursor:pointer;transition:all 140ms ease;" style-hover="background:rgba(201,163,90,0.08);">Promote ↗</button>
+            </div>
+          </div>
+
+          <!-- REGIONS -->
+          <div style="padding:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;">{{ regionHeading }}</span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#5A5448;">{{ counts.regions }}</span>
+              </div>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:8.5px;letter-spacing:0.08em;text-transform:uppercase;color:#5A5448;">inferred</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:2px;">
+              <sc-for list="{{ rows }}" as="r" hint-placeholder-count="6">
+                <div onClick="{{ r.onSelect }}" style="{{ r.style }}">
+                  <span style="{{ r.dotStyle }}"></span>
+                  <span style="flex:1;min-width:0;font-size:12.5px;color:{{ r.nameColor }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ r.name }}</span>
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:8.5px;letter-spacing:0.06em;color:#5A5448;">{{ r.confAbbr }}</span>
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;color:#5A5448;">{{ r.typeAbbr }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+        </sc-if>
+
+        <!-- COMPONENTS -->
+        <sc-if value="{{ leftComponents }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:14px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;">Candidate Components</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#5A5448;">{{ counts.components }}</span>
+          </div>
+          <div style="font-size:10.5px;color:#5A5448;margin-bottom:12px;">inferred from repeated structure · confirm to canonize</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <sc-for list="{{ componentRows }}" as="c" hint-placeholder-count="6">
+              <div style="padding:10px 11px;border:1px solid #211E18;border-radius:2px;background:#17150F;">
+                <div style="display:flex;align-items:center;gap:9px;">
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#C9A35A;">⬡</span>
+                  <span style="flex:1;font-size:12.5px;color:#E7E2D6;">{{ c.name }}</span>
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.08em;color:#847D6E;text-transform:uppercase;">{{ c.type }}</span>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:#5A5448;letter-spacing:0.04em;">{{ c.meta }}</span>
+                  <button style="font-size:9.5px;color:#7FAE6F;background:transparent;border:1px solid rgba(127,174,111,0.4);border-radius:2px;padding:3px 9px;cursor:pointer;transition:all 140ms ease;" style-hover="background:rgba(127,174,111,0.1);">Confirm</button>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        </sc-if>
+
+        <!-- PACKAGES -->
+        <sc-if value="{{ leftPackages }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:14px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;">Saved Packages</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#5A5448;">{{ counts.packages }}</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <sc-for list="{{ packageRows }}" as="p" hint-placeholder-count="3">
+              <div style="padding:9px 11px;border:1px solid #211E18;border-radius:2px;background:#17150F;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span style="font-size:12.5px;color:#E7E2D6;">{{ p.name }}</span>
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:#5A5448;">{{ p.ver }}</span>
+                </div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;color:#5A5448;margin-top:3px;letter-spacing:0.04em;">{{ p.meta }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        </sc-if>
+
+      </div>
+    </aside>
+
+    <!-- ============ CENTER ============ -->
+    <main style="flex:1;display:flex;flex-direction:column;min-width:0;background:#0E0D0B;position:relative;">
+      <header style="height:38px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #211E18;background:#0E0D0B;gap:12px;">
+        <div style="display:flex;align-items:center;gap:14px;min-width:0;">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.18em;text-transform:uppercase;color:#C9A35A;white-space:nowrap;flex:none;">{{ canvasModeLabel }}</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.06em;color:#5A5448;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ source.fileLabel }}</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:8.5px;letter-spacing:0.08em;color:#4F493F;white-space:nowrap;">observed box · inferred region · selected</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <sc-if value="{{ isHtml }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;align-items:center;gap:2px;padding:2px;background:#131210;border:1px solid #211E18;border-radius:3px;">
+            <sc-for list="{{ viewports }}" as="v" hint-placeholder-count="4">
+              <button onClick="{{ v.onClick }}" style="{{ v.style }}" title="{{ v.title }}">{{ v.label }}</button>
+            </sc-for>
+          </div>
+          </sc-if>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button onClick="{{ onToggleGrid }}" title="Toggle overlays" style="{{ gridBtnStyle }}">▦</button>
+            <div style="width:1px;height:16px;background:#211E18;"></div>
+            <button onClick="{{ onZoomFit }}" title="Fit" style="width:24px;height:24px;font-size:13px;color:#847D6E;background:transparent;border:1px solid #211E18;border-radius:2px;cursor:pointer;transition:all 140ms ease;" style-hover="border-color:#3A342B;color:#E7E2D6;">⤢</button>
+            <button onClick="{{ onZoomOut }}" title="Zoom out" style="width:24px;height:24px;font-size:14px;color:#847D6E;background:transparent;border:1px solid #211E18;border-radius:2px;cursor:pointer;transition:all 140ms ease;" style-hover="border-color:#3A342B;color:#E7E2D6;">−</button>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#B9B2A2;min-width:38px;text-align:center;">{{ zoom }}%</span>
+            <button onClick="{{ onZoomIn }}" title="Zoom in" style="width:24px;height:24px;font-size:14px;color:#847D6E;background:transparent;border:1px solid #211E18;border-radius:2px;cursor:pointer;transition:all 140ms ease;" style-hover="border-color:#3A342B;color:#E7E2D6;">+</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- CANVAS (reference / compose) -->
+      <sc-if value="{{ notExport }}" hint-placeholder-val="{{ true }}">
+      <div onClick="{{ onCanvasClick }}" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;position:relative;background:radial-gradient(ellipse at 50% 36%, #17140F 0%, #0E0D0B 68%);">
+        <div style="position:absolute;inset:0;pointer-events:none;opacity:0.5;background-image:url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E&quot;);"></div>
+        <div style="position:absolute;inset:0;pointer-events:none;opacity:0.4;background-image:radial-gradient(circle, rgba(58,52,43,0.55) 1px, transparent 1.4px);background-size:27px 27px;"></div>
+
+        <div style="{{ plateWrapStyle }}">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.12em;text-transform:uppercase;">
+            <span style="color:#70685A;">{{ plateCaption }}</span>
+            <span style="color:#5A5448;">observed · not source of truth</span>
+          </div>
+
+          <div style="{{ plateStyle }}">
+            <span style="position:absolute;top:-6px;left:-6px;width:9px;height:9px;border-left:1px solid #3A342B;border-top:1px solid #3A342B;pointer-events:none;"></span>
+            <span style="position:absolute;top:-6px;right:-6px;width:9px;height:9px;border-right:1px solid #3A342B;border-top:1px solid #3A342B;pointer-events:none;"></span>
+            <span style="position:absolute;bottom:-6px;left:-6px;width:9px;height:9px;border-left:1px solid #3A342B;border-bottom:1px solid #3A342B;pointer-events:none;"></span>
+            <span style="position:absolute;bottom:-6px;right:-6px;width:9px;height:9px;border-right:1px solid #3A342B;border-bottom:1px solid #3A342B;pointer-events:none;"></span>
+            <div style="position:absolute;inset:0;overflow:hidden;border-radius:3px;background:{{ plateBg }};">
+              <!-- HTML SANDBOX RENDER -->
+              <sc-if value="{{ isHtml }}" hint-placeholder-val="{{ true }}">
+                <iframe srcDoc="{{ srcDoc }}" sandbox="" title="sandboxed source render" scrolling="no" style="width:100%;height:100%;border:0;display:block;pointer-events:none;background:#fff;"></iframe>
+              </sc-if>
+
+              <!-- IMAGE REFERENCE MOCK -->
+              <sc-if value="{{ isImage }}" hint-placeholder-val="{{ false }}">
+                <div style="position:absolute;inset:0;font-family:'Geist',sans-serif;color:#9fb0c4;">
+                  <div style="height:8%;display:flex;align-items:center;gap:10px;padding:0 14px;background:#10161e;border-bottom:1px solid #1b2530;">
+                    <span style="width:7px;height:7px;border-radius:50%;background:#3a4755;"></span>
+                    <span style="width:7px;height:7px;border-radius:50%;background:#3a4755;"></span>
+                    <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.18em;color:#6f8aa6;margin-left:6px;">MERIDIAN</span>
+                  </div>
+                  <div style="display:flex;height:92%;">
+                    <div style="width:15%;background:#0c1118;border-right:1px solid #1b2530;padding:14px 10px;display:flex;flex-direction:column;gap:9px;">
+                      <span style="height:8px;border-radius:2px;background:#27516e;width:70%;"></span>
+                      <span style="height:7px;border-radius:2px;background:#1b2530;width:90%;"></span>
+                      <span style="height:7px;border-radius:2px;background:#1b2530;width:80%;"></span>
+                      <span style="height:7px;border-radius:2px;background:#1b2530;width:62%;"></span>
+                    </div>
+                    <div style="flex:1;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0;">
+                      <div style="display:flex;gap:14px;">
+                        <div style="flex:1;background:#131b25;border:1px solid #1b2530;border-radius:4px;padding:13px;">
+                          <div style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.14em;text-transform:uppercase;color:#5d728a;">throughput</div>
+                          <div style="font-size:26px;font-weight:600;color:#cdd9e6;margin-top:6px;">48.2<span style="font-size:13px;color:#5d728a;font-weight:400;"> k/s</span></div>
+                        </div>
+                        <div style="flex:1;background:#131b25;border:1px solid #1b2530;border-radius:4px;padding:13px;">
+                          <div style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.14em;text-transform:uppercase;color:#5d728a;">latency p95</div>
+                          <div style="font-size:26px;font-weight:600;color:#cdd9e6;margin-top:6px;">214<span style="font-size:13px;color:#5d728a;font-weight:400;"> ms</span></div>
+                        </div>
+                      </div>
+                      <div style="flex:1;display:flex;gap:14px;min-height:0;">
+                        <div style="flex:1;background:#131b25;border:1px solid #1b2530;border-radius:4px;padding:13px;display:flex;flex-direction:column;min-width:0;">
+                          <span style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.14em;text-transform:uppercase;color:#5d728a;">signal · 24h</span>
+                          <svg viewBox="0 0 320 130" preserveAspectRatio="none" style="flex:1;width:100%;margin-top:8px;">
+                            <line x1="0" y1="32" x2="320" y2="32" stroke="#1b2530" stroke-width="1"></line>
+                            <line x1="0" y1="65" x2="320" y2="65" stroke="#1b2530" stroke-width="1"></line>
+                            <line x1="0" y1="98" x2="320" y2="98" stroke="#1b2530" stroke-width="1"></line>
+                            <path d="M0,95 L40,80 L80,88 L120,55 L160,62 L200,30 L240,44 L280,22 L320,36 L320,130 L0,130 Z" fill="#3d83b0" fill-opacity="0.12"></path>
+                            <path d="M0,95 L40,80 L80,88 L120,55 L160,62 L200,30 L240,44 L280,22 L320,36" fill="none" stroke="#4d97c9" stroke-width="1.6"></path>
+                          </svg>
+                        </div>
+                        <div style="width:30%;flex:none;background:#0c1118;border:1px solid #1b2530;border-radius:4px;padding:11px;display:flex;flex-direction:column;gap:6px;font-family:'JetBrains Mono',monospace;font-size:8.5px;line-height:1.5;overflow:hidden;">
+                          <div style="color:#5d728a;letter-spacing:0.12em;text-transform:uppercase;font-size:8px;">event log</div>
+                          <div style="color:#6f8aa6;">12:04 <span style="color:#7FAE6F;">ok</span> deploy.acc</div>
+                          <div style="color:#6f8aa6;">12:07 <span style="color:#C98A52;">warn</span> retry.q</div>
+                          <div style="color:#6f8aa6;">12:09 <span style="color:#7FAE6F;">ok</span> commit.481</div>
+                          <div style="color:#6f8aa6;">12:14 <span style="color:#7FAE6F;">ok</span> flush.cache</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </sc-if>
+
+              <div style="{{ gridStyle }}"></div>
+            </div>
+
+            <!-- region overlay layer (not clipped) -->
+            <div style="position:absolute;inset:0;">
+              <sc-for list="{{ overlays }}" as="ov" hint-placeholder-count="6">
+                <div onClick="{{ ov.onClick }}" style="{{ ov.boxStyle }}">
+                  <span style="{{ ov.labelStyle }}">{{ ov.name }}</span>
+                  <sc-if value="{{ ov.isSel }}" hint-placeholder-val="{{ false }}">
+                    <span style="position:absolute;left:-3px;top:-3px;width:6px;height:6px;background:#17150F;border:1px solid #C9A35A;"></span>
+                    <span style="position:absolute;right:-3px;top:-3px;width:6px;height:6px;background:#17150F;border:1px solid #C9A35A;"></span>
+                    <span style="position:absolute;left:-3px;bottom:-3px;width:6px;height:6px;background:#17150F;border:1px solid #C9A35A;"></span>
+                    <span style="position:absolute;right:-3px;bottom:-3px;width:6px;height:6px;background:#17150F;border:1px solid #C9A35A;"></span>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <!-- EXPORT MODE -->
+      <sc-if value="{{ isExport }}" hint-placeholder-val="{{ false }}">
+      <div style="flex:1;min-height:0;overflow-y:auto;padding:36px 44px;background:radial-gradient(ellipse at 50% 0%, #141210 0%, #0E0D0B 60%);">
+        <div style="max-width:1060px;margin:0 auto;">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:24px;">
+            <div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.18em;text-transform:uppercase;color:#C9A35A;margin-bottom:8px;">export · canonical package</div>
+              <h2 style="font-family:'Spectral',serif;font-weight:500;font-size:30px;color:#E7E2D6;margin:0;letter-spacing:-0.01em;">Aurelian Matrix Theme</h2>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#847D6E;margin-top:6px;letter-spacing:0.04em;">v0.1.0 · from {{ source.kindLabel }} source · 24 tokens · 7 components · {{ counts.regions }} regions</div>
+            </div>
+            <button onClick="{{ onSave }}" style="font-size:12px;font-weight:500;color:#17150F;background:#C9A35A;border:1px solid #8A6F37;border-radius:3px;padding:9px 16px;cursor:pointer;white-space:nowrap;transition:all 140ms ease;" style-hover="background:#D6B069;">Export All Artifacts</button>
+          </div>
+
+          <div style="font-family:'Spectral',serif;font-style:italic;font-size:15px;color:#B9B2A2;border-top:1px solid #211E18;border-bottom:1px solid #211E18;padding:14px 0;margin:18px 0 26px;line-height:1.5;">
+            HTML is evidence. Computed layout is observed. Components are inferred. Canonical design belongs to the approved model.
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <sc-for list="{{ artifacts }}" as="a" hint-placeholder-count="5">
+              <div style="background:#131210;border:1px solid #2A2620;border-radius:3px;overflow:hidden;display:flex;flex-direction:column;">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #211E18;">
+                  <div style="min-width:0;">
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#E7E2D6;">{{ a.file }}</div>
+                    <div style="font-size:11px;color:#847D6E;margin-top:3px;">{{ a.purpose }}</div>
+                  </div>
+                  <span style="{{ a.statusStyle }}">{{ a.status }}</span>
+                </div>
+                <pre style="margin:0;padding:13px 14px;background:#0E0D0B;font-family:'JetBrains Mono',monospace;font-size:10.5px;line-height:1.55;color:#847D6E;overflow:auto;flex:1;white-space:pre;">{{ a.code }}</pre>
+                <div style="padding:10px 14px;border-top:1px solid #211E18;display:flex;justify-content:flex-end;">
+                  <button style="font-size:11px;color:#B9B2A2;background:#17150F;border:1px solid #2A2620;border-radius:2px;padding:6px 13px;cursor:pointer;transition:all 140ms ease;" style-hover="border-color:#3A342B;color:#E7E2D6;">{{ a.action }}</button>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <!-- bottom strip -->
+      <footer style="height:26px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#131210;border-top:1px solid #2A2620;font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.06em;color:#5A5448;">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <span style="color:{{ source.admitColor }};">● {{ source.admitLabel }}</span>
+          <span style="color:#211E18;">|</span>
+          <span>{{ counts.regions }} regions · {{ counts.components }} candidates</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;">
+          <span>{{ selReadout }}</span>
+          <span style="color:#211E18;">|</span>
+          <span style="color:{{ dirtyTextColor }};">{{ dirtyLabel }} · v0.1.0</span>
+        </div>
+      </footer>
+    </main>
+
+    <!-- ============ RIGHT INSPECTOR ============ -->
+    <aside style="width:324px;flex:none;display:flex;flex-direction:column;background:#131210;border-left:1px solid #2A2620;min-height:0;">
+      <nav style="display:flex;flex:none;padding:0 6px;border-bottom:1px solid #2A2620;overflow:hidden;" role="tablist">
+        <sc-for list="{{ rightTabs }}" as="t" hint-placeholder-count="6">
+          <button role="tab" style="{{ t.style }}" onClick="{{ t.onClick }}">{{ t.label }}</button>
+        </sc-for>
+      </nav>
+
+      <div style="flex:1;overflow-y:auto;min-height:0;">
+
+        <!-- EVIDENCE -->
+        <sc-if value="{{ rEvidence }}" hint-placeholder-val="{{ true }}">
+          <sc-if value="{{ noSel }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:18px 16px;">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:12px;">source evidence</div>
+            <div style="display:flex;flex-direction:column;border-top:1px solid #211E18;">
+              <sc-for list="{{ sourceEvidenceRows }}" as="sr" hint-placeholder-count="7">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #1B1813;">
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.08em;text-transform:uppercase;color:#5A5448;">{{ sr.label }}</span>
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#B9B2A2;text-align:right;">{{ sr.value }}</span>
+                </div>
+              </sc-for>
+            </div>
+            <p style="font-size:12px;color:#847D6E;line-height:1.55;margin:14px 0 0;">Select a region or DOM node to inspect computed style and bounding box.</p>
+          </div>
+          </sc-if>
+          <sc-if value="{{ selExists }}" hint-placeholder-val="{{ true }}">
+          <div>
+            <div style="padding:14px 16px;border-bottom:1px solid #211E18;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;">computed style</span>
+                <span style="{{ sel.originTagStyle }}">{{ sel.origin }}</span>
+              </div>
+              <div style="display:flex;align-items:baseline;gap:8px;">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:14px;color:#C9A35A;">{{ ev.tag }}</span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#847D6E;">{{ ev.classes }}</span>
+              </div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;color:#5A5448;margin-top:6px;">confidence · {{ sel.confidence }}</div>
+            </div>
+
+            <sc-if value="{{ hasEvidence }}" hint-placeholder-val="{{ true }}">
+            <div style="padding:6px 16px 12px;">
+              <sc-for list="{{ evRows }}" as="row" hint-placeholder-count="11">
+                <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #1B1813;">
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.08em;text-transform:uppercase;color:#5A5448;width:78px;flex:none;">{{ row.label }}</span>
+                  <sc-if value="{{ row.hasChip }}" hint-placeholder-val="{{ false }}">
+                    <span style="{{ row.chipStyle }}"></span>
+                  </sc-if>
+                  <span title="{{ row.fullValue }}" style="flex:1;font-family:'JetBrains Mono',monospace;font-size:11px;color:#B9B2A2;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ row.value }}</span>
+                </div>
+              </sc-for>
+              <div style="display:flex;gap:8px;margin-top:14px;">
+                <button style="flex:1;font-size:11px;color:#C9A35A;background:#17150F;border:1px solid rgba(201,163,90,0.45);border-radius:2px;padding:8px;cursor:pointer;transition:all 140ms ease;" style-hover="background:rgba(201,163,90,0.08);">Promote Tokens</button>
+                <button onClick="{{ onGoRegion }}" style="flex:1;font-size:11px;color:#B9B2A2;background:#17150F;border:1px solid #2A2620;border-radius:2px;padding:8px;cursor:pointer;transition:all 140ms ease;" style-hover="border-color:#3A342B;color:#E7E2D6;">Edit Region</button>
+              </div>
+            </div>
+            </sc-if>
+            <sc-if value="{{ noEvidence }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:22px 18px;">
+              <p style="font-size:12px;color:#847D6E;line-height:1.6;margin:0;">Image source has no DOM. Evidence is sampled from pixels only — see the Palette tab for observed swatches. Computed-style evidence requires an HTML source.</p>
+            </div>
+            </sc-if>
+          </div>
+          </sc-if>
+        </sc-if>
+
+        <!-- REGION -->
+        <sc-if value="{{ rRegion }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ noSel }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:40px 22px;text-align:center;">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:10px;">no selection</div>
+            <p style="font-size:12.5px;color:#847D6E;line-height:1.6;margin:0;">Select a region on the canvas. Its geometry, inferred role, and component link are edited here.</p>
+          </div>
+          </sc-if>
+          <sc-if value="{{ selExists }}" hint-placeholder-val="{{ true }}">
+          <div>
+            <div style="padding:14px 16px;border-bottom:1px solid #211E18;">
+              <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:11px;">identity</div>
+              <div style="margin-bottom:10px;">
+                <label style="display:block;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#5A5448;margin-bottom:4px;">Name</label>
+                <input value="{{ sel.name }}" onChange="{{ onName }}" style="width:100%;background:#0E0D0B;border:1px solid #2A2620;color:#E7E2D6;border-radius:2px;padding:7px 9px;font-size:12.5px;transition:border-color 140ms ease;" style-focus="border-color:#C9A35A;" />
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="display:block;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#5A5448;margin-bottom:4px;">Inferred Role</label>
+                <select value="{{ sel.type }}" onChange="{{ onType }}" style="width:100%;background:#0E0D0B;border:1px solid #2A2620;color:#E7E2D6;border-radius:2px;padding:7px 9px;font-size:12.5px;cursor:pointer;">
+                  <option>Navigation</option><option>Hero</option><option>Button</option><option>Feature Grid</option><option>Card</option><option>CTA</option><option>Footer</option><option>Metric</option><option>Chart</option><option>Terminal</option><option>Panel</option><option>Section</option><option>Unknown</option>
+                </select>
+              </div>
+              <div>
+                <label style="display:block;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#5A5448;margin-bottom:4px;">Linked Component</label>
+                <input value="{{ sel.component }}" onChange="{{ onComp }}" style="width:100%;background:#0E0D0B;border:1px solid #2A2620;color:#C9A35A;font-family:'JetBrains Mono',monospace;border-radius:2px;padding:7px 9px;font-size:12px;transition:border-color 140ms ease;" style-focus="border-color:#C9A35A;" />
+              </div>
+            </div>
+
+            <div style="padding:14px 16px;border-bottom:1px solid #211E18;">
+              <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:11px;">bounding box <span style="color:#5A5448;text-transform:none;letter-spacing:0;">· % of source</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div><label style="display:block;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#5A5448;margin-bottom:4px;">X</label><input value="{{ sel.x }}" onChange="{{ onX }}" type="number" step="0.1" style="width:100%;background:#0E0D0B;border:1px solid #2A2620;color:#E7E2D6;font-family:'JetBrains Mono',monospace;border-radius:2px;padding:7px 9px;font-size:12px;" style-focus="border-color:#C9A35A;" /></div>
+                <div><label style="display:block;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#5A5448;margin-bottom:4px;">Y</label><input value="{{ sel.y }}" onChange="{{ onY }}" type="number" step="0.1" style="width:100%;background:#0E0D0B;border:1px solid #2A2620;color:#E7E2D6;font-family:'JetBrains Mono',monospace;border-radius:2px;padding:7px 9px;font-size:12px;" style-focus="border-color:#C9A35A;" /></div>
+                <div><label style="display:block;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#5A5448;margin-bottom:4px;">W</label><input value="{{ sel.w }}" onChange="{{ onW }}" type="number" step="0.1" style="width:100%;background:#0E0D0B;border:1px solid #2A2620;color:#E7E2D6;font-family:'JetBrains Mono',monospace;border-radius:2px;padding:7px 9px;font-size:12px;" style-focus="border-color:#C9A35A;" /></div>
+                <div><label style="display:block;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:#5A5448;margin-bottom:4px;">H</label><input value="{{ sel.h }}" onChange="{{ onH }}" type="number" step="0.1" style="width:100%;background:#0E0D0B;border:1px solid #2A2620;color:#E7E2D6;font-family:'JetBrains Mono',monospace;border-radius:2px;padding:7px 9px;font-size:12px;" style-focus="border-color:#C9A35A;" /></div>
+              </div>
+            </div>
+
+            <div style="padding:14px 16px;border-bottom:1px solid #211E18;">
+              <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:11px;">notes</div>
+              <textarea value="{{ sel.notes }}" onChange="{{ onNotes }}" rows="3" placeholder="Function, system meaning, evidence…" style="width:100%;background:#0E0D0B;border:1px solid #2A2620;color:#B9B2A2;border-radius:2px;padding:8px 9px;font-size:12px;line-height:1.5;resize:vertical;transition:border-color 140ms ease;" style-focus="border-color:#C9A35A;"></textarea>
+            </div>
+
+            <div style="padding:14px 16px;display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;gap:8px;">
+                <button onClick="{{ onDuplicate }}" style="flex:1;font-size:11px;color:#B9B2A2;background:#17150F;border:1px solid #2A2620;border-radius:2px;padding:8px;cursor:pointer;transition:all 140ms ease;" style-hover="border-color:#3A342B;color:#E7E2D6;">Duplicate</button>
+                <button style="flex:1;font-size:11px;color:#C9A35A;background:#17150F;border:1px solid #8A6F37;border-radius:2px;padding:8px;cursor:pointer;transition:all 140ms ease;" style-hover="background:rgba(201,163,90,0.08);">Promote ↗</button>
+              </div>
+              <button onClick="{{ onDelete }}" style="font-size:11px;color:#847D6E;background:transparent;border:1px solid #211E18;border-radius:2px;padding:8px;cursor:pointer;transition:all 140ms ease;" style-hover="border-color:#C4636A;color:#C4636A;">Delete Region</button>
+            </div>
+          </div>
+          </sc-if>
+        </sc-if>
+
+        <!-- PALETTE -->
+        <sc-if value="{{ rPalette }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:14px 16px;">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:3px;">extracted swatches</div>
+          <div style="font-size:10.5px;color:#5A5448;margin-bottom:12px;">observed · sampled from rendered pixels</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:22px;">
+            <sc-for list="{{ swatches }}" as="s" hint-placeholder-count="8">
+              <div style="display:flex;flex-direction:column;gap:4px;">
+                <div style="{{ s.chipStyle }}"></div>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:8.5px;color:#847D6E;text-align:center;">{{ s.hex }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:3px;">color token candidates</div>
+          <div style="font-size:10.5px;color:#5A5448;margin-bottom:11px;">promote to canonize · origin shown per token</div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            <sc-for list="{{ colorTokens }}" as="t" hint-placeholder-count="6">
+              <div style="display:flex;align-items:center;gap:10px;padding:7px 9px;background:#17150F;border:1px solid #211E18;border-radius:2px;">
+                <span style="{{ t.chipStyle }}"></span>
+                <span style="flex:1;font-family:'JetBrains Mono',monospace;font-size:11px;color:#E7E2D6;min-width:0;overflow:hidden;text-overflow:ellipsis;">{{ t.name }}</span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#847D6E;">{{ t.hex }}</span>
+                <span style="{{ t.tagStyle }}">{{ t.origin }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        </sc-if>
+
+        <!-- TYPE -->
+        <sc-if value="{{ rType }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:14px 16px;">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:3px;">typography candidates</div>
+          <div style="font-size:10.5px;color:#5A5448;margin-bottom:12px;">inferred from repeated size/weight/line-height</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <sc-for list="{{ typeTokens }}" as="t" hint-placeholder-count="4">
+              <div style="padding:10px 11px;background:#17150F;border:1px solid #211E18;border-radius:2px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#C9A35A;">{{ t.name }}</span>
+                  <span style="{{ t.tagStyle }}">{{ t.origin }}</span>
+                </div>
+                <div style="font-size:{{ t.previewSize }};color:#E7E2D6;font-weight:{{ t.weight }};line-height:1.2;">{{ t.sample }}</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;color:#5A5448;margin-top:6px;">{{ t.spec }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        </sc-if>
+
+        <!-- SPACE -->
+        <sc-if value="{{ rSpace }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:14px 16px;">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:11px;">spacing</div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:22px;">
+            <sc-for list="{{ spaceTokens }}" as="t" hint-placeholder-count="5">
+              <div style="display:flex;align-items:center;gap:11px;">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#847D6E;width:54px;flex:none;">{{ t.name }}</span>
+                <span style="{{ t.barStyle }}"></span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#B9B2A2;">{{ t.value }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:11px;">radius · borders</div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            <sc-for list="{{ radiusTokens }}" as="t" hint-placeholder-count="3">
+              <div style="display:flex;align-items:center;gap:10px;padding:7px 9px;background:#17150F;border:1px solid #211E18;border-radius:2px;">
+                <span style="{{ t.boxStyle }}"></span>
+                <span style="flex:1;font-family:'JetBrains Mono',monospace;font-size:11px;color:#E7E2D6;">{{ t.name }}</span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#847D6E;">{{ t.value }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        </sc-if>
+
+        <!-- EFFECTS -->
+        <sc-if value="{{ rEffects }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:14px 16px;">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:0.16em;text-transform:uppercase;color:#847D6E;margin-bottom:3px;">effects · motion</div>
+          <div style="font-size:10.5px;color:#5A5448;margin-bottom:12px;">shadow, texture, transition · from computed styles</div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <sc-for list="{{ effectTokens }}" as="t" hint-placeholder-count="3">
+              <div style="padding:11px;background:#17150F;border:1px solid #211E18;border-radius:2px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;">
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#E7E2D6;">{{ t.name }}</span>
+                  <span style="{{ t.tagStyle }}">{{ t.origin }}</span>
+                </div>
+                <div style="{{ t.previewStyle }}"></div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:#5A5448;margin-top:9px;word-break:break-all;">{{ t.value }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        </sc-if>
+
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:900}}">
+class Component extends DCLogic {
+  state = {
+    mode: 'reference',
+    leftTab: 'layers',
+    rightTab: 'evidence',
+    sourceKind: 'html',
+    assetsResolved: false,
+    viewport: 'd1440',
+    importOpen: false,
+    dirty: true,
+    grid: true,
+    zoom: 100,
+    selectedId: 'h-hero',
+    htmlRegions: [
+      { id:'h-nav', name:'Nav Bar', type:'Navigation', component:'NavBar', origin:'inferred', confidence:'high', x:0, y:0, w:100, h:9, notes:'Top navigation. Logo, four links, dual CTA.',
+        ev:{ tag:'nav', classes:'.nav', color:'#475569', background:'#ffffff', font:'-apple-system', size:'13px', weight:'400', line:'1.4', pad:'0 40px', radius:'0px', shadow:'none', box:'1440 × 65' } },
+      { id:'h-hero', name:'Hero', type:'Hero', component:'Hero', origin:'inferred', confidence:'high', x:0, y:9, w:100, h:38, notes:'Headline, subcopy, dual CTA, product shot.',
+        ev:{ tag:'section', classes:'.hero', color:'#0f172a', background:'linear-gradient(180deg,#f8f9ff,#fff)', font:'-apple-system', size:'42px', weight:'800', line:'1.05', pad:'0 56px', radius:'0px', shadow:'none', box:'1440 × 274' } },
+      { id:'h-cta', name:'Primary CTA', type:'Button', component:'Button', origin:'inferred', confidence:'medium', x:4, y:32, w:11, h:5, notes:'Filled primary action. Repeated 3× across page.',
+        ev:{ tag:'a', classes:'.btn', color:'#ffffff', background:'#4f46e5', font:'-apple-system', size:'13px', weight:'600', line:'1', pad:'9px 16px', radius:'8px', shadow:'none', box:'112 × 38' } },
+      { id:'h-features', name:'Feature Grid', type:'Feature Grid', component:'FeatureGrid', origin:'inferred', confidence:'medium', x:0, y:47, w:100, h:29, notes:'Three-up feature section.',
+        ev:{ tag:'section', classes:'.features', color:'#0f172a', background:'#ffffff', font:'-apple-system', size:'16px', weight:'700', line:'1.3', pad:'30px 56px', radius:'0px', shadow:'none', box:'1440 × 209' } },
+      { id:'h-card', name:'Feature Card', type:'Card', component:'FeatureCard', origin:'inferred', confidence:'medium', x:3.9, y:53, w:29, h:18, notes:'Repeated card pattern ×3 — icon, title, body.',
+        ev:{ tag:'div', classes:'.card', color:'#475569', background:'#ffffff', font:'-apple-system', size:'13px', weight:'400', line:'1.5', pad:'20px', radius:'14px', shadow:'0 1px 2px rgba(15,23,42,.04)', box:'408 × 150' } },
+      { id:'h-band', name:'CTA Band', type:'CTA', component:'CtaBand', origin:'inferred', confidence:'high', x:0, y:76, w:100, h:13, notes:'Full-width conversion band.',
+        ev:{ tag:'section', classes:'.cta', color:'#ffffff', background:'#4f46e5', font:'-apple-system', size:'26px', weight:'700', line:'1.2', pad:'0 56px', radius:'0px', shadow:'none', box:'1440 × 94' } },
+      { id:'h-footer', name:'Footer', type:'Footer', component:'Footer', origin:'observed', confidence:'high', x:0, y:89, w:100, h:11, notes:'Dark footer, three link columns.',
+        ev:{ tag:'footer', classes:'.footer', color:'#94a3b8', background:'#0b1020', font:'-apple-system', size:'12px', weight:'400', line:'1.6', pad:'0 56px', radius:'0px', shadow:'none', box:'1440 × 79' } }
+    ],
+    imageRegions: [
+      { id:'r-topbar', name:'Top Bar',     type:'Navigation', component:'AppBar',     origin:'inferred', confidence:'medium', x:0,  y:0,    w:100, h:8,    notes:'Global navigation and context strip.', ev:null },
+      { id:'r-m1',     name:'Throughput',  type:'Metric',     component:'MetricCard', origin:'manual',   confidence:'high',   x:18, y:13,   w:25,  h:18.5, notes:'Headline KPI tile.', ev:null },
+      { id:'r-m2',     name:'Latency p95', type:'Metric',     component:'MetricCard', origin:'manual',   confidence:'high',   x:45, y:13,   w:25,  h:18.5, notes:'Secondary KPI tile.', ev:null },
+      { id:'r-chart',  name:'Signal Chart',type:'Chart',      component:'TimeSeries', origin:'inferred', confidence:'medium', x:18, y:35.5, w:52,  h:42,   notes:'Primary time-series surface.', ev:null },
+      { id:'r-log',    name:'Event Log',   type:'Terminal',   component:'LogStream',  origin:'observed', confidence:'high',   x:72, y:13,   w:26,  h:64.5, notes:'Streaming event console.', ev:null }
+    ]
+  };
+
+  srcDoc = '<!doctype html><html><head><meta charset="utf-8"><style>'
+    + '*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;}'
+    + 'html,body{height:100%;}body{background:#fff;color:#0f172a;overflow:hidden;}'
+    + '.wrap{height:100vh;display:flex;flex-direction:column;}'
+    + 'nav{height:9%;display:flex;align-items:center;gap:22px;padding:0 40px;border-bottom:1px solid #eef0f4;flex:none;}'
+    + '.logo{font-weight:800;font-size:18px;color:#4f46e5;letter-spacing:-.02em;}'
+    + '.nlinks{display:flex;gap:20px;}.nlinks span{font-size:13px;color:#475569;}.sp{flex:1;}'
+    + '.btn{background:#4f46e5;color:#fff;font-size:13px;font-weight:600;padding:9px 16px;border-radius:8px;white-space:nowrap;}'
+    + '.btn.ghost{background:#fff;color:#475569;border:1px solid #e2e8f0;font-weight:500;}'
+    + '.hero{height:38%;display:flex;align-items:center;gap:40px;padding:0 56px;background:linear-gradient(180deg,#f8f9ff,#ffffff);flex:none;}'
+    + '.hcol{flex:1;}.tag{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4f46e5;margin-bottom:13px;}'
+    + '.hero h1{font-size:42px;line-height:1.05;letter-spacing:-.03em;font-weight:800;color:#0f172a;}'
+    + '.hero p{font-size:16px;color:#475569;margin:16px 0 22px;line-height:1.5;max-width:38ch;}.hgroup{display:flex;gap:12px;}'
+    + '.shot{width:42%;height:74%;background:#0f172a;border-radius:14px;box-shadow:0 30px 60px -28px rgba(79,70,229,.45);position:relative;overflow:hidden;flex:none;}'
+    + '.shot .bar{position:absolute;top:0;left:0;right:0;height:22px;background:#1e293b;}.shot .ln{position:absolute;left:18px;height:8px;border-radius:3px;background:#334155;}'
+    + '.features{flex:1;display:flex;gap:18px;padding:30px 56px;background:#fff;}'
+    + '.card{flex:1;border:1px solid #eef0f4;border-radius:14px;padding:20px;box-shadow:0 1px 2px rgba(15,23,42,.04);}'
+    + '.ic{width:34px;height:34px;border-radius:9px;background:#eef2ff;margin-bottom:14px;}'
+    + '.card h3{font-size:16px;font-weight:700;color:#0f172a;margin-bottom:7px;}.card p{font-size:13px;color:#475569;line-height:1.5;}'
+    + '.cta{height:13%;display:flex;align-items:center;justify-content:space-between;padding:0 56px;background:#4f46e5;color:#fff;flex:none;}'
+    + '.cta h2{font-size:26px;font-weight:700;letter-spacing:-.02em;}.cta .btn{background:#fff;color:#4f46e5;}'
+    + 'footer{height:11%;display:flex;align-items:center;gap:50px;padding:0 56px;background:#0b1020;color:#94a3b8;font-size:12px;flex:none;}'
+    + 'footer .col{display:flex;flex-direction:column;gap:7px;}footer b{color:#e2e8f0;font-size:12px;}'
+    + '</style></head><body><div class="wrap">'
+    + '<nav><span class="logo">Northwind</span><div class="nlinks"><span>Product</span><span>Solutions</span><span>Pricing</span><span>Docs</span></div><span class="sp"></span><span class="btn ghost">Sign in</span><span class="btn">Start free</span></nav>'
+    + '<section class="hero"><div class="hcol"><div class="tag">Analytics OS</div><h1>Your data, finally in focus.</h1><p>Northwind unifies every signal into one calm, real-time surface your whole team can read.</p><div class="hgroup"><span class="btn">Start free</span><span class="btn ghost">Book a demo</span></div></div><div class="shot"><div class="bar"></div><div class="ln" style="top:44px;width:40%"></div><div class="ln" style="top:64px;width:60%;left:18px;right:18px"></div><div class="ln" style="top:84px;width:48%"></div><div class="ln" style="top:118px;left:18px;right:18px;height:64px;background:#27376b"></div></div></section>'
+    + '<section class="features"><div class="card"><div class="ic"></div><h3>Live pipelines</h3><p>Stream events from any source with sub-second latency and zero glue code.</p></div><div class="card"><div class="ic"></div><h3>Calm dashboards</h3><p>Readable surfaces designed for decisions, not decoration.</p></div><div class="card"><div class="ic"></div><h3>Shared truth</h3><p>One canonical model every team and agent can reason about.</p></div></section>'
+    + '<section class="cta"><h2>Bring your data into focus.</h2><span class="btn">Start free</span></section>'
+    + '<footer><div class="col"><b>Northwind</b><span>Product</span><span>Pricing</span></div><div class="col"><b>Company</b><span>About</span><span>Careers</span></div><div class="col"><b>Legal</b><span>Privacy</span><span>Terms</span></div></footer>'
+    + '</div></body></html>';
+
+  hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`; }
+  typeColor(t) { return ({ Navigation:'#847D6E', Hero:'#C9A35A', Button:'#C98A52', 'Feature Grid':'#6A90B3', Card:'#6A90B3', CTA:'#C9A35A', Footer:'#847D6E', Metric:'#C9A35A', Chart:'#6A90B3', Terminal:'#7FAE6F', Panel:'#B9B2A2', Section:'#B9B2A2', Unknown:'#5A5448' })[t] || '#847D6E'; }
+  originColor(o) { return ({ observed:'#6A90B3', inferred:'#847D6E', manual:'#C9A35A', canonical:'#7FAE6F' })[o] || '#847D6E'; }
+  tag(color) { return { fontFamily:"'JetBrains Mono',monospace", fontSize:'8px', letterSpacing:'0.1em', textTransform:'uppercase', color, border:`1px solid ${this.hexA(color,0.4)}`, borderRadius:'2px', padding:'2px 5px', whiteSpace:'nowrap', flex:'none' }; }
+  isHex(v) { return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v); }
+
+  field() { return this.state.sourceKind === 'html' ? 'htmlRegions' : 'imageRegions'; }
+  active() { return this.state[this.field()]; }
+
+  select(id) { this.setState(s => ({ selectedId:id, rightTab: s.rightTab === 'evidence' || s.rightTab === 'region' ? s.rightTab : 'evidence' })); }
+  setMode(m) { this.setState({ mode:m }); }
+  setLeft(t) { this.setState({ leftTab:t }); }
+  setRight(t) { this.setState({ rightTab:t }); }
+  deselect() { this.setState({ selectedId:null, importOpen:false }); }
+  toggleGrid() { this.setState(s => ({ grid:!s.grid })); }
+  zoomBy(d) { this.setState(s => ({ zoom: Math.max(50, Math.min(200, s.zoom + d)) })); }
+  zoomFit() { this.setState({ zoom:100 }); }
+  save() { this.setState({ dirty:false }); }
+  toggleImport() { this.setState(s => ({ importOpen:!s.importOpen })); }
+  setViewport(v) { this.setState({ viewport:v }); }
+  resolveAssets() { this.setState({ assetsResolved:true, dirty:true }); }
+
+  importSource(kind, resolved) {
+    if (kind === 'image') this.setState({ sourceKind:'image', selectedId:'r-chart', rightTab:'region', mode:'reference', importOpen:false, dirty:true });
+    else this.setState({ sourceKind:'html', assetsResolved:!!resolved, selectedId:'h-hero', rightTab:'evidence', mode:'reference', importOpen:false, dirty:true });
+  }
+
+  upd(key, val) { const f = this.field(); this.setState(s => ({ dirty:true, [f]: s[f].map(r => r.id === s.selectedId ? { ...r, [key]: val } : r) })); }
+  updNum(key, val) { const n = parseFloat(val); this.upd(key, isNaN(n) ? 0 : n); }
+  duplicate() { const f = this.field(); this.setState(s => { const r = s[f].find(x => x.id === s.selectedId); if (!r) return {}; const id = 'x-' + Math.random().toString(36).slice(2,7); return { dirty:true, selectedId:id, [f]: [...s[f], { ...r, id, name:r.name + ' copy', origin:'manual', x:Math.min(r.x+4,90), y:Math.min(r.y+4,90) }] }; }); }
+  del() { const f = this.field(); this.setState(s => ({ dirty:true, selectedId:null, [f]: s[f].filter(r => r.id !== s.selectedId) })); }
+
+  renderVals() {
+    const S = this.state;
+    const isHtml = S.sourceKind === 'html';
+    const regions = this.active();
+    const sel = regions.find(r => r.id === S.selectedId) || null;
+    const isExport = S.mode === 'export';
+
+    const mkTab = (key, label, active, base, activeStyle, on) => ({ key, label, onClick:on, style:{ ...base, ...(active ? activeStyle : {}) } });
+
+    const modeBase = { padding:'6px 18px', fontFamily:"'JetBrains Mono',monospace", fontSize:'11px', letterSpacing:'0.12em', textTransform:'uppercase', border:'none', cursor:'pointer', background:'transparent', color:'#847D6E', borderRadius:'2px', transition:'all 150ms ease' };
+    const modeActive = { background:'#C9A35A', color:'#17150F', fontWeight:600 };
+    const modes = [['reference','Reference'],['compose','Compose'],['export','Export']].map(([k,l]) => mkTab(k, l, S.mode === k, modeBase, modeActive, () => this.setMode(k)));
+
+    const tabBase = { padding:'10px 11px', fontSize:'11.5px', color:'#847D6E', background:'transparent', border:'none', borderBottom:'2px solid transparent', cursor:'pointer', whiteSpace:'nowrap', transition:'color 140ms ease' };
+    const tabActive = { color:'#E7E2D6', borderBottom:'2px solid #C9A35A' };
+    const leftTabs = [['layers','Layers'],['components','Components'],['packages','Packages']].map(([k,l]) => mkTab(k, l, S.leftTab === k, tabBase, tabActive, () => this.setLeft(k)));
+    const rightTabs = [['evidence','Evidence'],['region','Region'],['palette','Palette'],['type','Type'],['space','Space'],['effects','Effects']].map(([k,l]) => mkTab(k, l, S.rightTab === k, { ...tabBase, padding:'10px 8px', fontSize:'11px' }, tabActive, () => this.setRight(k)));
+
+    // viewport selector
+    const vpBase = { padding:'4px 9px', fontFamily:"'JetBrains Mono',monospace", fontSize:'9.5px', letterSpacing:'0.06em', border:'none', cursor:'pointer', background:'transparent', color:'#847D6E', borderRadius:'2px', transition:'all 140ms ease' };
+    const vpActive = { background:'#1C1A14', color:'#C9A35A', border:'1px solid #3A342B', padding:'3px 8px' };
+    const viewports = [['d1440','1440','Desktop 1440'],['d1200','1200','Desktop 1200'],['tablet','Tablet','Tablet 768'],['mobile','Mobile','Mobile 390']].map(([k,l,title]) => ({ ...mkTab(k, l, S.viewport === k, vpBase, vpActive, () => this.setViewport(k)), title }));
+
+    // region rows
+    const rows = regions.map(r => {
+      const isSel = r.id === S.selectedId;
+      return { ...r, onSelect:() => this.select(r.id), typeAbbr:(r.type || '').replace(/[^A-Za-z]/g,'').slice(0,4).toUpperCase(), confAbbr:r.confidence ? r.confidence.slice(0,3) : '', nameColor: isSel ? '#E7E2D6' : '#B9B2A2',
+        dotStyle:{ width:'7px', height:'7px', borderRadius:'2px', flex:'none', background:this.originColor(r.origin) },
+        style:{ display:'flex', alignItems:'center', gap:'9px', padding:'7px 9px', cursor:'pointer', borderLeft: isSel ? '2px solid #C9A35A' : '2px solid transparent', background: isSel ? 'rgba(201,163,90,0.08)' : 'transparent', borderRadius:'2px', transition:'background 140ms ease' } };
+    });
+
+    // overlays
+    const overlays = regions.map(r => {
+      const isSel = r.id === S.selectedId;
+      const c = isSel ? '#C9A35A' : this.originColor(r.origin);
+      const lineStyle = isSel ? 'solid' : (r.origin === 'observed' ? 'dotted' : (r.origin === 'inferred' ? 'dashed' : 'solid'));
+      const lineAlpha = r.origin === 'observed' ? 0.34 : 0.52;
+      return { ...r, isSel, onClick:(e) => { e.stopPropagation(); this.select(r.id); },
+        boxStyle:{ position:'absolute', left:r.x + '%', top:r.y + '%', width:r.w + '%', height:r.h + '%', boxSizing:'border-box', cursor:'pointer', zIndex: isSel ? 30 : 10, display: S.grid ? 'block' : 'none', border:`1px ${lineStyle} ${isSel ? '#C9A35A' : this.hexA(c,lineAlpha)}`, background: isSel ? 'rgba(201,163,90,0.065)' : 'transparent', boxShadow: isSel ? 'inset 0 0 0 1px rgba(201,163,90,0.28)' : 'none', transition:'border-color 140ms ease, background 140ms ease' },
+        labelStyle:{ position:'absolute', top:'0', left:'-1px', transform:'translateY(-100%)', fontFamily:"'JetBrains Mono',monospace", fontSize:'8.5px', letterSpacing:'0.08em', textTransform:'uppercase', padding:'2px 6px', whiteSpace:'nowrap', lineHeight:'1.3', background: isSel ? '#C9A35A' : 'rgba(14,13,11,0.9)', color: isSel ? '#17150F' : c, border: isSel ? '1px solid #C9A35A' : `1px solid ${this.hexA(c,0.34)}`, borderBottom:'none', fontWeight: isSel ? 600 : 400 } };
+    });
+
+    // evidence rows
+    const ev = sel && sel.ev ? sel.ev : {};
+    const evDefs = [['tag', ev.tag],['classes', ev.classes],['color', ev.color],['background', ev.background],['font', ev.font],['size', ev.size],['weight', ev.weight],['line-height', ev.line],['padding', ev.pad],['radius', ev.radius],['shadow', ev.shadow],['bbox', ev.box]];
+    const evRows = evDefs.map(([label, value]) => { const chip = this.isHex(value); const full = value == null ? '—' : String(value); const shown = full.length > 34 ? full.slice(0, 31) + '…' : full; return { label, value: shown, fullValue: full, hasChip: chip, chipStyle: chip ? { width:'14px', height:'14px', borderRadius:'2px', flex:'none', background:value, border:'1px solid #2A2620' } : {} }; });
+
+    // import options
+    const optBase = { display:'flex', alignItems:'center', gap:'9px', width:'100%', padding:'8px 8px', background:'transparent', border:'none', borderRadius:'2px', cursor:'pointer', transition:'background 140ms ease' };
+    const importOptions = [
+      { glyph:'▭', label:'Image reference', suffix:'png/jpg', color:'#E7E2D6', onClick:() => this.importSource('image') },
+      { glyph:'⟨⟩', label:'HTML file', suffix:'.html', color:'#E7E2D6', onClick:() => this.importSource('html', false) },
+      { glyph:'⬚', label:'HTML bundle', suffix:'.zip', color:'#E7E2D6', onClick:() => this.importSource('html', true) },
+      { glyph:'¶', label:'Paste HTML', suffix:'paste', color:'#E7E2D6', onClick:() => this.importSource('html', false) },
+      { glyph:'◴', label:'URL capture', suffix:'soon', color:'#5A5448', onClick:() => {} }
+    ].map(o => ({ ...o, style: optBase }));
+
+    // source meta
+    const assetsMissing = isHtml && !S.assetsResolved;
+    const kindLabel = isHtml ? (S.assetsResolved ? 'HTML bundle' : 'HTML file') : 'Image';
+    const vpMap = { d1440:'1440 × 900', d1200:'1200 × 800', tablet:'768 × 1024', mobile:'390 × 844' };
+    const source = {
+      name: isHtml ? 'northwind-landing.html' : 'meridian-console.png',
+      fileLabel: isHtml ? (S.assetsResolved ? 'northwind.zip · index.html · sandboxed' : 'northwind-landing.html · sandboxed render') : 'meridian-console.png · 1440 × 900',
+      kindLabel,
+      kindTagStyle: { fontFamily:"'JetBrains Mono',monospace", fontSize:'8.5px', letterSpacing:'0.1em', textTransform:'uppercase', color:'#C9A35A', border:'1px solid rgba(201,163,90,0.4)', borderRadius:'2px', padding:'2px 6px', whiteSpace:'nowrap' },
+      renderStatus: 'rendered',
+      viewportLabel: isHtml ? vpMap[S.viewport] : '1440 × 900',
+      confidence: isHtml ? (S.assetsResolved ? 'high' : 'medium') : '—',
+      assetsMissing,
+      assetLabel: isHtml ? (S.assetsResolved ? 'resolved · 5 / 5' : 'incomplete · 2 / 5') : 'raster · n/a',
+      assetTagStyle: this.tag(isHtml ? (S.assetsResolved ? '#7FAE6F' : '#C98A52') : '#847D6E'),
+      thumbGlyph: isHtml ? 'HTML' : 'IMG',
+      thumbGlyphStyle: { fontFamily:"'JetBrains Mono',monospace", fontSize:'10px', letterSpacing:'0.12em', color: isHtml ? '#C9A35A' : '#6f8aa6' },
+      thumbStyle: { width:'64px', height:'46px', flex:'none', border:'1px solid #2A2620', borderRadius:'2px', background: isHtml ? 'linear-gradient(180deg,#17150F,#0E0D0B)' : '#0f141b', boxShadow:'inset 0 0 0 1px rgba(201,163,90,0.05)', display:'flex', alignItems:'center', justifyContent:'center' },
+      admitColor: assetsMissing ? '#C98A52' : '#7FAE6F',
+      admitLabel: assetsMissing ? 'source admitted · assets incomplete' : 'source admitted'
+    };
+
+    // palette
+    const swHexes = isHtml ? ['#ffffff','#f8f9ff','#eef0f4','#e2e8f0','#94a3b8','#475569','#0f172a','#4f46e5'] : ['#0f141b','#10161e','#131b25','#1b2530','#27516e','#3d83b0','#4d97c9','#9fb0c4'];
+    const swatches = swHexes.map(h => ({ hex:h, chipStyle:{ width:'100%', height:'40px', borderRadius:'2px', background:h, border:'1px solid #2A2620' } }));
+    const colorDefs = isHtml
+      ? [['brand.primary','#4f46e5','observed'],['text.heading','#0f172a','observed'],['text.body','#475569','observed'],['surface.page','#ffffff','observed'],['border.subtle','#eef0f4','inferred'],['footer.bg','#0b1020','observed']]
+      : [['bg.base','#0E0D0B','canonical'],['surface','#131210','canonical'],['accent.brass','#C9A35A','manual'],['region.info','#6A90B3','observed'],['text.primary','#E7E2D6','inferred']];
+    const colorTokens = colorDefs.map(([name,hex,origin]) => ({ name, hex, origin, chipStyle:{ width:'18px', height:'18px', borderRadius:'2px', flex:'none', background:hex, border:'1px solid #2A2620' }, tagStyle:this.tag(this.originColor(origin)) }));
+
+    const typeDefs = isHtml
+      ? [['heading.xl','Your data, in focus','22px','800','-apple-system · 42/44 · -0.03em','inferred'],['heading.md','Live pipelines','15px','700','-apple-system · 16/21 · 700','inferred'],['body','Stream events from any source','13px','400','-apple-system · 13–16 · 400','observed'],['label','START FREE','11px','600','-apple-system · 13 · 600 · button','observed']]
+      : [['display','Aurelian','22px','600','Spectral · 30/36','manual'],['ui.body','Region geometry','15px','400','Geist · 13/18','inferred'],['mono.meta','JETBRAINS · 0.16EM','11px','500','JetBrains Mono · 10/14','observed']];
+    const typeTokens = typeDefs.map(([name,sample,previewSize,weight,spec,origin]) => ({ name, sample, previewSize, weight, spec, origin, tagStyle:this.tag(this.originColor(origin)) }));
+
+    const spaceDefs = isHtml ? [['space.3','12px',12],['space.4','16px',16],['space.5','20px',20],['gap.feature','18px',18],['pad.section','56px',56]] : [['space.1','4px',4],['space.2','8px',8],['space.3','12px',12],['space.4','16px',16],['space.6','24px',24]];
+    const spaceTokens = spaceDefs.map(([name,value,px]) => ({ name, value, barStyle:{ height:'8px', width: Math.min(px,90) + 'px', background:'#C9A35A', borderRadius:'1px', flex:'none' } }));
+    const radiusDefs = isHtml ? [['radius.btn','8px',8],['radius.card','14px',14],['border.hairline','1px',0]] : [['radius.crisp','3px',3],['radius.tab','2px',2],['border.hairline','1px',0]];
+    const radiusTokens = radiusDefs.map(([name,value,r]) => ({ name, value, boxStyle:{ width:'22px', height:'22px', flex:'none', background:'#1C1A14', border:'1px solid #3A342B', borderRadius:r + 'px' } }));
+
+    const effectTokens = (isHtml
+      ? [
+        { name:'shadow.card', value:'0 1px 2px rgba(15,23,42,0.04)', origin:'observed', previewStyle:{ height:'30px', background:'#1C1A14', borderRadius:'3px', boxShadow:'0 1px 2px rgba(0,0,0,0.5)', border:'1px solid #2A2620' } },
+        { name:'shadow.hero', value:'0 30px 60px -28px rgba(79,70,229,0.45)', origin:'inferred', previewStyle:{ height:'30px', background:'#1C1A14', borderRadius:'3px', boxShadow:'0 14px 26px -10px rgba(106,144,179,0.5)', border:'1px solid #2A2620' } },
+        { name:'motion.btn', value:'transition 150ms ease', origin:'inferred', previewStyle:{ height:'30px', background:'linear-gradient(90deg,#1C1A14,#2A2620,#1C1A14)', borderRadius:'3px', border:'1px solid #2A2620' } }
+      ]
+      : [
+        { name:'shadow.plate', value:'0 24px 60px -28px rgba(0,0,0,0.85)', origin:'manual', previewStyle:{ height:'30px', background:'#1C1A14', borderRadius:'3px', boxShadow:'0 16px 30px -18px rgba(0,0,0,0.9)', border:'1px solid #2A2620' } },
+        { name:'glow.brass', value:'0 0 14px -4px rgba(201,163,90,0.4)', origin:'manual', previewStyle:{ height:'30px', background:'#1C1A14', borderRadius:'3px', boxShadow:'0 0 14px -2px rgba(201,163,90,0.4)', border:'1px solid #8A6F37' } }
+      ]
+    ).map(t => ({ ...t, tagStyle:this.tag(this.originColor(t.origin)) }));
+
+    // components
+    const componentRows = isHtml
+      ? [ { name:'NavBar', type:'Navigation', meta:'1 instance · conf high' }, { name:'Hero', type:'Header', meta:'1 instance · conf high' }, { name:'Button', type:'Action', meta:'3 instances · conf medium' }, { name:'FeatureCard', type:'Card', meta:'3 instances · conf medium' }, { name:'CtaBand', type:'Surface', meta:'1 instance · conf high' }, { name:'Footer', type:'Surface', meta:'1 instance · conf high' }, { name:'NavLink', type:'Token', meta:'4 instances · conf medium' } ]
+      : [ { name:'MetricCard', type:'Metric', meta:'2 instances · conf high' }, { name:'TimeSeries', type:'Chart', meta:'1 instance · conf medium' }, { name:'NavRail', type:'Rail', meta:'1 instance · conf medium' }, { name:'LogStream', type:'Terminal', meta:'1 instance · conf high' }, { name:'AppBar', type:'Surface', meta:'1 instance · conf medium' } ];
+
+    const packageRows = [
+      { name:'Aurelian Matrix Theme', ver:'v0.1.0', meta:'7 components · 24 tokens · draft' },
+      { name:'Sidecar Console Base', ver:'v0.3.2', meta:'11 components · 38 tokens · exported' },
+      { name:'Launchpad Surfaces', ver:'v0.2.0', meta:'7 components · 19 tokens · exported' }
+    ];
+
+    // export artifacts
+    const statusStyle = (st) => { const c = st === 'ready' ? '#7FAE6F' : st === 'stale' ? '#C98A52' : '#847D6E'; return { fontFamily:"'JetBrains Mono',monospace", fontSize:'9px', letterSpacing:'0.1em', textTransform:'uppercase', color:c, border:`1px solid ${this.hexA(c,0.4)}`, borderRadius:'2px', padding:'3px 7px', whiteSpace:'nowrap', flex:'none' }; };
+    const artifacts = [
+      { file:'design-tokens.json', purpose:'Canonical token store', status:'ready', action:'Export', code:'{\n  "color": {\n    "brand.primary": "#4F46E5",\n    "text.heading":  "#0F172A",\n    "surface.page":  "#FFFFFF"\n  },\n  "radius.card": "14px"\n}' },
+      { file:'component-manifest.json', purpose:'Inferred component contracts', status:'draft', action:'Re-export', code:'{\n  "FeatureCard": {\n    "instances": 3,\n    "confidence": "medium",\n    "props": { "title": "string" }\n  },\n  "Hero": { "confidence": "high" }\n}' },
+      { file:'layout-schema.json', purpose:'Named regions · bounding boxes', status:'ready', action:'Export', code:'{\n  "source": "northwind-landing.html",\n  "regions": [\n    { "id": "h-hero", "role": "Hero",\n      "rect": [0, 9, 100, 38] },\n    { "id": "h-footer", "role": "Footer" }\n  ]\n}' },
+      { file:'source-report.json', purpose:'Ingestion & honesty contract', status:isHtml && !S.assetsResolved ? 'stale' : 'ready', action:'Rebuild', code:'{\n  "kind": "' + (isHtml ? (S.assetsResolved ? 'bundle' : 'html') : 'image') + '",\n  "assets": "' + (source.assetLabel) + '",\n  "extraction": "' + source.confidence + '",\n  "observed": 9, "inferred": 6,\n  "manual": 2, "canonical": 0\n}' },
+      { file:'aurelian-design-package.json', purpose:'Versioned bundle for review loops', status:'stale', action:'Rebuild', code:'{\n  "name": "Aurelian Matrix Theme",\n  "version": "0.1.0",\n  "source_kind": "' + (isHtml ? 'html' : 'image') + '",\n  "tokens": 24, "components": 7,\n  "regions": ' + regions.length + '\n}' }
+    ].map(a => ({ ...a, statusStyle:statusStyle(a.status) }));
+
+    // plate sizing
+    const plateW = isHtml ? ({ d1440:860, d1200:760, tablet:560, mobile:360 })[S.viewport] : 800;
+
+    // native Sidecar pipeline trail — only the current stage is emphasized
+    const stStyle = {
+      done:      { label:'#847D6E', dot:'#5A5448', filled:true },
+      active:    { label:'#E7E2D6', dot:'#C9A35A', filled:true },
+      attention: { label:'#C98A52', dot:'#C98A52', filled:true },
+      pending:   { label:'#5A5448', dot:'#3A342B', filled:false }
+    };
+    const stageDefs = [
+      ['Source admitted', 'done'],
+      [isHtml ? 'Render sandboxed' : 'Source rendered', 'done'],
+      ['Layout extracted', regions.length ? 'done' : 'pending'],
+      ['Candidates pending', 'active'],
+      [S.dirty ? 'Package unsaved' : 'Package saved', S.dirty ? 'attention' : 'done'],
+      ['Canonical export', isExport ? (S.dirty ? 'active' : 'done') : 'pending']
+    ];
+    const stages = stageDefs.map(([label, st], i) => { const sv = stStyle[st]; return {
+      label, state: st, showConnector: i < stageDefs.length - 1,
+      itemStyle: { display:'flex', alignItems:'center', gap:'6px', flex:'none', minWidth:0 },
+      labelStyle: { fontFamily:"'JetBrains Mono',monospace", fontSize:'8.5px', letterSpacing:'0.08em', textTransform:'uppercase', color: sv.label, whiteSpace:'nowrap' },
+      dotStyle: sv.filled
+        ? { width:'5px', height:'5px', borderRadius:'50%', flex:'none', background: sv.dot }
+        : { width:'5px', height:'5px', borderRadius:'50%', flex:'none', border:`1px solid ${sv.dot}`, background:'transparent' }
+    }; });
+
+    return {
+      modes, leftTabs, rightTabs, viewports, rows, overlays, importOptions, componentRows, packageRows, stages,
+      swatches, colorTokens, typeTokens, spaceTokens, radiusTokens, effectTokens, artifacts, source,
+      sel: sel ? { ...sel, originTagStyle:this.tag(this.originColor(sel.origin)) } : null,
+      ev, evRows, hasEvidence: !!(sel && sel.ev), noEvidence: !!(sel && !sel.ev),
+      selExists:!!sel, noSel:!sel,
+      isHtml, isImage:!isHtml, isExport, notExport:!isExport,
+      importOpen:S.importOpen,
+      leftLayers:S.leftTab==='layers', leftComponents:S.leftTab==='components', leftPackages:S.leftTab==='packages',
+      rEvidence:S.rightTab==='evidence', rRegion:S.rightTab==='region', rPalette:S.rightTab==='palette', rType:S.rightTab==='type', rSpace:S.rightTab==='space', rEffects:S.rightTab==='effects',
+      zoom:S.zoom,
+      canvasModeLabel:S.mode + ' mode',
+      regionHeading: isHtml ? 'Extracted Regions' : 'Regions',
+      plateCaption: isHtml ? 'sandboxed render · html source' : 'evidence plate · image source',
+      srcDoc:this.srcDoc,
+      plateBg: isHtml ? '#ffffff' : '#0f141b',
+      counts:{ regions:regions.length, components: componentRows.length, packages:3 },
+      selReadout: sel ? `${sel.name} · ${Math.round(sel.w)}×${Math.round(sel.h)}` : 'no selection',
+      dirtyLabel:S.dirty ? 'unsaved' : 'saved',
+      dirtyTextColor:S.dirty ? '#C9A35A' : '#7FAE6F',
+      dirtyDotStyle:{ width:'7px', height:'7px', borderRadius:'50%', background:S.dirty ? '#C9A35A' : '#7FAE6F', boxShadow:'none', animation:S.dirty ? 'auPulse 3s ease-in-out infinite' : 'none' },
+      sourceEvidenceRows:[
+        { label:'source', value:source.name },
+        { label:'kind', value:source.kindLabel },
+        { label:'render', value:source.renderStatus },
+        { label:'viewport', value:source.viewportLabel },
+        { label:'assets', value:source.assetLabel },
+        { label:'regions', value:String(regions.length) },
+        { label:'confidence', value:source.confidence }
+      ],
+      plateWrapStyle:{ transform:`scale(${S.zoom/100})`, transformOrigin:'center center', transition:'transform 160ms ease', position:'relative' },
+      plateStyle:{ position:'relative', width:plateW + 'px', aspectRatio:'16 / 10', transition:'width 200ms ease', borderRadius:'4px', background:'#0A0907', boxShadow:'0 32px 92px -54px rgba(0,0,0,0.98), 0 0 0 1px #3A342B, 0 0 0 10px rgba(19,18,16,0.34)' },
+      gridStyle:{ position:'absolute', inset:0, pointerEvents:'none', display:S.grid ? 'block' : 'none', backgroundImage:'linear-gradient(rgba(201,163,90,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(201,163,90,0.10) 1px, transparent 1px)', backgroundSize:'5% 5%' },
+      gridBtnStyle:{ width:'24px', height:'24px', fontSize:'12px', color:S.grid ? '#C9A35A' : '#847D6E', background:S.grid ? 'rgba(201,163,90,0.1)' : 'transparent', border:`1px solid ${S.grid ? '#8A6F37' : '#211E18'}`, borderRadius:'2px', cursor:'pointer', transition:'all 140ms ease' },
+      onToggleGrid:() => this.toggleGrid(), onZoomFit:() => this.zoomFit(), onZoomIn:() => this.zoomBy(10), onZoomOut:() => this.zoomBy(-10),
+      onCanvasClick:() => this.deselect(),
+      onSave:() => this.save(), onExportMode:() => this.setMode('export'), onCompose:() => this.setMode('compose'),
+      onToggleImport:() => this.toggleImport(), onResolveAssets:() => this.resolveAssets(),
+      onGoRegion:() => this.setRight('region'),
+      onName:(e) => this.upd('name', e.target.value), onType:(e) => this.upd('type', e.target.value), onComp:(e) => this.upd('component', e.target.value), onNotes:(e) => this.upd('notes', e.target.value),
+      onX:(e) => this.updNum('x', e.target.value), onY:(e) => this.updNum('y', e.target.value), onW:(e) => this.updNum('w', e.target.value), onH:(e) => this.updNum('h', e.target.value),
+      onDuplicate:() => this.duplicate(), onDelete:() => this.del()
+    };
+  }
+}
+</script>
+</body>
+</html>

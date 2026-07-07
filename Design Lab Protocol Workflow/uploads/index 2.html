@@ -1,0 +1,475 @@
+ <!doctype html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aurelian — Design Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <!-- ============== TOP STATUS BAR ============== -->
+  <header class="statusbar" role="banner">
+    <div class="statusbar__left">
+      <a class="brand" href="#" aria-label="Aurelian Design Lab home">
+        <svg class="brand__mark" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+          stroke-width="1.5" aria-hidden="true">
+          <rect x="3" y="3" width="8" height="8" />
+          <rect x="13" y="3" width="8" height="8" />
+          <rect x="3" y="13" width="8" height="8" />
+          <path d="M13 17 L21 17 M17 13 L17 21" />
+        </svg>
+        <span class="brand__text">
+          <span class="brand__name">aurelian</span>
+          <span class="brand__sep">::</span>
+          <span class="brand__sub">design lab</span>
+        </span>
+      </a>
+      <div class="project-name">
+        <span class="project-name__label">project</span>
+        <input id="project-name" type="text" value="Aurelian Matrix Theme" />
+      </div>
+    </div>
+
+    <div class="statusbar__center">
+      <div class="modes" role="tablist" aria-label="Mode">
+        <button class="mode is-active" data-mode="reference" role="tab">Reference</button>
+        <button class="mode" data-mode="compose" role="tab">Compose</button>
+        <button class="mode" data-mode="export" role="tab">Export</button>
+      </div>
+    </div>
+
+    <div class="statusbar__right">
+      <span class="dirty-dot" id="dirty-dot" data-dirty="false" title="No unsaved changes"></span>
+      <span class="kv kv--clock"><span data-bind="status-clock">00:00:00</span></span>
+      <button class="btn btn--ghost btn--sm" id="save-package">Save Package</button>
+      <button class="btn btn--ghost btn--sm" id="export-json">Export JSON</button>
+      <button class="btn btn--gold btn--sm" id="export-css">Export CSS</button>
+    </div>
+  </header>
+
+  <!-- ============== MAIN SHELL ============== -->
+  <div class="shell">
+    <!-- ============== LEFT PANEL ============== -->
+    <aside class="left" aria-label="Layers and components">
+      <nav class="left__tabs" role="tablist">
+        <button class="ltab is-active" data-ltab="layers" role="tab">Layers</button>
+        <button class="ltab" data-ltab="components" role="tab">Components</button>
+        <button class="ltab" data-ltab="packages" role="tab">Packages</button>
+      </nav>
+
+      <!-- LAYERS TAB -->
+      <section class="ltab-pane is-active" data-ltab-pane="layers">
+        <div class="left__section">
+          <div class="left__head">
+            <span class="left__title">Reference</span>
+            <button class="iconbtn" id="upload-trigger" title="Upload image">+</button>
+            <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" hidden />
+          </div>
+          <div class="ref-info" id="ref-info">
+            <div class="empty">no reference uploaded</div>
+          </div>
+        </div>
+
+        <div class="left__section">
+          <div class="left__head">
+            <span class="left__title">Regions</span>
+            <span class="left__count" id="regions-count">0</span>
+            <button class="iconbtn" id="region-add" title="Add region">+</button>
+          </div>
+          <ol class="layer-list" id="region-list"></ol>
+        </div>
+      </section>
+
+      <!-- COMPONENTS TAB -->
+      <section class="ltab-pane" data-ltab-pane="components">
+        <div class="left__section">
+          <div class="left__head">
+            <span class="left__title">Components</span>
+            <span class="left__count" id="components-count">0</span>
+            <button class="iconbtn" id="component-add" title="Add component">+</button>
+          </div>
+          <ol class="layer-list" id="component-list"></ol>
+        </div>
+      </section>
+
+      <!-- PACKAGES TAB -->
+      <section class="ltab-pane" data-ltab-pane="packages">
+        <div class="left__section">
+          <div class="left__head">
+            <span class="left__title">Saved Packages</span>
+            <span class="left__count" id="packages-count">0</span>
+          </div>
+          <ol class="layer-list" id="package-list"></ol>
+          <div class="left__actions">
+            <button class="btn btn--ghost btn--sm btn--full" id="package-export-all">Export Combined Package</button>
+            <button class="btn btn--ghost btn--sm btn--full" id="package-reset">Reset to Sample</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- ============== CENTER CANVAS ============== -->
+    <main class="center" aria-label="Canvas">
+      <header class="canvas-bar">
+        <div class="canvas-bar__left">
+          <span class="eyebrow" id="canvas-mode-label">reference mode</span>
+          <span class="muted" id="canvas-meta">no image</span>
+        </div>
+        <div class="canvas-bar__right">
+          <button class="iconbtn" data-tool="grid" title="Toggle grid">▦</button>
+          <button class="iconbtn" data-tool="zoom-fit" title="Fit to canvas">⤢</button>
+          <button class="iconbtn" data-tool="zoom-out" title="Zoom out">−</button>
+          <span class="zoom-readout" id="zoom-readout">100%</span>
+          <button class="iconbtn" data-tool="zoom-in" title="Zoom in">+</button>
+        </div>
+      </header>
+
+      <!-- CANVAS BODY: changes per mode -->
+      <div class="canvas-body" id="canvas-body">
+        <!-- REFERENCE / COMPOSE: image + region overlay -->
+        <div class="canvas-stage" id="canvas-stage">
+          <div class="canvas-empty" id="canvas-empty">
+            <div class="canvas-empty__icon">
+              <svg viewBox="0 0 48 48" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.25"
+                aria-hidden="true">
+                <rect x="6" y="10" width="36" height="28" rx="2" />
+                <path d="M6 30 L18 22 L26 28 L34 20 L42 28" />
+                <circle cx="32" cy="18" r="2.5" />
+              </svg>
+            </div>
+            <div class="canvas-empty__title">no reference image</div>
+            <div class="canvas-empty__hint">drop a PNG / JPG / WebP, or click upload in the left panel.</div>
+            <button class="btn btn--gold" id="upload-trigger-2">Upload Reference</button>
+          </div>
+
+          <div class="canvas-frame" id="canvas-frame" hidden>
+            <img class="canvas-img" id="canvas-img" alt="design reference" />
+            <div class="canvas-grid" id="canvas-grid" hidden></div>
+            <div class="region-layer" id="region-layer"></div>
+            <div class="marquee" id="marquee" hidden></div>
+          </div>
+        </div>
+
+        <!-- EXPORT MODE: package preview -->
+        <div class="export-stage" id="export-stage" hidden>
+          <div class="export-stage__inner">
+            <div class="export-stage__head">
+              <div>
+                <div class="eyebrow">export · preview</div>
+                <h2 class="export-title" id="export-title">Aurelian Matrix Theme</h2>
+                <div class="muted" id="export-meta">v0.1.0 · 0 components · 0 regions</div>
+              </div>
+              <div class="row">
+                <button class="btn btn--ghost btn--sm" data-export="design-tokens.json">design-tokens.json</button>
+                <button class="btn btn--ghost btn--sm" data-export="aurelian-theme.css">aurelian-theme.css</button>
+                <button class="btn btn--ghost btn--sm"
+                  data-export="component-manifest.json">component-manifest.json</button>
+                <button class="btn btn--ghost btn--sm" data-export="layout-schema.json">layout-schema.json</button>
+                <button class="btn btn--gold btn--sm"
+                  data-export="aurelian-design-package.json">design-package.json</button>
+              </div>
+            </div>
+
+            <div class="export-grid">
+              <div class="panel">
+                <div class="panel__head"><span class="panel__title">design-tokens.json</span></div>
+                <pre class="code"><code id="preview-tokens"></code></pre>
+              </div>
+              <div class="panel">
+                <div class="panel__head"><span class="panel__title">aurelian-theme.css</span></div>
+                <pre class="code"><code id="preview-theme"></code></pre>
+              </div>
+              <div class="panel">
+                <div class="panel__head"><span class="panel__title">component-manifest.json</span></div>
+                <pre class="code"><code id="preview-components"></code></pre>
+              </div>
+              <div class="panel">
+                <div class="panel__head"><span class="panel__title">layout-schema.json</span></div>
+                <pre class="code"><code id="preview-layout"></code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BLUEPRINT (overlay route via Inspector tab) -->
+      </div>
+
+      <footer class="canvas-foot">
+        <span class="hint" id="canvas-hint">Reference mode · upload an image to begin.</span>
+        <span class="muted mono" id="selection-readout">no selection</span>
+      </footer>
+    </main>
+
+    <!-- ============== RIGHT INSPECTOR ============== -->
+    <aside class="right" aria-label="Inspector">
+      <nav class="right__tabs" role="tablist">
+        <button class="rtab is-active" data-rtab="region" role="tab">Region</button>
+        <button class="rtab" data-rtab="palette" role="tab">Palette</button>
+        <button class="rtab" data-rtab="type" role="tab">Type</button>
+        <button class="rtab" data-rtab="space" role="tab">Space</button>
+        <button class="rtab" data-rtab="effects" role="tab">Effects</button>
+        <button class="rtab" data-rtab="component" role="tab">Component</button>
+        <button class="rtab" data-rtab="blueprint" role="tab">Blueprint</button>
+      </nav>
+
+      <!-- REGION INSPECTOR -->
+      <section class="rtab-pane is-active" data-rtab-pane="region" id="pane-region">
+        <div class="right__empty" id="region-empty">
+          <div class="eyebrow">no selection</div>
+          <p class="muted">Select a region on the canvas, or add one from the left panel. Region geometry, type, and
+            component link are edited here.</p>
+        </div>
+        <div class="right__form" id="region-form" hidden>
+          <div class="rsection">
+            <div class="rsection__title">identity</div>
+            <div class="field">
+              <label>Name</label>
+              <input data-rfield="name" />
+            </div>
+            <div class="field">
+              <label>Type</label>
+              <select data-rfield="type">
+                <option>Panel</option>
+                <option>Card</option>
+                <option>Header</option>
+                <option>Metric</option>
+                <option>Badge</option>
+                <option>Chart</option>
+                <option>Terminal</option>
+                <option>Navigation</option>
+                <option>Unknown</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Linked Component</label>
+              <input data-rfield="component" placeholder="e.g. MetricCard" list="component-suggestions" />
+              <datalist id="component-suggestions"></datalist>
+            </div>
+          </div>
+
+          <div class="rsection">
+            <div class="rsection__title">geometry · % of image</div>
+            <div class="grid-2">
+              <div class="field"><label>X</label><input data-rfield="x" type="number" step="0.1" /></div>
+              <div class="field"><label>Y</label><input data-rfield="y" type="number" step="0.1" /></div>
+              <div class="field"><label>W</label><input data-rfield="w" type="number" step="0.1" /></div>
+              <div class="field"><label>H</label><input data-rfield="h" type="number" step="0.1" /></div>
+            </div>
+          </div>
+
+          <div class="rsection">
+            <div class="rsection__title">notes</div>
+            <div class="field">
+              <textarea data-rfield="notes" rows="3" placeholder="Function, system meaning, evidence..."></textarea>
+            </div>
+          </div>
+
+          <div class="rsection">
+            <div class="rsection__title">stack</div>
+            <div class="rsection__hint" id="region-stack-hint">no overlaps at this point</div>
+            <div class="row">
+              <button class="btn btn--ghost btn--sm" id="region-send-back" title="Move behind everything">↓ Send to
+                Back</button>
+              <button class="btn btn--ghost btn--sm" id="region-bring-front" title="Move in front of everything">↑ Bring
+                to Front</button>
+            </div>
+          </div>
+
+          <div class="rsection rsection--actions">
+            <button class="btn btn--ghost btn--sm" id="region-duplicate">Duplicate</button>
+            <button class="btn btn--ghost btn--sm" id="region-promote">Promote to Component</button>
+            <button class="btn btn--danger btn--sm" id="region-delete">Delete</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PALETTE INSPECTOR -->
+      <section class="rtab-pane" data-rtab-pane="palette" id="pane-palette">
+        <div class="rsection">
+          <div class="rsection__title">extracted swatches</div>
+          <div class="rsection__hint">observed · sampled from image pixels</div>
+          <div class="swatch-grid" id="swatch-grid">
+            <div class="empty">upload an image to extract swatches</div>
+          </div>
+        </div>
+
+        <div class="rsection">
+          <div class="rsection__title">canonical color tokens</div>
+          <div class="rsection__hint">click a swatch above, then "promote" into a token</div>
+          <div class="token-list" id="color-token-list"></div>
+          <button class="btn btn--ghost btn--sm btn--full" id="color-token-add">+ Add color token</button>
+        </div>
+      </section>
+
+      <!-- TYPOGRAPHY INSPECTOR -->
+      <section class="rtab-pane" data-rtab-pane="type" id="pane-type">
+        <div class="rsection">
+          <div class="rsection__title">typography tokens</div>
+          <div class="rsection__hint">estimated · refine manually after upload</div>
+          <div class="token-list" id="type-token-list"></div>
+        </div>
+      </section>
+
+      <!-- SPACE / RADIUS / BORDERS INSPECTOR -->
+      <section class="rtab-pane" data-rtab-pane="space" id="pane-space">
+        <div class="rsection">
+          <div class="rsection__title">spacing</div>
+          <div class="token-list" id="space-token-list"></div>
+        </div>
+        <div class="rsection">
+          <div class="rsection__title">radius</div>
+          <div class="token-list" id="radius-token-list"></div>
+        </div>
+        <div class="rsection">
+          <div class="rsection__title">borders</div>
+          <div class="token-list" id="border-token-list"></div>
+        </div>
+      </section>
+
+      <!-- EFFECTS INSPECTOR -->
+      <section class="rtab-pane" data-rtab-pane="effects" id="pane-effects">
+        <div class="rsection">
+          <div class="rsection__title">effects</div>
+          <div class="rsection__hint">shadow, glow, texture · applied via CSS exports</div>
+          <div class="token-list" id="effect-token-list"></div>
+        </div>
+      </section>
+
+      <!-- COMPONENT INSPECTOR -->
+      <section class="rtab-pane" data-rtab-pane="component" id="pane-component">
+        <div class="right__empty" id="component-empty">
+          <div class="eyebrow">no component selected</div>
+          <p class="muted">Open a component from the left panel, or promote a selected region into a component.</p>
+        </div>
+        <div class="right__form" id="component-form" hidden>
+          <div class="rsection">
+            <div class="rsection__title">component</div>
+            <div class="field">
+              <label>Name</label>
+              <input data-cfield="componentName" />
+            </div>
+            <div class="field">
+              <label>Type</label>
+              <select data-cfield="componentType">
+                <option>Surface</option>
+                <option>Metric</option>
+                <option>Badge</option>
+                <option>Frame</option>
+                <option>Rail</option>
+                <option>Node</option>
+                <option>Trace</option>
+                <option>Card</option>
+                <option>Tile</option>
+                <option>Button</option>
+                <option>Inspector</option>
+                <option>Token</option>
+                <option>Overlay</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Description</label>
+              <textarea data-cfield="description" rows="2"></textarea>
+            </div>
+          </div>
+          <div class="rsection">
+            <div class="rsection__title">props (key : type)</div>
+            <textarea data-cfield="props" rows="4" class="mono-area"
+              placeholder="label : string&#10;value : string&#10;status : neutral | warning | danger"></textarea>
+          </div>
+          <div class="rsection">
+            <div class="rsection__title">style tokens</div>
+            <textarea data-cfield="styleTokens" rows="3" class="mono-area"
+              placeholder="background : bg.panel&#10;border : border.subtle"></textarea>
+          </div>
+          <div class="rsection">
+            <div class="rsection__title">usage notes</div>
+            <textarea data-cfield="usageNotes" rows="2"></textarea>
+          </div>
+          <div class="rsection rsection--actions">
+            <button class="btn btn--danger btn--sm" id="component-delete">Delete Component</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- BLUEPRINT INSPECTOR -->
+      <section class="rtab-pane" data-rtab-pane="blueprint" id="pane-blueprint">
+        <div class="rsection">
+          <div class="rsection__title">blueprint &middot; system notes</div>
+          <p class="prose">
+            The Design Lab exists to bridge visual intention and structured implementation. The image you upload is a
+            <em>reference</em>, not the source of truth. Once tokens are promoted, regions are scoped, and components
+            are defined, the structured design package becomes canonical.
+          </p>
+          <p class="prose">
+            <b>Doctrine:</b> design reference → editable design model → canonical tokens / components / layout →
+            Aurelian integration.
+          </p>
+        </div>
+
+        <div class="rsection">
+          <div class="rsection__title">how aurelian consumes the export</div>
+          <ul class="bullets">
+            <li><code>aurelian-theme.css</code> drops into the React frontend's theme layer as <code>:root</code> CSS
+              variables.</li>
+            <li><code>component-manifest.json</code> feeds the UI generator and Twin-Sparrow TUI rendering layer.</li>
+            <li><code>layout-schema.json</code> scaffolds Co-work Launchpad views with named regions.</li>
+            <li><code>design-tokens.json</code> is the canonical token store, consumed by future design-generation
+              prompts.</li>
+            <li><code>aurelian-design-package.json</code> is the combined, versioned bundle for review loops and
+              screenshot critique.</li>
+          </ul>
+        </div>
+
+        <div class="rsection">
+          <div class="rsection__title">honesty contract</div>
+          <ul class="bullets">
+            <li><span class="tag tag--obs">observed</span> directly sampled from image pixels (palette swatches).</li>
+            <li><span class="tag tag--inf">inferred</span> estimated from visual pattern (region rectangles, type
+              weights).</li>
+            <li><span class="tag tag--man">manual</span> user-confirmed or edited (any token after editing).</li>
+            <li><span class="tag tag--can">canonical</span> approved for Aurelian export (tokens promoted into named
+              slots).</li>
+          </ul>
+        </div>
+
+        <div class="rsection">
+          <div class="rsection__title">data plane &middot; control plane</div>
+          <p class="prose">
+            The Coding View executes work. The Launchpad governs work. The Design Lab supplies both with a shared visual
+            contract — tokens that survive across reviews, components that name reusable structure, and a layout schema
+            that lets agents reason about screen real estate without re-deriving it from pixels.
+          </p>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- ============== TOAST ============== -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- ============== MODAL ============== -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal__backdrop" data-modal-close></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header class="modal__head">
+        <h2 id="modal-title">Edit</h2>
+        <button class="iconbtn" data-modal-close aria-label="Close">×</button>
+      </header>
+      <div class="modal__body" id="modal-body"></div>
+      <footer class="modal__foot">
+        <button class="btn btn--ghost" data-modal-close>Cancel</button>
+        <button class="btn btn--primary" id="modal-save">Save</button>
+      </footer>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
