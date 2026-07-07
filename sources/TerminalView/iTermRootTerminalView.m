@@ -448,6 +448,13 @@ static NSString *const iTermWorkspaceSidecarMenuActionRemoveCanvasArtifact = @"r
         _contextSourceLocator = @"";
         _contextSourceState = @"";
         self.wantsLayer = YES;
+        // During a sidecar width-drag each row's width changes every tick. Left-
+        // anchor and stretch the cached layer instead of re-running -drawRect,
+        // so Files resizes as smoothly as Context/Browser. The row content is
+        // left-aligned, so stretching the (empty) right edge is invisible; a
+        // crisp redraw happens on the next -setNeedsDisplay after the drag.
+        self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
+        self.layerContentsPlacement = NSViewLayerContentsPlacementLeft;
     }
     return self;
 }
@@ -2077,6 +2084,11 @@ static NSString *iTermSidecarFileBadgeForKind(NSString *kind) {
 
 - (void)resizeHandleDidFinishDragging {
     [self.delegate workspaceSidecarViewDidFinishResize:self];
+    // Rows stretched their cached layers during the live drag; redraw them once
+    // at the final width so text truncation and glyphs are crisp again.
+    for (iTermWorkspaceSidecarFileRow *row in _fileRows) {
+        [row setNeedsDisplay:YES];
+    }
 }
 
 - (NSString *)trimmedBrowserLocationString:(NSString *)string {
@@ -4121,7 +4133,35 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if ([self.contentView respondsToSelector:selector] && [(id)self.contentView workspaceSidecarPerformBrowserKeyEquivalent:event]) {
         return YES;
     }
-    return [super performKeyEquivalent:event];
+    if ([super performKeyEquivalent:event]) {
+        return YES;
+    }
+    // This borderless sidecar panel can be the key window (e.g. for browser
+    // URL/web input). Menu shortcuts owned by the parent terminal window's
+    // view hierarchy would otherwise be stranded, so give the parent a chance.
+    NSWindow *parent = self.parentWindow;
+    if (parent && parent != self) {
+        return [parent performKeyEquivalent:event];
+    }
+    return NO;
+}
+
+// Main-menu shortcuts (e.g. ⌘B to toggle the Workspace Rail) are dispatched
+// against the KEY window's responder chain. When this child sidecar panel is
+// key, PseudoTerminal — which implements those actions and lives in the PARENT
+// window's responder chain — is unreachable, so the shortcut silently no-ops.
+// Route any action this panel's own chain can't handle to the parent window's
+// controller so those shortcuts keep working while the sidecar has focus.
+- (id)supplementalTargetForAction:(SEL)action sender:(id)sender {
+    id target = [super supplementalTargetForAction:action sender:sender];
+    if (target) {
+        return target;
+    }
+    id parentController = self.parentWindow.windowController;
+    if (parentController && [parentController respondsToSelector:action]) {
+        return parentController;
+    }
+    return nil;
 }
 
 @end
@@ -8677,12 +8717,16 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                                                    styleMask:NSWindowStyleMaskBorderless
                                                                      backing:NSBackingStoreBuffered
                                                                        defer:YES];
-    // Borderless child panel: it stays visually attached to the right sidecar,
-    // but can become key when the Browser tab needs URL/web-page keyboard input.
+    // Borderless child panel: it stays visually attached to the right sidecar.
+    // becomesKeyOnlyIfNeeded = YES so ordinary clicks (Files rows, Context,
+    // Palette, buttons, scrolling) do NOT steal key focus from the terminal —
+    // that was intermittently breaking ⌘B (toggle rail) and first-click sidebar
+    // resize. The panel still becomes key when a view that needs input (the
+    // browser URL field or web content) is clicked.
     panel.releasedWhenClosed = NO;
     panel.hidesOnDeactivate = NO;
     panel.floatingPanel = NO;
-    panel.becomesKeyOnlyIfNeeded = NO;
+    panel.becomesKeyOnlyIfNeeded = YES;
     panel.opaque = YES;
     panel.hasShadow = NO;
     panel.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self.workspaceSidecarView,

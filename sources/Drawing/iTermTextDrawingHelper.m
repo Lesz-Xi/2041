@@ -317,10 +317,10 @@ static CGFloat iTermTextDrawingHelperAlphaValueForDefaultBackgroundColor(BOOL ha
         visibleLines:visibleLines
        virtualOffset:virtualOffset];
 
-    if (_selectedCommandRegion.length > 0) {
-        [self drawOutlineAroundSelectedCommand:virtualOffset];
-        [self drawShadeOverNonSelectedCommands:virtualOffset];
-    }
+    // Aurelian: selecting a command draws no visual chrome around it — neither
+    // the dim shade over other commands nor the outline box around the selected
+    // one. Selection still works functionally (Copy/Share buttons); it just has
+    // no bright rectangle or shading.
 
     if (_showDropTargets) {
         [self drawDropTargetsWithVirtualOffset:virtualOffset];
@@ -1328,32 +1328,11 @@ const CGFloat commandRegionOutlineThickness = 2.0;
     const BOOL folded = [_folds containsIndex:line];
     BOOL shouldDrawRegularMark = folded;
     if (mark != nil && (self.drawMarkIndicators || mark.name.length > 0)) {
-        if (mark.lineStyle) {
-            if (_selectedCommandRegion.length > 0 && NSLocationInRange(line, _selectedCommandRegion)) {
-                // Don't draw line-style mark in selected command region.
-                return;
-            }
-            if (_selectedCommandRegion.length > 0 && line == NSMaxRange(_selectedCommandRegion) + 1) {
-                // Don't draw line-style mark immediately after selected command region.
-                return;
-            }
-            NSColor *bgColor = [self defaultBackgroundColor];
-            NSColor *merged = [iTermTextDrawingHelper colorForLineStyleMark:[iTermTextDrawingHelper markIndicatorTypeForMark:mark
-                                                                                                                      folded:folded]
-                                                            backgroundColor:bgColor];
-            [merged set];
-            NSRect rect;
-            rect.origin.x = 0;
-            int buttonCells = iTermTextDrawingHelperLineStyleMarkRightInsetCells;
-            if (!mark.command.length) {
-                buttonCells = 0;
-            }
-            rect.size.width = leftMargin.size.width + self.cellSize.width * (self.gridSize.width - buttonCells);
-            rect.size.height = 1;
-            const CGFloat y = (((CGFloat)line) - 0.5) * _cellSize.height;
-            rect.origin.y = round(y);
-            iTermRectFill(rect, virtualOffset);
-        }
+        // Aurelian: suppress the full-width horizontal rule that line-style
+        // marks (Auto Composer) draw at each prompt/command. Auto Composer
+        // layout is unchanged — config.useLineStyleMarks still drives prompt
+        // placement — only the visual line is removed. Folded marks still draw
+        // their fold glyph.
         if (!mark.lineStyle || folded) {
             shouldDrawRegularMark = YES;
         }

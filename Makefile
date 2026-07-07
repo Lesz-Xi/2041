@@ -2,7 +2,7 @@ ORIG_PATH := $(PATH)
 PATH := /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 ITERM_PID=$(shell pgrep "iTerm2")
 APPS := /Applications
-ITERM_CONF_PLIST = $(HOME)/Library/Preferences/com.googlecode.iterm2.plist
+ITERM_CONF_PLIST = $(HOME)/Library/Preferences/com.aurelian.terminal.plist
 COMPACTDATE=$(shell date +"%Y%m%d")
 VERSION = $(shell cat version.txt | sed -e "s/%(extra)s/$(COMPACTDATE)/")
 NAME=$(shell echo $(VERSION) | sed -e "s/\\./_/g")
@@ -257,7 +257,7 @@ TAGS:
 	find . -name "*.[mhMH]" -exec etags -o ./TAGS -a '{}' +
 
 install: | Deployment backup-old-iterm
-	cp -R $(BUILD_DIR)/Deployment/iTerm2.app $(APPS)
+	cp -R $(BUILD_DIR)/Deployment/Aurelian.app $(APPS)
 
 Development:
 	echo "Using PATH for build: $(PATH)"
@@ -279,28 +279,28 @@ Nightly: force
 	chmod -R go+rX $(BUILD_DIR)/Nightly
 
 run: Development
-	"$(BUILD_DIR)/Development/iTerm2.app/Contents/MacOS/iTerm2" -suite $(notdir $(CURDIR)) & \
+	"$(BUILD_DIR)/Development/Aurelian.app/Contents/MacOS/Aurelian" -suite $(notdir $(CURDIR)) & \
 	pid=$$!; \
 	trap 'kill $$pid 2>/dev/null' INT TERM; \
 	( sleep 1 && osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $$pid) to true" >/dev/null 2>&1 ) & \
 	wait $$pid
 
 runbg: Development
-	"$(BUILD_DIR)/Development/iTerm2.app/Contents/MacOS/iTerm2" -suite $(notdir $(CURDIR)) & \
+	"$(BUILD_DIR)/Development/Aurelian.app/Contents/MacOS/Aurelian" -suite $(notdir $(CURDIR)) & \
 	pid=$$!; \
 	trap 'kill $$pid 2>/dev/null' INT TERM; \
 	( sleep 1 && osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $$pid) to true" >/dev/null 2>&1 ) & \
 
 watch: Development
-	tools/run.sh "$(BUILD_DIR)/Development/iTerm2.app/Contents/MacOS/iTerm2" "$(BUILD_DIR)" -suite iterm2-dev
+	tools/run.sh "$(BUILD_DIR)/Development/Aurelian.app/Contents/MacOS/Aurelian" "$(BUILD_DIR)" -suite iterm2-dev
 
 devzip: Development
 	cd $(BUILD_DIR)/Development && \
-	zip -r iTerm2-$(NAME).zip iTerm2.app
+	zip -r Aurelian-$(NAME).zip Aurelian.app
 
 zip: Deployment
 	cd $(BUILD_DIR)/Deployment && \
-	zip -r iTerm2-$(NAME).zip iTerm2.app
+	zip -r Aurelian-$(NAME).zip Aurelian.app
 
 clean:
 	rm -rf "$(BUILD_DIR)"
@@ -318,14 +318,14 @@ clean:
 	git checkout last-xcode-version
 
 backup-old-iterm:
-	if [[ -d $(APPS)/iTerm2.app.bak ]] ; then rm -fr $(APPS)/iTerm2.app.bak ; fi
-	if [[ -d $(APPS)/iTerm2.app ]] ; then \
-	/bin/mv $(APPS)/iTerm2.app $(APPS)/iTerm2.app.bak ;\
-	 cp $(ITERM_CONF_PLIST) $(APPS)/iTerm2.app.bak/Contents/ ; \
+	if [[ -d $(APPS)/Aurelian.app.bak ]] ; then rm -fr $(APPS)/Aurelian.app.bak ; fi
+	if [[ -d $(APPS)/Aurelian.app ]] ; then \
+	/bin/mv $(APPS)/Aurelian.app $(APPS)/Aurelian.app.bak ;\
+	 cp $(ITERM_CONF_PLIST) $(APPS)/Aurelian.app.bak/Contents/ ; \
 	fi
 
 restart:
-	PATH=$(ORIG_PATH) /usr/bin/open /Applications/iTerm2.app &
+	PATH=$(ORIG_PATH) /usr/bin/open /Applications/Aurelian.app &
 	/bin/kill -TERM $(ITERM_PID)
 
 release:

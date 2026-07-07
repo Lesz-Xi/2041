@@ -2194,21 +2194,10 @@ static iTermKeyEventReplayer *gReplayer;
 #pragma mark - Startup Helpers
 
 - (void)complainIfNightlyBuildIsTooOld {
-    if (![NSBundle it_isNightlyBuild]) {
-        return;
-    }
-    NSTimeInterval age = -[[NSBundle it_buildDate] timeIntervalSinceNow];
-    if (age > 30 * 24 * 60 * 60) {
-        iTermWarningSelection selection =
-        [iTermWarning showWarningWithTitle:@"This nightly build is over 30 days old. Consider updating soon: you may be suffering from awful bugs in blissful ignorance."
-                                   actions:@[ @"I’ll Take My Chances", @"Update Now" ]
-                                identifier:@"NoSyncVeryOldNightlyBuildWarning"
-                               silenceable:kiTermWarningTypeSilenceableForOneMonth
-                                    window:nil];
-        if (selection == kiTermWarningSelection1) {
-            [[SUUpdater sharedUpdater] checkForUpdates:nil];
-        }
-    }
+    // Aurelian: the Sparkle updater is disabled for this fork (it pointed at
+    // iTerm2's appcast). Do not nag about build age or offer to update — there
+    // is no update feed to check.
+    return;
 }
 
 // This performs startup activities as long as they haven't been run before.
@@ -2354,7 +2343,9 @@ static iTermKeyEventReplayer *gReplayer;
 }
 
 - (IBAction)checkForUpdatesFromMenu:(id)sender {
-    [suUpdater checkForUpdates:(sender)];
+    // Aurelian: the Sparkle updater is disabled for this fork. The update feed
+    // pointed at iTerm2's servers, so checking would try to replace Aurelian
+    // with upstream iTerm2. This action is intentionally a no-op.
 }
 
 - (IBAction)installClaudeCodeIntegration:(id)sender {
