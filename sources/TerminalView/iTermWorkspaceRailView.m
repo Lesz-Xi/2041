@@ -12,9 +12,9 @@
 #import "PreferencePanel.h"
 
 static const CGFloat iTermWorkspaceRailPreferredWidth = 184;
-static const CGFloat iTermWorkspaceRailRowHeight = 40;
-static const CGFloat iTermWorkspaceBranchRowHeight = 40;
-static const CGFloat iTermWorkspaceRailSectionHeight = 40;
+static const CGFloat iTermWorkspaceRailRowHeight = 36;
+static const CGFloat iTermWorkspaceBranchRowHeight = 30;
+static const CGFloat iTermWorkspaceRailSectionHeight = 36;
 static const CGFloat iTermWorkspaceRailHorizontalPadding = 12;
 static const CGFloat iTermWorkspaceRailSettingsButtonHeight = 28;
 static const CGFloat iTermWorkspaceRailSettingsButtonBottomMargin = 12;
@@ -582,12 +582,12 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
         [title drawInRect:NSMakeRect(iTermWorkspaceRailHorizontalPadding,
                                      NSMinY(rowFrame) + 2,
                                      NSWidth(rowFrame) - iTermWorkspaceRailHorizontalPadding * 2,
-                                     18)
+                                     17)
            withAttributes:titleAttributes];
         [subtitle drawInRect:NSMakeRect(iTermWorkspaceRailHorizontalPadding,
-                                        NSMinY(rowFrame) + 23,
+                                        NSMinY(rowFrame) + 21,
                                         NSWidth(rowFrame) - iTermWorkspaceRailHorizontalPadding * 2,
-                                        13)
+                                        12)
               withAttributes:subtitleAttributes];
         return;
     }
@@ -597,7 +597,7 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
                                   NSFontAttributeName: [NSFont systemFontOfSize:12 weight:NSFontWeightMedium] };
     NSString *label = workspace.name ?: @"Workspace";
     [label drawInRect:NSMakeRect(iTermWorkspaceRailHorizontalPadding,
-                                 NSMinY(rowFrame) + 12,
+                                 NSMinY(rowFrame) + 10,
                                  NSWidth(rowFrame) - iTermWorkspaceRailHorizontalPadding * 2,
                                  15)
        withAttributes:attributes];
@@ -743,20 +743,6 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     return lightTheme ? [NSColor colorWithCalibratedWhite:0.34 alpha:1] : [NSColor colorWithCalibratedRed:103.0 / 255.0 green:99.0 / 255.0 blue:93.0 / 255.0 alpha:1];
 }
 
-- (NSString *)statusLabelForBranch:(iTermWorkspaceBranchItem *)branch {
-    switch (branch.state) {
-        case iTermWorkspaceBranchStateRunning:
-            return @"run";
-        case iTermWorkspaceBranchStateNeedsAttention:
-            return @"new";
-        case iTermWorkspaceBranchStateEnded:
-            return @"end";
-        case iTermWorkspaceBranchStateActive:
-        case iTermWorkspaceBranchStateIdle:
-            return @"";
-    }
-}
-
 - (NSString *)symbolNameForBranchKind:(iTermWorkspaceBranchKind)kind {
     switch (kind) {
         case iTermWorkspaceBranchKindShell:
@@ -773,24 +759,6 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
             return @"square.stack";
     }
     return @"circle";
-}
-
-- (NSString *)stateSubtitleForBranch:(iTermWorkspaceBranchItem *)branch {
-    if (branch.subtitle.length) {
-        return branch.subtitle;
-    }
-    switch (branch.state) {
-        case iTermWorkspaceBranchStateRunning:
-            return @"running";
-        case iTermWorkspaceBranchStateNeedsAttention:
-            return @"needs review";
-        case iTermWorkspaceBranchStateEnded:
-            return @"ended";
-        case iTermWorkspaceBranchStateActive:
-        case iTermWorkspaceBranchStateIdle:
-            return @"";
-    }
-    return @"";
 }
 
 - (void)drawBranch:(iTermWorkspaceBranchItem *)branch inFrame:(NSRect)rowFrame lightTheme:(BOOL)lightTheme {
@@ -834,8 +802,25 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
                                                                                   hints:nil];
     }
 
+    // Single-line row (Claude-Code style): leading glyph, one label, and an
+    // optional trailing micro state-dot instead of a second line of state text.
+    NSColor *stateDotColor = nil;
+    switch (branch.state) {
+        case iTermWorkspaceBranchStateNeedsAttention:
+            stateDotColor = [NSColor colorWithCalibratedRed:214.0 / 255.0 green:168.0 / 255.0 blue:90.0 / 255.0 alpha:0.95];
+            break;
+        case iTermWorkspaceBranchStateRunning:
+            stateDotColor = [NSColor colorWithCalibratedRed:190.0 / 255.0 green:142.0 / 255.0 blue:72.0 / 255.0 alpha:0.55];
+            break;
+        case iTermWorkspaceBranchStateActive:
+        case iTermWorkspaceBranchStateIdle:
+        case iTermWorkspaceBranchStateEnded:
+            stateDotColor = nil;
+            break;
+    }
+
     const CGFloat textLeft = NSMaxX(glyphFrame) + 10;
-    const CGFloat textRight = NSMaxX(laneFrame) - 10;
+    const CGFloat textRight = NSMaxX(laneFrame) - (stateDotColor ? 20 : 10);
     const CGFloat textWidth = MAX(0, textRight - textLeft);
 
     // Title: needs-attention takes the bright brass; everything else quiet ink.
@@ -848,20 +833,22 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
         titleColor = selected ? [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.98]
                               : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.74];
     }
+    NSMutableParagraphStyle *titleStyle = [[NSMutableParagraphStyle alloc] init];
+    titleStyle.lineBreakMode = NSLineBreakByTruncatingTail;
     NSDictionary *titleAttributes = @{ NSForegroundColorAttributeName: titleColor,
-                                       NSFontAttributeName: [NSFont systemFontOfSize:13 weight:(selected ? NSFontWeightSemibold : NSFontWeightMedium)] };
-
-    NSString *subtitle = [self stateSubtitleForBranch:branch];
-    const BOOL hasSubtitle = subtitle.length > 0;
-    NSRect titleFrame = NSMakeRect(textLeft, NSMinY(laneFrame) + (hasSubtitle ? 4 : 9), textWidth, 16);
+                                       NSFontAttributeName: [NSFont systemFontOfSize:13 weight:(selected ? NSFontWeightSemibold : NSFontWeightMedium)],
+                                       NSParagraphStyleAttributeName: titleStyle };
+    NSRect titleFrame = NSMakeRect(textLeft, NSMidY(laneFrame) - 8, textWidth, 16);
     [(branch.title.length ? branch.title : @"session") drawInRect:titleFrame withAttributes:titleAttributes];
 
-    if (hasSubtitle) {
-        NSColor *subtitleColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.30 alpha:0.55]
-                                            : [NSColor colorWithCalibratedRed:143.0 / 255.0 green:138.0 / 255.0 blue:130.0 / 255.0 alpha:0.55];
-        NSDictionary *subtitleAttributes = @{ NSForegroundColorAttributeName: subtitleColor,
-                                              NSFontAttributeName: [NSFont systemFontOfSize:10 weight:NSFontWeightRegular] };
-        [subtitle drawInRect:NSMakeRect(textLeft, NSMaxY(titleFrame), textWidth, 13) withAttributes:subtitleAttributes];
+    if (stateDotColor) {
+        const CGFloat dotSize = 6;
+        NSRect dotFrame = NSMakeRect(NSMaxX(laneFrame) - 8 - dotSize,
+                                     NSMidY(laneFrame) - dotSize / 2.0,
+                                     dotSize,
+                                     dotSize);
+        [stateDotColor setFill];
+        [[NSBezierPath bezierPathWithOvalInRect:dotFrame] fill];
     }
 }
 

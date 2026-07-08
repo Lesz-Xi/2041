@@ -72,7 +72,7 @@ static const CGFloat kWorkspaceBrowserSidecarMaximumWidth = 1600;
 static const CGFloat kWorkspaceBrowserSidecarMaximumWidthAsFractionOfWindow = 0.82;
 static const CGFloat kWorkspaceMinimumTerminalLayoutWidth = 160;
 static const CGFloat kWorkspaceSidecarInset = 12;
-static const CGFloat kWorkspaceSidecarFileRowHeight = 30;
+static const CGFloat kWorkspaceSidecarFileRowHeight = 24;
 static const CGFloat kWorkspaceSidecarAppleTVButtonWidth = 40;
 static NSString *const iTermWorkspaceSidecarAppleTVButtonTitle = @" tv";
 static NSString *const iTermWorkspaceDesignLabMessageHandlerName = @"aurelianDesignLab";
@@ -664,14 +664,6 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     return @"doc";
 }
 
-// Micro badge label for a context kind. Nil = no badge.
-static NSString *iTermSidecarFileBadgeForKind(NSString *kind) {
-    if ([kind isEqualToString:@"canvas-artifact"]) return @"CANVAS";
-    if ([kind isEqualToString:@"design-model"]) return @"MODEL";
-    if ([kind isEqualToString:@"plan"]) return @"PLAN";
-    return nil;
-}
-
 - (void)drawRect:(NSRect)dirtyRect {
     // Static-cached paragraph style + fonts. These don't depend on theme, so
     // hoisting them out of the hot path saves the per-frame allocation churn
@@ -679,8 +671,6 @@ static NSString *iTermSidecarFileBadgeForKind(NSString *kind) {
     static NSParagraphStyle *truncStyle;
     static NSFont *titleFont;
     static NSFont *titleFontRoot;
-    static NSFont *subFont;
-    static NSFont *badgeFont;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
@@ -688,8 +678,6 @@ static NSString *iTermSidecarFileBadgeForKind(NSString *kind) {
         truncStyle = [ps copy];
         titleFont = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
         titleFontRoot = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
-        subFont = [NSFont monospacedSystemFontOfSize:8 weight:NSFontWeightRegular];
-        badgeFont = [NSFont monospacedSystemFontOfSize:7.5 weight:NSFontWeightSemibold];
     });
 
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
@@ -724,8 +712,8 @@ static NSString *iTermSidecarFileBadgeForKind(NSString *kind) {
         const CGFloat scale = MAX(1, self.window.backingScaleFactor);
         const CGFloat hairWidth = 1.0 / scale;
         for (NSInteger level = 0; level < self.depth; level++) {
-            const CGFloat x = 2 + level * 14 + 7;
-            NSRectFill(NSMakeRect(x, 3, hairWidth, NSHeight(self.bounds) - 6));
+            const CGFloat x = 2 + level * 12 + 6;
+            NSRectFill(NSMakeRect(x, 2, hairWidth, NSHeight(self.bounds) - 4));
         }
     }
 
@@ -749,38 +737,23 @@ static NSString *iTermSidecarFileBadgeForKind(NSString *kind) {
         }
     }
 
-    const CGFloat indent = 2 + MAX(0, self.depth) * 14;
+    // Thin/micro single-line rows (Claude-Code concept): tighter indent step,
+    // one glyph, one label. No right-hand badge, no second provenance line —
+    // provenance now lives in the Console, not the file tree.
+    const CGFloat indent = 2 + MAX(0, self.depth) * 12;
     const CGFloat chevronX = indent + 2;
-    const CGFloat iconX = indent + 18;
-    const CGFloat textX = indent + 40;
+    const CGFloat iconX = indent + 16;
+    const CGFloat textX = indent + 34;
+    const CGFloat rowH = NSHeight(self.bounds);
 
     if (self.directory) {
         if (!self.root) {
-            [self drawDisclosureInRect:NSMakeRect(chevronX, 10, 10, 10) color:iconColor expanded:self.expanded];
+            [self drawDisclosureInRect:NSMakeRect(chevronX, floor((rowH - 9) / 2.0), 9, 9) color:iconColor expanded:self.expanded];
         }
-        [self drawFolderIconInRect:NSMakeRect(iconX, 8, 14, 14) color:iconColor];
+        [self drawFolderIconInRect:NSMakeRect(iconX, floor((rowH - 13) / 2.0), 13, 13) color:iconColor];
     } else {
         NSString *symbol = iTermSidecarFileGlyphForPath(self.path, self.contextSourceKind);
-        [self drawFileGlyphNamed:symbol inRect:NSMakeRect(iconX, 8, 14, 14) color:iconColor];
-    }
-
-    // Micro state badge on the right, for canvas / model / plan kinds only.
-    NSString *badge = iTermSidecarFileBadgeForKind(self.contextSourceKind);
-    CGFloat rightReserve = 8;
-    if (badge.length) {
-        NSDictionary *badgeAttrs = @{
-            NSForegroundColorAttributeName: [brass colorWithAlphaComponent:selected ? 0.94 : 0.62],
-            NSFontAttributeName: badgeFont,
-            NSKernAttributeName: @0.6,
-        };
-        NSSize badgeSize = [badge sizeWithAttributes:badgeAttrs];
-        const CGFloat badgeW = ceil(badgeSize.width);
-        NSRect badgeFrame = NSMakeRect(NSWidth(self.bounds) - badgeW - 10,
-                                       floor((NSHeight(self.bounds) - 10) / 2.0),
-                                       badgeW,
-                                       10);
-        [badge drawInRect:badgeFrame withAttributes:badgeAttrs];
-        rightReserve = badgeW + 16;
+        [self drawFileGlyphNamed:symbol inRect:NSMakeRect(iconX, floor((rowH - 13) / 2.0), 13, 13) color:iconColor];
     }
 
     NSDictionary *titleAttrs = @{
@@ -788,34 +761,11 @@ static NSString *iTermSidecarFileBadgeForKind(NSString *kind) {
         NSFontAttributeName: self.root ? titleFontRoot : titleFont,
         NSParagraphStyleAttributeName: truncStyle,
     };
-    NSString *sourceSummary = [self contextSourceSummary];
-    const BOOL twoLine = sourceSummary.length > 0;
-    const CGFloat titleY = twoLine ? 3 : 8;
     NSRect textFrame = NSMakeRect(textX,
-                                  titleY,
-                                  MAX(0, NSWidth(self.bounds) - textX - rightReserve),
+                                  floor((rowH - 14) / 2.0),
+                                  MAX(0, NSWidth(self.bounds) - textX - 8),
                                   14);
     [self.title drawInRect:textFrame withAttributes:titleAttrs];
-
-    if (twoLine) {
-        NSColor *sourceColor = lightTheme ?
-                [NSColor colorWithCalibratedWhite:0.30 alpha:(self.inert ? 0.36 : 0.50)] :
-                [NSColor colorWithCalibratedRed:143.0 / 255.0
-                                          green:138.0 / 255.0
-                                           blue:130.0 / 255.0
-                                          alpha:(self.inert ? 0.34 : 0.56)];
-        NSDictionary *sourceAttrs = @{
-            NSForegroundColorAttributeName: sourceColor,
-            NSFontAttributeName: subFont,
-            NSParagraphStyleAttributeName: truncStyle,
-            NSKernAttributeName: @0.4,
-        };
-        NSRect sourceFrame = NSMakeRect(textX,
-                                        17,
-                                        MAX(0, NSWidth(self.bounds) - textX - rightReserve),
-                                        10);
-        [sourceSummary drawInRect:sourceFrame withAttributes:sourceAttrs];
-    }
 }
 
 - (void)drawDisclosureInRect:(NSRect)rect color:(NSColor *)color expanded:(BOOL)expanded {
