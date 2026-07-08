@@ -330,6 +330,13 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
 
 @implementation PseudoTerminal {
     ////////////////////////////////////////////////////////////////////////////
+    // Aurelian Console: live watcher for <workspace>/.aurelian/ledger so a
+    // work-mode artifact written by a TUI skill renders in the Sidecar Console
+    // without a manual refresh.
+    dispatch_source_t _workspaceLedgerWatchSource;
+    NSString *_workspaceLedgerWatchPath;
+
+    ////////////////////////////////////////////////////////////////////////////
     // Instant Replay
     iTermInstantReplayWindowController *_instantReplayWindowController;
 
@@ -1108,6 +1115,7 @@ ITERM_WEAKLY_REFERENCEABLE
 
 - (void)dealloc {
     _deallocing = YES;
+    [self stopWorkspaceLedgerWatcher];
     [_contentView shutdown];
 
     [self closeInstantReplayWindow];
@@ -1451,6 +1459,8 @@ ITERM_WEAKLY_REFERENCEABLE
     _contentView.shouldShowWorkspaceSidecar = !_contentView.shouldShowWorkspaceSidecar;
     if (_contentView.shouldShowWorkspaceSidecar) {
         [self updateWorkspaceSidecarContents];
+    } else {
+        [self stopWorkspaceLedgerWatcher];
     }
     [self updateWorkspaceRail];
     [self updateSessionScrollbars];
@@ -4747,6 +4757,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 - (void)windowWillClose:(NSNotification *)aNotification {
    DLog(@"windowWillClose %@", self);
     _closing = YES;
+    [self stopWorkspaceLedgerWatcher];
     [iTermWindowCornerRadiusDetector windowDidClose:self.window];
     if (self.isHotKeyWindow && [[self allSessions] count] == 0) {
         // Remove hotkey window restorable state when the last session closes.
@@ -8722,7 +8733,141 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     self.lastWorkspaceSidecarDirectory = directory;
     [_contentView workspaceSidecarWorkspaceNameDidChangeTo:[self workspaceSidecarWorkspaceNameForDirectory:directory]];
     [_contentView workspaceSidecarDirectoryDidChangeTo:directory fileItems:fileItems];
+    [self pushNewestWorkspaceConsoleArtifactForDirectory:directory];
+    [self startWorkspaceLedgerWatcherForDirectory:directory];
     [self updateWorkspaceBranches];
+}
+
+// MARK: - Aurelian Console live watcher
+
+- (void)stopWorkspaceLedgerWatcher {
+    if (_workspaceLedgerWatchSource) {
+        // The cancel handler closes the fd; do not close it here (double-close).
+        dispatch_source_cancel(_workspaceLedgerWatchSource);
+        _workspaceLedgerWatchSource = nil;
+    }
+    _workspaceLedgerWatchPath = nil;
+}
+
+- (void)startWorkspaceLedgerWatcherForDirectory:(NSString *)directory {
+    NSString *ledgerDirectory = [[directory stringByAppendingPathComponent:@".aurelian"]
+                                 stringByAppendingPathComponent:@"ledger"];
+    if (_workspaceLedgerWatchSource && [_workspaceLedgerWatchPath isEqualToString:ledgerDirectory]) {
+        return;  // already watching this directory
+    }
+    [self stopWorkspaceLedgerWatcher];
+
+    BOOL isDir = NO;
+    if (!directory.length ||
+        ![NSFileManager.defaultManager fileExistsAtPath:ledgerDirectory isDirectory:&isDir] ||
+        !isDir) {
+        return;  // nothing to watch yet; a later refresh will retry
+    }
+    const int fd = open(ledgerDirectory.fileSystemRepresentation, O_EVTONLY);
+    if (fd < 0) {
+        return;
+    }
+    dispatch_queue_t queue = dispatch_get_global_queue(QOS_CLASS_UTILITY, 0);
+    dispatch_source_t source = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE,
+                                                      (uintptr_t)fd,
+                                                      DISPATCH_VNODE_WRITE | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_EXTEND,
+                                                      queue);
+    if (!source) {
+        close(fd);
+        return;
+    }
+    __weak __typeof(self) weakSelf = self;
+    dispatch_source_set_event_handler(source, ^{
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) {
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong __typeof(weakSelf) mainSelf = weakSelf;
+            if (!mainSelf) {
+                return;
+            }
+            // Debounce: atomic temp-file+rename writes fire several events.
+            [NSObject cancelPreviousPerformRequestsWithTarget:mainSelf
+                                                     selector:@selector(performWorkspaceLedgerRefresh)
+                                                       object:nil];
+            [mainSelf performSelector:@selector(performWorkspaceLedgerRefresh) withObject:nil afterDelay:0.15];
+        });
+    });
+    dispatch_source_set_cancel_handler(source, ^{
+        close(fd);
+    });
+    _workspaceLedgerWatchSource = source;
+    _workspaceLedgerWatchPath = ledgerDirectory;
+    dispatch_resume(source);
+}
+
+- (void)performWorkspaceLedgerRefresh {
+    if (!_contentView.shouldShowWorkspaceSidecar) {
+        [self stopWorkspaceLedgerWatcher];
+        return;
+    }
+    NSString *directory = [self workspaceSidecarActiveDirectory];
+    [self pushNewestWorkspaceConsoleArtifactForDirectory:directory];
+    [self updateWorkspaceBranches];
+}
+
+// Find the newest work-mode artifact in <directory>/.aurelian/ledger and push it
+// to the Sidecar Console. Nil path clears it (Console falls back to provenance).
+- (void)pushNewestWorkspaceConsoleArtifactForDirectory:(NSString *)directory {
+    NSString *ledgerDirectory = [[directory stringByAppendingPathComponent:@".aurelian"]
+                                 stringByAppendingPathComponent:@"ledger"];
+    NSFileManager *fm = NSFileManager.defaultManager;
+    BOOL isDir = NO;
+    if (!directory.length || ![fm fileExistsAtPath:ledgerDirectory isDirectory:&isDir] || !isDir) {
+        [_contentView workspaceSidecarDidChangeActiveArtifactPath:nil contents:nil type:nil status:nil title:nil];
+        return;
+    }
+    NSArray<NSString *> *names = [fm contentsOfDirectoryAtPath:ledgerDirectory error:nil] ?: @[];
+    NSString *newestPath = nil;
+    NSDate *newestDate = nil;
+    for (NSString *name in names) {
+        if (![name.pathExtension isEqualToString:@"md"]) {
+            continue;
+        }
+        NSString *candidate = [ledgerDirectory stringByAppendingPathComponent:name];
+        NSDate *modified = [fm attributesOfItemAtPath:candidate error:nil].fileModificationDate;
+        if (!modified) {
+            continue;
+        }
+        if (!newestDate || [modified compare:newestDate] == NSOrderedDescending) {
+            newestDate = modified;
+            newestPath = candidate;
+        }
+    }
+    if (!newestPath) {
+        [_contentView workspaceSidecarDidChangeActiveArtifactPath:nil contents:nil type:nil status:nil title:nil];
+        return;
+    }
+    NSString *contents = [NSString stringWithContentsOfFile:newestPath encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    NSDictionary<NSString *, NSString *> *metadata = [self workspaceCanvasArtifactMetadataForPath:newestPath];
+    NSString *type = metadata[@"artifact_type"];
+    NSString *status = metadata[@"status"];
+    NSString *title = metadata[@"title"];
+    if (!title.length) {
+        title = [self workspaceConsoleTitleFromMarkdownBody:contents] ?: newestPath.lastPathComponent;
+    }
+    [_contentView workspaceSidecarDidChangeActiveArtifactPath:newestPath
+                                                     contents:contents
+                                                         type:type
+                                                       status:status
+                                                        title:title];
+}
+
+// Derive a Console title from the first `# ` heading in a markdown body.
+- (NSString *)workspaceConsoleTitleFromMarkdownBody:(NSString *)contents {
+    NSArray<NSString *> *lines = [contents componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    for (NSString *line in lines) {
+        if ([line hasPrefix:@"# "]) {
+            return [[line substringFromIndex:2] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        }
+    }
+    return nil;
 }
 
 - (void)updateWorkspaceSidecarContentsIfDirectoryChanged {
@@ -9240,7 +9385,8 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         @"honesty_contract",
         @"source_origin",
         @"source_kind",
-        @"source_locator"
+        @"source_locator",
+        @"title"
     ];
     NSMutableDictionary<NSString *, NSString *> *metadata = [NSMutableDictionary dictionary];
     for (NSString *key in keys) {

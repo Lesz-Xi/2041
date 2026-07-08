@@ -175,6 +175,13 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 - (void)windowTitleDidChangeTo:(NSString *)title;
 - (void)workspaceSidecarWorkspaceNameDidChangeTo:(NSString *)workspaceName;
 - (void)workspaceSidecarDirectoryDidChangeTo:(NSString *)directory fileItems:(NSArray<NSDictionary *> *)fileItems;
+// Push the newest work-mode artifact into the Sidecar Console (mode 0). Nil path
+// clears it so the Console falls back to the provenance empty state.
+- (void)workspaceSidecarDidChangeActiveArtifactPath:(NSString *)path
+                                           contents:(NSString *)contents
+                                               type:(NSString *)type
+                                             status:(NSString *)status
+                                              title:(NSString *)title;
 - (BOOL)workspaceSidecarCanUseChosenSource;
 - (void)workspaceSidecarPreviewMarkdownFileAtPath:(NSString *)path
                                             title:(NSString *)title

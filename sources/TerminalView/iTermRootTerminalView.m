@@ -1163,6 +1163,337 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
 
 @end
 
+#pragma mark - Shared markdown renderer
+
+// Stateless-per-call markdown → attributed-string renderer. This is the
+// hand-rolled parser that previously lived only on the floating preview view,
+// lifted into a small class so the Sidecar Console and the preview panel render
+// identically. Theme colors are injected so it matches whichever surface hosts
+// it. Supported subset: ATX headings (#/##/###), - / * bullets, > blockquotes,
+// ``` fenced code, inline **bold**/*italic*/`code`/[^footnote], and GFM task
+// checkboxes (- [ ] / - [x]) normalized to ☐ / ☑ glyphs. Tables, nested and
+// numbered lists, and links-as-links are not supported (rendered as text).
+@interface iTermConsoleMarkdownRenderer : NSObject
+- (instancetype)initWithLightTheme:(BOOL)lightTheme
+                      primaryColor:(NSColor *)primaryColor
+                    secondaryColor:(NSColor *)secondaryColor;
+- (NSAttributedString *)attributedStringFromMarkdown:(NSString *)contents
+                                    stripFrontmatter:(BOOL)stripFrontmatter;
+@end
+
+@implementation iTermConsoleMarkdownRenderer {
+    BOOL _lightTheme;
+    NSColor *_primaryColor;
+    NSColor *_secondaryColor;
+}
+
+- (instancetype)initWithLightTheme:(BOOL)lightTheme
+                      primaryColor:(NSColor *)primaryColor
+                    secondaryColor:(NSColor *)secondaryColor {
+    self = [super init];
+    if (self) {
+        _lightTheme = lightTheme;
+        _primaryColor = primaryColor ?: NSColor.labelColor;
+        _secondaryColor = secondaryColor ?: NSColor.secondaryLabelColor;
+    }
+    return self;
+}
+
+- (NSAttributedString *)attributedStringFromMarkdown:(NSString *)contents
+                                    stripFrontmatter:(BOOL)stripFrontmatter {
+    NSString *body = contents ?: @"";
+    if (stripFrontmatter) {
+        body = [self bodyByStrippingFrontmatter:body];
+    }
+    body = [self bodyByNormalizingCheckboxes:body];
+    return [self attributedStringFromBody:body];
+}
+
+- (NSString *)bodyByStrippingFrontmatter:(NSString *)string {
+    NSArray<NSString *> *lines = [string componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    if (lines.count == 0 || ![lines.firstObject isEqualToString:@"---"]) {
+        return string;
+    }
+    NSInteger closingIndex = -1;
+    for (NSUInteger index = 1; index < lines.count; index++) {
+        if ([lines[index] isEqualToString:@"---"]) {
+            closingIndex = (NSInteger)index;
+            break;
+        }
+    }
+    if (closingIndex < 0 || closingIndex + 1 >= (NSInteger)lines.count) {
+        return string;
+    }
+    NSUInteger bodyStartIndex = (NSUInteger)closingIndex + 1;
+    while (bodyStartIndex < lines.count && [lines[bodyStartIndex] length] == 0) {
+        bodyStartIndex++;
+    }
+    if (bodyStartIndex >= lines.count) {
+        return @"";
+    }
+    NSArray<NSString *> *bodyLines = [lines subarrayWithRange:NSMakeRange(bodyStartIndex, lines.count - bodyStartIndex)];
+    return [bodyLines componentsJoinedByString:@"\n"];
+}
+
+// Convert GFM task-list markers to checkbox glyphs the line parser renders as
+// plain body text (- [ ] would otherwise show literal brackets).
+- (NSString *)bodyByNormalizingCheckboxes:(NSString *)string {
+    NSArray<NSString *> *lines = [string componentsSeparatedByString:@"\n"];
+    NSMutableArray<NSString *> *out = [NSMutableArray arrayWithCapacity:lines.count];
+    for (NSString *line in lines) {
+        NSString *trimmed = [line stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        NSString *replacement = line;
+        const BOOL unchecked = [trimmed hasPrefix:@"- [ ] "];
+        const BOOL checked = [trimmed hasPrefix:@"- [x] "] || [trimmed hasPrefix:@"- [X] "];
+        if (unchecked || checked) {
+            NSRange leadRange = [line rangeOfString:@"- ["];
+            NSString *lead = leadRange.location != NSNotFound ? [line substringToIndex:leadRange.location] : @"";
+            NSString *rest = [trimmed substringFromIndex:6];
+            replacement = [NSString stringWithFormat:@"%@%@ %@", lead, checked ? @"☑" : @"☐", rest];
+        }
+        [out addObject:replacement];
+    }
+    return [out componentsJoinedByString:@"\n"];
+}
+
+- (NSAttributedString *)attributedStringFromBody:(NSString *)contents {
+    NSMutableAttributedString *result = [[NSMutableAttributedString alloc] init];
+    NSArray<NSString *> *lines = [contents componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    BOOL inCodeBlock = NO;
+    for (NSString *line in lines) {
+        NSString *renderedLine = line ?: @"";
+        NSDictionary<NSAttributedStringKey, id> *attributes = [self bodyAttributesWithIndent:0];
+        NSString *trimmed = [renderedLine stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if ([trimmed hasPrefix:@"```"]) {
+            inCodeBlock = !inCodeBlock;
+            continue;
+        }
+        if (inCodeBlock) {
+            attributes = [self codeAttributesWithBlock:YES];
+        } else if ([renderedLine hasPrefix:@"### "]) {
+            renderedLine = [renderedLine substringFromIndex:4];
+            attributes = [self headingAttributesWithSize:16 weight:NSFontWeightSemibold spacingBefore:12];
+        } else if ([renderedLine hasPrefix:@"## "]) {
+            renderedLine = [renderedLine substringFromIndex:3];
+            attributes = [self headingAttributesWithSize:20 weight:NSFontWeightSemibold spacingBefore:16];
+        } else if ([renderedLine hasPrefix:@"# "]) {
+            renderedLine = [renderedLine substringFromIndex:2];
+            attributes = [self headingAttributesWithSize:26 weight:NSFontWeightBold spacingBefore:18];
+        } else if ([trimmed hasPrefix:@"- "] || [trimmed hasPrefix:@"* "]) {
+            const NSRange markerRange = [renderedLine rangeOfString:[trimmed substringToIndex:2]];
+            if (markerRange.location != NSNotFound) {
+                renderedLine = [renderedLine stringByReplacingCharactersInRange:markerRange withString:@"• "];
+            }
+            attributes = [self bodyAttributesWithIndent:22];
+        } else if ([trimmed hasPrefix:@"> "]) {
+            const NSRange markerRange = [renderedLine rangeOfString:[trimmed substringToIndex:2]];
+            if (markerRange.location != NSNotFound) {
+                renderedLine = [renderedLine stringByReplacingCharactersInRange:markerRange withString:@""];
+            }
+            attributes = [self quoteAttributes];
+        }
+        NSMutableAttributedString *lineString = [[NSMutableAttributedString alloc] initWithString:[renderedLine stringByAppendingString:@"\n"]
+                                                                                      attributes:attributes];
+        if (!inCodeBlock) {
+            [self applyInlineAttributesToAttributedString:lineString];
+        }
+        [result appendAttributedString:lineString];
+    }
+    return result;
+}
+
+- (NSDictionary<NSAttributedStringKey, id> *)headingAttributesWithSize:(CGFloat)size
+                                                               weight:(NSFontWeight)weight
+                                                        spacingBefore:(CGFloat)spacingBefore {
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+    style.paragraphSpacingBefore = spacingBefore;
+    style.paragraphSpacing = 8;
+    style.lineSpacing = 2;
+    return @{
+        NSForegroundColorAttributeName: _primaryColor,
+        NSFontAttributeName: [NSFont systemFontOfSize:size weight:weight],
+        NSParagraphStyleAttributeName: style
+    };
+}
+
+- (NSDictionary<NSAttributedStringKey, id> *)bodyAttributesWithIndent:(CGFloat)indent {
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+    style.firstLineHeadIndent = indent;
+    style.headIndent = indent;
+    style.paragraphSpacing = 7;
+    style.lineSpacing = 3;
+    return @{
+        NSForegroundColorAttributeName: _primaryColor,
+        NSFontAttributeName: [NSFont systemFontOfSize:13 weight:NSFontWeightRegular],
+        NSParagraphStyleAttributeName: style
+    };
+}
+
+- (NSDictionary<NSAttributedStringKey, id> *)quoteAttributes {
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+    style.firstLineHeadIndent = 16;
+    style.headIndent = 16;
+    style.paragraphSpacing = 8;
+    style.lineSpacing = 3;
+    return @{
+        NSForegroundColorAttributeName: _secondaryColor,
+        NSFontAttributeName: [NSFont systemFontOfSize:13 weight:NSFontWeightRegular],
+        NSParagraphStyleAttributeName: style
+    };
+}
+
+- (NSDictionary<NSAttributedStringKey, id> *)codeAttributesWithBlock:(BOOL)block {
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+    style.firstLineHeadIndent = block ? 12 : 0;
+    style.headIndent = block ? 12 : 0;
+    style.paragraphSpacing = block ? 3 : 0;
+    return @{
+        NSForegroundColorAttributeName: _lightTheme ? [NSColor colorWithCalibratedRed:0.55 green:0.31 blue:0.22 alpha:1] : [NSColor colorWithCalibratedRed:0.83 green:0.58 blue:0.50 alpha:1],
+        NSBackgroundColorAttributeName: [NSColor colorWithCalibratedWhite:(_lightTheme ? 0 : 1) alpha:(_lightTheme ? 0.055 : 0.10)],
+        NSFontAttributeName: [NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular],
+        NSParagraphStyleAttributeName: style
+    };
+}
+
+- (void)applyInlineAttributesToAttributedString:(NSMutableAttributedString *)attributedString {
+    [self applyFootnoteReferenceAttributesToAttributedString:attributedString];
+    [self applyInlineFontTrait:NSBoldFontMask
+                       pattern:@"\\*\\*([^*\\n]+)\\*\\*"
+            toAttributedString:attributedString
+        openingDelimiterLength:2
+        closingDelimiterLength:2];
+    [self applyInlineFontTrait:NSItalicFontMask
+                       pattern:@"(?<!\\*)\\*([^*\\n]+)\\*(?!\\*)"
+            toAttributedString:attributedString
+        openingDelimiterLength:1
+        closingDelimiterLength:1];
+    [self applyInlineCodeAttributesToAttributedString:attributedString];
+}
+
+- (void)applyFootnoteReferenceAttributesToAttributedString:(NSMutableAttributedString *)attributedString {
+    NSString *string = attributedString.string ?: @"";
+    NSRegularExpression *expression = [NSRegularExpression regularExpressionWithPattern:@"\\[\\^([^\\]]+)\\]"
+                                                                                 options:0
+                                                                                   error:nil];
+    NSArray<NSTextCheckingResult *> *matches = [expression matchesInString:string
+                                                                   options:0
+                                                                     range:NSMakeRange(0, string.length)];
+    NSDictionary<NSAttributedStringKey, id> *attributes = @{
+        NSForegroundColorAttributeName: _secondaryColor,
+        NSFontAttributeName: [NSFont systemFontOfSize:10 weight:NSFontWeightMedium],
+        NSBaselineOffsetAttributeName: @3
+    };
+    for (NSTextCheckingResult *match in matches.reverseObjectEnumerator) {
+        if (match.range.location == NSNotFound || NSMaxRange(match.range) > attributedString.length) {
+            continue;
+        }
+        NSRange identifierRange = [match rangeAtIndex:1];
+        if (identifierRange.location == NSNotFound || NSMaxRange(identifierRange) > attributedString.length) {
+            continue;
+        }
+        NSString *identifier = [attributedString.string substringWithRange:identifierRange] ?: @"";
+        NSString *replacement = [NSString stringWithFormat:@"[%@]", identifier];
+        [attributedString replaceCharactersInRange:match.range withString:replacement];
+        [attributedString addAttributes:attributes range:NSMakeRange(match.range.location, replacement.length)];
+    }
+}
+
+- (void)applyInlineFontTrait:(NSFontTraitMask)fontTrait
+                     pattern:(NSString *)pattern
+          toAttributedString:(NSMutableAttributedString *)attributedString
+      openingDelimiterLength:(NSUInteger)openingDelimiterLength
+      closingDelimiterLength:(NSUInteger)closingDelimiterLength {
+    NSString *string = attributedString.string ?: @"";
+    NSRegularExpression *expression = [NSRegularExpression regularExpressionWithPattern:pattern
+                                                                                 options:0
+                                                                                   error:nil];
+    NSArray<NSTextCheckingResult *> *matches = [expression matchesInString:string
+                                                                   options:0
+                                                                     range:NSMakeRange(0, string.length)];
+    for (NSTextCheckingResult *match in matches.reverseObjectEnumerator) {
+        if (match.range.location == NSNotFound || NSMaxRange(match.range) > attributedString.length) {
+            continue;
+        }
+        NSRange contentRange = [match rangeAtIndex:1];
+        if (contentRange.location == NSNotFound || NSMaxRange(contentRange) > attributedString.length) {
+            continue;
+        }
+        NSFont *font = [attributedString attribute:NSFontAttributeName
+                                           atIndex:contentRange.location
+                                    effectiveRange:nil];
+        NSFont *convertedFont = font ? [NSFontManager.sharedFontManager convertFont:font toHaveTrait:fontTrait] : nil;
+        if (!convertedFont) {
+            convertedFont = [NSFont systemFontOfSize:13 weight:(fontTrait == NSBoldFontMask ? NSFontWeightSemibold : NSFontWeightRegular)];
+        }
+        [attributedString deleteCharactersInRange:NSMakeRange(NSMaxRange(contentRange), closingDelimiterLength)];
+        [attributedString deleteCharactersInRange:NSMakeRange(match.range.location, openingDelimiterLength)];
+        [attributedString addAttribute:NSFontAttributeName
+                                 value:convertedFont
+                                 range:NSMakeRange(match.range.location, contentRange.length)];
+    }
+}
+
+- (void)applyInlineCodeAttributesToAttributedString:(NSMutableAttributedString *)attributedString {
+    NSString *string = attributedString.string ?: @"";
+    NSRegularExpression *expression = [NSRegularExpression regularExpressionWithPattern:@"`([^`\\n]+)`"
+                                                                                 options:0
+                                                                                   error:nil];
+    NSArray<NSTextCheckingResult *> *matches = [expression matchesInString:string
+                                                                   options:0
+                                                                     range:NSMakeRange(0, string.length)];
+    NSDictionary<NSAttributedStringKey, id> *attributes = [self codeAttributesWithBlock:NO];
+    for (NSTextCheckingResult *match in matches.reverseObjectEnumerator) {
+        if (match.range.location == NSNotFound || NSMaxRange(match.range) > attributedString.length) {
+            continue;
+        }
+        NSRange contentRange = [match rangeAtIndex:1];
+        if (contentRange.location == NSNotFound || NSMaxRange(contentRange) > attributedString.length) {
+            continue;
+        }
+        [attributedString deleteCharactersInRange:NSMakeRange(NSMaxRange(contentRange), 1)];
+        [attributedString deleteCharactersInRange:NSMakeRange(match.range.location, 1)];
+        [attributedString addAttributes:attributes range:NSMakeRange(match.range.location, contentRange.length)];
+    }
+}
+
+@end
+
+#pragma mark - Console lens descriptors
+
+// The Console renders one document model through four work-mode "lenses" keyed
+// by the artifact's `artifact_type` frontmatter. The lens only changes header
+// chrome — eyebrow text, SF-symbol glyph, and accent color. Unknown types get a
+// generic "CONSOLE" lens so an artifact always renders (never falls back to the
+// provenance empty state). Adding a lens is one entry here.
+typedef struct {
+    NSString *eyebrow;
+    NSString *glyph;   // SF Symbol name
+    NSColor *accent;
+} iTermConsoleLensDescriptor;
+
+static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSString *artifactType) {
+    NSString *type = artifactType.length ? artifactType : @"";
+    if ([type isEqualToString:@"PlanArtifact"]) {
+        return (iTermConsoleLensDescriptor){ @"PLAN", @"checklist",
+            [NSColor colorWithCalibratedRed:201.0 / 255.0 green:163.0 / 255.0 blue:90.0 / 255.0 alpha:1.0] };
+    }
+    if ([type isEqualToString:@"DebugArtifact"]) {
+        return (iTermConsoleLensDescriptor){ @"DEBUG", @"ladybug",
+            [NSColor colorWithCalibratedRed:206.0 / 255.0 green:112.0 / 255.0 blue:92.0 / 255.0 alpha:1.0] };
+    }
+    if ([type isEqualToString:@"LearnArtifact"]) {
+        return (iTermConsoleLensDescriptor){ @"LEARN", @"book",
+            [NSColor colorWithCalibratedRed:120.0 / 255.0 green:170.0 / 255.0 blue:110.0 / 255.0 alpha:1.0] };
+    }
+    if ([type isEqualToString:@"ResearchArtifact"]) {
+        return (iTermConsoleLensDescriptor){ @"RESEARCH", @"magnifyingglass",
+            [NSColor colorWithCalibratedRed:110.0 / 255.0 green:150.0 / 255.0 blue:210.0 / 255.0 alpha:1.0] };
+    }
+    // Generic Console lens for any other artifact_type (still renders).
+    return (iTermConsoleLensDescriptor){ @"CONSOLE", @"text.alignleft",
+        [NSColor colorWithCalibratedRed:201.0 / 255.0 green:163.0 / 255.0 blue:90.0 / 255.0 alpha:1.0] };
+}
+
 @interface iTermWorkspaceSidecarView : NSView<NSTextFieldDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSMenuDelegate, iTermSidecarBrowserAdapterDelegate>
 @property(nonatomic, assign, nullable) id<iTermWorkspaceSidecarViewDelegate> delegate;
 @property(nonatomic, copy) NSString *workspaceName;
@@ -1171,6 +1502,13 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
 @property(nonatomic, copy) NSString *selectedFilePath;
 @property(nonatomic) NSInteger selectedModeIndex;
 @property(nonatomic) BOOL panelExpanded;
+// Push the active work-mode artifact into the Console (mode 0). Pass a nil path
+// to clear it and fall back to the provenance empty state.
+- (void)setActiveArtifactPath:(NSString *)path
+                     contents:(NSString *)contents
+                         type:(NSString *)type
+                       status:(NSString *)status
+                        title:(NSString *)title;
 - (void)scrollFileListToTopAfterNextLayout;
 - (void)openHTMLFileInBrowserAtPath:(NSString *)path;
 - (void)openDesignLabApplicationInSidecar;
@@ -1249,6 +1587,19 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     NSTextField *_contextOriginLabel;
     NSTextField *_contextAdmissionLabel;
     NSTextField *_contextBoundaryLabel;
+    // Console (mode 0 when a work-mode artifact is active): a scrollable rendered
+    // Plan/Debug/Learn/Research document. The _context* labels above remain the
+    // provenance empty state shown when no artifact is present.
+    NSScrollView *_consoleScrollView;
+    NSTextView *_consoleTextView;
+    NSTextField *_consoleEyebrowLabel;
+    NSTextField *_consoleTitleLabel;
+    NSTextField *_consoleStatusLabel;
+    NSString *_activeArtifactPath;
+    NSString *_activeArtifactContents;
+    NSString *_activeArtifactType;
+    NSString *_activeArtifactStatus;
+    NSString *_activeArtifactTitle;
     NSButton *_browserTabButton;
     NSButton *_browserAddTabButton;
     NSButton *_browserBackButton;
@@ -1622,6 +1973,43 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
         _contextBoundaryLabel.usesSingleLineMode = NO;
         [_contextCardView addSubview:_contextBoundaryLabel];
 
+        // Console (mode 0 with an active artifact): lens eyebrow + title + status
+        // pill above a scrollable rendered document.
+        _consoleEyebrowLabel = [NSTextField newLabelStyledTextField];
+        _consoleEyebrowLabel.font = [NSFont monospacedSystemFontOfSize:9 weight:NSFontWeightSemibold];
+        [self addSubview:_consoleEyebrowLabel];
+
+        _consoleTitleLabel = [NSTextField newLabelStyledTextField];
+        _consoleTitleLabel.font = [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
+        _consoleTitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self addSubview:_consoleTitleLabel];
+
+        _consoleStatusLabel = [NSTextField newLabelStyledTextField];
+        _consoleStatusLabel.font = [NSFont monospacedSystemFontOfSize:8.5 weight:NSFontWeightSemibold];
+        _consoleStatusLabel.alignment = NSTextAlignmentRight;
+        [self addSubview:_consoleStatusLabel];
+
+        _consoleTextView = [[NSTextView alloc] initWithFrame:NSZeroRect];
+        _consoleTextView.editable = NO;
+        _consoleTextView.selectable = YES;
+        _consoleTextView.richText = YES;
+        _consoleTextView.drawsBackground = NO;
+        _consoleTextView.textContainerInset = NSMakeSize(0, 4);
+        _consoleTextView.verticallyResizable = YES;
+        _consoleTextView.horizontallyResizable = NO;
+        _consoleTextView.autoresizingMask = NSViewWidthSizable;
+        _consoleTextView.textContainer.widthTracksTextView = YES;
+
+        _consoleScrollView = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+        _consoleScrollView.drawsBackground = NO;
+        _consoleScrollView.contentView.drawsBackground = NO;
+        _consoleScrollView.hasVerticalScroller = YES;
+        _consoleScrollView.autohidesScrollers = YES;
+        _consoleScrollView.scrollerStyle = NSScrollerStyleOverlay;
+        _consoleScrollView.borderType = NSNoBorder;
+        _consoleScrollView.documentView = _consoleTextView;
+        [self addSubview:_consoleScrollView];
+
         _browserWebViews = [NSMutableArray array];
         _browserTabButtons = [NSMutableArray array];
         _browserTabHasLoadedRequests = [NSMutableArray array];
@@ -1974,6 +2362,45 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     _fileItems = [fileItems ?: @[] copy];
     [self rebuildFileLabels];
     [self updateCopy];
+}
+
+- (void)setActiveArtifactPath:(NSString *)path
+                     contents:(NSString *)contents
+                         type:(NSString *)type
+                       status:(NSString *)status
+                        title:(NSString *)title {
+    const BOOL changed = !((_activeArtifactPath == path || [_activeArtifactPath isEqualToString:path]) &&
+                           (_activeArtifactContents == contents || [_activeArtifactContents isEqualToString:contents]));
+    _activeArtifactPath = [path copy];
+    _activeArtifactContents = [contents copy];
+    _activeArtifactType = [type copy];
+    _activeArtifactStatus = [status copy];
+    _activeArtifactTitle = [title copy];
+    if (changed && _consoleTextView) {
+        [self renderConsoleArtifact];
+    }
+    [self updateCopy];
+    [self setNeedsLayout:YES];
+}
+
+- (void)renderConsoleArtifact {
+    if (!_activeArtifactContents.length) {
+        [_consoleTextView.textStorage setAttributedString:[[NSAttributedString alloc] initWithString:@""]];
+        return;
+    }
+    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
+    NSColor *primary = lightTheme ? [NSColor colorWithCalibratedWhite:0.12 alpha:1.0]
+                                  : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.96];
+    NSColor *secondary = lightTheme ? [NSColor colorWithCalibratedWhite:0.34 alpha:1.0]
+                                    : [NSColor colorWithCalibratedRed:143.0 / 255.0 green:138.0 / 255.0 blue:130.0 / 255.0 alpha:0.90];
+    iTermConsoleMarkdownRenderer *renderer =
+        [[iTermConsoleMarkdownRenderer alloc] initWithLightTheme:lightTheme
+                                                    primaryColor:primary
+                                                  secondaryColor:secondary];
+    [_consoleTextView.textStorage setAttributedString:[renderer attributedStringFromMarkdown:_activeArtifactContents
+                                                                             stripFrontmatter:YES]];
+    [_consoleTextView.layoutManager ensureLayoutForTextContainer:_consoleTextView.textContainer];
+    [_consoleTextView scrollPoint:NSZeroPoint];
 }
 
 - (void)setSelectedModeIndex:(NSInteger)selectedModeIndex {
@@ -3673,6 +4100,17 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _contextOriginLabel.stringValue = [NSString stringWithFormat:@"origin %@ · kind %@", sourceOrigin, sourceKind];
     _contextAdmissionLabel.stringValue = [NSString stringWithFormat:@"state %@ · %@", sourceState, sourceAdmitted ? @"admitted" : @"not admitted"];
     _contextBoundaryLabel.stringValue = @"Visible in the Sidecar. Not admitted as assistant evidence by itself.";
+
+    // Console header (mode 0 with an active artifact). The lens keys off the
+    // artifact_type; provenance labels above stay as the empty state.
+    if (_activeArtifactPath.length) {
+        iTermConsoleLensDescriptor lens = iTermConsoleLensDescriptorForArtifactType(_activeArtifactType);
+        _consoleEyebrowLabel.stringValue = lens.eyebrow;
+        _consoleEyebrowLabel.textColor = lens.accent;
+        _consoleTitleLabel.stringValue = _activeArtifactTitle.length ? _activeArtifactTitle : @"Untitled";
+        _consoleStatusLabel.stringValue = _activeArtifactStatus.length ? _activeArtifactStatus.uppercaseString : @"";
+        _consoleStatusLabel.textColor = [lens.accent colorWithAlphaComponent:0.9];
+    }
     [self setNeedsLayout:YES];
 }
 
@@ -3683,19 +4121,28 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     const CGFloat contentWidth = MAX(0, width - kWorkspaceSidecarInset * 2);
     CGFloat y = kWorkspaceSidecarInset;
 
-    const BOOL showingProvenance = (self.selectedModeIndex != 2 && self.selectedModeIndex != 3);
     const BOOL showingContext = (self.selectedModeIndex == 0);
-    _titleLabel.hidden = !showingProvenance;
+    // Mode 0 renders the Console when a work-mode artifact is active; otherwise
+    // it falls back to the provenance card (empty state).
+    const BOOL showingConsoleArtifact = showingContext && _activeArtifactPath.length > 0;
+    const BOOL showingContextCard = showingContext && !showingConsoleArtifact;
+    const BOOL showingProvenance = (self.selectedModeIndex != 2 && self.selectedModeIndex != 3);
+    const BOOL showingProvenanceHeader = showingProvenance && !showingConsoleArtifact;
+    _titleLabel.hidden = !showingProvenanceHeader;
     _subtitleLabel.hidden = YES;
-    _directoryLabel.hidden = !showingProvenance;
-    _sourceOpenFolderButton.hidden = !showingProvenance;
-    _contextCardView.hidden = !showingContext;
-    _contextEyebrowLabel.hidden = !showingContext;
-    _contextSourceTitleLabel.hidden = !showingContext;
-    _contextSourcePathLabel.hidden = !showingContext;
-    _contextOriginLabel.hidden = !showingContext;
-    _contextAdmissionLabel.hidden = !showingContext;
-    _contextBoundaryLabel.hidden = !showingContext;
+    _directoryLabel.hidden = !showingProvenanceHeader;
+    _sourceOpenFolderButton.hidden = !showingProvenanceHeader;
+    _contextCardView.hidden = !showingContextCard;
+    _contextEyebrowLabel.hidden = !showingContextCard;
+    _contextSourceTitleLabel.hidden = !showingContextCard;
+    _contextSourcePathLabel.hidden = !showingContextCard;
+    _contextOriginLabel.hidden = !showingContextCard;
+    _contextAdmissionLabel.hidden = !showingContextCard;
+    _contextBoundaryLabel.hidden = !showingContextCard;
+    _consoleEyebrowLabel.hidden = !showingConsoleArtifact;
+    _consoleTitleLabel.hidden = !showingConsoleArtifact;
+    _consoleStatusLabel.hidden = !showingConsoleArtifact;
+    _consoleScrollView.hidden = !showingConsoleArtifact;
     _titleLabel.frame = NSZeroRect;
     _subtitleLabel.frame = NSZeroRect;
     _directoryLabel.frame = NSZeroRect;
@@ -3716,7 +4163,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                     24);
     y += 34;
 
-    if (showingProvenance) {
+    if (showingProvenanceHeader) {
         const CGFloat sourceButtonWidth = 84;
         _titleLabel.frame = NSMakeRect(kWorkspaceSidecarInset,
                                        y,
@@ -3766,7 +4213,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _browserServersDetailLabel.hidden = !showingBrowse || _browserHasLoadedRequest;
     _browserShowAllButton.hidden = !showingBrowse || _browserHasLoadedRequest;
 
-    if (showingContext) {
+    if (showingContextCard) {
         const CGFloat cardHeight = 120;
         _contextCardView.frame = NSMakeRect(kWorkspaceSidecarInset,
                                             y,
@@ -3782,6 +4229,18 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         _contextOriginLabel.frame = NSMakeRect(cardInset, detailY, halfWidth, 13);
         _contextAdmissionLabel.frame = NSMakeRect(cardInset + halfWidth + 8, detailY, halfWidth, 13);
         _contextBoundaryLabel.frame = NSMakeRect(cardInset, 94, cardWidth, 18);
+    } else if (showingConsoleArtifact) {
+        _consoleEyebrowLabel.frame = NSMakeRect(kWorkspaceSidecarInset, y, contentWidth, 12);
+        const CGFloat statusWidth = 96;
+        _consoleStatusLabel.frame = NSMakeRect(kWorkspaceSidecarInset + contentWidth - statusWidth, y + 15, statusWidth, 15);
+        _consoleTitleLabel.frame = NSMakeRect(kWorkspaceSidecarInset, y + 15, MAX(0, contentWidth - statusWidth - 8), 20);
+        const CGFloat headerBottom = y + 42;
+        _consoleScrollView.frame = NSMakeRect(kWorkspaceSidecarInset,
+                                              headerBottom,
+                                              contentWidth,
+                                              MAX(0, NSHeight(self.bounds) - headerBottom - kWorkspaceSidecarInset));
+        _consoleTextView.textContainer.containerSize = NSMakeSize(contentWidth, CGFLOAT_MAX);
+        [_consoleTextView setFrameSize:NSMakeSize(contentWidth, MAX(NSHeight(_consoleScrollView.contentView.bounds), NSHeight(_consoleTextView.frame)))];
     }
 
     if (showingFiles) {
@@ -6568,205 +7027,14 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (NSAttributedString *)renderedMarkdownAttributedStringFromString:(NSString *)contents {
-    NSMutableAttributedString *result = [[NSMutableAttributedString alloc] init];
-    NSArray<NSString *> *lines = [contents componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
-    BOOL inCodeBlock = NO;
-    for (NSString *line in lines) {
-        NSString *renderedLine = line ?: @"";
-        NSDictionary<NSAttributedStringKey, id> *attributes = [self renderedMarkdownBodyAttributesWithIndent:0];
-        NSString *trimmed = [renderedLine stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-        if ([trimmed hasPrefix:@"```"]) {
-            inCodeBlock = !inCodeBlock;
-            continue;
-        }
-        if (inCodeBlock) {
-            attributes = [self renderedMarkdownCodeAttributesWithBlock:YES];
-        } else if ([renderedLine hasPrefix:@"### "]) {
-            renderedLine = [renderedLine substringFromIndex:4];
-            attributes = [self renderedMarkdownHeadingAttributesWithSize:16 weight:NSFontWeightSemibold spacingBefore:12];
-        } else if ([renderedLine hasPrefix:@"## "]) {
-            renderedLine = [renderedLine substringFromIndex:3];
-            attributes = [self renderedMarkdownHeadingAttributesWithSize:20 weight:NSFontWeightSemibold spacingBefore:16];
-        } else if ([renderedLine hasPrefix:@"# "]) {
-            renderedLine = [renderedLine substringFromIndex:2];
-            attributes = [self renderedMarkdownHeadingAttributesWithSize:26 weight:NSFontWeightBold spacingBefore:18];
-        } else if ([trimmed hasPrefix:@"- "] || [trimmed hasPrefix:@"* "]) {
-            const NSRange markerRange = [renderedLine rangeOfString:[trimmed substringToIndex:2]];
-            if (markerRange.location != NSNotFound) {
-                renderedLine = [renderedLine stringByReplacingCharactersInRange:markerRange withString:@"• "];
-            }
-            attributes = [self renderedMarkdownBodyAttributesWithIndent:22];
-        } else if ([trimmed hasPrefix:@"> "]) {
-            const NSRange markerRange = [renderedLine rangeOfString:[trimmed substringToIndex:2]];
-            if (markerRange.location != NSNotFound) {
-                renderedLine = [renderedLine stringByReplacingCharactersInRange:markerRange withString:@""];
-            }
-            attributes = [self renderedMarkdownQuoteAttributes];
-        }
-        NSMutableAttributedString *lineString = [[NSMutableAttributedString alloc] initWithString:[renderedLine stringByAppendingString:@"\n"]
-                                                                                       attributes:attributes];
-        if (!inCodeBlock) {
-            [self applyInlineMarkdownAttributesToAttributedString:lineString];
-        }
-        [result appendAttributedString:lineString];
-    }
-    return result;
-}
-
-- (NSDictionary<NSAttributedStringKey, id> *)renderedMarkdownHeadingAttributesWithSize:(CGFloat)size
-                                                                                weight:(NSFontWeight)weight
-                                                                         spacingBefore:(CGFloat)spacingBefore {
-    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
-    style.paragraphSpacingBefore = spacingBefore;
-    style.paragraphSpacing = 8;
-    style.lineSpacing = 2;
-    return @{
-        NSForegroundColorAttributeName: [self previewPrimaryTextColor],
-        NSFontAttributeName: [NSFont systemFontOfSize:size weight:weight],
-        NSParagraphStyleAttributeName: style
-    };
-}
-
-- (NSDictionary<NSAttributedStringKey, id> *)renderedMarkdownBodyAttributesWithIndent:(CGFloat)indent {
-    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
-    style.firstLineHeadIndent = indent;
-    style.headIndent = indent;
-    style.paragraphSpacing = 7;
-    style.lineSpacing = 3;
-    return @{
-        NSForegroundColorAttributeName: [self previewPrimaryTextColor],
-        NSFontAttributeName: [NSFont systemFontOfSize:13 weight:NSFontWeightRegular],
-        NSParagraphStyleAttributeName: style
-    };
-}
-
-- (NSDictionary<NSAttributedStringKey, id> *)renderedMarkdownQuoteAttributes {
-    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
-    style.firstLineHeadIndent = 16;
-    style.headIndent = 16;
-    style.paragraphSpacing = 8;
-    style.lineSpacing = 3;
-    return @{
-        NSForegroundColorAttributeName: [self previewSecondaryTextColor],
-        NSFontAttributeName: [NSFont systemFontOfSize:13 weight:NSFontWeightRegular],
-        NSParagraphStyleAttributeName: style
-    };
-}
-
-- (NSDictionary<NSAttributedStringKey, id> *)renderedMarkdownCodeAttributesWithBlock:(BOOL)block {
-    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
-    style.firstLineHeadIndent = block ? 12 : 0;
-    style.headIndent = block ? 12 : 0;
-    style.paragraphSpacing = block ? 3 : 0;
-    return @{
-        NSForegroundColorAttributeName: lightTheme ? [NSColor colorWithCalibratedRed:0.55 green:0.31 blue:0.22 alpha:1] : [NSColor colorWithCalibratedRed:0.83 green:0.58 blue:0.50 alpha:1],
-        NSBackgroundColorAttributeName: [NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:(lightTheme ? 0.055 : 0.10)],
-        NSFontAttributeName: [NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular],
-        NSParagraphStyleAttributeName: style
-    };
-}
-
-- (void)applyInlineMarkdownAttributesToAttributedString:(NSMutableAttributedString *)attributedString {
-    [self applyFootnoteReferenceAttributesToAttributedString:attributedString];
-    [self applyInlineFontTrait:NSBoldFontMask
-                       pattern:@"\\*\\*([^*\\n]+)\\*\\*"
-            toAttributedString:attributedString
-        openingDelimiterLength:2
-        closingDelimiterLength:2];
-    [self applyInlineFontTrait:NSItalicFontMask
-                       pattern:@"(?<!\\*)\\*([^*\\n]+)\\*(?!\\*)"
-            toAttributedString:attributedString
-        openingDelimiterLength:1
-        closingDelimiterLength:1];
-    [self applyInlineCodeAttributesToAttributedString:attributedString];
-}
-
-- (void)applyFootnoteReferenceAttributesToAttributedString:(NSMutableAttributedString *)attributedString {
-    NSString *string = attributedString.string ?: @"";
-    NSRegularExpression *expression = [NSRegularExpression regularExpressionWithPattern:@"\\[\\^([^\\]]+)\\]"
-                                                                                 options:0
-                                                                                   error:nil];
-    NSArray<NSTextCheckingResult *> *matches = [expression matchesInString:string
-                                                                   options:0
-                                                                     range:NSMakeRange(0, string.length)];
-    NSDictionary<NSAttributedStringKey, id> *attributes = @{
-        NSForegroundColorAttributeName: [self previewSecondaryTextColor],
-        NSFontAttributeName: [NSFont systemFontOfSize:10 weight:NSFontWeightMedium],
-        NSBaselineOffsetAttributeName: @3
-    };
-    for (NSTextCheckingResult *match in matches.reverseObjectEnumerator) {
-        if (match.range.location == NSNotFound || NSMaxRange(match.range) > attributedString.length) {
-            continue;
-        }
-        NSRange identifierRange = [match rangeAtIndex:1];
-        if (identifierRange.location == NSNotFound || NSMaxRange(identifierRange) > attributedString.length) {
-            continue;
-        }
-        NSString *identifier = [attributedString.string substringWithRange:identifierRange] ?: @"";
-        NSString *replacement = [NSString stringWithFormat:@"[%@]", identifier];
-        [attributedString replaceCharactersInRange:match.range withString:replacement];
-        [attributedString addAttributes:attributes range:NSMakeRange(match.range.location, replacement.length)];
-    }
-}
-
-- (void)applyInlineFontTrait:(NSFontTraitMask)fontTrait
-                    pattern:(NSString *)pattern
-         toAttributedString:(NSMutableAttributedString *)attributedString
-     openingDelimiterLength:(NSUInteger)openingDelimiterLength
-     closingDelimiterLength:(NSUInteger)closingDelimiterLength {
-    NSString *string = attributedString.string ?: @"";
-    NSRegularExpression *expression = [NSRegularExpression regularExpressionWithPattern:pattern
-                                                                                 options:0
-                                                                                   error:nil];
-    NSArray<NSTextCheckingResult *> *matches = [expression matchesInString:string
-                                                                   options:0
-                                                                     range:NSMakeRange(0, string.length)];
-    for (NSTextCheckingResult *match in matches.reverseObjectEnumerator) {
-        if (match.range.location == NSNotFound || NSMaxRange(match.range) > attributedString.length) {
-            continue;
-        }
-        NSRange contentRange = [match rangeAtIndex:1];
-        if (contentRange.location == NSNotFound || NSMaxRange(contentRange) > attributedString.length) {
-            continue;
-        }
-        NSFont *font = [attributedString attribute:NSFontAttributeName
-                                           atIndex:contentRange.location
-                                    effectiveRange:nil];
-        NSFont *convertedFont = font ? [NSFontManager.sharedFontManager convertFont:font toHaveTrait:fontTrait] : nil;
-        if (!convertedFont) {
-            convertedFont = [NSFont systemFontOfSize:13 weight:(fontTrait == NSBoldFontMask ? NSFontWeightSemibold : NSFontWeightRegular)];
-        }
-
-        [attributedString deleteCharactersInRange:NSMakeRange(NSMaxRange(contentRange), closingDelimiterLength)];
-        [attributedString deleteCharactersInRange:NSMakeRange(match.range.location, openingDelimiterLength)];
-        [attributedString addAttribute:NSFontAttributeName
-                                 value:convertedFont
-                                 range:NSMakeRange(match.range.location, contentRange.length)];
-    }
-}
-
-- (void)applyInlineCodeAttributesToAttributedString:(NSMutableAttributedString *)attributedString {
-    NSString *string = attributedString.string ?: @"";
-    NSRegularExpression *expression = [NSRegularExpression regularExpressionWithPattern:@"`([^`\\n]+)`"
-                                                                                 options:0
-                                                                                   error:nil];
-    NSArray<NSTextCheckingResult *> *matches = [expression matchesInString:string
-                                                                   options:0
-                                                                     range:NSMakeRange(0, string.length)];
-    NSDictionary<NSAttributedStringKey, id> *attributes = [self renderedMarkdownCodeAttributesWithBlock:NO];
-    for (NSTextCheckingResult *match in matches.reverseObjectEnumerator) {
-        if (match.range.location == NSNotFound || NSMaxRange(match.range) > attributedString.length) {
-            continue;
-        }
-        NSRange contentRange = [match rangeAtIndex:1];
-        if (contentRange.location == NSNotFound || NSMaxRange(contentRange) > attributedString.length) {
-            continue;
-        }
-        [attributedString deleteCharactersInRange:NSMakeRange(NSMaxRange(contentRange), 1)];
-        [attributedString deleteCharactersInRange:NSMakeRange(match.range.location, 1)];
-        [attributedString addAttributes:attributes range:NSMakeRange(match.range.location, contentRange.length)];
-    }
+    // Delegate to the shared renderer so the preview panel and the Sidecar
+    // Console render identically. Frontmatter is already stripped upstream by
+    // -canvasRenderedMarkdownContentsForContents:, so don't strip again here.
+    iTermConsoleMarkdownRenderer *renderer =
+        [[iTermConsoleMarkdownRenderer alloc] initWithLightTheme:iTermWorkspaceChromeUsesLightThemeForView(self)
+                                                    primaryColor:[self previewPrimaryTextColor]
+                                                  secondaryColor:[self previewSecondaryTextColor]];
+    return [renderer attributedStringFromMarkdown:contents stripFrontmatter:NO];
 }
 
 - (void)configureTextViewForScrolling:(NSTextView *)textView {
@@ -8888,6 +9156,14 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (directoryChanged) {
         [self.workspaceSidecarView scrollFileListToTopAfterNextLayout];
     }
+}
+
+- (void)workspaceSidecarDidChangeActiveArtifactPath:(NSString *)path
+                                           contents:(NSString *)contents
+                                               type:(NSString *)type
+                                             status:(NSString *)status
+                                              title:(NSString *)title {
+    [self.workspaceSidecarView setActiveArtifactPath:path contents:contents type:type status:status title:title];
 }
 
 - (BOOL)workspaceSidecarCanUseChosenSource {
