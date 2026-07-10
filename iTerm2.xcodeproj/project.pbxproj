@@ -609,6 +609,8 @@
 		1DC2AF5419521CFF005769D5 /* QuestionMarkSign@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 1DC2AF5019521CFF005769D5 /* QuestionMarkSign@2x.png */; };
 		1DC38818148E840700B89F7C /* SolidColorView.h in Headers */ = {isa = PBXBuildFile; fileRef = 1DC38816148E840600B89F7C /* SolidColorView.h */; };
 		1DC742A0127C96F90069594C /* IBarCursor.png in Resources */ = {isa = PBXBuildFile; fileRef = 1DC7429F127C96F90069594C /* IBarCursor.png */; };
+		B7B3C1D2E4F5061728394A01 /* PixelPointingHand.png in Resources */ = {isa = PBXBuildFile; fileRef = A7B3C1D2E4F5061728394A01 /* PixelPointingHand.png */; };
+		B7B3C1D2E4F5061728394A02 /* PixelPointingHand@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = A7B3C1D2E4F5061728394A02 /* PixelPointingHand@2x.png */; };
 		1DCA5ECF13EE507800B7725E /* WindowArrangements.h in Headers */ = {isa = PBXBuildFile; fileRef = 1DCA5ECD13EE507800B7725E /* WindowArrangements.h */; };
 		1DCBC811126DD98200D5B961 /* WindowControllerInterface.h in Headers */ = {isa = PBXBuildFile; fileRef = 1DCBC810126DD98200D5B961 /* WindowControllerInterface.h */; };
 		1DCF3CB71222FF1400AD56F1 /* PresetKeyMappings.plist in Resources */ = {isa = PBXBuildFile; fileRef = 1DCF3CB61222FF1400AD56F1 /* PresetKeyMappings.plist */; };
@@ -6080,6 +6082,8 @@
 		1DC393C317B59B08000EE0F2 /* SearchResult.h */ = {isa = PBXFileReference; indentWidth = 4; lastKnownFileType = sourcecode.c.h; path = SearchResult.h; sourceTree = "<group>"; tabWidth = 4; };
 		1DC393C417B59B08000EE0F2 /* SearchResult.m */ = {isa = PBXFileReference; indentWidth = 4; lastKnownFileType = sourcecode.c.objc; path = SearchResult.m; sourceTree = "<group>"; tabWidth = 4; };
 		1DC7429F127C96F90069594C /* IBarCursor.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = IBarCursor.png; path = images/IBarCursor.png; sourceTree = "<group>"; };
+		A7B3C1D2E4F5061728394A01 /* PixelPointingHand.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = PixelPointingHand.png; path = images/PixelPointingHand.png; sourceTree = "<group>"; };
+		A7B3C1D2E4F5061728394A02 /* PixelPointingHand@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "PixelPointingHand@2x.png"; path = "images/PixelPointingHand@2x.png"; sourceTree = "<group>"; };
 		1DCA5ECD13EE507800B7725E /* WindowArrangements.h */ = {isa = PBXFileReference; fileEncoding = 4; indentWidth = 4; lastKnownFileType = sourcecode.c.h; path = WindowArrangements.h; sourceTree = "<group>"; tabWidth = 4; };
 		1DCA5ECE13EE507800B7725E /* WindowArrangements.m */ = {isa = PBXFileReference; fileEncoding = 4; indentWidth = 4; lastKnownFileType = sourcecode.c.objc; path = WindowArrangements.m; sourceTree = "<group>"; tabWidth = 4; };
 		1DCBC810126DD98200D5B961 /* WindowControllerInterface.h */ = {isa = PBXFileReference; fileEncoding = 4; indentWidth = 4; lastKnownFileType = sourcecode.c.h; path = WindowControllerInterface.h; sourceTree = "<group>"; tabWidth = 4; };
@@ -10164,6 +10168,8 @@
 				A6FD852E1B767D6300EB9DCE /* Hamburger.png */,
 				A6FD852F1B767D6300EB9DCE /* Hamburger@2x.png */,
 				1DC7429F127C96F90069594C /* IBarCursor.png */,
+				A7B3C1D2E4F5061728394A01 /* PixelPointingHand.png */,
+				A7B3C1D2E4F5061728394A02 /* PixelPointingHand@2x.png */,
 				1DA34E02165F268F00AA91C4 /* IBarCursor@2x.png */,
 				1D6A5FDE140D7AA000DE19F8 /* IBarCursorXMR.png */,
 				1DA34E03165F268F00AA91C4 /* IBarCursorXMR@2x.png */,
@@ -17790,6 +17796,8 @@
 				A67F61A6214395B70093940A /* graphic_python@2x.png in Resources */,
 				A6B3A73D1AC74E02008E8D4E /* FindCursorCell2.png in Resources */,
 				1D6ED9AA19AEA20D005A7799 /* IBarCursor.png in Resources */,
+				B7B3C1D2E4F5061728394A01 /* PixelPointingHand.png in Resources */,
+				B7B3C1D2E4F5061728394A02 /* PixelPointingHand@2x.png in Resources */,
 				A6E312CC2E3C1238008222DE /* copy-mode-util.js in Resources */,
 				1D6ED9AC19AEA20D005A7799 /* NewOutput@2x.png in Resources */,
 				1D6ED9AD19AEA20D005A7799 /* UKCrashReporter Readme.txt in Resources */,
@@ -18971,6 +18979,8 @@
 				A686A1151C86A6CB0024C2DE /* NewOutputForDarkTheme.png in Resources */,
 				A65D7CB121E1EBCA00E3D81C /* StopStatusIcon@2x.png in Resources */,
 				1DC742A0127C96F90069594C /* IBarCursor.png in Resources */,
+				B7B3C1D2E4F5061728394A01 /* PixelPointingHand.png in Resources */,
+				B7B3C1D2E4F5061728394A02 /* PixelPointingHand@2x.png in Resources */,
 				A67F61C4214395C60093940A /* graphic_search@2x.png in Resources */,
 				A67F6144214395870093940A /* graphic_java.png in Resources */,
 				A6B70FC319830F0D007A4284 /* NewOutput@2x.png in Resources */,

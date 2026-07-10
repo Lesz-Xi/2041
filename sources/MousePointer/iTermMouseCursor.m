@@ -157,6 +157,38 @@ enum {
             }
             break;
 
+        case iTermMouseCursorTypePixelPointingHand: {
+            // Pixel art hand from Twin-Sparrow reference — tip of finger is hotspot.
+            // Assets: images/PixelPointingHand.png (+ @2x). Hotspot ~ (8, 0) at 1x.
+            NSImage *image = [NSImage it_imageNamed:@"PixelPointingHand" forClass:self.class];
+            if (!image) {
+                // Main-bundle fallback (resource target / class-bundle edge cases)
+                image = [NSImage imageNamed:@"PixelPointingHand"];
+            }
+            if (!image) {
+                NSString *path = [[NSBundle mainBundle] pathForResource:@"PixelPointingHand"
+                                                                 ofType:@"png"];
+                if (path) {
+                    image = [[[NSImage alloc] initWithContentsOfFile:path] autorelease];
+                }
+            }
+            if (!image) {
+                // Resource missing from bundle — fall back to system pointing hand
+                self = [super init];
+                if (self) {
+                    _type = kPointingHandCursor;
+                }
+                break;
+            }
+            // Tip of index finger (top of glyph); measured on processed 25×32 asset
+            const NSPoint hotSpot = NSMakePoint(8.0, 0.0);
+            self = [super initWithImage:image hotSpot:hotSpot];
+            if (self) {
+                _hasImage = YES;
+            }
+            break;
+        }
+
     }
     return self;
 }

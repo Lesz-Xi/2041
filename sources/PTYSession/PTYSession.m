@@ -16763,32 +16763,96 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 }
 
 - (void)screenSetPointerShape:(NSString *)pointerShape {
+    // Normalize OSC 22 payload: CSS names (kitty/foot) and legacy X11 names (xterm).
+    // Twin-Sparrow sends CSS "pointer" for the pointing-hand instrument cursor.
+    NSString *shape = [[pointerShape stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
+    if ([shape hasPrefix:@"="] || [shape hasPrefix:@">"] || [shape hasPrefix:@"?"]) {
+        // set / push / query prefixes — only simple set is supported here; take first name
+        shape = [[shape substringFromIndex:1] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    }
+    // Comma list (push/set multi): use first token
+    NSArray<NSString *> *parts = [shape componentsSeparatedByString:@","];
+    if (parts.count > 0) {
+        shape = parts.firstObject;
+    }
+
     NSDictionary *cursors = @{
+        // ── Legacy X11 names (xterm cursorfont) ──
         @"X_cursor": ^{ return [NSCursor arrowCursor]; },
-        @"arrow": ^{ return[NSCursor arrowCursor]; },
-        @"based_arrow_down": ^{ return[NSCursor resizeDownCursor]; },
-        @"based_arrow_up": ^{ return[NSCursor resizeUpCursor]; },
-        @"cross": ^{ return[NSCursor crosshairCursor]; },
-        @"cross_reverse": ^{ return[NSCursor crosshairCursor]; },
-        @"crosshair": ^{ return[NSCursor crosshairCursor]; },
-        @"hand1": ^{ return[NSCursor pointingHandCursor]; },
-        @"hand2": ^{ return[NSCursor pointingHandCursor]; },
-        @"left_ptr": ^{ return[NSCursor arrowCursor]; },
-        @"left_side": ^{ return[NSCursor resizeLeftCursor]; },
-        @"right_side": ^{ return[NSCursor resizeRightCursor]; },
-        @"sb_h_double_arrow": ^{ return[NSCursor resizeLeftRightCursor]; },
-        @"sb_left_arrow": ^{ return[NSCursor resizeLeftCursor]; },
-        @"sb_right_arrow": ^{ return[NSCursor resizeRightCursor]; },
-        @"sb_up_arrow": ^{ return[NSCursor resizeUpCursor]; },
-        @"sb_v_double_arrow": ^{ return[NSCursor resizeUpDownCursor]; },
-        @"tcross": ^{ return[NSCursor crosshairCursor]; },
+        @"arrow": ^{ return [NSCursor arrowCursor]; },
+        @"based_arrow_down": ^{ return [NSCursor resizeDownCursor]; },
+        @"based_arrow_up": ^{ return [NSCursor resizeUpCursor]; },
+        @"cross": ^{ return [NSCursor crosshairCursor]; },
+        @"cross_reverse": ^{ return [NSCursor crosshairCursor]; },
+        @"crosshair": ^{ return [NSCursor crosshairCursor]; },
+        @"hand1": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypePixelPointingHand]; },
+        @"hand2": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypePixelPointingHand]; },
+        @"left_ptr": ^{ return [NSCursor arrowCursor]; },
+        @"left_side": ^{ return [NSCursor resizeLeftCursor]; },
+        @"right_side": ^{ return [NSCursor resizeRightCursor]; },
+        @"sb_h_double_arrow": ^{ return [NSCursor resizeLeftRightCursor]; },
+        @"sb_left_arrow": ^{ return [NSCursor resizeLeftCursor]; },
+        @"sb_right_arrow": ^{ return [NSCursor resizeRightCursor]; },
+        @"sb_up_arrow": ^{ return [NSCursor resizeUpCursor]; },
+        @"sb_v_double_arrow": ^{ return [NSCursor resizeUpDownCursor]; },
+        @"tcross": ^{ return [NSCursor crosshairCursor]; },
         @"xterm": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeam]; },
+
+        // ── CSS / kitty OSC 22 names (https://sw.kovidgoyal.net/kitty/pointer-shapes/) ──
+        @"default": ^{ return [NSCursor arrowCursor]; },
+        @"pointer": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypePixelPointingHand]; },  // Twin-Sparrow pixel hand
+        @"text": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeam]; },
+        @"vertical-text": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeam]; },
+        @"cell": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeam]; },
+        @"move": ^{ return [NSCursor openHandCursor]; },
+        @"grab": ^{ return [NSCursor openHandCursor]; },
+        @"grabbing": ^{ return [NSCursor closedHandCursor]; },
+        @"help": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypePixelPointingHand]; },
+        @"progress": ^{ return [NSCursor arrowCursor]; },
+        @"wait": ^{ return [NSCursor arrowCursor]; },
+        @"not-allowed": ^{ return [NSCursor operationNotAllowedCursor]; },
+        @"no-drop": ^{ return [NSCursor operationNotAllowedCursor]; },
+        @"copy": ^{ return [NSCursor dragCopyCursor]; },
+        @"alias": ^{ return [NSCursor dragLinkCursor]; },
+        @"context-menu": ^{ return [NSCursor contextualMenuCursor]; },
+        @"e-resize": ^{ return [NSCursor resizeRightCursor]; },
+        @"w-resize": ^{ return [NSCursor resizeLeftCursor]; },
+        @"n-resize": ^{ return [NSCursor resizeUpCursor]; },
+        @"s-resize": ^{ return [NSCursor resizeDownCursor]; },
+        @"ew-resize": ^{ return [NSCursor resizeLeftRightCursor]; },
+        @"ns-resize": ^{ return [NSCursor resizeUpDownCursor]; },
+        @"ne-resize": ^{ return [NSCursor resizeUpCursor]; },
+        @"nw-resize": ^{ return [NSCursor resizeUpCursor]; },
+        @"se-resize": ^{ return [NSCursor resizeDownCursor]; },
+        @"sw-resize": ^{ return [NSCursor resizeDownCursor]; },
+        @"nesw-resize": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeNortheastSouthwestArrow]; },
+        @"nwse-resize": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeNorthwestSoutheastArrow]; },
+        @"col-resize": ^{ return [NSCursor resizeLeftRightCursor]; },
+        @"row-resize": ^{ return [NSCursor resizeUpDownCursor]; },
+        @"zoom-in": ^{ return [NSCursor crosshairCursor]; },
+        @"zoom-out": ^{ return [NSCursor crosshairCursor]; },
     };
-    NSCursor *(^f)(void) = cursors[pointerShape];
+    // Empty shape = reset (kitty/Twin stop path)
+    if (shape.length == 0) {
+        self.defaultPointer = nil;
+        DLog(@"pointer shape reset");
+        [_view.scrollview setDocumentCursor:[iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeam]];
+        [_textview.window invalidateCursorRectsForView:_textview];
+        [_textview updateCursor:[NSApp currentEvent]];
+        return;
+    }
+    NSCursor *(^f)(void) = cursors[shape];
     if (!f) {
+        DLog(@"unknown pointer shape: %@", pointerShape);
         self.defaultPointer = nil;
     } else {
         self.defaultPointer = f();
+        DLog(@"pointer shape set: %@", shape);
+        // Apply immediately to the scroll view so the hand is visible without waiting
+        // for the next mouse-move (updateCursor) event.
+        if (self.defaultPointer) {
+            [_view.scrollview setDocumentCursor:self.defaultPointer];
+        }
     }
     DLog(@"invalidateCursorRectsForView");
     [_textview.window invalidateCursorRectsForView:_textview];

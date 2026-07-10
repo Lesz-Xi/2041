@@ -13,7 +13,9 @@ typedef NS_ENUM(NSInteger, iTermMouseCursorType) {
     iTermMouseCursorTypeIBeamWithCircle,
     iTermMouseCursorTypeNorthwestSoutheastArrow,
     iTermMouseCursorTypeNortheastSouthwestArrow,
-    iTermMouseCursorTypeArrow
+    iTermMouseCursorTypeArrow,
+    /** Twin-Sparrow / Aurelian pixel pointing hand (OSC 22 "pointer") */
+    iTermMouseCursorTypePixelPointingHand
 };
 
 @interface iTermMouseCursor : NSCursor

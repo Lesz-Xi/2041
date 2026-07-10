@@ -721,7 +721,16 @@ iTermCommandInfoViewControllerDelegate>
         changed = [self setCursor:[NSCursor arrowCursor]];
     } else if ([_mouseHandler mouseReportingAllowedForEvent:event] &&
                [_mouseHandler terminalWantsMouseReports]) {
-        changed = [self setCursor:[iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeamWithCircle]];
+        // Twin-Sparrow (and other apps) set OSC 22 pointer shapes for the session.
+        // When an explicit defaultPointer is set (e.g. pixel pointing hand), honor it
+        // even while mouse reporting is active — otherwise I-beam-with-circle always wins
+        // and OSC 22 appears to do nothing.
+        NSCursor *appPointer = self.delegate.textViewDefaultPointer;
+        if (appPointer) {
+            changed = [self setCursor:appPointer];
+        } else {
+            changed = [self setCursor:[iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeamWithCircle]];
+        }
     } else if ([self contextMenu:_contextMenuHelper offscreenCommandLineForClickAt:event.locationInWindow]) {
         changed = [self setCursor:[NSCursor arrowCursor]];
     } else if ([self mouseIsOverButtonInEvent:event]) {
