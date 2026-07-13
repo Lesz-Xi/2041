@@ -107,9 +107,6 @@ static NSString *const iTermWorkspaceMainViewThemeTungsten = @"tungsten";
 static NSString *const iTermWorkspaceMainViewThemeBlack = @"black";
 static NSString *const iTermWorkspaceTransparencyPreferenceKey = @"NoSyncWorkspaceTransparency";
 static NSString *const iTermWorkspaceRailWidthPreferenceKey = @"NoSyncWorkspaceRailWidth";
-static NSString *const iTermWorkspaceAutoHideTopTabRailPreferenceKey = @"NoSyncWorkspaceAutoHideTopTabRail";
-static const NSTimeInterval iTermWorkspaceAutoHideTopTabRailDelay = 0.38;
-static const CGFloat iTermWorkspaceAutoHideTopTabRailHotZoneExtraHeight = 6;
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 
 static BOOL iTermWorkspaceChromeThemeIsValid(NSString *theme) {
@@ -156,10 +153,6 @@ static double iTermWorkspaceTransparencyPercent(void) {
 
 static CGFloat iTermWorkspaceAlphaForBaseAlpha(CGFloat baseAlpha) {
     return MAX(0.0, MIN(1.0, baseAlpha * (1.0 - (CGFloat)iTermWorkspaceTransparencyPercent() / 100.0)));
-}
-
-static BOOL iTermWorkspaceAutoHideTopTabRailEnabled(void) {
-    return [NSUserDefaults.standardUserDefaults boolForKey:iTermWorkspaceAutoHideTopTabRailPreferenceKey];
 }
 
 static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
@@ -705,8 +698,8 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     const BOOL selected = self.fileSelected && !self.inert;
     const BOOL emphasized = selected || pressed || hovered;
 
-    // Section header ("CHANGES", "BROWSE"): a quiet uppercase eyebrow that
-    // divides the working set from the browse tree. No glyph, no wash.
+    // Section header ("Changes · N", "Open editors"): the shared eyebrow recipe
+    // (mono, sentence case, no kern) dividing the working set. No glyph, no wash.
     if (self.sectionHeader) {
         static NSParagraphStyle *headerStyle;
         static NSFont *headerFont;
@@ -715,14 +708,13 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
             NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
             ps.lineBreakMode = NSLineBreakByTruncatingTail;
             headerStyle = [ps copy];
-            headerFont = [NSFont systemFontOfSize:10 weight:NSFontWeightSemibold];
+            headerFont = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightMedium];
         });
         NSColor *headerColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.30 alpha:0.62]
                                           : [NSColor colorWithCalibratedWhite:1.0 alpha:0.42];
         NSDictionary *headerAttrs = @{
             NSForegroundColorAttributeName: headerColor,
             NSFontAttributeName: headerFont,
-            NSKernAttributeName: @(0.7),
             NSParagraphStyleAttributeName: headerStyle,
         };
         const CGFloat headerRowH = NSHeight(self.bounds);
@@ -730,7 +722,7 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
                                         floor((headerRowH - 12) / 2.0) + 1,
                                         MAX(0, NSWidth(self.bounds) - 18),
                                         12);
-        [[self.title uppercaseString] drawInRect:headerFrame withAttributes:headerAttrs];
+        [self.title drawInRect:headerFrame withAttributes:headerAttrs];
         return;
     }
 
@@ -1632,23 +1624,23 @@ typedef struct {
 static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSString *artifactType) {
     NSString *type = artifactType.length ? artifactType : @"";
     if ([type isEqualToString:@"PlanArtifact"]) {
-        return (iTermConsoleLensDescriptor){ @"PLAN", @"checklist",
+        return (iTermConsoleLensDescriptor){ @"Plan", @"checklist",
             [NSColor colorWithCalibratedRed:201.0 / 255.0 green:163.0 / 255.0 blue:90.0 / 255.0 alpha:1.0] };
     }
     if ([type isEqualToString:@"DebugArtifact"]) {
-        return (iTermConsoleLensDescriptor){ @"DEBUG", @"ladybug",
+        return (iTermConsoleLensDescriptor){ @"Debug", @"ladybug",
             [NSColor colorWithCalibratedRed:206.0 / 255.0 green:112.0 / 255.0 blue:92.0 / 255.0 alpha:1.0] };
     }
     if ([type isEqualToString:@"LearnArtifact"]) {
-        return (iTermConsoleLensDescriptor){ @"LEARN", @"book",
+        return (iTermConsoleLensDescriptor){ @"Learn", @"book",
             [NSColor colorWithCalibratedRed:120.0 / 255.0 green:170.0 / 255.0 blue:110.0 / 255.0 alpha:1.0] };
     }
     if ([type isEqualToString:@"ResearchArtifact"]) {
-        return (iTermConsoleLensDescriptor){ @"RESEARCH", @"magnifyingglass",
+        return (iTermConsoleLensDescriptor){ @"Research", @"magnifyingglass",
             [NSColor colorWithCalibratedRed:110.0 / 255.0 green:150.0 / 255.0 blue:210.0 / 255.0 alpha:1.0] };
     }
     // Generic Console lens for any other artifact_type (still renders).
-    return (iTermConsoleLensDescriptor){ @"CONSOLE", @"text.alignleft",
+    return (iTermConsoleLensDescriptor){ @"Console", @"text.alignleft",
         [NSColor colorWithCalibratedRed:201.0 / 255.0 green:163.0 / 255.0 blue:90.0 / 255.0 alpha:1.0] };
 }
 
@@ -2102,7 +2094,8 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [self addSubview:_contextCardView];
 
         _contextEyebrowLabel = [NSTextField newLabelStyledTextField];
-        _contextEyebrowLabel.font = [NSFont monospacedSystemFontOfSize:9 weight:NSFontWeightMedium];
+        // One eyebrow recipe (sidebar + sidecar): mono 10 Medium, sentence case.
+        _contextEyebrowLabel.font = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightMedium];
         [_contextCardView addSubview:_contextEyebrowLabel];
 
         _contextSourceTitleLabel = [NSTextField newLabelStyledTextField];
@@ -2131,7 +2124,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         // Console (mode 0 with an active artifact): lens eyebrow + title + status
         // pill above a scrollable rendered document.
         _consoleEyebrowLabel = [NSTextField newLabelStyledTextField];
-        _consoleEyebrowLabel.font = [NSFont monospacedSystemFontOfSize:9 weight:NSFontWeightSemibold];
+        _consoleEyebrowLabel.font = [NSFont monospacedSystemFontOfSize:9.5 weight:NSFontWeightMedium];
         [self addSubview:_consoleEyebrowLabel];
 
         _consoleTitleLabel = [NSTextField newLabelStyledTextField];
@@ -2426,10 +2419,20 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     _browserURLField.appearance = self.appearance;
     _emptyTitleLabel.textColor = NSColor.labelColor;
     _emptyDetailLabel.textColor = NSColor.secondaryLabelColor;
-    _contextCardView.layer.backgroundColor = [NSColor colorWithCalibratedWhite:(lightTheme ? 1 : 0)
-                                                                         alpha:(lightTheme ? 0.34 : 0.14)].CGColor;
-    _contextCardView.layer.borderColor = [NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1)
-                                                                     alpha:(lightTheme ? 0.07 : 0.08)].CGColor;
+    // Card fill: blend the ACTUAL chrome background toward white/black so the
+    // card shares the sidebar's theme language — Material themes keep their
+    // warm channels instead of the old theme-agnostic white/black wash.
+    NSColor *chromeBackground = [iTermWorkspaceChromeBackgroundColorForView(self, 1.0)
+                                    colorUsingColorSpace:NSColorSpace.genericRGBColorSpace];
+    NSColor *cardBlendTarget = lightTheme ? NSColor.whiteColor : NSColor.blackColor;
+    NSColor *cardFill = [chromeBackground blendedColorWithFraction:(lightTheme ? 0.34 : 0.14)
+                                                            ofColor:cardBlendTarget] ?: chromeBackground;
+    _contextCardView.layer.backgroundColor = cardFill.CGColor;
+    // Hairline tokens shared with the sidebar (--sb-hairline light/dark).
+    NSColor *cardHairline = lightTheme
+        ? [NSColor colorWithCalibratedWhite:0 alpha:0.09]
+        : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.10];
+    _contextCardView.layer.borderColor = cardHairline.CGColor;
     _contextCardView.layer.borderWidth = 0.7;
     _contextEyebrowLabel.textColor = [NSColor.secondaryLabelColor colorWithAlphaComponent:0.72];
     _contextSourceTitleLabel.textColor = NSColor.labelColor;
@@ -4217,7 +4220,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     NSString *sourceKind = [rootItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] isKindOfClass:NSString.class] ? rootItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] : @"directory";
     const BOOL sourceAdmitted = [rootItem[iTermWorkspaceSidecarFileItemContextSourceAdmittedKey] boolValue];
     NSString *sourceName = self.directory.lastPathComponent.length ? self.directory.lastPathComponent : displayPath;
-    _contextEyebrowLabel.stringValue = @"CONTEXT SOURCE";
+    _contextEyebrowLabel.stringValue = @"Context source";
     _contextSourceTitleLabel.stringValue = sourceName.length ? sourceName : @"No source selected";
     _contextSourcePathLabel.stringValue = displayPath;
     // Provenance demoted to a single quiet metadata line; the admitted/not-admitted
@@ -4234,7 +4237,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         _consoleEyebrowLabel.stringValue = lens.eyebrow;
         _consoleEyebrowLabel.textColor = lens.accent;
         _consoleTitleLabel.stringValue = _activeArtifactTitle.length ? _activeArtifactTitle : @"Untitled";
-        _consoleStatusLabel.stringValue = _activeArtifactStatus.length ? _activeArtifactStatus.uppercaseString : @"";
+        _consoleStatusLabel.stringValue = _activeArtifactStatus.length ? _activeArtifactStatus : @"";
         _consoleStatusLabel.textColor = [lens.accent colorWithAlphaComponent:0.9];
     }
     [self setNeedsLayout:YES];
@@ -7476,9 +7479,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     // so it never shares the terminal's compositing tree. This makes the
     // blank-terminal class of bug structurally impossible.
     NSWindow *_workspaceSidecarWindow;
-    NSTrackingArea *_workspaceTopTabRailTrackingArea;
-    NSTimer *_workspaceTopTabRailHideTimer;
-    BOOL _workspaceTopTabRailRevealed;
     BOOL _workspaceRailResizing;
     CGFloat _workspaceRailResizeDragStartX;
     CGFloat _workspaceRailResizeDragStartWidth;
@@ -7748,12 +7748,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     _tabBarControl.itermTabBarDelegate = nil;
     _verticalTabBarDragHandle.delegate = nil;
-    [_workspaceTopTabRailHideTimer invalidate];
-    _workspaceTopTabRailHideTimer = nil;
-    if (_workspaceTopTabRailTrackingArea) {
-        [self removeTrackingArea:_workspaceTopTabRailTrackingArea];
-        _workspaceTopTabRailTrackingArea = nil;
-    }
     if (_workspaceSidecarWindow) {
         [_workspaceSidecarWindow.parentWindow removeChildWindow:_workspaceSidecarWindow];
         [_workspaceSidecarWindow orderOut:nil];
@@ -8387,8 +8381,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
 - (void)workspaceMainViewThemeDidChange:(NSNotification *)notification {
     [self updateWorkspaceMainViewTheme];
-    [self updateTrackingAreas];
-    [self updateAutoHiddenTopTabRailVisibility];
     [self setNeedsLayout:YES];
 }
 
@@ -8652,124 +8644,15 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     return ![iTermPreferences boolForKey:kPreferenceKeyHideScrollbar];
 }
 
-- (BOOL)workspaceTopTabRailAutoHideApplies {
-    return iTermWorkspaceAutoHideTopTabRailEnabled() &&
-           [iTermPreferences intForKey:kPreferenceKeyTabPosition] == PSMTab_TopTab &&
-           !self.shouldShowWorkspaceRail &&
-           ![_delegate anyFullScreen] &&
-           ![_delegate enteringLionFullscreen];
-}
-
-- (BOOL)workspaceTopTabRailChromeShouldBeVisible {
-    if (![self workspaceTopTabRailAutoHideApplies]) {
-        return YES;
-    }
-    return _workspaceTopTabRailRevealed || self.tabBarControl.flashing;
-}
-
-- (CGFloat)workspaceTopTabRailHotZoneHeight {
-    return [self retinaRound:MAX(1, [self.delegate rootTerminalViewHeightOfTabBar:self] + iTermWorkspaceAutoHideTopTabRailHotZoneExtraHeight)];
-}
-
-- (void)cancelWorkspaceTopTabRailHideTimer {
-    [_workspaceTopTabRailHideTimer invalidate];
-    _workspaceTopTabRailHideTimer = nil;
-}
-
-- (void)setWorkspaceTopTabRailRevealed:(BOOL)revealed {
-    if (![self workspaceTopTabRailAutoHideApplies]) {
-        revealed = YES;
-    }
-    const BOOL changed = (_workspaceTopTabRailRevealed != revealed);
-    _workspaceTopTabRailRevealed = revealed;
-    [self cancelWorkspaceTopTabRailHideTimer];
-    if (changed || [iTermPreferences intForKey:kPreferenceKeyTabPosition] == PSMTab_TopTab) {
-        [self updateAutoHiddenTopTabRailVisibility];
-    }
-}
-
 - (NSEdgeInsets)workspaceAdjustedTabBarInsets {
     return [self.delegate tabBarInsets];
 }
 
-- (void)updateAutoHiddenTopTabRailVisibility {
-    if ([iTermPreferences intForKey:kPreferenceKeyTabPosition] != PSMTab_TopTab) {
-        return;
-    }
-    const BOOL chromeVisible = [self workspaceTopTabRailChromeShouldBeVisible];
-    _tabBarBacking.hidden = !chromeVisible;
-    self.tabBarControl.hidden = !chromeVisible;
-}
-
-- (void)workspaceTopTabRailHideTimerDidFire:(NSTimer *)timer {
-    if (timer != _workspaceTopTabRailHideTimer) {
-        return;
-    }
-    _workspaceTopTabRailHideTimer = nil;
-    [self setWorkspaceTopTabRailRevealed:NO];
-}
-
-- (void)scheduleWorkspaceTopTabRailHide {
-    if (![self workspaceTopTabRailAutoHideApplies]) {
-        return;
-    }
-    [self cancelWorkspaceTopTabRailHideTimer];
-    _workspaceTopTabRailHideTimer = [NSTimer timerWithTimeInterval:iTermWorkspaceAutoHideTopTabRailDelay
-                                                            target:self
-                                                          selector:@selector(workspaceTopTabRailHideTimerDidFire:)
-                                                          userInfo:nil
-                                                           repeats:NO];
-    [NSRunLoop.mainRunLoop addTimer:_workspaceTopTabRailHideTimer forMode:NSRunLoopCommonModes];
-}
-
-- (void)updateTrackingAreas {
-    [super updateTrackingAreas];
-    if (_workspaceTopTabRailTrackingArea) {
-        [self removeTrackingArea:_workspaceTopTabRailTrackingArea];
-        _workspaceTopTabRailTrackingArea = nil;
-    }
-    if (![self workspaceTopTabRailAutoHideApplies]) {
-        [self setWorkspaceTopTabRailRevealed:YES];
-        [self updateAutoHiddenTopTabRailVisibility];
-        return;
-    }
-    const CGFloat hotZoneHeight = MIN(NSHeight(self.bounds), [self workspaceTopTabRailHotZoneHeight]);
-    NSRect hotZone = NSMakeRect(0,
-                                MAX(0, NSHeight(self.bounds) - hotZoneHeight),
-                                NSWidth(self.bounds),
-                                hotZoneHeight);
-    _workspaceTopTabRailTrackingArea = [[NSTrackingArea alloc] initWithRect:hotZone
-                                                                    options:(NSTrackingMouseEnteredAndExited |
-                                                                             NSTrackingActiveInKeyWindow |
-                                                                             NSTrackingInVisibleRect)
-                                                                      owner:self
-                                                                   userInfo:nil];
-    [self addTrackingArea:_workspaceTopTabRailTrackingArea];
-    const BOOL mouseInHotZone = self.window && NSPointInRect([self convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil], hotZone);
-    [self setWorkspaceTopTabRailRevealed:mouseInHotZone];
-    [self updateAutoHiddenTopTabRailVisibility];
-}
-
-- (void)mouseEntered:(NSEvent *)event {
-    if (event.trackingArea == _workspaceTopTabRailTrackingArea) {
-        [self setWorkspaceTopTabRailRevealed:YES];
-        return;
-    }
-    [super mouseEntered:event];
-}
-
-- (void)mouseExited:(NSEvent *)event {
-    if (event.trackingArea == _workspaceTopTabRailTrackingArea) {
-        [self scheduleWorkspaceTopTabRailHide];
-        return;
-    }
-    [super mouseExited:event];
-}
-
 - (BOOL)workspaceRailOwnsTabBarNavigation {
-    // Workspace rail is a deck/side navigation surface, but Chief wants native
-    // terminal tabs preserved in the top titlebar/fullscreen hover chrome.
-    return NO;
+    // The sidebar (Pinned + Recents) is the navigation surface; the top tab
+    // cards are retired. Tabs still exist — ⌘1…9 and sidebar Recents switch
+    // them — but no tab-bar chrome is rendered.
+    return YES;
 }
 
 - (BOOL)tabBarShouldBeVisible {
@@ -8817,10 +8700,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         ![iTermPreferences boolForKey:kPreferenceKeyShowFullscreenTabBar]) {
         DLog(@"Tabbar should not be visible because in full screen");
         return NO;
-    }
-    if (tabPosition == PSMTab_TopTab && [self workspaceTopTabRailAutoHideApplies] && tabCount > 0) {
-        DLog(@"Tabbar should reserve top-rail layout because auto-hide top tabs need a reveal surface");
-        return YES;
     }
     if (tabPosition == PSMTab_TopTab &&
         (tabStyle == TAB_STYLE_MINIMAL || tabStyle == TAB_STYLE_COMPACT) &&
@@ -9218,7 +9097,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 - (NSRect)workspaceDesignLabBackFaceFrame {
     const PSMTabPosition tabPosition = [iTermPreferences intForKey:kPreferenceKeyTabPosition];
     const CGFloat tabBarHeight = [self retinaRound:MAX(0, [self.delegate rootTerminalViewHeightOfTabBar:self])];
-    const BOOL topTabs = tabPosition == PSMTab_TopTab && tabBarHeight > 0;
+    // Gate on actual visibility, not just position — the tab-bar height getter
+    // never returns 0, so a hidden bar would otherwise reserve a phantom gap.
+    const BOOL topTabs = tabPosition == PSMTab_TopTab &&
+                         tabBarHeight > 0 &&
+                         [self tabBarShouldBeVisibleWithAdditionalTabs:0];
     return NSMakeRect(0,
                       0,
                       NSWidth(self.bounds),
@@ -9307,11 +9190,15 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [panel orderFront:nil];
     }
 
-    const CGFloat tabBarHeight = [self.delegate rootTerminalViewHeightOfTabBar:self];
+    // The tab-bar height getter never returns 0, so gate the chrome offset on
+    // actual visibility — with the top tab cards retired, an unguarded offset
+    // would drop this button by a phantom card height.
+    const BOOL tabBarVisible = [self tabBarShouldBeVisibleWithAdditionalTabs:0];
+    const CGFloat tabBarHeight = tabBarVisible ? [self.delegate rootTerminalViewHeightOfTabBar:self] : 0;
     const PSMTabPosition tabPosition = [iTermPreferences intForKey:kPreferenceKeyTabPosition];
     const CGFloat buttonWidth = 28;
     const CGFloat buttonHeight = 24;
-    const BOOL topTabs = tabPosition == PSMTab_TopTab;
+    const BOOL topTabs = tabPosition == PSMTab_TopTab && tabBarVisible;
     CGFloat buttonX = NSWidth(self.bounds) - 42;
     CGFloat buttonY;
     if (topTabs) {
@@ -9831,7 +9718,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
             [self setTabBarFrame:NSZeroRect];
         } else {
             [self setTabBarFrame:[self frameByApplyingWorkspaceChromeToFrame:outputs.tabBarFrame]];
-            [self updateAutoHiddenTopTabRailVisibility];
         }
         [self setTabBarControlAutoresizingMask:(NSViewWidthSizable | NSViewMinYMargin)];
     }

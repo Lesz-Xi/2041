@@ -39,7 +39,6 @@ static NSString *const iTermWorkspaceMainViewThemeSilver = @"silver";
 static NSString *const iTermWorkspaceMainViewThemeTungsten = @"tungsten";
 static NSString *const iTermWorkspaceMainViewThemeBlack = @"black";
 static NSString *const iTermWorkspaceTransparencyPreferenceKey = @"NoSyncWorkspaceTransparency";
-static NSString *const iTermWorkspaceAutoHideTopTabRailPreferenceKey = @"NoSyncWorkspaceAutoHideTopTabRail";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 
 static NSString *const kFileItemNameKey = @"name";
@@ -158,32 +157,6 @@ static iTermPreferencesTabStyle iTermWorkspaceCurrentTerminalTabStyle(void) {
 
 static void iTermWorkspaceSetTerminalTabStyle(iTermPreferencesTabStyle style) {
     [iTermPreferences setInt:style forKey:kPreferenceKeyTabStyle];
-}
-
-static int iTermWorkspaceCurrentTerminalTabPosition(void) {
-    int position = [iTermPreferences intForKey:kPreferenceKeyTabPosition];
-    if (position == TAB_POSITION_TOP || position == TAB_POSITION_LEFT) {
-        return position;
-    }
-    return TAB_POSITION_LEFT;
-}
-
-static void iTermWorkspaceSetTerminalTabPosition(int position) {
-    if (position != TAB_POSITION_TOP && position != TAB_POSITION_LEFT) {
-        return;
-    }
-    [iTermPreferences setInt:position forKey:kPreferenceKeyTabPosition];
-    [NSNotificationCenter.defaultCenter postNotificationName:kRefreshTerminalNotification object:nil];
-}
-
-static BOOL iTermWorkspaceAutoHideTopTabRailEnabled(void) {
-    return [NSUserDefaults.standardUserDefaults boolForKey:iTermWorkspaceAutoHideTopTabRailPreferenceKey];
-}
-
-static void iTermWorkspaceSetAutoHideTopTabRailEnabled(BOOL enabled) {
-    [NSUserDefaults.standardUserDefaults setBool:enabled forKey:iTermWorkspaceAutoHideTopTabRailPreferenceKey];
-    [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
-    [NSNotificationCenter.defaultCenter postNotificationName:kRefreshTerminalNotification object:nil];
 }
 
 static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
@@ -1712,33 +1685,6 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     }
 }
 
-- (NSMenuItem *)workspaceTerminalTabPositionMenuItemWithTitle:(NSString *)title position:(int)position {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(workspaceTerminalTabPositionMenuItemDidClick:) keyEquivalent:@""];
-    item.target = self;
-    item.representedObject = @(position);
-    item.state = (iTermWorkspaceCurrentTerminalTabPosition() == position) ? NSControlStateValueOn : NSControlStateValueOff;
-    return item;
-}
-
-- (void)workspaceTerminalTabPositionMenuItemDidClick:(NSMenuItem *)sender {
-    if ([sender.representedObject isKindOfClass:NSNumber.class]) {
-        iTermWorkspaceSetTerminalTabPosition([sender.representedObject intValue]);
-    }
-}
-
-- (NSMenuItem *)workspaceAutoHideTopTabRailMenuItem {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Auto-hide top tab rail"
-                                                  action:@selector(workspaceAutoHideTopTabRailMenuItemDidClick:)
-                                           keyEquivalent:@""];
-    item.target = self;
-    item.state = iTermWorkspaceAutoHideTopTabRailEnabled() ? NSControlStateValueOn : NSControlStateValueOff;
-    return item;
-}
-
-- (void)workspaceAutoHideTopTabRailMenuItemDidClick:(NSMenuItem *)sender {
-    iTermWorkspaceSetAutoHideTopTabRailEnabled(!iTermWorkspaceAutoHideTopTabRailEnabled());
-}
-
 - (NSMenuItem *)workspaceTransparencyMenuItem {
     NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 54)];
     NSTextField *label = [NSTextField newLabelStyledTextField];
@@ -1801,11 +1747,6 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Silver" theme:iTermWorkspaceMainViewThemeSilver]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Tungsten" theme:iTermWorkspaceMainViewThemeTungsten]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Black" theme:iTermWorkspaceMainViewThemeBlack]];
-    [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal tab location"]];
-    [menu addItem:[self workspaceTerminalTabPositionMenuItemWithTitle:@"Left" position:TAB_POSITION_LEFT]];
-    [menu addItem:[self workspaceTerminalTabPositionMenuItemWithTitle:@"Top" position:TAB_POSITION_TOP]];
-    [menu addItem:[self workspaceAutoHideTopTabRailMenuItem]];
     [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal tab style"]];
     [menu addItem:[self workspaceTerminalTabStyleMenuItemWithTitle:@"Minimal" style:TAB_STYLE_MINIMAL]];

@@ -10144,9 +10144,28 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
     }
     if ([section isEqualToString:@"pinned"]) {
         iTermAurelianPinnedProject *pin = [[iTermAurelianPinnedProjectsModel sharedInstance] pinForIdentifier:identifier];
-        if (pin.path.length) {
-            [self workspaceRailLaunchInDirectory:pin.path command:nil];
+        if (!pin.path.length) {
+            return;
         }
+        // Focus-first: reveal the most recently active live session already
+        // working inside this project. Only create a tab when none exists —
+        // repeat clicks must never stack tabs.
+        NSString *pinPath = [[pin.path stringByExpandingTildeInPath] stringByStandardizingPath] ?: pin.path;
+        NSString *pinPrefix = [pinPath stringByAppendingString:@"/"];
+        for (iTermAurelianRecentSession *rec in [iTermAurelianRecentSessionsModel sharedInstance].orderedRecords) {
+            if (!rec.guid.length || !rec.cwd.length) {
+                continue;
+            }
+            if (![[iTermController sharedInstance] sessionWithGUID:rec.guid]) {
+                continue;
+            }
+            NSString *cwd = [[rec.cwd stringByExpandingTildeInPath] stringByStandardizingPath] ?: rec.cwd;
+            if ([cwd isEqualToString:pinPath] || [cwd hasPrefix:pinPrefix]) {
+                [[iTermController sharedInstance] revealSessionWithGUID:rec.guid];
+                return;
+            }
+        }
+        [self workspaceRailLaunchInDirectory:pin.path command:nil];
         return;
     }
 }
