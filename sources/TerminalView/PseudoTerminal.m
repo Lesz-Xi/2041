@@ -10048,10 +10048,22 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
     rail.sidebarRecentItems = recents;
 }
 
-// Attention = live session whose tab has unseen new output. Filled in Phase 4;
-// returns NO here so dead rows never light up.
+// Attention = live session whose tab has unseen new output. The new-output bit
+// is cleared when a tab becomes active, so a set bit already implies the tab is
+// in the background. Dead rows never light up (live == NO short-circuits).
 - (BOOL)workspaceSidebarSessionHasAttention:(NSString *)guid live:(BOOL)live {
-    return NO;
+    if (!live || !guid.length) {
+        return NO;
+    }
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:guid];
+    if (!session) {
+        return NO;
+    }
+    PTYTab *tab = [[iTermController sharedInstance] tabForSession:session];
+    if (!tab) {
+        return NO;
+    }
+    return (tab.state & kPTYTabNewOutputState) != 0;
 }
 
 - (void)workspaceSidebarPinnedProjectsDidChange:(NSNotification *)notification {
@@ -16748,6 +16760,8 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
         [self setWindowTitle];
     }
     [self updateWorkspaceBranches];
+    // Refresh sidebar attention dots live as background tabs gain/lose output.
+    [self updateWorkspaceSidebarLists];
 }
 
 - (void)tabDidChangeTabStatus:(PTYTab *)tab {
