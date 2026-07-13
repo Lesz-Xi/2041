@@ -20,8 +20,8 @@ Aurelian is a macOS terminal built on iTerm2's mature core — VT100 emulation, 
 
 Two structural additions define Aurelian:
 
-- **Workspace Rail** (`⌘B`) — a native left-hand sidebar that groups sessions by *kind* (Shell, Agent, Browser, Canvas) rather than by window. Each branch tracks live state (idle / running / needs-attention / ended) and a single `+` menu spawns any kind directly into a workspace.
-- **Sidecar** — a right-hand contextual panel with four modes: **Context** (the source driving the current session), **Files** (a live directory tree with modern browsing, right-click actions, and kind-aware glyphs), **Web** (the sole browsing surface — see below), and **Palette**. It docks alongside the terminal or expands to a full-width overlay for markdown/canvas previews.
+- **Files Rail** (`⌘B`) — a native left-hand explorer for the working tree: open editors, project folders, and git changes, with a `+` menu that spawns Shell, Agent, Browser, or Canvas into the workspace.
+- **Sidecar** — a right-hand contextual panel with three modes: **Context** (the source driving the current session), **Web** (the sole browsing surface — see below), and **Design**. It docks alongside the terminal or expands to a full-width overlay for markdown/canvas previews.
 
 Browsing is consolidated entirely into the Sidecar's Web mode. There is no main-view browser tab: bookmarks, history, and settings are backed by a shared `BrowserDatabase` and surfaced through the Sidecar's own menu, so the terminal's tab strip stays reserved for shells, agents, and canvases.
 
@@ -30,8 +30,8 @@ Aurelian keeps iTerm2's Python scripting API, trigger system, and profile model 
 ### Key Features
 
 **Workspace architecture**
-- **Workspace Rail** — left-hand navigation grouped by session kind, with live status indicators and a unified "new branch" menu (Shell / Agent / Browser / Canvas).
-- **Sidecar** — Context / Files / Web / Palette in one dockable or overlay panel, GPU-composited for smooth resize and scroll.
+- **Files Rail** — left-hand project explorer (open editors, tree, changes) with a unified "new" menu (Shell / Agent / Browser / Canvas).
+- **Sidecar** — Context / Web / Design in one dockable or overlay panel, GPU-composited for smooth resize and scroll.
 - **Unified browsing** — one browser surface (Sidecar Web mode) instead of a separate main-view browser session; bookmarks and history share a single database.
 - **Agent-oriented sessions** — the rail's Agent kind launches a configurable CLI (preference-driven, not hardcoded) for AI-assisted terminal workflows.
 

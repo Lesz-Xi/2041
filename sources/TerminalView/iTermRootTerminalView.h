@@ -111,7 +111,7 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 // Toolbelt view. Goes on the right side of the terminal window, if visible.
 @property(nonatomic, readonly) iTermToolbeltView *toolbelt;
 
-// Optional left-side workspace rail for grouping tabs by work context.
+// Optional left-side Files rail (project explorer + new-branch menu).
 @property(nonatomic, readonly) iTermWorkspaceRailView *workspaceRailView;
 @property(nonatomic) BOOL shouldShowWorkspaceRail;
 
@@ -123,6 +123,8 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 // blank browser tab inside it. Called by the workspace rail's "+ Browser"
 // action so browsing lives in the Aurelian sidecar, not a main-view tab.
 - (void)openBlankBrowserTabInSidecar;
+// Open a local HTML file in the Sidecar browser surface (Files open-with).
+- (void)openHTMLFileInBrowserAtPath:(NSString *)path;
 
 // Should the toolbelt be visible?
 @property(nonatomic) BOOL shouldShowToolbelt;

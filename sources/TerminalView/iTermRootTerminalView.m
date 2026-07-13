@@ -57,9 +57,9 @@ const NSInteger iTermRootTerminalViewWindowNumberLabelWidth = 40;
 static const CGFloat kMinimumToolbeltSizeInPoints = 100;
 static const CGFloat kMinimumToolbeltSizeAsFractionOfWindow = 0.05;
 static const CGFloat kMaximumToolbeltSizeAsFractionOfWindow = 0.5;
-static const CGFloat kWorkspaceRailDefaultWidth = 184;
-static const CGFloat kWorkspaceRailMinimumWidth = 164;
-static const CGFloat kWorkspaceRailMaximumWidth = 340;
+static const CGFloat kWorkspaceRailDefaultWidth = 220;
+static const CGFloat kWorkspaceRailMinimumWidth = 180;
+static const CGFloat kWorkspaceRailMaximumWidth = 360;
 static const CGFloat kWorkspaceRailResizeHandleWidth = 10;
 static const CGFloat kWorkspaceRailWindowButtonPadding = 4;
 static const CGFloat kWorkspaceSidecarDefaultWidth = 286;
@@ -209,6 +209,8 @@ static BOOL iTermWorkspaceMainViewUsesLightThemeForView(NSView *view) {
     return !(view.effectiveAppearance ?: NSApp.effectiveAppearance).it_isDark;
 }
 
+// Material Dark/Light tokens must stay in lockstep with the Files rail copy
+// (iTermWorkspaceRailView.m) so left and right chrome share one material plane.
 static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat alpha) {
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
     if ([theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
@@ -218,14 +220,20 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
                                          alpha:alpha];
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark]) {
-        return [NSColor colorWithCalibratedRed:42.0 / 255.0
-                                         green:42.0 / 255.0
-                                          blue:40.0 / 255.0
+        // Match Files rail depth (was 42/42/40 — lifted relative to the rail).
+        return [NSColor colorWithCalibratedRed:24.0 / 255.0
+                                         green:24.0 / 255.0
+                                          blue:23.0 / 255.0
                                          alpha:alpha];
     }
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(view);
     return [NSColor colorWithCalibratedWhite:(lightTheme ? 0.94 : 0.09)
                                        alpha:alpha];
+}
+
+// Shared base alpha before transparency: light 0.98 · dark 1.0 (Files rail).
+static CGFloat iTermWorkspaceChromeBaseAlphaForView(NSView *view) {
+    return iTermWorkspaceChromeUsesLightThemeForView(view) ? 0.98 : 1.0;
 }
 
 static NSColor *iTermWorkspaceMainViewBackgroundColorForView(NSView *view, CGFloat alpha) {
@@ -402,6 +410,8 @@ static NSString *const iTermWorkspaceSidecarFileItemContextSourceOriginKey = @"c
 static NSString *const iTermWorkspaceSidecarFileItemContextSourceLocatorKey = @"contextSourceLocator";
 static NSString *const iTermWorkspaceSidecarFileItemContextSourceStateKey = @"contextSourceState";
 static NSString *const iTermWorkspaceSidecarFileItemContextSourceAdmittedKey = @"contextSourceAdmitted";
+static NSString *const iTermWorkspaceSidecarFileItemSectionHeaderKey = @"sectionHeader";
+static NSString *const iTermWorkspaceSidecarFileItemGitStatusKey = @"gitStatus";
 static NSString *const iTermWorkspaceSidecarMenuActionInsertPath = @"insertPath";
 static NSString *const iTermWorkspaceSidecarMenuActionInsertRelativePath = @"insertRelativePath";
 static NSString *const iTermWorkspaceSidecarMenuActionNewPlanArtifact = @"newPlanArtifact";
@@ -425,6 +435,11 @@ static NSString *const iTermWorkspaceSidecarMenuActionRemoveCanvasArtifact = @"r
 @property(nonatomic) BOOL fileSelected;
 @property(nonatomic) BOOL hoverSuppressed;
 @property(nonatomic) BOOL activatedByDoubleClick;
+// Working-set row kinds. A section header renders a quiet uppercase eyebrow
+// ("CHANGES", "BROWSE") instead of a file glyph. A git status ("modified",
+// "added", "untracked", "deleted") renders a tinted change marker.
+@property(nonatomic) BOOL sectionHeader;
+@property(nonatomic, copy) NSString *gitStatus;
 @end
 
 @protocol iTermWorkspaceSidecarFileRowMenuProvider<NSObject>
@@ -447,6 +462,7 @@ static NSString *const iTermWorkspaceSidecarMenuActionRemoveCanvasArtifact = @"r
         _contextSourceOrigin = @"";
         _contextSourceLocator = @"";
         _contextSourceState = @"";
+        _gitStatus = @"";
         self.wantsLayer = YES;
         // During a sidecar width-drag each row's width changes every tick. Left-
         // anchor and stretch the cached layer instead of re-running -drawRect,
@@ -686,35 +702,129 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     const BOOL selected = self.fileSelected && !self.inert;
     const BOOL emphasized = selected || pressed || hovered;
 
-    // Selection wash uses brass (matches Workspace Rail); hover stays neutral.
-    NSColor *const brass = iTermSidecarFileRowBrass();
+    // Section header ("CHANGES", "BROWSE"): a quiet uppercase eyebrow that
+    // divides the working set from the browse tree. No glyph, no wash.
+    if (self.sectionHeader) {
+        static NSParagraphStyle *headerStyle;
+        static NSFont *headerFont;
+        static dispatch_once_t headerOnce;
+        dispatch_once(&headerOnce, ^{
+            NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
+            ps.lineBreakMode = NSLineBreakByTruncatingTail;
+            headerStyle = [ps copy];
+            headerFont = [NSFont systemFontOfSize:10 weight:NSFontWeightSemibold];
+        });
+        NSColor *headerColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.30 alpha:0.62]
+                                          : [NSColor colorWithCalibratedWhite:1.0 alpha:0.42];
+        NSDictionary *headerAttrs = @{
+            NSForegroundColorAttributeName: headerColor,
+            NSFontAttributeName: headerFont,
+            NSKernAttributeName: @(0.7),
+            NSParagraphStyleAttributeName: headerStyle,
+        };
+        const CGFloat headerRowH = NSHeight(self.bounds);
+        NSRect headerFrame = NSMakeRect(10,
+                                        floor((headerRowH - 12) / 2.0) + 1,
+                                        MAX(0, NSWidth(self.bounds) - 18),
+                                        12);
+        [[self.title uppercaseString] drawInRect:headerFrame withAttributes:headerAttrs];
+        return;
+    }
+
+    // Selection + hover wash: monochrome (neutral white/black), not brass. The
+    // selected state simply reads a touch stronger than hover.
     if (emphasized && !self.inert) {
         NSRect backgroundFrame = NSInsetRect(self.bounds, 0, 2);
         CGFloat alpha;
-        NSColor *backgroundColor;
         if (selected) {
-            alpha = pressed ? 0.18 : (hovered ? 0.15 : 0.12);
-            backgroundColor = [brass colorWithAlphaComponent:alpha];
+            alpha = pressed ? 0.20 : (hovered ? 0.16 : 0.13);
         } else {
             alpha = pressed ? 0.12 : 0.06;
-            backgroundColor = [NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:alpha];
         }
+        NSColor *backgroundColor = [NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:alpha];
         [backgroundColor setFill];
         [[NSBezierPath bezierPathWithRoundedRect:backgroundFrame xRadius:4 yRadius:4] fill];
     }
 
-    // Depth hairlines: a modern-IDE tree-line pattern that makes hierarchy
-    // legible without adding chrome. One 0.5px vertical rule per ancestor
-    // level, low alpha; skipped at depth 0 and on the row's own bounds edge.
-    if (self.depth >= 1 && !self.root) {
-        CGFloat hairAlpha = lightTheme ? 0.07 : 0.10;
-        [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:hairAlpha] setFill];
-        const CGFloat scale = MAX(1, self.window.backingScaleFactor);
-        const CGFloat hairWidth = 1.0 / scale;
-        for (NSInteger level = 0; level < self.depth; level++) {
-            const CGFloat x = 2 + level * 12 + 6;
-            NSRectFill(NSMakeRect(x, 2, hairWidth, NSHeight(self.bounds) - 4));
+    // Working-set change row: a tinted status dot + path + right-aligned status
+    // word. Renders instead of the tree glyph/hairlines, so it reads as the
+    // session's changed surface rather than another branch of the file tree.
+    if (self.gitStatus.length) {
+        const CGFloat changeRowH = NSHeight(self.bounds);
+        const CGFloat changeIndent = 2 + MAX(0, self.depth) * 12;
+        NSColor *statusColor;
+        NSString *statusWord;
+        if ([self.gitStatus isEqualToString:@"added"]) {
+            statusColor = lightTheme ? [NSColor colorWithCalibratedRed:0.24 green:0.52 blue:0.30 alpha:1.0]
+                                     : [NSColor colorWithCalibratedRed:0.52 green:0.78 blue:0.55 alpha:1.0];
+            statusWord = @"added";
+        } else if ([self.gitStatus isEqualToString:@"untracked"]) {
+            statusColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.42 alpha:0.85]
+                                     : [NSColor colorWithCalibratedWhite:0.72 alpha:0.85];
+            statusWord = @"untracked";
+        } else if ([self.gitStatus isEqualToString:@"deleted"]) {
+            statusColor = lightTheme ? [NSColor colorWithCalibratedRed:0.66 green:0.28 blue:0.24 alpha:1.0]
+                                     : [NSColor colorWithCalibratedRed:0.84 green:0.46 blue:0.42 alpha:1.0];
+            statusWord = @"deleted";
+        } else {
+            statusColor = iTermSidecarFileRowBrass();
+            statusWord = @"modified";
         }
+
+        const CGFloat dotSize = 6;
+        NSRect dotRect = NSMakeRect(changeIndent + 2,
+                                    floor((changeRowH - dotSize) / 2.0),
+                                    dotSize,
+                                    dotSize);
+        [statusColor setFill];
+        [[NSBezierPath bezierPathWithOvalInRect:dotRect] fill];
+
+        static NSParagraphStyle *wordStyle;
+        static NSParagraphStyle *nameStyle;
+        static NSFont *wordFont;
+        static dispatch_once_t changeOnce;
+        dispatch_once(&changeOnce, ^{
+            NSMutableParagraphStyle *rightClipStyle = [[NSMutableParagraphStyle alloc] init];
+            rightClipStyle.alignment = NSTextAlignmentRight;
+            rightClipStyle.lineBreakMode = NSLineBreakByClipping;
+            wordStyle = [rightClipStyle copy];
+
+            NSMutableParagraphStyle *middleStyle = [[NSMutableParagraphStyle alloc] init];
+            middleStyle.lineBreakMode = NSLineBreakByTruncatingMiddle;
+            nameStyle = [middleStyle copy];
+            wordFont = [NSFont systemFontOfSize:10 weight:NSFontWeightMedium];
+        });
+        NSDictionary *wordAttrs = @{
+            NSForegroundColorAttributeName: [statusColor colorWithAlphaComponent:0.9],
+            NSFontAttributeName: wordFont,
+            NSParagraphStyleAttributeName: wordStyle,
+        };
+        const CGFloat wordWidth = ceil([statusWord sizeWithAttributes:wordAttrs].width) + 2;
+        NSRect wordFrame = NSMakeRect(MAX(0, NSWidth(self.bounds) - 8 - wordWidth),
+                                      floor((changeRowH - 13) / 2.0),
+                                      wordWidth,
+                                      13);
+        [statusWord drawInRect:wordFrame withAttributes:wordAttrs];
+
+        NSColor *changeNameColor;
+        if (selected) {
+            changeNameColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.98]
+                                         : [NSColor colorWithCalibratedWhite:0.95 alpha:0.98];
+        } else {
+            changeNameColor = NSColor.labelColor;
+        }
+        NSDictionary *nameAttrs = @{
+            NSForegroundColorAttributeName: changeNameColor,
+            NSFontAttributeName: titleFont,
+            NSParagraphStyleAttributeName: nameStyle,
+        };
+        const CGFloat nameX = changeIndent + 16;
+        NSRect nameFrame = NSMakeRect(nameX,
+                                      floor((changeRowH - 14) / 2.0),
+                                      MAX(0, NSMinX(wordFrame) - nameX - 6),
+                                      14);
+        [self.title drawInRect:nameFrame withAttributes:nameAttrs];
+        return;
     }
 
     NSColor *iconColor = nil;
@@ -726,12 +836,9 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     NSColor *textColor = self.inert ? NSColor.tertiaryLabelColor : NSColor.labelColor;
     if ((hovered || selected) && !self.inert) {
         if (selected) {
-            iconColor = brass;
+            iconColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.98] : NSColor.labelColor;
             textColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.98]
-                                   : [NSColor colorWithCalibratedRed:231.0 / 255.0
-                                                               green:226.0 / 255.0
-                                                                blue:216.0 / 255.0
-                                                               alpha:0.98];
+                                   : [NSColor colorWithCalibratedWhite:0.96 alpha:0.98];
         } else {
             iconColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.16 alpha:0.86] : NSColor.labelColor;
         }
@@ -743,17 +850,18 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     const CGFloat indent = 2 + MAX(0, self.depth) * 12;
     const CGFloat chevronX = indent + 2;
     const CGFloat iconX = indent + 16;
-    const CGFloat textX = indent + 34;
+    const CGFloat textX = indent + 37;
     const CGFloat rowH = NSHeight(self.bounds);
+    const CGFloat iconSize = 15;
 
     if (self.directory) {
         if (!self.root) {
             [self drawDisclosureInRect:NSMakeRect(chevronX, floor((rowH - 9) / 2.0), 9, 9) color:iconColor expanded:self.expanded];
         }
-        [self drawFolderIconInRect:NSMakeRect(iconX, floor((rowH - 13) / 2.0), 13, 13) color:iconColor];
+        [self drawFolderIconInRect:NSMakeRect(iconX, floor((rowH - iconSize) / 2.0), iconSize, iconSize) color:iconColor];
     } else {
         NSString *symbol = iTermSidecarFileGlyphForPath(self.path, self.contextSourceKind);
-        [self drawFileGlyphNamed:symbol inRect:NSMakeRect(iconX, floor((rowH - 13) / 2.0), 13, 13) color:iconColor];
+        [self drawFileGlyphNamed:symbol inRect:NSMakeRect(iconX, floor((rowH - iconSize) / 2.0), iconSize, iconSize) color:iconColor];
     }
 
     NSDictionary *titleAttrs = @{
@@ -792,7 +900,7 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     [self drawSymbolNamed:@"folder.fill"
                    inRect:rect
                     color:color
-                pointSize:14
+                pointSize:15
                    weight:NSFontWeightRegular];
 }
 
@@ -800,7 +908,7 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     [self drawSymbolNamed:symbolName
                    inRect:rect
                     color:color
-                pointSize:13
+                pointSize:14
                    weight:NSFontWeightRegular];
 }
 
@@ -810,18 +918,65 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     [self drawFileGlyphNamed:@"doc" inRect:rect color:color];
 }
 
+- (NSString *)cacheKeyForSymbolNamed:(NSString *)symbolName
+                                size:(NSSize)size
+                               color:(NSColor *)color
+                           pointSize:(CGFloat)pointSize
+                              weight:(NSFontWeight)weight {
+    NSColor *resolvedColor = color ?: NSColor.labelColor;
+    NSColor *rgbColor = [resolvedColor colorUsingColorSpace:[NSColorSpace sRGBColorSpace]] ?: resolvedColor;
+    NSString *colorKey = rgbColor.description ?: @"color";
+    @try {
+        CGFloat red = 0;
+        CGFloat green = 0;
+        CGFloat blue = 0;
+        CGFloat alpha = 1;
+        [rgbColor getRed:&red green:&green blue:&blue alpha:&alpha];
+        colorKey = [NSString stringWithFormat:@"%.4f,%.4f,%.4f,%.4f", red, green, blue, alpha];
+    } @catch (NSException *exception) {
+        colorKey = rgbColor.description ?: @"color";
+    }
+    return [NSString stringWithFormat:@"%@|%.1fx%.1f|%.1f|%.3f|%@",
+                                      symbolName ?: @"",
+                                      size.width,
+                                      size.height,
+                                      pointSize,
+                                      weight,
+                                      colorKey];
+}
+
 - (void)drawSymbolNamed:(NSString *)symbolName
                  inRect:(NSRect)rect
                   color:(NSColor *)color
               pointSize:(CGFloat)pointSize
                  weight:(NSFontWeight)weight {
-    NSImage *image = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:nil];
-    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize
-                                                                                                weight:weight
-                                                                                                 scale:NSImageSymbolScaleSmall];
-    image = [image imageWithSymbolConfiguration:configuration] ?: image;
-    iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
-    NSImage *tinted = [tintedImage imageTintedWithColor:color size:rect.size];
+    static NSMutableDictionary<NSString *, NSImage *> *symbolCache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        symbolCache = [[NSMutableDictionary alloc] init];
+    });
+
+    NSString *cacheKey = [self cacheKeyForSymbolNamed:symbolName
+                                                size:rect.size
+                                               color:color
+                                           pointSize:pointSize
+                                              weight:weight];
+    NSImage *tinted = symbolCache[cacheKey];
+    if (!tinted) {
+        NSImage *image = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:nil];
+        NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize
+                                                                                                    weight:weight
+                                                                                                     scale:NSImageSymbolScaleSmall];
+        image = [image imageWithSymbolConfiguration:configuration] ?: image;
+        iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
+        tinted = [tintedImage imageTintedWithColor:color size:rect.size];
+        if (tinted) {
+            if (symbolCache.count > 256) {
+                [symbolCache removeAllObjects];
+            }
+            symbolCache[cacheKey] = tinted;
+        }
+    }
     [tinted drawInRect:rect
               fromRect:NSZeroRect
              operation:NSCompositingOperationSourceOver
@@ -1841,7 +1996,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                                                selector:@selector(workspaceChromeThemeDidChange:)
                                                    name:iTermWorkspaceChromeThemeDidChangeNotification
                                                  object:nil];
-        self.layer.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeUsesLightThemeForView(self) ? 0.98 : 0.97)).CGColor;
+        self.layer.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self))).CGColor;
 
         _titleLabel = [NSTextField newLabelStyledTextField];
         _titleLabel.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
@@ -1889,26 +2044,23 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [self addSubview:_sourceOpenFolderButton];
 
 
+        // Sidecar modes: Context · Web · Design. Files lives on the left rail.
         _modeControl = [[NSSegmentedControl alloc] initWithFrame:NSZeroRect];
-        _modeControl.segmentCount = 4;
+        _modeControl.segmentCount = 3;
         [_modeControl setLabel:@"" forSegment:0];
         [_modeControl setLabel:@"" forSegment:1];
         [_modeControl setLabel:@"" forSegment:2];
-        [_modeControl setLabel:@"" forSegment:3];
         [_modeControl setImage:[self sidecarModeSymbolNamed:@"text.alignleft" description:@"Context"] forSegment:0];
-        [_modeControl setImage:[self sidecarModeSymbolNamed:@"folder" description:@"Files"] forSegment:1];
-        [_modeControl setImage:[self sidecarModeSymbolNamed:@"globe" description:@"Browse"] forSegment:2];
-        [_modeControl setImage:[self sidecarModeSymbolNamed:@"paintpalette" description:@"Design"] forSegment:3];
+        [_modeControl setImage:[self sidecarModeSymbolNamed:@"globe" description:@"Web"] forSegment:1];
+        [_modeControl setImage:[self sidecarModeSymbolNamed:@"paintpalette" description:@"Design"] forSegment:2];
         [_modeControl setToolTip:@"Context" forSegment:0];
-        [_modeControl setToolTip:@"Files" forSegment:1];
-        [_modeControl setToolTip:@"Browse" forSegment:2];
-        [_modeControl setToolTip:@"Design" forSegment:3];
+        [_modeControl setToolTip:@"Web" forSegment:1];
+        [_modeControl setToolTip:@"Design" forSegment:2];
         [_modeControl setWidth:42 forSegment:0];
         [_modeControl setWidth:42 forSegment:1];
         [_modeControl setWidth:42 forSegment:2];
-        [_modeControl setWidth:42 forSegment:3];
         _modeControl.controlSize = NSControlSizeSmall;
-        _modeControl.selectedSegment = 1;
+        _modeControl.selectedSegment = 0;
         _modeControl.refusesFirstResponder = YES;
         _modeControl.target = self;
         _modeControl.action = @selector(modeControlDidChange:);
@@ -2191,35 +2343,16 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         _designLabExtractionWebView.hidden = YES;
         [self addSubview:_designLabExtractionWebView];
 
-        _fileRows = [NSMutableArray array];
-        _fileListView = [[iTermWorkspaceSidecarFileListView alloc] initWithFrame:NSZeroRect];
-        _fileListView.autoresizingMask = NSViewWidthSizable;
-        // GPU-composite path so Files scrolls and resizes as smoothly as the
-        // Context card view and Browser WKWebView.
-        _fileListView.wantsLayer = YES;
-        _fileListView.canDrawSubviewsIntoLayer = NO;
-        _fileScrollView = [[NSScrollView alloc] initWithFrame:NSZeroRect];
-        _fileScrollView.wantsLayer = YES;
-        _fileScrollView.drawsBackground = NO;
-        _fileScrollView.contentView.drawsBackground = NO;
-        _fileScrollView.contentView.wantsLayer = YES;
-        _fileScrollView.contentView.copiesOnScroll = YES;
-        _fileScrollView.hasVerticalScroller = YES;
-        _fileScrollView.autohidesScrollers = YES;
-        _fileScrollView.scrollerStyle = NSScrollerStyleOverlay;
-        _fileScrollView.borderType = NSNoBorder;
-        _fileScrollView.documentView = _fileListView;
-        _fileScrollView.contentView.postsBoundsChangedNotifications = YES;
-        [NSNotificationCenter.defaultCenter addObserver:self
-                                               selector:@selector(fileListClipViewBoundsDidChange:)
-                                                   name:NSViewBoundsDidChangeNotification
-                                                 object:_fileScrollView.contentView];
-        [self addSubview:_fileScrollView];
+        // Files explorer lives on the left rail. Sidecar no longer hosts a
+        // file tree — keep fileItems only for Context provenance metadata.
+        _fileRows = nil;
+        _fileListView = nil;
+        _fileScrollView = nil;
 
         self.workspaceName = @"Workspace";
         self.directory = @"";
         self.fileItems = @[];
-        self.selectedModeIndex = 1;
+        self.selectedModeIndex = 0;
         [self updateWorkspaceChromeTheme];
         [self updateCopy];
     }
@@ -2245,44 +2378,23 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 }
 
 - (void)setFileListHoverSuppressed:(BOOL)suppressed {
-    if (_fileListHoverSuppressed == suppressed) {
-        return;
-    }
     _fileListHoverSuppressed = suppressed;
-    for (iTermWorkspaceSidecarFileRow *row in _fileRows) {
-        row.hoverSuppressed = suppressed;
-    }
-    [_fileListView setNeedsDisplay:YES];
 }
 
 - (void)fileListScrollDidSettle {
-    [self setFileListHoverSuppressed:NO];
 }
 
 - (void)fileListClipViewBoundsDidChange:(NSNotification *)notification {
-    [self setFileListHoverSuppressed:YES];
-    [NSObject cancelPreviousPerformRequestsWithTarget:self
-                                             selector:@selector(fileListScrollDidSettle)
-                                               object:nil];
-    [self performSelector:@selector(fileListScrollDidSettle) withObject:nil afterDelay:0.12];
 }
 
 - (void)updateWorkspaceChromeTheme {
     self.appearance = iTermWorkspaceChromeAppearanceForCurrentTheme();
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    NSColor *backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(lightTheme ? 0.98 : 0.97));
+    NSColor *backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self)));
     self.layer.backgroundColor = backgroundColor.CGColor;
     self.window.appearance = self.appearance;
     self.window.opaque = (iTermWorkspaceTransparencyPercent() <= 0.0);
     self.window.backgroundColor = backgroundColor;
-    _fileScrollView.drawsBackground = NO;
-    _fileScrollView.contentView.drawsBackground = NO;
-    // Drive the file-list background via the layer so scroll/resize composite
-    // on the GPU instead of hitting the drawRect: CPU path.
-    _fileListView.layer.backgroundColor = backgroundColor.CGColor;
-    _fileScrollView.layer.backgroundColor = backgroundColor.CGColor;
-    _fileScrollView.contentView.layer.backgroundColor = backgroundColor.CGColor;
-
     _expandButton.appearance = self.appearance;
     _sourceOpenFolderButton.appearance = self.appearance;
     _browserAddTabButton.appearance = self.appearance;
@@ -2332,10 +2444,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     for (NSButton *button in _browserTabButtons) {
         [button setNeedsDisplay:YES];
     }
-    for (iTermWorkspaceSidecarFileRow *row in _fileRows) {
-        [row setNeedsDisplay:YES];
-    }
-    [_fileListView setNeedsDisplay:YES];
     [_emptyEmblemView setNeedsDisplay:YES];
     [_browserEmblemView setNeedsDisplay:YES];
     [self updateExpandButton];
@@ -2359,8 +2467,8 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 }
 
 - (void)setFileItems:(NSArray<NSDictionary *> *)fileItems {
+    // Provenance-only feed for Context; no Sidecar file-tree UI.
     _fileItems = [fileItems ?: @[] copy];
-    [self rebuildFileLabels];
     [self updateCopy];
 }
 
@@ -2404,7 +2512,8 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 }
 
 - (void)setSelectedModeIndex:(NSInteger)selectedModeIndex {
-    _selectedModeIndex = MAX(0, MIN(3, selectedModeIndex));
+    // 0 Context · 1 Web · 2 Design
+    _selectedModeIndex = MAX(0, MIN(2, selectedModeIndex));
     _modeControl.selectedSegment = _selectedModeIndex;
     [self updateCopy];
 }
@@ -2420,13 +2529,9 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
 - (void)setSelectedFilePath:(NSString *)selectedFilePath {
     _selectedFilePath = [selectedFilePath ?: @"" copy];
-    [self updateSelectedFileRow];
 }
 
 - (void)updateSelectedFileRow {
-    for (iTermWorkspaceSidecarFileRow *row in _fileRows) {
-        row.fileSelected = row.path.length && [row.path isEqualToString:self.selectedFilePath ?: @""];
-    }
 }
 
 - (void)modeControlDidChange:(id)sender {
@@ -2461,11 +2566,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
 - (void)resizeHandleDidFinishDragging {
     [self.delegate workspaceSidecarViewDidFinishResize:self];
-    // Rows stretched their cached layers during the live drag; redraw them once
-    // at the final width so text truncation and glyphs are crisp again.
-    for (iTermWorkspaceSidecarFileRow *row in _fileRows) {
-        [row setNeedsDisplay:YES];
-    }
 }
 
 - (NSString *)trimmedBrowserLocationString:(NSString *)string {
@@ -2751,7 +2851,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 }
 
 - (BOOL)workspaceSidecarPerformBrowserKeyEquivalent:(NSEvent *)event {
-    if (self.selectedModeIndex != 2 || !(event.modifierFlags & NSEventModifierFlagCommand)) {
+    if (self.selectedModeIndex != 1 || !(event.modifierFlags & NSEventModifierFlagCommand)) {
         return NO;
     }
     NSString *characters = event.charactersIgnoringModifiers ?: @"";
@@ -2837,7 +2937,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     if (!url) {
         return;
     }
-    self.selectedModeIndex = 2;
+    self.selectedModeIndex = 1;
     [self.delegate workspaceSidecarViewDidChangeMode:self];
     if (![self browserTabHasLoadedRequestAtIndex:_activeBrowserTabIndex]) {
         [self loadBrowserURL:url];
@@ -3399,7 +3499,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 }
 
 - (void)openDesignLabApplicationInSidecar {
-    self.selectedModeIndex = 3;
+    self.selectedModeIndex = 2;
     NSURL *appURL = [self designLabApplicationURL];
     if (appURL && !_designLabSidecarWebViewLoaded) {
         [_designLabSidecarWebView loadFileURL:appURL allowingReadAccessToURL:appURL.URLByDeletingLastPathComponent];
@@ -3679,45 +3779,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)rebuildFileLabels {
-    for (iTermWorkspaceSidecarFileRow *row in _fileRows) {
-        [row removeFromSuperview];
-    }
-    [_fileRows removeAllObjects];
-
-    // Position rows once here at creation and give them NSViewWidthSizable so
-    // horizontal resize during a sidecar drag is handled by AppKit's autoresize
-    // machinery instead of re-enumerating the whole list in -layout every
-    // frame. Row y-positions only change when the row list changes.
-    const CGFloat rowWidth = MAX(0, NSWidth(_fileListView.bounds) - 8);
-    NSUInteger rowIndex = 0;
-    for (NSDictionary *fileItem in self.fileItems) {
-        iTermWorkspaceSidecarFileRow *row = [[iTermWorkspaceSidecarFileRow alloc]
-            initWithFrame:NSMakeRect(0,
-                                     rowIndex * kWorkspaceSidecarFileRowHeight,
-                                     rowWidth,
-                                     kWorkspaceSidecarFileRowHeight)];
-        row.autoresizingMask = NSViewWidthSizable;
-        row.title = [fileItem[iTermWorkspaceSidecarFileItemNameKey] isKindOfClass:[NSString class]] ? fileItem[iTermWorkspaceSidecarFileItemNameKey] : @"";
-        row.path = [fileItem[iTermWorkspaceSidecarFileItemPathKey] isKindOfClass:[NSString class]] ? fileItem[iTermWorkspaceSidecarFileItemPathKey] : @"";
-        row.directory = [fileItem[iTermWorkspaceSidecarFileItemIsDirectoryKey] boolValue];
-        row.expanded = [fileItem[iTermWorkspaceSidecarFileItemExpandedKey] boolValue];
-        row.inert = [fileItem[iTermWorkspaceSidecarFileItemInertKey] boolValue];
-        row.root = [fileItem[iTermWorkspaceSidecarFileItemRootKey] boolValue];
-        row.contextSourceKind = [fileItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] isKindOfClass:[NSString class]] ? fileItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] : @"";
-        row.contextSourceOrigin = [fileItem[iTermWorkspaceSidecarFileItemContextSourceOriginKey] isKindOfClass:[NSString class]] ? fileItem[iTermWorkspaceSidecarFileItemContextSourceOriginKey] : @"";
-        row.contextSourceLocator = [fileItem[iTermWorkspaceSidecarFileItemContextSourceLocatorKey] isKindOfClass:[NSString class]] ? fileItem[iTermWorkspaceSidecarFileItemContextSourceLocatorKey] : @"";
-        row.contextSourceState = [fileItem[iTermWorkspaceSidecarFileItemContextSourceStateKey] isKindOfClass:[NSString class]] ? fileItem[iTermWorkspaceSidecarFileItemContextSourceStateKey] : @"";
-        row.contextSourceAdmitted = [fileItem[iTermWorkspaceSidecarFileItemContextSourceAdmittedKey] boolValue];
-        row.depth = [fileItem[iTermWorkspaceSidecarFileItemDepthKey] integerValue];
-        row.fileSelected = row.path.length && [row.path isEqualToString:self.selectedFilePath ?: @""];
-        row.hoverSuppressed = _fileListHoverSuppressed;
-        row.target = self;
-        row.action = @selector(fileRowDidClick:);
-        [_fileListView addSubview:row];
-        [_fileRows addObject:row];
-        rowIndex++;
-    }
-    [self setNeedsLayout:YES];
+    // No-op: Files list UI removed from Sidecar (left rail owns explorer).
 }
 
 - (void)fileRowDidClick:(iTermWorkspaceSidecarFileRow *)sender {
@@ -4048,7 +4110,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
 - (NSString *)workspaceSidecarEmptyDetailForStatus:(NSString *)status {
     if ([status isEqualToString:@"disabled"]) {
-        return @"Open a local shell directory to populate the Workspace file context.";
+        return @"Open a local shell directory to populate Context.";
     }
     if ([status isEqualToString:@"stale"]) {
         return @"The active terminal directory is no longer available.";
@@ -4059,24 +4121,19 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 - (void)updateCopy {
     NSString *status = [self workspaceSidecarStatusForDirectory:self.directory];
     switch (self.selectedModeIndex) {
-        case 1:
-            _titleLabel.stringValue = @"Files";
-            _emptyTitleLabel.stringValue = @"Files";
-            _emptyDetailLabel.stringValue = [self workspaceSidecarEmptyDetailForStatus:status];
-            break;
-        case 2:
+        case 1: // Web
             _titleLabel.stringValue = @"";
             _emptyTitleLabel.stringValue = @"";
             _emptyDetailLabel.stringValue = @"";
             break;
-        case 3:
+        case 2: // Design
             _titleLabel.stringValue = @"Design Lab";
             _emptyTitleLabel.stringValue = @"Design Lab";
             _emptyDetailLabel.stringValue = [status isEqualToString:@"available"] ?
                     @"Open a source folder, then promote pages into Canvas." :
                     @"Open a Mac folder to use as the Design source.";
             break;
-        default:
+        default: // Context
             _titleLabel.stringValue = @"Context";
             _emptyTitleLabel.stringValue = @"Context";
             _emptyDetailLabel.stringValue = [status isEqualToString:@"available"] ?
@@ -4091,15 +4148,17 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     NSDictionary *rootItem = [self.fileItems.firstObject isKindOfClass:NSDictionary.class] ? self.fileItems.firstObject : @{};
     NSString *sourceOrigin = [rootItem[iTermWorkspaceSidecarFileItemContextSourceOriginKey] isKindOfClass:NSString.class] ? rootItem[iTermWorkspaceSidecarFileItemContextSourceOriginKey] : @"terminal";
     NSString *sourceKind = [rootItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] isKindOfClass:NSString.class] ? rootItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] : @"directory";
-    NSString *sourceState = [rootItem[iTermWorkspaceSidecarFileItemContextSourceStateKey] isKindOfClass:NSString.class] ? rootItem[iTermWorkspaceSidecarFileItemContextSourceStateKey] : @"visible";
     const BOOL sourceAdmitted = [rootItem[iTermWorkspaceSidecarFileItemContextSourceAdmittedKey] boolValue];
     NSString *sourceName = self.directory.lastPathComponent.length ? self.directory.lastPathComponent : displayPath;
     _contextEyebrowLabel.stringValue = @"CONTEXT SOURCE";
     _contextSourceTitleLabel.stringValue = sourceName.length ? sourceName : @"No source selected";
     _contextSourcePathLabel.stringValue = displayPath;
-    _contextOriginLabel.stringValue = [NSString stringWithFormat:@"origin %@ · kind %@", sourceOrigin, sourceKind];
-    _contextAdmissionLabel.stringValue = [NSString stringWithFormat:@"state %@ · %@", sourceState, sourceAdmitted ? @"admitted" : @"not admitted"];
-    _contextBoundaryLabel.stringValue = @"Visible in the Sidecar. Not admitted as assistant evidence by itself.";
+    // Provenance demoted to a single quiet metadata line; the admitted/not-admitted
+    // epistemic signal is preserved (moved into the footnote below), not deleted.
+    _contextOriginLabel.stringValue = [NSString stringWithFormat:@"origin %@ · kind %@ · %@",
+                                       sourceOrigin, sourceKind, sourceAdmitted ? @"admitted" : @"not admitted"];
+    _contextAdmissionLabel.stringValue = @"";
+    _contextBoundaryLabel.stringValue = @"Console at rest — a plan, debug, learn, or research artifact will render here. Not admitted as evidence by itself.";
 
     // Console header (mode 0 with an active artifact). The lens keys off the
     // artifact_type; provenance labels above stay as the empty state.
@@ -4126,7 +4185,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     // it falls back to the provenance card (empty state).
     const BOOL showingConsoleArtifact = showingContext && _activeArtifactPath.length > 0;
     const BOOL showingContextCard = showingContext && !showingConsoleArtifact;
-    const BOOL showingProvenance = (self.selectedModeIndex != 2 && self.selectedModeIndex != 3);
+    // Provenance header only for Context (Web=1, Design=2 have their own chrome).
+    const BOOL showingProvenance = (self.selectedModeIndex == 0);
     const BOOL showingProvenanceHeader = showingProvenance && !showingConsoleArtifact;
     _titleLabel.hidden = !showingProvenanceHeader;
     _subtitleLabel.hidden = YES;
@@ -4182,10 +4242,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
     _resizeHandleView.frame = NSMakeRect(0, 0, 7, NSHeight(self.bounds));
 
-    const BOOL showingFiles = (self.selectedModeIndex == 1 && self.fileItems.count > 0);
-    const BOOL showingBrowse = (self.selectedModeIndex == 2);
-    const BOOL showingDesignLab = (self.selectedModeIndex == 3);
-    _fileScrollView.hidden = !showingFiles;
+    // Files mode removed from Sidecar — left rail owns the explorer.
+    const BOOL showingFiles = NO;
+    const BOOL showingBrowse = (self.selectedModeIndex == 1);
+    const BOOL showingDesignLab = (self.selectedModeIndex == 2);
     for (NSButton *button in _browserTabButtons) {
         button.hidden = !showingBrowse;
     }
@@ -4214,21 +4274,19 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _browserShowAllButton.hidden = !showingBrowse || _browserHasLoadedRequest;
 
     if (showingContextCard) {
-        const CGFloat cardHeight = 120;
+        const CGFloat cardHeight = 138;
         _contextCardView.frame = NSMakeRect(kWorkspaceSidecarInset,
                                             y,
                                             contentWidth,
                                             cardHeight);
         const CGFloat cardInset = 12;
         const CGFloat cardWidth = MAX(0, contentWidth - cardInset * 2);
-        _contextEyebrowLabel.frame = NSMakeRect(cardInset, 10, cardWidth, 12);
-        _contextSourceTitleLabel.frame = NSMakeRect(cardInset, 28, cardWidth, 17);
-        _contextSourcePathLabel.frame = NSMakeRect(cardInset, 49, cardWidth, 14);
-        const CGFloat detailY = 73;
-        const CGFloat halfWidth = floor((cardWidth - 8) / 2.0);
-        _contextOriginLabel.frame = NSMakeRect(cardInset, detailY, halfWidth, 13);
-        _contextAdmissionLabel.frame = NSMakeRect(cardInset + halfWidth + 8, detailY, halfWidth, 13);
-        _contextBoundaryLabel.frame = NSMakeRect(cardInset, 94, cardWidth, 18);
+        _contextEyebrowLabel.frame = NSMakeRect(cardInset, 12, cardWidth, 12);
+        _contextSourceTitleLabel.frame = NSMakeRect(cardInset, 30, cardWidth, 17);
+        _contextSourcePathLabel.frame = NSMakeRect(cardInset, 51, cardWidth, 14);
+        _contextOriginLabel.frame = NSMakeRect(cardInset, 74, cardWidth, 13);
+        _contextAdmissionLabel.frame = NSZeroRect;
+        _contextBoundaryLabel.frame = NSMakeRect(cardInset, 95, cardWidth, 36);
     } else if (showingConsoleArtifact) {
         _consoleEyebrowLabel.frame = NSMakeRect(kWorkspaceSidecarInset, y, contentWidth, 12);
         const CGFloat statusWidth = 96;
@@ -4243,24 +4301,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [_consoleTextView setFrameSize:NSMakeSize(contentWidth, MAX(NSHeight(_consoleScrollView.contentView.bounds), NSHeight(_consoleTextView.frame)))];
     }
 
-    if (showingFiles) {
-        _fileScrollView.frame = NSMakeRect(kWorkspaceSidecarInset,
-                                           y,
-                                           contentWidth,
-                                           MAX(0, NSHeight(self.bounds) - y - kWorkspaceSidecarInset));
-        const CGFloat listHeight = MAX(NSHeight(_fileScrollView.bounds),
-                                       self.fileItems.count * kWorkspaceSidecarFileRowHeight);
-        _fileListView.frame = NSMakeRect(0, 0, contentWidth, listHeight);
-        // Row widths follow via NSViewWidthSizable (set at row creation in
-        // -rebuildFileLabels), so we do not re-frame every row on every drag
-        // delta. Row y-positions are set once at creation and only change when
-        // the row list changes.
-        if (_shouldScrollFileListToTopAfterLayout) {
-            _shouldScrollFileListToTopAfterLayout = NO;
-            [_fileScrollView.contentView scrollToPoint:NSMakePoint(0, 0)];
-            [_fileScrollView reflectScrolledClipView:_fileScrollView.contentView];
-        }
-    } else if (showingDesignLab) {
+    if (showingDesignLab) {
         const CGFloat webY = y;
         _designLabSidecarWebView.frame = NSMakeRect(kWorkspaceSidecarInset,
                                                     webY,
@@ -4366,7 +4407,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeUsesLightThemeForView(self) ? 0.98 : 0.97)) setFill];
+    [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self))) setFill];
     NSRectFill(dirtyRect);
 }
 
@@ -8811,7 +8852,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (CGFloat)constrainedWorkspaceSidecarWidthForPreferredWidth:(CGFloat)preferredWidth {
-    const BOOL browserMode = (self.workspaceSidecarView.selectedModeIndex == 2 || self.workspaceSidecarView.selectedModeIndex == 3);
+    const BOOL browserMode = (self.workspaceSidecarView.selectedModeIndex == 1 || self.workspaceSidecarView.selectedModeIndex == 2);
     const CGFloat maximumWidth = MIN(browserMode ? kWorkspaceBrowserSidecarMaximumWidth : kWorkspaceSidecarMaximumWidth,
                                      MAX(0, NSWidth(self.bounds) * (browserMode ? kWorkspaceBrowserSidecarMaximumWidthAsFractionOfWindow : kWorkspaceSidecarMaximumWidthAsFractionOfWindow)));
     if (maximumWidth <= 0) {
@@ -8948,7 +8989,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     panel.opaque = YES;
     panel.hasShadow = NO;
     panel.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self.workspaceSidecarView,
-                                                                      iTermWorkspaceChromeUsesLightThemeForView(self.workspaceSidecarView) ? 0.98 : 0.97);
+                                                                      iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self.workspaceSidecarView)));
     panel.contentView = self.workspaceSidecarView;
     self.workspaceSidecarView.frame = ((NSView *)panel.contentView).bounds;
     self.workspaceSidecarView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -9167,7 +9208,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (BOOL)workspaceSidecarCanUseChosenSource {
-    return self.workspaceSidecarView.selectedModeIndex != 2 && self.workspaceSidecarView.selectedModeIndex != 3;
+    // Chosen source applies to Context only (not Web=1 or Design=2).
+    return self.workspaceSidecarView.selectedModeIndex == 0;
 }
 
 - (void)enterWorkspaceDesignLabBackFace {
@@ -9315,7 +9357,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)workspaceMarkdownPreviewViewDidRequestClose:(iTermWorkspaceMarkdownPreviewView *)previewView {
-    const BOOL restoreSidecarMode = _workspaceSidecarShouldRestoreModeAfterDesignLab && self.workspaceSidecarView.selectedModeIndex == 3;
+    const BOOL restoreSidecarMode = _workspaceSidecarShouldRestoreModeAfterDesignLab && self.workspaceSidecarView.selectedModeIndex == 2;
     [self returnFromWorkspaceDesignLabBackFace];
     if (restoreSidecarMode) {
         self.workspaceSidecarView.selectedModeIndex = _workspaceSidecarLastNonDesignModeIndex;
@@ -9398,8 +9440,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (!self.shouldShowWorkspaceSidecar) {
         self.shouldShowWorkspaceSidecar = YES;
     }
-    // Switch to Web mode (index 2) and spawn a blank tab.
-    self.workspaceSidecarView.selectedModeIndex = 2;
+    // Switch to Web mode (index 1) and spawn a blank tab.
+    self.workspaceSidecarView.selectedModeIndex = 1;
     [self workspaceSidecarViewDidChangeMode:self.workspaceSidecarView];
     [self.workspaceSidecarView createBrowserTabWithURL:nil selecting:YES];
 }
@@ -9454,7 +9496,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if ([self.delegate respondsToSelector:@selector(rootTerminalViewDidChangeWorkspaceSidecarMode:)]) {
         [self.delegate rootTerminalViewDidChangeWorkspaceSidecarMode:self];
     }
-    const BOOL designMode = (sidecarView.selectedModeIndex == 3);
+    const BOOL designMode = (sidecarView.selectedModeIndex == 2);
     if (designMode) {
         [sidecarView openDesignLabApplicationInSidecar];
     } else {
@@ -9466,7 +9508,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [self.delegate rootTerminalViewDidResizeContentArea];
         return;
     }
-    if (sidecarView.selectedModeIndex == 2 || designMode) {
+    if (sidecarView.selectedModeIndex == 1 || designMode) {
         const BOOL compactWidth = self.workspaceSidecarPreferredWidth <= kWorkspaceSidecarDefaultWidth + 1;
         if (compactWidth) {
             self.workspaceSidecarPreferredWidth = [self constrainedWorkspaceSidecarWidthForPreferredWidth:kWorkspaceBrowserSidecarDefaultWidth];

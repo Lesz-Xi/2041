@@ -275,11 +275,15 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
 // reset to nil after the change is made in the window.
 @property(nonatomic, copy) NSString *desiredTitle;
 @property(nonatomic, copy) NSString *lastWorkspaceSidecarDirectory;
+@property(nonatomic, copy) NSString *lastWorkspaceFilesRailDirectory;
 @property(nonatomic, copy) NSString *workspaceSidecarSourceDirectory;
 @property(nonatomic, retain) NSMutableSet<NSString *> *expandedWorkspaceSidecarDirectoryPaths;
 @property(nonatomic, retain) NSMutableDictionary<NSString *, NSDictionary<NSString *, id> *> *workspaceSidecarPreviewContentsCache;
 @property(nonatomic, retain) NSMutableArray<NSString *> *workspaceCanvasArtifactPaths;
 @property(nonatomic, copy) NSString *selectedWorkspaceCanvasArtifactPath;
+// Session memory for Files rail "Open editors" (FIFO, cap 24).
+@property(nonatomic, retain) NSMutableArray<NSString *> *workspaceFilesRailOpenedPaths;
+@property(nonatomic, copy) NSString *workspaceFilesRailConsoleArtifactPath;
 
 @property(nonatomic, readonly) iTermVariables *variables;
 @property(nonatomic, readonly) iTermSwiftyString *windowTitleOverrideSwiftyString;
@@ -291,6 +295,9 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
                                          depth:(NSInteger)depth
                                   allowedCount:(NSUInteger *)allowedCount
                                        toItems:(NSMutableArray<NSDictionary *> *)items;
+- (NSArray<NSDictionary *> *)workspaceSidecarGitChangeItemsForDirectory:(NSString *)directory
+                                                            changeCount:(NSUInteger *)outCount;
+- (NSDictionary *)workspaceSidecarSectionHeaderItemWithTitle:(NSString *)title;
 - (void)toggleWorkspaceSidecarDirectoryAtPath:(NSString *)path;
 - (NSImage *)workspaceSidecarPreviewImageForFileAtPath:(NSString *)path;
 - (NSString *)workspaceSidecarPreviewContentsForFileAtPath:(NSString *)path;
@@ -1195,11 +1202,14 @@ ITERM_WEAKLY_REFERENCEABLE
     [_workspaceController release];
     [_workspaceDetachedTabViewItems release];
     [_lastWorkspaceSidecarDirectory release];
+    [_lastWorkspaceFilesRailDirectory release];
     [_workspaceSidecarSourceDirectory release];
     [_expandedWorkspaceSidecarDirectoryPaths release];
     [_workspaceSidecarPreviewContentsCache release];
     [_workspaceCanvasArtifactPaths release];
     [_selectedWorkspaceCanvasArtifactPath release];
+    [_workspaceFilesRailOpenedPaths release];
+    [_workspaceFilesRailConsoleArtifactPath release];
 
     [super dealloc];
 }
@@ -7199,6 +7209,8 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     for (PTYSession *s in [self allSessions]) {
         [s setFocused:(s == activeSession)];
     }
+    // Files rail rebinds to the newly active session's cwd.
+    [self updateWorkspaceFilesRailIfNeeded];
     [self showOrHideInstantReplayBar];
     [self refreshTools];
     [self updateTabColors];
@@ -8592,11 +8604,179 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     if (allowedCount > 0) {
         allowedCount--;
     }
+
+    // Working-set section: surface changed files before the project tree.
+    // Sentence case (Hera); no separate "Browse" header — the tree is browse.
+    NSUInteger changeCount = 0;
+    NSArray<NSDictionary *> *changeItems = [self workspaceSidecarGitChangeItemsForDirectory:directory
+                                                                                changeCount:&changeCount];
+    if (changeItems.count > 0) {
+        [items addObject:[self workspaceSidecarSectionHeaderItemWithTitle:
+                             [NSString stringWithFormat:@"Changes · %@", @(changeCount)]]];
+        [items addObjectsFromArray:changeItems];
+        [items addObject:[self workspaceSidecarSectionHeaderItemWithTitle:@"Project"]];
+    }
+
     [self addWorkspaceSidecarFileItemsInDirectory:directory
                                             depth:1
                                      allowedCount:&allowedCount
                                           toItems:items];
     return items;
+}
+
+- (NSDictionary *)workspaceSidecarSectionHeaderItemWithTitle:(NSString *)title {
+    return @{
+        @"name": title ?: @"",
+        @"path": @"",
+        @"isDirectory": @NO,
+        @"depth": @0,
+        @"expanded": @NO,
+        @"inert": @YES,
+        @"sectionHeader": @YES,
+    };
+}
+
+// Runs /usr/bin/git with the given arguments and returns raw stdout data, or
+// nil on any failure (not a repo, git absent, non-zero exit). Synchronous: the
+// caller is already the synchronous file-enumeration path, and the sidecar
+// refresh that drives it is debounced upstream.
+- (NSData *)workspaceSidecarDataFromGitArguments:(NSArray<NSString *> *)arguments {
+    NSString *const gitPath = @"/usr/bin/git";
+    if (![NSFileManager.defaultManager isExecutableFileAtPath:gitPath]) {
+        return nil;
+    }
+    NSTask *task = [[[NSTask alloc] init] autorelease];
+    task.launchPath = gitPath;
+    task.arguments = arguments;
+    NSPipe *outPipe = [NSPipe pipe];
+    task.standardOutput = outPipe;
+    task.standardError = [NSPipe pipe];
+    task.standardInput = [NSPipe pipe];
+    // Never let the git shim block on a terminal or auth prompt.
+    NSMutableDictionary *env = [[NSProcessInfo.processInfo.environment mutableCopy] autorelease] ?: [NSMutableDictionary dictionary];
+    env[@"GIT_TERMINAL_PROMPT"] = @"0";
+    env[@"GIT_OPTIONAL_LOCKS"] = @"0";
+    task.environment = env;
+    @try {
+        [task launch];
+    } @catch (NSException *exception) {
+        return nil;
+    }
+    NSData *data = [[outPipe fileHandleForReading] readDataToEndOfFile];
+    [task waitUntilExit];
+    if (task.terminationStatus != 0) {
+        return nil;
+    }
+    return data;
+}
+
+- (NSString *)workspaceSidecarGitStatusFromCode:(NSString *)xy {
+    if (xy.length == 0) {
+        return @"modified";
+    }
+    unichar x = [xy characterAtIndex:0];
+    unichar y = xy.length > 1 ? [xy characterAtIndex:1] : ' ';
+    if (x == '?' || y == '?') {
+        return @"untracked";
+    }
+    if (x == 'A' || y == 'A') {
+        return @"added";
+    }
+    if (x == 'D' || y == 'D') {
+        return @"deleted";
+    }
+    return @"modified";
+}
+
+- (NSArray<NSDictionary *> *)workspaceSidecarGitChangeItemsForDirectory:(NSString *)directory
+                                                            changeCount:(NSUInteger *)outCount {
+    if (outCount) {
+        *outCount = 0;
+    }
+    if (!directory.length) {
+        return @[];
+    }
+    NSData *topData = [self workspaceSidecarDataFromGitArguments:@[ @"-C", directory, @"rev-parse", @"--show-toplevel" ]];
+    if (!topData.length) {
+        return @[];
+    }
+    NSString *root = [[[[NSString alloc] initWithData:topData encoding:NSUTF8StringEncoding] autorelease]
+                      stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!root.length) {
+        return @[];
+    }
+    // -z NUL-separates entries so paths with spaces/newlines parse safely, and
+    // --no-renames keeps every entry to a single "XY<space>PATH" record.
+    NSData *statusData = [self workspaceSidecarDataFromGitArguments:@[ @"-C", root, @"status",
+                                                                       @"--porcelain=v1", @"-uall",
+                                                                       @"--no-renames", @"-z" ]];
+    if (!statusData.length) {
+        return @[];
+    }
+
+    const char nul = 0;
+    NSData *separator = [NSData dataWithBytes:&nul length:1];
+    NSString *dirPrefix = [directory hasSuffix:@"/"] ? directory : [directory stringByAppendingString:@"/"];
+    const NSUInteger kMaxShownChanges = 40;
+
+    NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
+    NSUInteger count = 0;
+    NSUInteger location = 0;
+    while (location < statusData.length) {
+        NSRange searchRange = NSMakeRange(location, statusData.length - location);
+        NSRange nulRange = [statusData rangeOfData:separator options:0 range:searchRange];
+        NSUInteger tokenEnd = (nulRange.location == NSNotFound) ? statusData.length : nulRange.location;
+        NSData *tokenData = [statusData subdataWithRange:NSMakeRange(location, tokenEnd - location)];
+        location = (nulRange.location == NSNotFound) ? statusData.length : NSMaxRange(nulRange);
+
+        NSString *token = [[[NSString alloc] initWithData:tokenData encoding:NSUTF8StringEncoding] autorelease];
+        if (token.length < 4) {
+            continue;
+        }
+        NSString *xy = [token substringToIndex:2];
+        NSString *relative = [token substringFromIndex:3];
+        if (!relative.length) {
+            continue;
+        }
+        NSString *absolute = [root stringByAppendingPathComponent:relative];
+        // Keep the working set scoped to the directory the tree is showing.
+        if (![absolute isEqualToString:directory] && ![absolute hasPrefix:dirPrefix]) {
+            continue;
+        }
+        count++;
+        if (rows.count >= kMaxShownChanges) {
+            continue;
+        }
+        NSString *display = [absolute hasPrefix:dirPrefix] ? [absolute substringFromIndex:dirPrefix.length]
+                                                           : absolute.lastPathComponent;
+        [rows addObject:@{
+            @"name": display,
+            @"path": absolute,
+            @"isDirectory": @NO,
+            @"depth": @1,
+            @"expanded": @NO,
+            @"inert": @NO,
+            @"gitStatus": [self workspaceSidecarGitStatusFromCode:xy],
+        }];
+    }
+
+    if (outCount) {
+        *outCount = count;
+    }
+    if (rows.count == 0) {
+        return @[];
+    }
+    if (count > rows.count) {
+        [rows addObject:@{
+            @"name": [NSString stringWithFormat:@"… %@ more changes", @(count - rows.count)],
+            @"path": @"",
+            @"isDirectory": @NO,
+            @"depth": @1,
+            @"expanded": @NO,
+            @"inert": @YES,
+        }];
+    }
+    return rows;
 }
 
 - (NSString *)workspaceSidecarDisplayNameForDirectory:(NSString *)directory {
@@ -8723,16 +8903,156 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     return self.currentSession.currentLocalWorkingDirectory ?: @"";
 }
 
+// Files rail always follows the active terminal/agent session cwd — never the
+// pinned Sidecar Context source. Switch tab → switch ground.
+- (NSString *)workspaceFilesRailActiveDirectory {
+    NSString *cwd = self.currentSession.currentLocalWorkingDirectory;
+    if (cwd.length) {
+        return cwd;
+    }
+    return NSHomeDirectory() ?: @"";
+}
+
+- (void)rememberWorkspaceFilesRailOpenedPath:(NSString *)path {
+    if (!path.length) {
+        return;
+    }
+    BOOL isDirectory = NO;
+    if (![NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDirectory] || isDirectory) {
+        return;
+    }
+    if (!self.workspaceFilesRailOpenedPaths) {
+        self.workspaceFilesRailOpenedPaths = [NSMutableArray array];
+    }
+    [self.workspaceFilesRailOpenedPaths removeObject:path];
+    [self.workspaceFilesRailOpenedPaths insertObject:path atIndex:0];
+    const NSUInteger kCap = 24;
+    while (self.workspaceFilesRailOpenedPaths.count > kCap) {
+        [self.workspaceFilesRailOpenedPaths removeLastObject];
+    }
+}
+
+- (NSArray<NSDictionary *> *)workspaceFilesRailOpenEditorItems {
+    NSMutableArray<NSDictionary *> *items = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    void (^addPath)(NSString *, NSString *) = ^(NSString *path, NSString *kind) {
+        if (!path.length || [seen containsObject:path]) {
+            return;
+        }
+        BOOL isDirectory = NO;
+        if (![NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDirectory]) {
+            return;
+        }
+        // Open editors are files/surfaces, not folders (cwd lives in Project).
+        if (isDirectory) {
+            return;
+        }
+        [seen addObject:path];
+        [items addObject:@{
+            @"name": path.lastPathComponent.length ? path.lastPathComponent : path,
+            @"path": path,
+            @"isDirectory": @NO,
+            @"depth": @1,
+            @"expanded": @NO,
+            @"inert": @NO,
+            @"contextSourceKind": kind ?: @"",
+        }];
+    };
+
+    // Live surfaces first (instrument order).
+    NSString *previewPath = [_contentView workspaceSidecarPreviewPath];
+    addPath(previewPath, @"preview");
+    if (self.selectedWorkspaceCanvasArtifactPath.length) {
+        addPath(self.selectedWorkspaceCanvasArtifactPath, @"canvas-artifact");
+    }
+    addPath(self.workspaceFilesRailConsoleArtifactPath, @"plan");
+
+    // Canvas inventory (deduped).
+    for (NSString *path in self.workspaceCanvasArtifactPaths) {
+        addPath(path, @"canvas-artifact");
+    }
+
+    // Session-opened from the Files rail (most recent first).
+    for (NSString *path in self.workspaceFilesRailOpenedPaths) {
+        addPath(path, @"opened");
+    }
+
+    // Best-effort: canvas branch identifiers on live tabs → real paths only.
+    for (PTYTab *tab in self.tabs) {
+        NSString *guid = tab.stringUniqueIdentifier;
+        if (!guid.length) {
+            continue;
+        }
+        NSString *canvasPath = [self workspaceCanvasPathForBranchIdentifier:guid];
+        if (canvasPath.length) {
+            addPath(canvasPath, @"canvas-artifact");
+        }
+    }
+
+    return items;
+}
+
+- (NSString *)workspaceFilesRailEmptyDetailForDirectory:(NSString *)directory {
+    if (!directory.length) {
+        return @"Open a local shell directory to populate Files.";
+    }
+    BOOL isDirectory = NO;
+    if (![NSFileManager.defaultManager fileExistsAtPath:directory isDirectory:&isDirectory] || !isDirectory) {
+        return @"The active terminal directory is no longer available.";
+    }
+    return @"This directory is empty.";
+}
+
+- (void)updateWorkspaceFilesRailWithDirectory:(NSString *)directory
+                                    fileItems:(NSArray<NSDictionary *> *)fileItems {
+    iTermWorkspaceRailView *rail = _contentView.workspaceRailView;
+    if (!rail) {
+        return;
+    }
+    rail.fileItems = fileItems ?: @[];
+    rail.openEditorItems = [self workspaceFilesRailOpenEditorItems];
+    rail.emptyDetail = [self workspaceFilesRailEmptyDetailForDirectory:directory];
+    NSString *previewPath = [_contentView workspaceSidecarPreviewPath];
+    rail.selectedFilePath = previewPath.length ? previewPath : self.selectedWorkspaceCanvasArtifactPath;
+    [rail reloadData];
+    self.lastWorkspaceFilesRailDirectory = directory ?: @"";
+}
+
+// Rebuild Files for the active session cwd. Independent of Sidecar visibility.
+- (void)updateWorkspaceFilesRailIfNeeded {
+    if (!_contentView.shouldShowWorkspaceRail && !_contentView.workspaceRailView) {
+        // Still allow update when rail exists but is momentarily hidden.
+    }
+    NSString *directory = [self workspaceFilesRailActiveDirectory];
+    if ([directory isEqualToString:self.lastWorkspaceFilesRailDirectory ?: @""] &&
+        _contentView.workspaceRailView.fileItems.count > 0) {
+        // Same root — still refresh open editors / selection lightly.
+        [self updateWorkspaceFilesRailWithDirectory:directory
+                                          fileItems:_contentView.workspaceRailView.fileItems];
+        return;
+    }
+    if (![directory isEqualToString:self.lastWorkspaceFilesRailDirectory ?: @""]) {
+        // New session ground: reset expand set for this Files root.
+        self.expandedWorkspaceSidecarDirectoryPaths = [NSMutableSet set];
+    }
+    NSArray<NSDictionary *> *fileItems = [self workspaceSidecarFileItemsForDirectory:directory];
+    [self updateWorkspaceFilesRailWithDirectory:directory fileItems:fileItems];
+}
+
 - (void)updateWorkspaceSidecarContents {
     NSString *directory = [self workspaceSidecarActiveDirectory];
     if (![directory isEqualToString:self.lastWorkspaceSidecarDirectory ?: @""]) {
-        self.expandedWorkspaceSidecarDirectoryPaths = [NSMutableSet set];
+        // Sidecar Context tree expand state (separate conceptual surface from Files).
+        // Files expand is reset in updateWorkspaceFilesRailIfNeeded when its root changes.
     }
     [self hydrateWorkspaceCanvasArtifactsForDirectory:directory];
     NSArray<NSDictionary *> *fileItems = [self workspaceSidecarFileItemsForDirectory:directory];
     self.lastWorkspaceSidecarDirectory = directory;
     [_contentView workspaceSidecarWorkspaceNameDidChangeTo:[self workspaceSidecarWorkspaceNameForDirectory:directory]];
+    // Sidecar Context provenance only.
     [_contentView workspaceSidecarDirectoryDidChangeTo:directory fileItems:fileItems];
+    // Files always follows active session cwd (may differ from Context source).
+    [self updateWorkspaceFilesRailIfNeeded];
     [self pushNewestWorkspaceConsoleArtifactForDirectory:directory];
     [self startWorkspaceLedgerWatcherForDirectory:directory];
     [self updateWorkspaceBranches];
@@ -8820,6 +9140,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     NSFileManager *fm = NSFileManager.defaultManager;
     BOOL isDir = NO;
     if (!directory.length || ![fm fileExistsAtPath:ledgerDirectory isDirectory:&isDir] || !isDir) {
+        self.workspaceFilesRailConsoleArtifactPath = nil;
         [_contentView workspaceSidecarDidChangeActiveArtifactPath:nil contents:nil type:nil status:nil title:nil];
         return;
     }
@@ -8841,6 +9162,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         }
     }
     if (!newestPath) {
+        self.workspaceFilesRailConsoleArtifactPath = nil;
         [_contentView workspaceSidecarDidChangeActiveArtifactPath:nil contents:nil type:nil status:nil title:nil];
         return;
     }
@@ -8852,6 +9174,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     if (!title.length) {
         title = [self workspaceConsoleTitleFromMarkdownBody:contents] ?: newestPath.lastPathComponent;
     }
+    self.workspaceFilesRailConsoleArtifactPath = newestPath;
     [_contentView workspaceSidecarDidChangeActiveArtifactPath:newestPath
                                                      contents:contents
                                                          type:type
@@ -8871,6 +9194,9 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 }
 
 - (void)updateWorkspaceSidecarContentsIfDirectoryChanged {
+    // Files must update even when Sidecar is hidden (rail is its own surface).
+    [self updateWorkspaceFilesRailIfNeeded];
+
     if (!_contentView.shouldShowWorkspaceSidecar) {
         return;
     }
@@ -9303,6 +9629,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     [self hydrateWorkspaceCanvasArtifactsForDirectory:directory];
     NSArray<NSDictionary *> *fileItems = [self workspaceSidecarFileItemsForDirectory:directory];
     [_contentView workspaceSidecarDirectoryDidChangeTo:directory fileItems:fileItems];
+    [self updateWorkspaceFilesRailWithDirectory:directory fileItems:fileItems];
     [self updateWorkspaceBranches];
     if (self.selectedWorkspaceCanvasArtifactPath.length) {
         [self previewWorkspaceCanvasArtifactAtPath:self.selectedWorkspaceCanvasArtifactPath];
@@ -9476,13 +9803,17 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 }
 
 - (void)updateWorkspaceBranches {
+    // Canvas inventory no longer lists on the left rail (Files rail owns that surface).
+    // Keep branch identity selection for tab/session plumbing only.
     _contentView.workspaceRailView.branches = [self workspaceBranchItems];
     if (self.selectedWorkspaceCanvasArtifactPath.length) {
         _contentView.workspaceRailView.selectedBranchIdentifier = [self workspaceCanvasBranchIdentifierForPath:self.selectedWorkspaceCanvasArtifactPath];
     } else {
         _contentView.workspaceRailView.selectedBranchIdentifier = self.currentTab.stringUniqueIdentifier;
     }
-    [_contentView.workspaceRailView reloadData];
+    // Refresh open editors when canvas selection changes.
+    [self updateWorkspaceFilesRailWithDirectory:self.lastWorkspaceSidecarDirectory ?: @""
+                                      fileItems:_contentView.workspaceRailView.fileItems];
 }
 
 - (NSString *)workspaceCapsuleTrimmedSummary:(NSString *)summary maximumLength:(NSUInteger)maximumLength {
@@ -9706,17 +10037,171 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     }
 }
 
-- (void)workspaceRailNewShell {
-    Profile *profile = [[ProfileModel sharedInstance] defaultBookmark];
-    if (!profile) {
-        DLog(@"Workspace rail: no default profile; ignoring New Shell.");
+- (NSString *)workspaceRailShellQuoted:(NSString *)s {
+    return [NSString stringWithFormat:@"'%@'",
+            [s stringByReplacingOccurrencesOfString:@"'" withString:@"'\\''"]];
+}
+
+- (NSString *)workspaceRailAbbreviatedPath:(NSString *)path {
+    if (!path.length) {
+        return @"";
+    }
+    NSString *home = NSHomeDirectory();
+    if (home.length && [path hasPrefix:home]) {
+        NSString *suffix = [path substringFromIndex:home.length];
+        return [@"~" stringByAppendingString:suffix.length ? suffix : @""];
+    }
+    return path;
+}
+
+- (NSArray<NSDictionary *> *)workspaceRailSuggestedLaunchDirectories {
+    NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    const NSUInteger kMax = 8;
+
+    void (^addPath)(NSString *, NSString *, NSString *) = ^(NSString *path, NSString *title, NSString *subtitle) {
+        if (!path.length || [seen containsObject:path] || rows.count >= kMax) {
+            return;
+        }
+        BOOL isDir = NO;
+        if (![NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDir] || !isDir) {
+            return;
+        }
+        [seen addObject:path];
+        NSString *label = title.length ? title : (path.lastPathComponent.length ? path.lastPathComponent : path);
+        [rows addObject:@{
+            @"path": path,
+            @"title": label,
+            @"subtitle": subtitle ?: @"",
+        }];
+    };
+
+    // 1. Last-used shell directory
+    NSString *lastShell = [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastDirShell"];
+    addPath(lastShell, lastShell.lastPathComponent, @"Last");
+
+    // 2. Current session cwd
+    NSString *cwd = self.currentSession.currentLocalWorkingDirectory;
+    addPath(cwd, cwd.lastPathComponent, @"Current");
+
+    // 3. Files / Sidecar active directory
+    NSString *sourceDir = [self workspaceSidecarActiveDirectory];
+    addPath(sourceDir, sourceDir.lastPathComponent, @"Source");
+
+    // 4. Shell-history frecency (local host)
+    VT100RemoteHost *host = [VT100RemoteHost localhost];
+    NSArray *entries = [[iTermShellHistoryController sharedInstance] directoriesSortedByScoreOnHost:host];
+    // Sorted by score; prefer highest first (reverse if API returns ascending).
+    NSArray *ordered = [[entries reverseObjectEnumerator] allObjects];
+    for (id entry in ordered) {
+        if (rows.count >= kMax) {
+            break;
+        }
+        NSString *path = nil;
+        if ([entry respondsToSelector:@selector(path)]) {
+            path = [entry valueForKey:@"path"];
+        }
+        addPath(path, path.lastPathComponent, @"");
+    }
+
+    // 5. Home
+    addPath(NSHomeDirectory(), @"Home", @"~");
+
+    // Footer: choose folder
+    [rows addObject:@{
+        @"path": iTermWorkspaceRailChooseFolderPath,
+        @"title": @"Choose folder…",
+        @"subtitle": @"",
+    }];
+    return rows;
+}
+
+- (void)workspaceRailRememberLastDirectory:(NSString *)directory forKey:(NSString *)key {
+    if (!directory.length || [directory isEqualToString:iTermWorkspaceRailChooseFolderPath]) {
         return;
     }
-    [iTermSessionLauncher launchBookmark:profile
-                              inTerminal:self
-                      respectTabbingMode:NO
-                              completion:nil];
+    [NSUserDefaults.standardUserDefaults setObject:directory forKey:key];
+}
+
+- (void)workspaceRailChooseFolderWithCompletion:(void (^)(NSString *path))completion {
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.canChooseFiles = NO;
+    panel.canChooseDirectories = YES;
+    panel.allowsMultipleSelection = NO;
+    panel.prompt = @"Open";
+    panel.message = @"Choose a folder to open.";
+    NSString *initial = self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory();
+    if (initial.length) {
+        panel.directoryURL = [NSURL fileURLWithPath:initial isDirectory:YES];
+    }
+    [panel beginSheetModalForWindow:self.window completionHandler:^(NSInteger result) {
+        if (result != NSModalResponseOK || !panel.URL.path.length) {
+            if (completion) {
+                completion(nil);
+            }
+            return;
+        }
+        if (completion) {
+            completion(panel.URL.path);
+        }
+    }];
+}
+
+- (void)workspaceRailLaunchInDirectory:(NSString *)directory command:(NSString *)command {
+    Profile *profile = [[ProfileModel sharedInstance] defaultBookmark];
+    if (!profile) {
+        DLog(@"Workspace rail: no default profile; ignoring launch.");
+        return;
+    }
+    NSString *shell = [NSProcessInfo processInfo].environment[@"SHELL"] ?: @"/bin/zsh";
+    NSString *dir = directory.length ? directory : (self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory());
+    NSString *wrapped = nil;
+    if (command.length) {
+        // cd into directory, run agent, then leave a live interactive shell.
+        NSString *inner = [NSString stringWithFormat:@"cd %@ && %@",
+                           [self workspaceRailShellQuoted:dir],
+                           command];
+        wrapped = [NSString stringWithFormat:@"%@ -l -i -c %@; exec %@ -l -i",
+                   shell,
+                   [self workspaceRailShellQuoted:inner],
+                   shell];
+    } else if (dir.length) {
+        // Interactive shell rooted in the chosen directory.
+        NSString *inner = [NSString stringWithFormat:@"cd %@ && exec %@ -l -i",
+                           [self workspaceRailShellQuoted:dir],
+                           shell];
+        wrapped = [NSString stringWithFormat:@"%@ -l -i -c %@",
+                   shell,
+                   [self workspaceRailShellQuoted:inner]];
+    }
+
+    __weak __typeof(self) weakSelf = self;
+    [self createTabWithProfile:profile
+                   withCommand:wrapped
+                   environment:nil
+                      tabIndex:nil
+             previousDirectory:dir
+                        parent:self.currentSession
+                    completion:^(PTYSession *newSession, BOOL ok) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) {
+            return;
+        }
+        // New agent/shell ground: Files rebinds to this session's directory.
+        [strongSelf updateWorkspaceFilesRailIfNeeded];
+        (void)newSession;
+        (void)ok;
+    }];
     [self updateWorkspaceRail];
+    // Eager Files root to the launch directory (session may not have reported PWD yet).
+    self.expandedWorkspaceSidecarDirectoryPaths = [NSMutableSet set];
+    NSArray<NSDictionary *> *launchItems = [self workspaceSidecarFileItemsForDirectory:dir];
+    [self updateWorkspaceFilesRailWithDirectory:dir fileItems:launchItems];
+}
+
+- (void)workspaceRailNewShell {
+    [self workspaceRailView:_contentView.workspaceRailView
+ didRequestNewShellInDirectory:self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory()];
 }
 
 - (void)workspaceRailNewBrowser {
@@ -9741,37 +10226,98 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     [self updateWorkspaceRail];
 }
 
-- (NSString *)workspaceRailShellQuoted:(NSString *)s {
-    return [NSString stringWithFormat:@"'%@'",
-            [s stringByReplacingOccurrencesOfString:@"'" withString:@"'\\''"]];
+- (NSString *)workspaceRailCommandForAgentIdentifier:(NSString *)agentID {
+    if (!agentID.length) {
+        return nil;
+    }
+    NSString *overrideKey = [NSString stringWithFormat:@"NoSyncAurelianAgentCommand.%@", agentID];
+    NSString *override = [NSUserDefaults.standardUserDefaults stringForKey:overrideKey];
+    if (override.length) {
+        return override;
+    }
+    // Legacy single-command preference maps to default agent only when id matches grok-ish empty.
+    static NSDictionary *defaults;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        defaults = @{
+            @"grok": @"grok",
+            @"tws": @"tws",
+            @"codex": @"codex",
+            @"claude": @"claude",
+        };
+    });
+    return defaults[agentID];
 }
 
 - (void)workspaceRailNewAgent {
-    Profile *profile = [[ProfileModel sharedInstance] defaultBookmark];
-    if (!profile) {
-        DLog(@"Workspace rail: no default profile; ignoring New Agent.");
+    // Fallback one-shot: last agent + current directory.
+    NSString *agentID = [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"] ?: @"grok";
+    NSString *dir = self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory();
+    [self workspaceRailView:_contentView.workspaceRailView
+didRequestNewAgentWithIdentifier:agentID
+                 inDirectory:dir];
+}
+
+- (NSArray<NSDictionary *> *)workspaceRailViewSuggestedLaunchDirectories:(iTermWorkspaceRailView *)railView {
+    return [self workspaceRailSuggestedLaunchDirectories];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+didRequestNewShellInDirectory:(NSString *)directory {
+    if ([directory isEqualToString:iTermWorkspaceRailChooseFolderPath]) {
+        __weak __typeof(self) weakSelf = self;
+        [self workspaceRailChooseFolderWithCompletion:^(NSString *path) {
+            __strong __typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || !path.length) {
+                return;
+            }
+            [strongSelf workspaceRailRememberLastDirectory:path forKey:@"NoSyncAurelianLaunchLastDirShell"];
+            [strongSelf workspaceRailLaunchInDirectory:path command:nil];
+        }];
         return;
     }
-    NSString *agentCommand = [[NSUserDefaults standardUserDefaults]
-                                 stringForKey:kAurelianWorkspaceRailAgentCommandKey];
-    NSString *shell = [NSProcessInfo processInfo].environment[@"SHELL"] ?: @"/bin/zsh";
-    // Empty preference -> plain shell (safe fallback).
-    // Otherwise -> interactive login shell that runs the agent command, then
-    // execs a fresh interactive shell so a Gatekeeper block or "command not
-    // found" surfaces inline instead of orphaning an empty tab.
-    NSString *command = agentCommand.length
-        ? [NSString stringWithFormat:@"%@ -l -i -c %@; exec %@ -l -i",
-           shell,
-           [self workspaceRailShellQuoted:agentCommand],
-           shell]
-        : nil;
-    [self asyncCreateTabWithProfile:profile
-                        withCommand:command
-                        environment:nil
-                           tabIndex:nil
-                     didMakeSession:nil
-                         completion:nil];
-    [self updateWorkspaceRail];
+    NSString *dir = directory.length ? directory : (self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory());
+    [self workspaceRailRememberLastDirectory:dir forKey:@"NoSyncAurelianLaunchLastDirShell"];
+    [self workspaceRailLaunchInDirectory:dir command:nil];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+didRequestNewAgentWithIdentifier:(NSString *)agentIdentifier
+               inDirectory:(NSString *)directory {
+    void (^launch)(NSString *) = ^(NSString *dir) {
+        if (!dir.length) {
+            return;
+        }
+        NSString *agentID = agentIdentifier.length ? agentIdentifier : @"grok";
+        [NSUserDefaults.standardUserDefaults setObject:agentID forKey:@"NoSyncAurelianLaunchLastAgent"];
+        NSString *lastDirKey = [NSString stringWithFormat:@"NoSyncAurelianLaunchLastDirAgent.%@", agentID];
+        [self workspaceRailRememberLastDirectory:dir forKey:lastDirKey];
+        // Also refresh shell last-dir so Shell list stays warm.
+        [self workspaceRailRememberLastDirectory:dir forKey:@"NoSyncAurelianLaunchLastDirShell"];
+        NSString *cmd = [self workspaceRailCommandForAgentIdentifier:agentID];
+        // Prefer explicit agent command; fall back to legacy single pref.
+        if (!cmd.length) {
+            cmd = [NSUserDefaults.standardUserDefaults stringForKey:kAurelianWorkspaceRailAgentCommandKey];
+        }
+        if (!cmd.length) {
+            cmd = agentID; // last resort: try the id as a binary name
+        }
+        [self workspaceRailLaunchInDirectory:dir command:cmd];
+    };
+
+    if ([directory isEqualToString:iTermWorkspaceRailChooseFolderPath]) {
+        __weak __typeof(self) weakSelf = self;
+        [self workspaceRailChooseFolderWithCompletion:^(NSString *path) {
+            __strong __typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) {
+                return;
+            }
+            launch(path);
+        }];
+        return;
+    }
+    NSString *dir = directory.length ? directory : (self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory());
+    launch(dir);
 }
 
 - (void)workspaceRailNewCanvas {
@@ -9858,6 +10404,113 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     [self focusCurrentSessionAfterWorkspaceChromeToggle];
 }
 
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didClickFileWithPath:(NSString *)path
+             isDirectory:(BOOL)isDirectory {
+    // Same open/preview/expand path as the former Sidecar Files mode.
+    [self rootTerminalView:_contentView
+didRequestOpenWorkspaceSidecarPath:path
+               isDirectory:isDirectory];
+    if (!isDirectory) {
+        [self rememberWorkspaceFilesRailOpenedPath:path];
+        [self updateWorkspaceFilesRailWithDirectory:self.lastWorkspaceSidecarDirectory ?: @""
+                                          fileItems:railView.fileItems];
+    }
+    railView.selectedFilePath = path;
+}
+
+- (NSString *)workspaceFilesRailOpenTargetKeyForPath:(NSString *)path {
+    NSString *ext = path.pathExtension.lowercaseString ?: @"";
+    if ([ext isEqualToString:@"htm"]) {
+        ext = @"html";
+    }
+    if (!ext.length) {
+        ext = @"file";
+    }
+    return [NSString stringWithFormat:@"NoSyncFilesRailOpenTarget.%@", ext];
+}
+
+- (void)workspaceFilesRailRememberOpenTarget:(NSString *)target forPath:(NSString *)path {
+    if (!target.length || !path.length) {
+        return;
+    }
+    [NSUserDefaults.standardUserDefaults setObject:target
+                                            forKey:[self workspaceFilesRailOpenTargetKeyForPath:path]];
+}
+
+- (void)workspaceFilesRailRefreshOpenEditorsOnly:(iTermWorkspaceRailView *)railView {
+    // Refresh open-editors list without rebuilding the tree or clearing expand state.
+    if (!railView) {
+        return;
+    }
+    NSString *dir = self.lastWorkspaceFilesRailDirectory.length
+        ? self.lastWorkspaceFilesRailDirectory
+        : [self workspaceFilesRailActiveDirectory];
+    railView.openEditorItems = [self workspaceFilesRailOpenEditorItems];
+    railView.emptyDetail = [self workspaceFilesRailEmptyDetailForDirectory:dir];
+    // Keep existing fileItems; only nudge reload for open editors.
+    [railView reloadData];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didRequestOpenPath:(NSString *)path
+            withTarget:(NSString *)target {
+    if (!path.length) {
+        return;
+    }
+    BOOL isDir = NO;
+    if (![NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDir] || isDir) {
+        DLog(@"Files openWith: path missing or directory: %@", path);
+        return;
+    }
+
+    NSString *dest = target.length ? target.lowercaseString : @"card";
+    // Normalize aliases from the web plate.
+    if ([dest isEqualToString:@"tui"] || [dest isEqualToString:@"preview"] || [dest isEqualToString:@"main"]) {
+        dest = @"tab";
+    }
+    [self workspaceFilesRailRememberOpenTarget:dest forPath:path];
+    [self rememberWorkspaceFilesRailOpenedPath:path];
+    railView.selectedFilePath = path;
+
+    NSString *ext = path.pathExtension.lowercaseString;
+
+    // HTML: TUI/browser → Sidecar Web for faithful rendering; card still opens preview host.
+    if ([ext isEqualToString:@"html"] || [ext isEqualToString:@"htm"]) {
+        if ([dest isEqualToString:@"tab"] || [dest isEqualToString:@"browser"]) {
+            if (!_contentView.shouldShowWorkspaceSidecar) {
+                [self toggleWorkspaceSidecarVisibility:nil];
+            }
+            [_contentView openHTMLFileInBrowserAtPath:path];
+            [self workspaceFilesRailRefreshOpenEditorsOnly:railView];
+            return;
+        }
+        // card: still try open path (may show markdown of source); prefer browser for HTML.
+        if (!_contentView.shouldShowWorkspaceSidecar) {
+            [self toggleWorkspaceSidecarVisibility:nil];
+        }
+        [_contentView openHTMLFileInBrowserAtPath:path];
+        [self workspaceFilesRailRefreshOpenEditorsOnly:railView];
+        return;
+    }
+
+    // Images / markdown / other: both Preview card and TUI preview use the main
+    // window preview panel (image or markdown). This is the functional path.
+    [self rootTerminalView:_contentView
+didRequestOpenWorkspaceSidecarPath:path
+               isDirectory:NO];
+    [self workspaceFilesRailRefreshOpenEditorsOnly:railView];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didRequestMenuAction:(NSString *)action
+                    path:(NSString *)path
+             isDirectory:(BOOL)isDirectory {
+    [self rootTerminalView:_contentView
+didRequestWorkspaceSidecarMenuAction:action
+                        path:path];
+}
+
 - (void)rootTerminalViewDidChangeWorkspaceSidecarMode:(iTermRootTerminalView *)sender {
     [self updateWorkspaceSidecarContents];
 }
@@ -9929,6 +10582,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     NSString *directory = self.lastWorkspaceSidecarDirectory ?: self.currentSession.currentLocalWorkingDirectory ?: @"";
     NSArray<NSDictionary *> *fileItems = [self workspaceSidecarFileItemsForDirectory:directory];
     [_contentView workspaceSidecarDirectoryDidChangeTo:directory fileItems:fileItems];
+    [self updateWorkspaceFilesRailWithDirectory:directory fileItems:fileItems];
 }
 
 - (NSString *)workspaceSidecarPlanArtifactContentsForDirectory:(NSString *)directory
@@ -10455,6 +11109,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         NSString *directory = self.lastWorkspaceSidecarDirectory ?: self.currentSession.currentLocalWorkingDirectory ?: @"";
         NSArray<NSDictionary *> *fileItems = [self workspaceSidecarFileItemsForDirectory:directory];
         [_contentView workspaceSidecarDirectoryDidChangeTo:directory fileItems:fileItems];
+        [self updateWorkspaceFilesRailWithDirectory:directory fileItems:fileItems];
         NSString *contents = [self workspaceSidecarPreviewContentsForFileAtPath:artifactPath];
         [_contentView workspaceSidecarPreviewMarkdownFileAtPath:artifactPath
                                                           title:artifactPath.lastPathComponent
@@ -10470,6 +11125,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         NSString *directory = self.lastWorkspaceSidecarDirectory ?: self.currentSession.currentLocalWorkingDirectory ?: @"";
         NSArray<NSDictionary *> *fileItems = [self workspaceSidecarFileItemsForDirectory:directory];
         [_contentView workspaceSidecarDirectoryDidChangeTo:directory fileItems:fileItems];
+        [self updateWorkspaceFilesRailWithDirectory:directory fileItems:fileItems];
         [self previewWorkspaceCanvasArtifactAtPath:artifactPath];
         [self updateWorkspaceBranches];
         return;

@@ -2,19 +2,24 @@
 //  iTermWorkspaceRailView.m
 //  iTerm2
 //
+//  Left Files rail: project explorer + new-branch menu. Hara-grounded surface.
+//
 
 #import "iTermWorkspaceRailView.h"
 
 #import "NSAppearance+iTerm.h"
+#import "DebugLogging.h"
 #import "iTerm2SharedARC-Swift.h"
 #import "iTermPreferences.h"
 #import "iTermWorkspace.h"
 #import "PreferencePanel.h"
 
-static const CGFloat iTermWorkspaceRailPreferredWidth = 184;
-static const CGFloat iTermWorkspaceRailRowHeight = 36;
-static const CGFloat iTermWorkspaceBranchRowHeight = 30;
-static const CGFloat iTermWorkspaceRailSectionHeight = 36;
+#import <WebKit/WebKit.h>
+
+NSString * const iTermWorkspaceRailChooseFolderPath = @"__aurelian_choose_folder__";
+
+static const CGFloat iTermWorkspaceRailPreferredWidth = 220;
+static const CGFloat iTermWorkspaceRailHeaderHeight = 36;
 static const CGFloat iTermWorkspaceRailHorizontalPadding = 12;
 static const CGFloat iTermWorkspaceRailSettingsButtonHeight = 28;
 static const CGFloat iTermWorkspaceRailSettingsButtonBottomMargin = 12;
@@ -37,6 +42,51 @@ static NSString *const iTermWorkspaceTransparencyPreferenceKey = @"NoSyncWorkspa
 static NSString *const iTermWorkspaceAutoHideTopTabRailPreferenceKey = @"NoSyncWorkspaceAutoHideTopTabRail";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 
+static NSString *const kFileItemNameKey = @"name";
+static NSString *const kFileItemPathKey = @"path";
+static NSString *const kFileItemIsDirectoryKey = @"isDirectory";
+static NSString *const kFileItemExpandedKey = @"expanded";
+static NSString *const kFileItemInertKey = @"inert";
+static NSString *const kFileItemRootKey = @"root";
+static NSString *const kFileItemSectionHeaderKey = @"sectionHeader";
+static NSString *const kFileItemGitStatusKey = @"gitStatus";
+static NSString *const kFileItemDepthKey = @"depth";
+static NSString *const kFileItemContextSourceKindKey = @"contextSourceKind";
+static NSString *const kFileItemSectionKey = @"sectionKey";
+
+static NSString *const kFilesRailSectionOpenEditors = @"openEditors";
+static NSString *const kFilesRailSectionChanges = @"changes";
+static NSString *const kFilesRailSectionProject = @"project";
+
+static NSString *const kFilesRailOpenEditorsExpandedKey = @"NoSyncFilesRailOpenEditorsExpanded";
+static NSString *const kFilesRailChangesExpandedKey = @"NoSyncFilesRailChangesExpanded";
+static NSString *const kFilesRailProjectExpandedKey = @"NoSyncFilesRailProjectExpanded";
+
+static BOOL iTermFilesRailSectionExpanded(NSString *defaultsKey) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if ([defaults objectForKey:defaultsKey] == nil) {
+        return YES; // default expanded
+    }
+    return [defaults boolForKey:defaultsKey];
+}
+
+static void iTermFilesRailSetSectionExpanded(NSString *defaultsKey, BOOL expanded) {
+    [NSUserDefaults.standardUserDefaults setBool:expanded forKey:defaultsKey];
+}
+
+static NSString *iTermFilesRailDefaultsKeyForSection(NSString *sectionKey) {
+    if ([sectionKey isEqualToString:kFilesRailSectionOpenEditors]) {
+        return kFilesRailOpenEditorsExpandedKey;
+    }
+    if ([sectionKey isEqualToString:kFilesRailSectionChanges]) {
+        return kFilesRailChangesExpandedKey;
+    }
+    if ([sectionKey isEqualToString:kFilesRailSectionProject]) {
+        return kFilesRailProjectExpandedKey;
+    }
+    return nil;
+}
+
 static BOOL iTermWorkspaceChromeThemeIsValid(NSString *theme) {
     return [theme isEqualToString:iTermWorkspaceChromeThemeAuto] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
@@ -47,10 +97,7 @@ static BOOL iTermWorkspaceChromeThemeIsValid(NSString *theme) {
 
 static NSString *iTermWorkspaceChromeCurrentTheme(void) {
     NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
-    if (iTermWorkspaceChromeThemeIsValid(theme)) {
-        return theme;
-    }
-    return iTermWorkspaceChromeThemeLight;
+    return iTermWorkspaceChromeThemeIsValid(theme) ? theme : iTermWorkspaceChromeThemeLight;
 }
 
 static BOOL iTermWorkspaceMainViewThemeIsValid(NSString *theme) {
@@ -86,8 +133,8 @@ static double iTermWorkspaceTransparencyPercent(void) {
 }
 
 static void iTermWorkspaceSetTransparencyPercent(double value) {
-    double clamped = MIN(40.0, MAX(0.0, value));
-    [NSUserDefaults.standardUserDefaults setDouble:clamped forKey:iTermWorkspaceTransparencyPreferenceKey];
+    [NSUserDefaults.standardUserDefaults setDouble:MIN(40.0, MAX(0.0, value))
+                                            forKey:iTermWorkspaceTransparencyPreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
 
@@ -165,48 +212,88 @@ static BOOL iTermWorkspaceChromeUsesLightThemeForView(NSView *view) {
     return !(view.effectiveAppearance ?: NSApp.effectiveAppearance).it_isDark;
 }
 
+// Material Dark/Light tokens must stay in lockstep with the Sidecar copy
+// (iTermRootTerminalView.m) so left and right chrome share one material plane.
 static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat alpha) {
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
     if ([theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
-        return [NSColor colorWithCalibratedRed:232.0 / 255.0
-                                         green:232.0 / 255.0
-                                          blue:228.0 / 255.0
-                                         alpha:alpha];
+        return [NSColor colorWithCalibratedRed:232.0 / 255.0 green:232.0 / 255.0 blue:228.0 / 255.0 alpha:alpha];
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark]) {
-        return [NSColor colorWithCalibratedRed:24.0 / 255.0
-                                         green:24.0 / 255.0
-                                          blue:23.0 / 255.0
-                                         alpha:alpha];
+        return [NSColor colorWithCalibratedRed:24.0 / 255.0 green:24.0 / 255.0 blue:23.0 / 255.0 alpha:alpha];
     }
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(view);
-    return [NSColor colorWithCalibratedWhite:(lightTheme ? 0.94 : 0.09)
-                                       alpha:alpha];
+    return [NSColor colorWithCalibratedWhite:(lightTheme ? 0.94 : 0.09) alpha:alpha];
 }
 
+static NSColor *iTermFilesRailBrass(void) {
+    return [NSColor colorWithCalibratedRed:201.0 / 255.0 green:163.0 / 255.0 blue:90.0 / 255.0 alpha:1.0];
+}
+
+static NSString *iTermFilesRailGlyphForPath(NSString *path, NSString *kind) {
+    if ([kind isEqualToString:@"canvas-artifact"]) return @"square.stack";
+    if ([kind isEqualToString:@"design-model"]) return @"hexagon";
+    if ([kind isEqualToString:@"plan"]) return @"list.bullet.rectangle";
+    NSString *ext = path.pathExtension.lowercaseString;
+    if ([ext isEqualToString:@"html"] || [ext isEqualToString:@"htm"]) return @"globe";
+    if ([ext isEqualToString:@"json"] || [ext isEqualToString:@"yaml"] || [ext isEqualToString:@"yml"]) return @"curlybraces";
+    if ([ext isEqualToString:@"md"] || [ext isEqualToString:@"markdown"] || [ext isEqualToString:@"txt"]) return @"doc.text";
+    if ([ext isEqualToString:@"png"] || [ext isEqualToString:@"jpg"] || [ext isEqualToString:@"jpeg"] ||
+        [ext isEqualToString:@"gif"] || [ext isEqualToString:@"webp"] || [ext isEqualToString:@"svg"] ||
+        [ext isEqualToString:@"heic"] || [ext isEqualToString:@"tiff"]) return @"photo";
+    if ([ext isEqualToString:@"swift"] || [ext isEqualToString:@"m"] || [ext isEqualToString:@"h"] ||
+        [ext isEqualToString:@"c"] || [ext isEqualToString:@"cpp"] || [ext isEqualToString:@"py"] ||
+        [ext isEqualToString:@"js"] || [ext isEqualToString:@"ts"] || [ext isEqualToString:@"tsx"] ||
+        [ext isEqualToString:@"css"] || [ext isEqualToString:@"rs"] || [ext isEqualToString:@"go"]) {
+        return @"chevron.left.forwardslash.chevron.right";
+    }
+    if ([ext isEqualToString:@"pdf"]) return @"doc.richtext";
+    if ([ext isEqualToString:@"zip"] || [ext isEqualToString:@"tar"] || [ext isEqualToString:@"gz"]) return @"shippingbox";
+    return @"doc";
+}
 
 @implementation iTermWorkspaceBranchItem
 @end
 
-#pragma mark - New-branch popover
+#pragma mark - New-branch popover (nested)
+
+typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
+    iTermWorkspaceNewMenuPanelRoot = 0,
+    iTermWorkspaceNewMenuPanelShellFolder,
+    iTermWorkspaceNewMenuPanelAgentPick,
+    iTermWorkspaceNewMenuPanelAgentFolder,
+};
 
 @interface iTermWorkspaceNewMenuView : NSView
-- (instancetype)initWithLightTheme:(BOOL)lightTheme;
-@property(nonatomic, copy) void (^onPick)(iTermWorkspaceBranchKind kind);
+- (instancetype)initWithLightTheme:(BOOL)lightTheme
+                      directories:(NSArray<NSDictionary *> *)directories;
+@property(nonatomic, copy) void (^onPickKind)(iTermWorkspaceBranchKind kind);
+@property(nonatomic, copy) void (^onPickShellDirectory)(NSString *directory);
+@property(nonatomic, copy) void (^onPickAgent)(NSString *agentID, NSString *directory);
+@property(nonatomic, copy) void (^onRequestResize)(NSSize size);
 @end
 
 @implementation iTermWorkspaceNewMenuView {
     BOOL _lightTheme;
     NSInteger _hoverIndex;
+    iTermWorkspaceNewMenuPanel _panel;
+    NSArray<NSDictionary *> *_directories;
+    NSString *_pendingAgentID;
+    NSArray<NSDictionary *> *_rows;
 }
 
-- (instancetype)initWithLightTheme:(BOOL)lightTheme {
-    self = [super initWithFrame:NSMakeRect(0, 0, 140, 148)];
+- (instancetype)initWithLightTheme:(BOOL)lightTheme
+                      directories:(NSArray<NSDictionary *> *)directories {
+    self = [super initWithFrame:NSMakeRect(0, 0, 200, 148)];
     if (self) {
         _lightTheme = lightTheme;
         _hoverIndex = -1;
+        _panel = iTermWorkspaceNewMenuPanelRoot;
+        _directories = [directories copy] ?: @[];
+        _pendingAgentID = nil;
+        [self rebuildRows];
         NSTrackingArea *area = [[NSTrackingArea alloc] initWithRect:self.bounds
-                                                            options:(NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways)
+                                                            options:(NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect)
                                                               owner:self
                                                            userInfo:nil];
         [self addTrackingArea:area];
@@ -214,15 +301,96 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     return self;
 }
 
-- (BOOL)isFlipped {
-    return YES;
+- (BOOL)isFlipped { return YES; }
+
+- (NSArray<NSDictionary *> *)agentCatalog {
+    // Last-used agent pinned to top when present.
+    NSString *last = [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
+    NSArray<NSDictionary *> *base = @[
+        @{ @"id": @"grok",   @"label": @"Grok CLI", @"symbol": @"sparkles" },
+        @{ @"id": @"tws",    @"label": @"tws",      @"symbol": @"chevron.left.forwardslash.chevron.right" },
+        @{ @"id": @"codex",  @"label": @"Codex",    @"symbol": @"cube" },
+        @{ @"id": @"claude", @"label": @"Claude",   @"symbol": @"hexagon" },
+    ];
+    if (!last.length) {
+        return base;
+    }
+    NSMutableArray *ordered = [NSMutableArray array];
+    for (NSDictionary *item in base) {
+        if ([item[@"id"] isEqualToString:last]) {
+            [ordered insertObject:item atIndex:0];
+        } else {
+            [ordered addObject:item];
+        }
+    }
+    return ordered;
 }
 
-- (NSArray<NSDictionary *> *)menuItems {
-    return @[ @{ @"symbol": @"terminal",    @"label": @"Shell",   @"kind": @(iTermWorkspaceBranchKindShell) },
-              @{ @"symbol": @"hexagon",      @"label": @"Agent",   @"kind": @(iTermWorkspaceBranchKindAgent) },
-              @{ @"symbol": @"globe",        @"label": @"Browser", @"kind": @(iTermWorkspaceBranchKindBrowser) },
-              @{ @"symbol": @"square.stack", @"label": @"Canvas",  @"kind": @(iTermWorkspaceBranchKindCanvas) } ];
+- (void)rebuildRows {
+    switch (_panel) {
+        case iTermWorkspaceNewMenuPanelRoot:
+            _rows = @[
+                @{ @"symbol": @"terminal", @"label": @"Shell", @"kind": @(iTermWorkspaceBranchKindShell), @"chevron": @YES },
+                @{ @"symbol": @"hexagon", @"label": @"Agent", @"kind": @(iTermWorkspaceBranchKindAgent), @"chevron": @YES },
+                @{ @"symbol": @"globe", @"label": @"Browser", @"kind": @(iTermWorkspaceBranchKindBrowser) },
+                @{ @"symbol": @"square.stack", @"label": @"Canvas", @"kind": @(iTermWorkspaceBranchKindCanvas) },
+            ];
+            break;
+        case iTermWorkspaceNewMenuPanelShellFolder:
+        case iTermWorkspaceNewMenuPanelAgentFolder: {
+            NSMutableArray *rows = [NSMutableArray array];
+            for (NSDictionary *dir in _directories) {
+                NSString *path = dir[@"path"] ?: @"";
+                NSString *title = dir[@"title"] ?: path.lastPathComponent;
+                NSString *subtitle = dir[@"subtitle"] ?: @"";
+                BOOL choose = [path isEqualToString:iTermWorkspaceRailChooseFolderPath];
+                [rows addObject:@{
+                    @"symbol": choose ? @"folder.badge.plus" : @"folder",
+                    @"label": title,
+                    @"subtitle": subtitle,
+                    @"path": path,
+                    @"choose": @(choose),
+                }];
+            }
+            _rows = rows;
+            break;
+        }
+        case iTermWorkspaceNewMenuPanelAgentPick: {
+            NSMutableArray *rows = [NSMutableArray array];
+            for (NSDictionary *agent in [self agentCatalog]) {
+                [rows addObject:@{
+                    @"symbol": agent[@"symbol"] ?: @"hexagon",
+                    @"label": agent[@"label"] ?: agent[@"id"],
+                    @"agentID": agent[@"id"],
+                    @"chevron": @YES,
+                }];
+            }
+            _rows = rows;
+            break;
+        }
+    }
+    const CGFloat height = 24 + _rows.count * 30 + 8;
+    const CGFloat width = (_panel == iTermWorkspaceNewMenuPanelRoot) ? 168 : 220;
+    self.frame = NSMakeRect(0, 0, width, height);
+    if (self.onRequestResize) {
+        self.onRequestResize(self.frame.size);
+    }
+    _hoverIndex = -1;
+    [self setNeedsDisplay:YES];
+}
+
+- (NSString *)headerTitle {
+    switch (_panel) {
+        case iTermWorkspaceNewMenuPanelRoot: return @"New";
+        case iTermWorkspaceNewMenuPanelShellFolder: return @"Folder";
+        case iTermWorkspaceNewMenuPanelAgentPick: return @"Agent";
+        case iTermWorkspaceNewMenuPanelAgentFolder: return @"Folder";
+    }
+    return @"New";
+}
+
+- (BOOL)headerShowsBack {
+    return _panel != iTermWorkspaceNewMenuPanelRoot;
 }
 
 - (NSInteger)rowIndexAtPoint:(NSPoint)point {
@@ -230,24 +398,43 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
         return -1;
     }
     const NSInteger index = (NSInteger)floor((point.y - 24) / 30.0);
-    if (index < 0 || index >= (NSInteger)self.menuItems.count) {
+    if (index < 0 || index >= (NSInteger)_rows.count) {
         return -1;
     }
     return index;
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
+    // Solid instrument plate (Hara): no glass, no chromatic lift, no float shadow.
+    // Fill sits in the same material family as Files chrome; hairline separates.
     const BOOL light = _lightTheme;
-    NSColor *cardBG = light ? [NSColor colorWithCalibratedWhite:0.97 alpha:1.0]
-                            : [NSColor colorWithCalibratedRed:31.0 / 255.0 green:29.0 / 255.0 blue:23.0 / 255.0 alpha:1.0];
+    NSString *chromeTheme = iTermWorkspaceChromeCurrentTheme();
+    NSColor *cardBG;
+    if ([chromeTheme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
+        // One step lighter than Material Light rail (232) so the plate reads without shadow.
+        cardBG = [NSColor colorWithCalibratedRed:238.0 / 255.0 green:238.0 / 255.0 blue:234.0 / 255.0 alpha:1.0];
+    } else if ([chromeTheme isEqualToString:iTermWorkspaceChromeThemeMaterialDark]) {
+        // Lifted slightly above Material Dark rail (24/24/23).
+        cardBG = [NSColor colorWithCalibratedRed:32.0 / 255.0 green:32.0 / 255.0 blue:30.0 / 255.0 alpha:1.0];
+    } else if (light) {
+        cardBG = [NSColor colorWithCalibratedWhite:0.96 alpha:1.0];
+    } else {
+        cardBG = [NSColor colorWithCalibratedRed:31.0 / 255.0 green:29.0 / 255.0 blue:23.0 / 255.0 alpha:1.0];
+    }
     NSColor *borderColor = light ? [NSColor colorWithCalibratedWhite:0 alpha:0.12]
-                                 : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.11];
+                                 : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.12];
     NSColor *ink = light ? [NSColor colorWithCalibratedWhite:0.12 alpha:0.90]
                          : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.88];
     NSColor *stone = light ? [NSColor colorWithCalibratedWhite:0.30 alpha:0.72]
                            : [NSColor colorWithCalibratedRed:143.0 / 255.0 green:138.0 / 255.0 blue:130.0 / 255.0 alpha:0.72];
     NSColor *hover = light ? [NSColor colorWithCalibratedWhite:0 alpha:0.05]
                            : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.05];
+    NSColor *muted = light ? [NSColor colorWithCalibratedWhite:0.36 alpha:0.55]
+                           : [NSColor colorWithCalibratedRed:143.0 / 255.0 green:138.0 / 255.0 blue:130.0 / 255.0 alpha:0.55];
+
+    // Opaque full-bounds underpaint so rounded corners never read as glass.
+    [cardBG setFill];
+    NSRectFill(self.bounds);
 
     NSRect card = NSInsetRect(self.bounds, 0.5, 0.5);
     NSBezierPath *cardPath = [NSBezierPath bezierPathWithRoundedRect:card xRadius:7 yRadius:7];
@@ -257,19 +444,28 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     cardPath.lineWidth = 1.0 / MAX(1, self.window.backingScaleFactor);
     [cardPath stroke];
 
-    NSDictionary *headerAttributes = @{ NSForegroundColorAttributeName: [stone colorWithAlphaComponent:0.55],
-                                        NSFontAttributeName: [NSFont monospacedSystemFontOfSize:7.5 weight:NSFontWeightMedium],
-                                        NSKernAttributeName: @1.4 };
-    [@"NEW" drawInRect:NSMakeRect(13, 7, 100, 10) withAttributes:headerAttributes];
+    NSDictionary *headerAttributes = @{
+        NSForegroundColorAttributeName: [stone colorWithAlphaComponent:0.55],
+        NSFontAttributeName: [NSFont systemFontOfSize:10 weight:NSFontWeightMedium]
+    };
+    CGFloat headerX = 13;
+    if ([self headerShowsBack]) {
+        NSDictionary *backAttrs = @{
+            NSForegroundColorAttributeName: stone,
+            NSFontAttributeName: [NSFont systemFontOfSize:12 weight:NSFontWeightMedium]
+        };
+        [@"‹" drawInRect:NSMakeRect(10, 5, 14, 14) withAttributes:backAttrs];
+        headerX = 26;
+    }
+    [[self headerTitle] drawInRect:NSMakeRect(headerX, 7, 140, 12) withAttributes:headerAttributes];
 
-    NSArray<NSDictionary *> *items = [self menuItems];
-    for (NSInteger i = 0; i < (NSInteger)items.count; i++) {
+    for (NSInteger i = 0; i < (NSInteger)_rows.count; i++) {
         NSRect rowFrame = NSMakeRect(4, 24 + i * 30, NSWidth(self.bounds) - 8, 30);
         if (i == _hoverIndex) {
             [hover setFill];
             [[NSBezierPath bezierPathWithRoundedRect:rowFrame xRadius:4 yRadius:4] fill];
         }
-        NSDictionary *item = items[i];
+        NSDictionary *item = _rows[i];
         NSImage *glyph = [NSImage imageWithSystemSymbolName:item[@"symbol"] accessibilityDescription:nil];
         NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:11
                                                                                                     weight:NSFontWeightRegular
@@ -285,15 +481,47 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
                                                                   respectFlipped:YES
                                                                            hints:nil];
         }
-        NSDictionary *labelAttributes = @{ NSForegroundColorAttributeName: ink,
-                                           NSFontAttributeName: [NSFont systemFontOfSize:12 weight:NSFontWeightRegular] };
-        [item[@"label"] drawInRect:NSMakeRect(NSMaxX(glyphFrame) + 10, NSMidY(rowFrame) - 8, NSWidth(rowFrame) - 44, 16)
+        NSString *subtitle = item[@"subtitle"];
+        const BOOL hasSubtitle = [subtitle isKindOfClass:NSString.class] && subtitle.length > 0;
+        NSDictionary *labelAttributes = @{
+            NSForegroundColorAttributeName: ink,
+            NSFontAttributeName: [NSFont systemFontOfSize:12 weight:NSFontWeightRegular]
+        };
+        CGFloat labelY = hasSubtitle ? NSMidY(rowFrame) - 12 : NSMidY(rowFrame) - 8;
+        CGFloat labelWidth = NSWidth(rowFrame) - 44 - ([item[@"chevron"] boolValue] ? 14 : 0);
+        [item[@"label"] drawInRect:NSMakeRect(NSMaxX(glyphFrame) + 10, labelY, labelWidth, 16)
                     withAttributes:labelAttributes];
+        if (hasSubtitle) {
+            NSDictionary *subAttrs = @{
+                NSForegroundColorAttributeName: muted,
+                NSFontAttributeName: [NSFont systemFontOfSize:10 weight:NSFontWeightRegular]
+            };
+            [subtitle drawInRect:NSMakeRect(NSMaxX(glyphFrame) + 10, NSMidY(rowFrame) + 2, labelWidth, 12)
+                  withAttributes:subAttrs];
+        }
+        if ([item[@"chevron"] boolValue]) {
+            NSImage *chev = [NSImage imageWithSystemSymbolName:@"chevron.forward" accessibilityDescription:nil];
+            NSImageSymbolConfiguration *chevConfig = [NSImageSymbolConfiguration configurationWithPointSize:9
+                                                                                                     weight:NSFontWeightMedium
+                                                                                                      scale:NSImageSymbolScaleSmall];
+            chev = [chev imageWithSymbolConfiguration:chevConfig] ?: chev;
+            if (chev) {
+                NSRect chevFrame = NSMakeRect(NSMaxX(rowFrame) - 18, NSMidY(rowFrame) - 5, 10, 10);
+                iTermTintedImage *tinted = [[iTermTintedImage alloc] initWithImage:chev];
+                [[tinted imageTintedWithColor:muted size:chevFrame.size] drawInRect:chevFrame
+                                                                            fromRect:NSZeroRect
+                                                                           operation:NSCompositingOperationSourceOver
+                                                                            fraction:1
+                                                                      respectFlipped:YES
+                                                                               hints:nil];
+            }
+        }
     }
 }
 
 - (void)mouseMoved:(NSEvent *)event {
-    const NSInteger index = [self rowIndexAtPoint:[self convertPoint:event.locationInWindow fromView:nil]];
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    const NSInteger index = [self rowIndexAtPoint:point];
     if (index != _hoverIndex) {
         _hoverIndex = index;
         [self setNeedsDisplay:YES];
@@ -307,22 +535,393 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     }
 }
 
+- (void)goBack {
+    if (_panel == iTermWorkspaceNewMenuPanelAgentFolder) {
+        _panel = iTermWorkspaceNewMenuPanelAgentPick;
+        _pendingAgentID = nil;
+    } else {
+        _panel = iTermWorkspaceNewMenuPanelRoot;
+        _pendingAgentID = nil;
+    }
+    [self rebuildRows];
+}
+
 - (void)mouseDown:(NSEvent *)event {
-    const NSInteger index = [self rowIndexAtPoint:[self convertPoint:event.locationInWindow fromView:nil]];
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    if (point.y < 24 && [self headerShowsBack]) {
+        [self goBack];
+        return;
+    }
+    const NSInteger index = [self rowIndexAtPoint:point];
     if (index < 0) {
         return;
     }
-    const iTermWorkspaceBranchKind kind = (iTermWorkspaceBranchKind)[self.menuItems[index][@"kind"] integerValue];
-    if (self.onPick) {
-        self.onPick(kind);
+    NSDictionary *item = _rows[index];
+    switch (_panel) {
+        case iTermWorkspaceNewMenuPanelRoot: {
+            iTermWorkspaceBranchKind kind = (iTermWorkspaceBranchKind)[item[@"kind"] integerValue];
+            if (kind == iTermWorkspaceBranchKindShell) {
+                _panel = iTermWorkspaceNewMenuPanelShellFolder;
+                [self rebuildRows];
+                return;
+            }
+            if (kind == iTermWorkspaceBranchKindAgent) {
+                _panel = iTermWorkspaceNewMenuPanelAgentPick;
+                [self rebuildRows];
+                return;
+            }
+            if (self.onPickKind) {
+                self.onPickKind(kind);
+            }
+            break;
+        }
+        case iTermWorkspaceNewMenuPanelShellFolder: {
+            NSString *path = item[@"path"];
+            if (self.onPickShellDirectory) {
+                self.onPickShellDirectory(path ?: @"");
+            }
+            break;
+        }
+        case iTermWorkspaceNewMenuPanelAgentPick: {
+            _pendingAgentID = [item[@"agentID"] copy];
+            _panel = iTermWorkspaceNewMenuPanelAgentFolder;
+            [self rebuildRows];
+            break;
+        }
+        case iTermWorkspaceNewMenuPanelAgentFolder: {
+            NSString *path = item[@"path"];
+            if (self.onPickAgent && _pendingAgentID.length) {
+                self.onPickAgent(_pendingAgentID, path ?: @"");
+            }
+            break;
+        }
     }
 }
 
 @end
 
-@interface iTermWorkspaceRailView ()
+#pragma mark - File row
+
+@interface iTermFilesRailRow : NSControl
+@property(nonatomic, copy) NSString *title;
+@property(nonatomic, copy) NSString *path;
+@property(nonatomic) BOOL directory;
+@property(nonatomic) BOOL expanded;
+@property(nonatomic) BOOL inert;
+@property(nonatomic) BOOL root;
+@property(nonatomic) BOOL sectionHeader;
+@property(nonatomic, copy) NSString *sectionKey;
+@property(nonatomic, copy) NSString *gitStatus;
+@property(nonatomic, copy) NSString *contextSourceKind;
+@property(nonatomic) NSInteger depth;
+@property(nonatomic) BOOL fileSelected;
+@property(nonatomic) BOOL activatedByDoubleClick;
+@end
+
+@implementation iTermFilesRailRow {
+    BOOL _pressed;
+    BOOL _hovered;
+    NSTrackingArea *_trackingArea;
+}
+
+- (instancetype)initWithFrame:(NSRect)frameRect {
+    self = [super initWithFrame:frameRect];
+    if (self) {
+        _title = @"";
+        _path = @"";
+        _gitStatus = @"";
+        _contextSourceKind = @"";
+        self.wantsLayer = YES;
+        self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
+        self.layerContentsPlacement = NSViewLayerContentsPlacementLeft;
+    }
+    return self;
+}
+
+- (BOOL)isFlipped { return YES; }
+- (BOOL)acceptsFirstResponder { return !self.inert; }
+
+- (void)setTitle:(NSString *)title {
+    _title = [title ?: @"" copy];
+    self.toolTip = _path.length ? _path : _title;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setPath:(NSString *)path {
+    _path = [path ?: @"" copy];
+    self.toolTip = _path.length ? _path : _title;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setFileSelected:(BOOL)fileSelected {
+    _fileSelected = fileSelected;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setInert:(BOOL)inert {
+    _inert = inert;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_trackingArea) {
+        [self removeTrackingArea:_trackingArea];
+    }
+    _trackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds
+                                                 options:(NSTrackingMouseEnteredAndExited |
+                                                          NSTrackingActiveInKeyWindow |
+                                                          NSTrackingInVisibleRect)
+                                                   owner:self
+                                                userInfo:nil];
+    [self addTrackingArea:_trackingArea];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    if (self.inert) {
+        return;
+    }
+    _hovered = YES;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    _hovered = NO;
+    _pressed = NO;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    if (self.inert) {
+        return;
+    }
+    _pressed = YES;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    if (self.inert) {
+        return;
+    }
+    const BOOL shouldSend = _pressed && NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds);
+    _pressed = NO;
+    [self setNeedsDisplay:YES];
+    if (shouldSend) {
+        self.activatedByDoubleClick = (event.clickCount >= 2);
+        [NSApp sendAction:self.action to:self.target from:self];
+        self.activatedByDoubleClick = NO;
+    }
+}
+
+- (void)rightMouseDown:(NSEvent *)event {
+    if (self.inert || !self.path.length) {
+        return;
+    }
+    if ([self.target respondsToSelector:@selector(filesRailRow:menuForEvent:)]) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+        NSMenu *menu = [self.target performSelector:@selector(filesRailRow:menuForEvent:)
+                                         withObject:self
+                                         withObject:event];
+#pragma clang diagnostic pop
+        if (menu) {
+            [NSMenu popUpContextMenu:menu withEvent:event forView:self];
+        }
+    }
+}
+
+- (void)drawSymbolNamed:(NSString *)symbolName inRect:(NSRect)rect color:(NSColor *)color pointSize:(CGFloat)pointSize {
+    NSImage *image = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:nil];
+    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize
+                                                                                                weight:NSFontWeightRegular
+                                                                                                 scale:NSImageSymbolScaleSmall];
+    image = [image imageWithSymbolConfiguration:configuration] ?: image;
+    if (!image) {
+        return;
+    }
+    iTermTintedImage *tinted = [[iTermTintedImage alloc] initWithImage:image];
+    [[tinted imageTintedWithColor:color size:rect.size] drawInRect:rect
+                                                          fromRect:NSZeroRect
+                                                         operation:NSCompositingOperationSourceOver
+                                                          fraction:1
+                                                    respectFlipped:YES
+                                                             hints:nil];
+}
+
+- (void)drawDisclosureInRect:(NSRect)rect color:(NSColor *)color expanded:(BOOL)expanded {
+    [NSGraphicsContext saveGraphicsState];
+    NSAffineTransform *transform = [NSAffineTransform transform];
+    [transform translateXBy:NSMidX(rect) yBy:NSMidY(rect)];
+    if (expanded) {
+        [transform rotateByDegrees:90];
+    }
+    [transform translateXBy:-NSMidX(rect) yBy:-NSMidY(rect)];
+    [transform concat];
+    [self drawSymbolNamed:@"chevron.forward" inRect:rect color:color pointSize:9];
+    [NSGraphicsContext restoreGraphicsState];
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    static NSParagraphStyle *truncStyle;
+    static NSFont *titleFont;
+    static NSFont *sectionFont;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
+        ps.lineBreakMode = NSLineBreakByTruncatingTail;
+        truncStyle = [ps copy];
+        titleFont = [NSFont systemFontOfSize:12 weight:NSFontWeightRegular];
+        sectionFont = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
+    });
+
+    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
+    const BOOL pressed = _pressed && _hovered;
+    const BOOL selected = self.fileSelected && !self.inert;
+    const BOOL emphasized = selected || pressed || _hovered;
+    const CGFloat rowH = NSHeight(self.bounds);
+
+    if (self.sectionHeader) {
+        NSColor *headerColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.30 alpha:0.58]
+                                          : [NSColor colorWithCalibratedWhite:1.0 alpha:0.40];
+        if (_hovered || _pressed) {
+            NSRect backgroundFrame = NSInsetRect(self.bounds, 4, 1);
+            CGFloat alpha = _pressed ? 0.10 : 0.05;
+            [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:alpha] setFill];
+            [[NSBezierPath bezierPathWithRoundedRect:backgroundFrame xRadius:4 yRadius:4] fill];
+        }
+        // Chevron explains hierarchy only (Hara / instrument).
+        [self drawDisclosureInRect:NSMakeRect(8, floor((rowH - 9) / 2.0), 9, 9)
+                             color:headerColor
+                          expanded:self.expanded];
+        NSDictionary *headerAttrs = @{
+            NSForegroundColorAttributeName: headerColor,
+            NSFontAttributeName: sectionFont,
+            NSParagraphStyleAttributeName: truncStyle,
+        };
+        NSRect headerFrame = NSMakeRect(22, floor((rowH - 13) / 2.0), MAX(0, NSWidth(self.bounds) - 30), 13);
+        // Sentence case — do not force uppercase.
+        [self.title drawInRect:headerFrame withAttributes:headerAttrs];
+        return;
+    }
+
+    if (emphasized && !self.inert) {
+        NSRect backgroundFrame = NSInsetRect(self.bounds, 4, 1);
+        CGFloat alpha = selected ? (pressed ? 0.18 : 0.12) : (pressed ? 0.10 : 0.05);
+        [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:alpha] setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:backgroundFrame xRadius:4 yRadius:4] fill];
+    }
+
+    if (self.gitStatus.length) {
+        const CGFloat changeIndent = 6 + MAX(0, self.depth) * 12;
+        NSColor *statusColor;
+        NSString *statusWord;
+        if ([self.gitStatus isEqualToString:@"added"]) {
+            statusColor = lightTheme ? [NSColor colorWithCalibratedRed:0.24 green:0.52 blue:0.30 alpha:1.0]
+                                     : [NSColor colorWithCalibratedRed:0.52 green:0.78 blue:0.55 alpha:1.0];
+            statusWord = @"added";
+        } else if ([self.gitStatus isEqualToString:@"untracked"]) {
+            statusColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.42 alpha:0.85]
+                                     : [NSColor colorWithCalibratedWhite:0.72 alpha:0.85];
+            statusWord = @"untracked";
+        } else if ([self.gitStatus isEqualToString:@"deleted"]) {
+            statusColor = lightTheme ? [NSColor colorWithCalibratedRed:0.66 green:0.28 blue:0.24 alpha:1.0]
+                                     : [NSColor colorWithCalibratedRed:0.84 green:0.46 blue:0.42 alpha:1.0];
+            statusWord = @"deleted";
+        } else {
+            statusColor = iTermFilesRailBrass();
+            statusWord = @"modified";
+        }
+        NSRect dotRect = NSMakeRect(changeIndent + 2, floor((rowH - 6) / 2.0), 6, 6);
+        [statusColor setFill];
+        [[NSBezierPath bezierPathWithOvalInRect:dotRect] fill];
+
+        static NSParagraphStyle *wordStyle;
+        static NSParagraphStyle *nameStyle;
+        static NSFont *wordFont;
+        static dispatch_once_t changeOnce;
+        dispatch_once(&changeOnce, ^{
+            NSMutableParagraphStyle *right = [[NSMutableParagraphStyle alloc] init];
+            right.alignment = NSTextAlignmentRight;
+            right.lineBreakMode = NSLineBreakByClipping;
+            wordStyle = [right copy];
+            NSMutableParagraphStyle *mid = [[NSMutableParagraphStyle alloc] init];
+            mid.lineBreakMode = NSLineBreakByTruncatingMiddle;
+            nameStyle = [mid copy];
+            wordFont = [NSFont systemFontOfSize:10 weight:NSFontWeightMedium];
+        });
+        NSDictionary *wordAttrs = @{
+            NSForegroundColorAttributeName: [statusColor colorWithAlphaComponent:0.9],
+            NSFontAttributeName: wordFont,
+            NSParagraphStyleAttributeName: wordStyle,
+        };
+        const CGFloat wordWidth = ceil([statusWord sizeWithAttributes:wordAttrs].width) + 2;
+        NSRect wordFrame = NSMakeRect(MAX(0, NSWidth(self.bounds) - 10 - wordWidth), floor((rowH - 13) / 2.0), wordWidth, 13);
+        [statusWord drawInRect:wordFrame withAttributes:wordAttrs];
+        NSColor *nameColor = selected
+            ? (lightTheme ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.98] : [NSColor colorWithCalibratedWhite:0.95 alpha:0.98])
+            : NSColor.labelColor;
+        NSDictionary *nameAttrs = @{
+            NSForegroundColorAttributeName: nameColor,
+            NSFontAttributeName: titleFont,
+            NSParagraphStyleAttributeName: nameStyle,
+        };
+        const CGFloat nameX = changeIndent + 16;
+        [self.title drawInRect:NSMakeRect(nameX, floor((rowH - 14) / 2.0), MAX(0, NSMinX(wordFrame) - nameX - 6), 14)
+                withAttributes:nameAttrs];
+        return;
+    }
+
+    NSColor *iconColor = lightTheme
+        ? (self.inert ? [NSColor colorWithCalibratedWhite:0.34 alpha:0.48] : [NSColor colorWithCalibratedWhite:0.22 alpha:0.68])
+        : (self.inert ? NSColor.tertiaryLabelColor : NSColor.secondaryLabelColor);
+    NSColor *textColor = self.inert ? NSColor.tertiaryLabelColor : NSColor.labelColor;
+    if (selected) {
+        iconColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.98] : NSColor.labelColor;
+        textColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.98] : [NSColor colorWithCalibratedWhite:0.96 alpha:0.98];
+    }
+
+    const CGFloat indent = 4 + MAX(0, self.depth) * 12;
+    const CGFloat chevronX = indent + 2;
+    const CGFloat iconX = indent + 16;
+    const CGFloat textX = indent + 36;
+    const CGFloat iconSize = 14;
+
+    if (self.directory) {
+        if (!self.root) {
+            [self drawDisclosureInRect:NSMakeRect(chevronX, floor((rowH - 9) / 2.0), 9, 9)
+                                 color:iconColor
+                              expanded:self.expanded];
+        }
+        [self drawSymbolNamed:@"folder.fill"
+                       inRect:NSMakeRect(iconX, floor((rowH - iconSize) / 2.0), iconSize, iconSize)
+                        color:iconColor
+                    pointSize:13];
+    } else {
+        NSString *symbol = iTermFilesRailGlyphForPath(self.path, self.contextSourceKind);
+        [self drawSymbolNamed:symbol
+                       inRect:NSMakeRect(iconX, floor((rowH - iconSize) / 2.0), iconSize, iconSize)
+                        color:iconColor
+                    pointSize:13];
+    }
+
+    NSDictionary *titleAttrs = @{
+        NSForegroundColorAttributeName: textColor,
+        NSFontAttributeName: self.root ? [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold] : titleFont,
+        NSParagraphStyleAttributeName: truncStyle,
+    };
+    [self.title drawInRect:NSMakeRect(textX, floor((rowH - 14) / 2.0), MAX(0, NSWidth(self.bounds) - textX - 8), 14)
+            withAttributes:titleAttrs];
+}
+
+@end
+
+#pragma mark - Rail
+
+@interface iTermWorkspaceRailView () <WKScriptMessageHandler, WKNavigationDelegate>
 @property(nonatomic, strong) NSWindow *menuHostWindow;
 @property(nonatomic, strong) id menuDismissMonitor;
+@property(nonatomic, strong) WKWebView *filesWebView;
+@property(nonatomic) BOOL filesRailReady;
 @end
 
 @implementation iTermWorkspaceRailView
@@ -330,9 +929,40 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
 - (instancetype)initWithFrame:(NSRect)frameRect {
     self = [super initWithFrame:frameRect];
     if (self) {
-        _workspaces = [@[] copy];
-        _branches = [@[] copy];
+        _workspaces = @[];
+        _branches = @[];
+        _fileItems = @[];
+        _openEditorItems = @[];
         self.wantsLayer = YES;
+
+        WKUserContentController *userContent = [[WKUserContentController alloc] init];
+        [userContent addScriptMessageHandler:self name:@"filesRail"];
+        WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
+        config.userContentController = userContent;
+        if (@available(macOS 11.0, *)) {
+            config.defaultWebpagePreferences.allowsContentJavaScript = YES;
+        }
+        _filesWebView = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:config];
+        _filesWebView.navigationDelegate = self;
+        _filesWebView.enclosingScrollView.drawsBackground = NO;
+        // Transparent instrument surface (no web chrome wash).
+        _filesWebView.wantsLayer = YES;
+        _filesWebView.layer.backgroundColor = NSColor.clearColor.CGColor;
+        if (@available(macOS 12.0, *)) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wpartial-availability"
+            // underPageBackgroundColor available newer; clear via setValue fallback
+#pragma clang diagnostic pop
+        }
+        @try {
+            [_filesWebView setValue:@NO forKey:@"drawsBackground"];
+        } @catch (__unused NSException *ex) {}
+        if (@available(macOS 10.15, *)) {
+            _filesWebView.allowsMagnification = NO;
+        }
+        [self addSubview:_filesWebView];
+        [self loadFilesRailWebContent];
+
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(workspaceChromeThemeDidChange:)
                                                    name:iTermWorkspaceChromeThemeDidChangeNotification
@@ -344,16 +974,12 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
 
 - (void)dealloc {
     [self dismissNewMenu];
+    [self.filesWebView.configuration.userContentController removeScriptMessageHandlerForName:@"filesRail"];
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
-- (BOOL)isFlipped {
-    return YES;
-}
-
-- (CGFloat)preferredWidth {
-    return iTermWorkspaceRailPreferredWidth;
-}
+- (BOOL)isFlipped { return YES; }
+- (CGFloat)preferredWidth { return iTermWorkspaceRailPreferredWidth; }
 
 - (void)workspaceChromeThemeDidChange:(NSNotification *)notification {
     [self updateWorkspaceChromeTheme];
@@ -362,49 +988,233 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
     [self setNeedsDisplay:YES];
+    [self pushFilesRailState];
 }
 
 - (void)updateWorkspaceChromeTheme {
     self.appearance = iTermWorkspaceChromeAppearanceForCurrentTheme();
     [self setNeedsDisplay:YES];
+    [self pushFilesRailState];
 }
 
-- (void)reloadData {
-    [self setNeedsDisplay:YES];
+- (void)loadFilesRailWebContent {
+    NSString *path = [[NSBundle mainBundle] pathForResource:@"files-rail" ofType:@"html"];
+    if (!path.length) {
+        // Development: fall back to source tree relative to this file is unavailable at runtime;
+        // try common bundle locations.
+        path = [[NSBundle mainBundle] pathForResource:@"files-rail" ofType:@"html" inDirectory:@"FilesRail"];
+    }
+    if (!path.length) {
+        DLog(@"Files rail: files-rail.html missing from bundle");
+        return;
+    }
+    // Cache-bust so CSS/JS updates are not sticky in WKWebView.
+    NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+    NSDate *mtime = attrs[NSFileModificationDate];
+    NSString *version = mtime ? [NSString stringWithFormat:@"%.0f", mtime.timeIntervalSince1970] : @"1";
+    NSURL *fileURL = [NSURL fileURLWithPath:path];
+    NSURL *dir = fileURL.URLByDeletingLastPathComponent;
+    NSURLComponents *components = [NSURLComponents componentsWithURL:fileURL resolvingAgainstBaseURL:NO];
+    components.queryItems = @[ [NSURLQueryItem queryItemWithName:@"v" value:version] ];
+    NSURL *url = components.URL ?: fileURL;
+    [self.filesWebView loadFileURL:url allowingReadAccessToURL:dir];
+}
+
+- (NSString *)filesRailThemeToken {
+    return iTermWorkspaceChromeUsesLightThemeForView(self) ? @"light" : @"dark";
+}
+
+- (NSArray *)filesRailNormalizedRows:(NSArray<NSDictionary *> *)rows {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSDictionary *item in rows) {
+        if (![item isKindOfClass:NSDictionary.class]) {
+            continue;
+        }
+        NSMutableDictionary *row = [NSMutableDictionary dictionary];
+        row[@"name"] = [item[kFileItemNameKey] isKindOfClass:NSString.class] ? item[kFileItemNameKey] : @"";
+        row[@"path"] = [item[kFileItemPathKey] isKindOfClass:NSString.class] ? item[kFileItemPathKey] : @"";
+        row[@"isDirectory"] = @([item[kFileItemIsDirectoryKey] boolValue]);
+        row[@"depth"] = @([item[kFileItemDepthKey] integerValue]);
+        row[@"expanded"] = @([item[kFileItemExpandedKey] boolValue]);
+        row[@"inert"] = @([item[kFileItemInertKey] boolValue]);
+        row[@"root"] = @([item[kFileItemRootKey] boolValue]);
+        row[@"sectionHeader"] = @([item[kFileItemSectionHeaderKey] boolValue]);
+        if ([item[kFileItemSectionKey] isKindOfClass:NSString.class]) {
+            row[@"sectionKey"] = item[kFileItemSectionKey];
+        }
+        if ([item[kFileItemGitStatusKey] isKindOfClass:NSString.class]) {
+            row[@"gitStatus"] = item[kFileItemGitStatusKey];
+        }
+        if ([item[kFileItemContextSourceKindKey] isKindOfClass:NSString.class]) {
+            row[@"contextSourceKind"] = item[kFileItemContextSourceKindKey];
+        }
+        [out addObject:row];
+    }
+    return out;
+}
+
+- (void)pushFilesRailState {
+    if (!self.filesRailReady || !self.filesWebView) {
+        return;
+    }
+    NSDictionary *state = @{
+        @"theme": [self filesRailThemeToken],
+        @"selectedPath": self.selectedFilePath ?: @"",
+        @"openEditors": [self filesRailNormalizedRows:self.openEditorItems],
+        @"items": [self filesRailNormalizedRows:self.fileItems],
+        @"emptyDetail": self.emptyDetail ?: @"",
+        @"sections": @{
+            @"openEditorsExpanded": @(iTermFilesRailSectionExpanded(kFilesRailOpenEditorsExpandedKey)),
+            @"changesExpanded": @(iTermFilesRailSectionExpanded(kFilesRailChangesExpandedKey)),
+            @"projectExpanded": @(iTermFilesRailSectionExpanded(kFilesRailProjectExpandedKey)),
+        },
+    };
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:state options:0 error:&error];
+    if (!data || error) {
+        return;
+    }
+    NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (!json.length) {
+        return;
+    }
+    // JSON is embedded as a JS expression via JSON.parse of a quoted string.
+    NSString *escaped = [[json stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"]
+                         stringByReplacingOccurrencesOfString:@"'" withString:@"\\'"];
+    // Prefer template-safe approach: base64
+    NSString *b64 = [data base64EncodedStringWithOptions:0];
+    NSString *js = [NSString stringWithFormat:
+                    @"try{var s=JSON.parse(atob('%@'));if(window.FilesRail){window.FilesRail.setState(s);}}catch(e){}",
+                    b64];
+    [self.filesWebView evaluateJavaScript:js completionHandler:nil];
+    (void)escaped;
+}
+
+- (void)userContentController:(WKUserContentController *)userContentController
+      didReceiveScriptMessage:(WKScriptMessage *)message {
+    if (![message.name isEqualToString:@"filesRail"]) {
+        return;
+    }
+    id body = message.body;
+    if (![body isKindOfClass:NSDictionary.class]) {
+        return;
+    }
+    NSDictionary *msg = (NSDictionary *)body;
+    NSString *action = [msg[@"action"] isKindOfClass:NSString.class] ? msg[@"action"] : @"";
+    if ([action isEqualToString:@"ready"]) {
+        self.filesRailReady = YES;
+        [self pushFilesRailState];
+        return;
+    }
+    if ([action isEqualToString:@"toggleSection"]) {
+        NSString *sectionKey = [msg[@"sectionKey"] isKindOfClass:NSString.class] ? msg[@"sectionKey"] : @"";
+        NSString *defaultsKey = iTermFilesRailDefaultsKeyForSection(sectionKey);
+        if (defaultsKey) {
+            const BOOL next = !iTermFilesRailSectionExpanded(defaultsKey);
+            iTermFilesRailSetSectionExpanded(defaultsKey, next);
+            [self pushFilesRailState];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"select"]) {
+        // Selection only — never pushFilesRailState (that re-renders the web
+        // tree and destroys the open-with plate mid-click).
+        NSString *path = [msg[@"path"] isKindOfClass:NSString.class] ? msg[@"path"] : @"";
+        if (path.length) {
+            _selectedFilePath = [path copy];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"click"]) {
+        NSString *path = [msg[@"path"] isKindOfClass:NSString.class] ? msg[@"path"] : @"";
+        BOOL isDirectory = [msg[@"isDirectory"] boolValue];
+        if (!path.length) {
+            return;
+        }
+        self.selectedFilePath = path;
+        if ([self.delegate respondsToSelector:@selector(workspaceRailView:didClickFileWithPath:isDirectory:)]) {
+            [self.delegate workspaceRailView:self didClickFileWithPath:path isDirectory:isDirectory];
+        }
+        [self pushFilesRailState];
+        return;
+    }
+    if ([action isEqualToString:@"openWith"]) {
+        NSString *path = [msg[@"path"] isKindOfClass:NSString.class] ? msg[@"path"] : @"";
+        NSString *target = [msg[@"target"] isKindOfClass:NSString.class] ? msg[@"target"] : @"card";
+        if (!path.length) {
+            return;
+        }
+        _selectedFilePath = [path copy];
+        if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestOpenPath:withTarget:)]) {
+            [self.delegate workspaceRailView:self didRequestOpenPath:path withTarget:target];
+        } else if ([self.delegate respondsToSelector:@selector(workspaceRailView:didClickFileWithPath:isDirectory:)]) {
+            [self.delegate workspaceRailView:self didClickFileWithPath:path isDirectory:NO];
+        }
+        // Light open-editors refresh only after open (async-safe).
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self pushFilesRailState];
+        });
+        return;
+    }
+    if ([action isEqualToString:@"contextMenu"]) {
+        NSString *path = [msg[@"path"] isKindOfClass:NSString.class] ? msg[@"path"] : @"";
+        if (!path.length) {
+            return;
+        }
+        // Reuse simple native menu (Open / Promote / Reveal / Copy / Insert).
+        iTermFilesRailRow *proxy = [[iTermFilesRailRow alloc] initWithFrame:NSZeroRect];
+        proxy.path = path;
+        proxy.directory = [msg[@"isDirectory"] boolValue];
+        proxy.title = path.lastPathComponent;
+        NSEvent *event = NSApp.currentEvent;
+        if (event) {
+            NSMenu *menu = [self filesRailRow:proxy menuForEvent:event];
+            if (menu) {
+                [NSMenu popUpContextMenu:menu withEvent:event forView:self.filesWebView];
+            }
+        }
+    }
+}
+
+- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+    self.filesRailReady = YES;
+    [self pushFilesRailState];
 }
 
 - (void)setWorkspaces:(NSArray<iTermWorkspace *> *)workspaces {
-    if (_workspaces == workspaces) {
-        return;
-    }
-    _workspaces = [workspaces copy] ?: [@[] copy];
-    [self setNeedsDisplay:YES];
-}
-
-- (void)setSelectedWorkspaceIdentifier:(NSString *)selectedWorkspaceIdentifier {
-    if (_selectedWorkspaceIdentifier == selectedWorkspaceIdentifier ||
-        [_selectedWorkspaceIdentifier isEqualToString:selectedWorkspaceIdentifier]) {
-        return;
-    }
-    _selectedWorkspaceIdentifier = [selectedWorkspaceIdentifier copy];
-    [self setNeedsDisplay:YES];
+    _workspaces = [workspaces copy] ?: @[];
 }
 
 - (void)setBranches:(NSArray<iTermWorkspaceBranchItem *> *)branches {
-    if (_branches == branches) {
-        return;
-    }
-    _branches = [branches copy] ?: [@[] copy];
-    [self setNeedsDisplay:YES];
+    _branches = [branches copy] ?: @[];
+}
+
+- (void)setSelectedWorkspaceIdentifier:(NSString *)selectedWorkspaceIdentifier {
+    _selectedWorkspaceIdentifier = [selectedWorkspaceIdentifier copy];
 }
 
 - (void)setSelectedBranchIdentifier:(NSString *)selectedBranchIdentifier {
-    if (_selectedBranchIdentifier == selectedBranchIdentifier ||
-        [_selectedBranchIdentifier isEqualToString:selectedBranchIdentifier]) {
-        return;
-    }
     _selectedBranchIdentifier = [selectedBranchIdentifier copy];
-    [self setNeedsDisplay:YES];
+}
+
+- (void)setFileItems:(NSArray<NSDictionary *> *)fileItems {
+    _fileItems = [fileItems copy] ?: @[];
+    [self pushFilesRailState];
+}
+
+- (void)setOpenEditorItems:(NSArray<NSDictionary *> *)openEditorItems {
+    _openEditorItems = [openEditorItems copy] ?: @[];
+    [self pushFilesRailState];
+}
+
+- (void)setSelectedFilePath:(NSString *)selectedFilePath {
+    _selectedFilePath = [selectedFilePath copy];
+    [self pushFilesRailState];
+}
+
+- (void)setEmptyDetail:(NSString *)emptyDetail {
+    _emptyDetail = [emptyDetail copy];
+    [self pushFilesRailState];
 }
 
 - (void)setContentTopInset:(CGFloat)contentTopInset {
@@ -412,444 +1222,219 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
         return;
     }
     _contentTopInset = contentTopInset;
+    [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
-- (void)drawRect:(NSRect)dirtyRect {
-    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(lightTheme ? 0.98 : 1.0)) setFill];
-    NSRectFill(self.bounds);
+- (void)reloadData {
+    [self pushFilesRailState];
+    [self setNeedsDisplay:YES];
+}
 
-    const CGFloat scale = MAX(1, self.window.backingScaleFactor);
-    const CGFloat hairlineWidth = 1.0 / scale;
-    NSColor *seamColor = lightTheme ? [NSColor colorWithCalibratedWhite:0 alpha:0.060] : [NSColor colorWithCalibratedRed:54.0 / 255.0 green:52.0 / 255.0 blue:47.0 / 255.0 alpha:0.46];
-    [seamColor setFill];
-    NSRectFill(NSMakeRect(NSMaxX(self.bounds) - hairlineWidth, 0, hairlineWidth, NSHeight(self.bounds)));
+- (NSDictionary *)sectionHeaderItemWithTitle:(NSString *)title
+                                  sectionKey:(NSString *)sectionKey
+                                    expanded:(BOOL)expanded {
+    return @{
+        kFileItemNameKey: title ?: @"",
+        kFileItemPathKey: @"",
+        kFileItemIsDirectoryKey: @NO,
+        kFileItemDepthKey: @0,
+        kFileItemExpandedKey: @(expanded),
+        kFileItemInertKey: @NO, // clickable to toggle
+        kFileItemSectionHeaderKey: @YES,
+        kFileItemSectionKey: sectionKey ?: @"",
+    };
+}
 
-    NSUInteger index = 0;
-    for (iTermWorkspace *workspace in self.workspaces) {
-        NSRect rowFrame = [self workspaceRowFrameAtIndex:index];
-        if (NSIntersectsRect(rowFrame, dirtyRect)) {
-            const BOOL selected = [workspace.identifier isEqualToString:self.selectedWorkspaceIdentifier];
-            [self drawWorkspace:workspace inFrame:rowFrame selected:selected lightTheme:lightTheme];
-        }
-        index++;
-    }
+- (NSArray<NSDictionary *> *)composedItems {
+    NSMutableArray<NSDictionary *> *items = [NSMutableArray array];
 
-    NSRect branchSectionFrame = [self branchSectionFrame];
-    if (NSIntersectsRect(branchSectionFrame, dirtyRect)) {
-        [@"CANVAS" drawInRect:NSMakeRect(iTermWorkspaceRailHorizontalPadding,
-                                          NSMinY(branchSectionFrame) + 15,
-                                          NSWidth(branchSectionFrame) - iTermWorkspaceRailHorizontalPadding * 2,
-                                          12)
-                  withAttributes:[self sectionTextAttributes]];
-        [self drawNewMenuButtonLightTheme:lightTheme];
-    }
-    if (self.branches.count == 0) {
-        NSRect emptyFrame = [self branchRowFrameAtIndex:0];
-        if (NSMaxY(emptyFrame) <= NSMinY([self settingsButtonFrame]) - 6 && NSIntersectsRect(emptyFrame, dirtyRect)) {
-            [@"Promote a Sidecar source to Canvas." drawInRect:NSMakeRect(iTermWorkspaceRailHorizontalPadding,
-                                                                          NSMinY(emptyFrame) + 9,
-                                                                          NSWidth(emptyFrame) - iTermWorkspaceRailHorizontalPadding * 2,
-                                                                          28)
-                                                   withAttributes:[self sectionDetailTextAttributes]];
-        }
-    }
-    for (NSUInteger branchIndex = 0; branchIndex < self.branches.count; branchIndex++) {
-        NSRect rowFrame = [self branchRowFrameAtIndex:branchIndex];
-        if (NSMaxY(rowFrame) > NSMinY([self settingsButtonFrame]) - 6) {
-            break;
-        }
-        if (NSIntersectsRect(rowFrame, dirtyRect)) {
-            [self drawBranch:self.branches[branchIndex] inFrame:rowFrame lightTheme:lightTheme];
+    // --- Open editors ---
+    const BOOL openExpanded = iTermFilesRailSectionExpanded(kFilesRailOpenEditorsExpandedKey);
+    [items addObject:[self sectionHeaderItemWithTitle:@"Open editors"
+                                           sectionKey:kFilesRailSectionOpenEditors
+                                             expanded:openExpanded]];
+    if (openExpanded) {
+        if (self.openEditorItems.count == 0) {
+            [items addObject:@{
+                kFileItemNameKey: @"No open files",
+                kFileItemPathKey: @"",
+                kFileItemIsDirectoryKey: @NO,
+                kFileItemDepthKey: @1,
+                kFileItemExpandedKey: @NO,
+                kFileItemInertKey: @YES,
+            }];
+        } else {
+            [items addObjectsFromArray:self.openEditorItems];
         }
     }
 
-    [self drawSettingsButton];
-}
+    // Partition fileItems into changes + project (root/tree).
+    NSMutableArray<NSDictionary *> *changeRows = [NSMutableArray array];
+    NSMutableArray<NSDictionary *> *projectRows = [NSMutableArray array];
+    NSString *changesTitle = @"Changes";
+    BOOL inChanges = NO;
+    BOOL sawProjectHeader = NO;
 
-- (NSRect)workspaceRowFrameAtIndex:(NSUInteger)index {
-    return NSMakeRect(0,
-                      self.contentTopInset + index * iTermWorkspaceRailRowHeight,
-                      NSWidth(self.bounds),
-                      iTermWorkspaceRailRowHeight);
-}
-
-- (CGFloat)workspaceContentBaseY {
-    return self.contentTopInset + self.workspaces.count * iTermWorkspaceRailRowHeight + 12;
-}
-
-- (NSRect)workspaceCapsuleFrame {
-    // Capsule retired in the minimal redesign; the branch list follows the
-    // workspace rows directly. Kept returning empty so branchSectionY falls
-    // back to workspaceContentBaseY.
-    return NSZeroRect;
-}
-
-- (CGFloat)branchSectionY {
-    NSRect capsuleFrame = [self workspaceCapsuleFrame];
-    if (!NSIsEmptyRect(capsuleFrame)) {
-        return NSMaxY(capsuleFrame) + 10;
-    }
-    return [self workspaceContentBaseY];
-}
-
-- (NSRect)branchSectionFrame {
-    return NSMakeRect(0,
-                      [self branchSectionY],
-                      NSWidth(self.bounds),
-                      iTermWorkspaceRailSectionHeight);
-}
-
-- (NSRect)branchRowFrameAtIndex:(NSUInteger)index {
-    return NSMakeRect(0,
-                      NSMaxY([self branchSectionFrame]) + index * iTermWorkspaceBranchRowHeight,
-                      NSWidth(self.bounds),
-                      iTermWorkspaceBranchRowHeight);
-}
-
-- (BOOL)workspaceNameIsGeneric:(NSString *)name {
-    NSString *normalized = [[name ?: @"" lowercaseString] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    return normalized.length == 0 ||
-           [normalized isEqualToString:@"workspace"] ||
-           [normalized hasPrefix:@"workspace "];
-}
-
-- (NSString *)projectCandidateFromString:(NSString *)string allowHome:(BOOL)allowHome {
-    NSString *trimmed = [string ?: @"" stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (trimmed.length == 0) {
-        return @"";
-    }
-    if ([trimmed isEqualToString:@"~"]) {
-        return allowHome ? @"Home" : @"";
-    }
-    NSString *candidate = trimmed.lastPathComponent.length ? trimmed.lastPathComponent : trimmed;
-    NSString *userName = NSUserName();
-    if ([candidate isEqualToString:userName]) {
-        return allowHome ? @"Home" : @"";
-    }
-    return candidate;
-}
-
-- (iTermWorkspaceBranchItem *)selectedBranch {
-    for (iTermWorkspaceBranchItem *branch in self.branches) {
-        if (branch.selected || [branch.identifier isEqualToString:self.selectedBranchIdentifier]) {
-            return branch;
+    for (NSDictionary *item in self.fileItems) {
+        const BOOL isSection = [item[kFileItemSectionHeaderKey] boolValue];
+        NSString *name = [item[kFileItemNameKey] isKindOfClass:NSString.class] ? item[kFileItemNameKey] : @"";
+        if (isSection) {
+            if ([name.lowercaseString hasPrefix:@"changes"]) {
+                changesTitle = name;
+                inChanges = YES;
+                sawProjectHeader = NO;
+                continue; // rail owns the header
+            }
+            if ([name.lowercaseString hasPrefix:@"project"] || [name.lowercaseString hasPrefix:@"browse"]) {
+                inChanges = NO;
+                sawProjectHeader = YES;
+                continue; // rail owns the header
+            }
+        }
+        if (inChanges) {
+            [changeRows addObject:item];
+        } else {
+            [projectRows addObject:item];
         }
     }
-    return nil;
-}
 
-- (iTermWorkspace *)selectedWorkspace {
-    for (iTermWorkspace *workspace in self.workspaces) {
-        if ([workspace.identifier isEqualToString:self.selectedWorkspaceIdentifier]) {
-            return workspace;
+    // --- Changes (only when present) ---
+    if (changeRows.count > 0) {
+        const BOOL changesExpanded = iTermFilesRailSectionExpanded(kFilesRailChangesExpandedKey);
+        [items addObject:[self sectionHeaderItemWithTitle:changesTitle
+                                               sectionKey:kFilesRailSectionChanges
+                                                 expanded:changesExpanded]];
+        if (changesExpanded) {
+            [items addObjectsFromArray:changeRows];
         }
     }
-    return self.workspaces.firstObject;
+
+    // --- Project ---
+    if (projectRows.count > 0 || self.fileItems.count > 0) {
+        const BOOL projectExpanded = iTermFilesRailSectionExpanded(kFilesRailProjectExpandedKey);
+        NSString *projectTitle = @"Project";
+        // Prefer root folder name when available.
+        for (NSDictionary *row in projectRows) {
+            if ([row[kFileItemRootKey] boolValue]) {
+                NSString *rootName = [row[kFileItemNameKey] isKindOfClass:NSString.class] ? row[kFileItemNameKey] : @"";
+                if (rootName.length) {
+                    projectTitle = rootName.lastPathComponent.length ? rootName.lastPathComponent : rootName;
+                }
+                break;
+            }
+        }
+        [items addObject:[self sectionHeaderItemWithTitle:projectTitle
+                                               sectionKey:kFilesRailSectionProject
+                                                 expanded:projectExpanded]];
+        if (projectExpanded) {
+            [items addObjectsFromArray:projectRows];
+        }
+        (void)sawProjectHeader;
+    }
+
+    return items;
 }
 
-- (NSString *)projectTitleForWorkspace:(iTermWorkspace *)workspace {
-    NSString *name = [workspace.name ?: @"" stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (name.length) {
-        return name;
-    }
-    return @"Workspace";
+- (void)rebuildRows {
+    // Rendering lives in the TypeScript Files surface (WKWebView).
+    [self pushFilesRailState];
 }
 
-- (NSString *)projectSubtitleForWorkspace:(iTermWorkspace *)workspace {
-    iTermWorkspaceBranchItem *selectedBranch = [self selectedBranch];
-    NSString *subtitle = [selectedBranch.subtitle ?: @"" stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (subtitle.length) {
-        return subtitle;
-    }
-    if (self.branches.count == 1) {
-        return @"1 Canvas artifact";
-    }
-    return [NSString stringWithFormat:@"%ld Canvas artifacts", (long)self.branches.count];
-}
-
-- (void)drawWorkspace:(iTermWorkspace *)workspace inFrame:(NSRect)rowFrame selected:(BOOL)selected lightTheme:(BOOL)lightTheme {
-    if (selected) {
-        NSString *title = [self projectTitleForWorkspace:workspace];
-        NSString *subtitle = [self projectSubtitleForWorkspace:workspace];
-        NSColor *titleColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.96] : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.98];
-        NSColor *subtitleColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.26 alpha:0.58] : [NSColor colorWithCalibratedRed:143.0 / 255.0 green:138.0 / 255.0 blue:130.0 / 255.0 alpha:0.76];
-        NSDictionary *titleAttributes = @{ NSForegroundColorAttributeName: titleColor,
-                                           NSFontAttributeName: [NSFont systemFontOfSize:14 weight:NSFontWeightSemibold] };
-        NSDictionary *subtitleAttributes = @{ NSForegroundColorAttributeName: subtitleColor,
-                                              NSFontAttributeName: [NSFont systemFontOfSize:9.5 weight:NSFontWeightMedium] };
-        [title drawInRect:NSMakeRect(iTermWorkspaceRailHorizontalPadding,
-                                     NSMinY(rowFrame) + 2,
-                                     NSWidth(rowFrame) - iTermWorkspaceRailHorizontalPadding * 2,
-                                     17)
-           withAttributes:titleAttributes];
-        [subtitle drawInRect:NSMakeRect(iTermWorkspaceRailHorizontalPadding,
-                                        NSMinY(rowFrame) + 21,
-                                        NSWidth(rowFrame) - iTermWorkspaceRailHorizontalPadding * 2,
-                                        12)
-              withAttributes:subtitleAttributes];
+- (void)fileRowDidClick:(iTermFilesRailRow *)sender {
+    // Legacy path kept for context-menu proxy only.
+    if (sender.inert || !sender.path.length) {
         return;
     }
-
-    NSColor *mutedColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.28 alpha:0.46] : [NSColor colorWithCalibratedRed:143.0 / 255.0 green:138.0 / 255.0 blue:130.0 / 255.0 alpha:0.58];
-    NSDictionary *attributes = @{ NSForegroundColorAttributeName: mutedColor,
-                                  NSFontAttributeName: [NSFont systemFontOfSize:12 weight:NSFontWeightMedium] };
-    NSString *label = workspace.name ?: @"Workspace";
-    [label drawInRect:NSMakeRect(iTermWorkspaceRailHorizontalPadding,
-                                 NSMinY(rowFrame) + 10,
-                                 NSWidth(rowFrame) - iTermWorkspaceRailHorizontalPadding * 2,
-                                 15)
-       withAttributes:attributes];
-}
-
-- (NSString *)capsuleValue:(NSString *)value placeholder:(NSString *)placeholder {
-    NSString *trimmed = [value ?: @"" stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    return trimmed.length ? trimmed : placeholder;
-}
-
-- (NSDictionary *)capsuleLabelAttributesWithLightTheme:(BOOL)lightTheme {
-    NSColor *color = lightTheme ? [NSColor colorWithCalibratedWhite:0.30 alpha:0.42] : [NSColor colorWithCalibratedRed:143.0 / 255.0 green:138.0 / 255.0 blue:130.0 / 255.0 alpha:0.58];
-    return @{ NSForegroundColorAttributeName: color,
-              NSFontAttributeName: [NSFont systemFontOfSize:8.5 weight:NSFontWeightMedium] };
-}
-
-- (NSDictionary *)capsuleValueAttributesWithLightTheme:(BOOL)lightTheme placeholder:(BOOL)placeholder {
-    NSColor *color = lightTheme ? [NSColor colorWithCalibratedWhite:0.13 alpha:(placeholder ? 0.38 : 0.82)] : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:(placeholder ? 0.40 : 0.84)];
-    return @{ NSForegroundColorAttributeName: color,
-              NSFontAttributeName: [NSFont systemFontOfSize:10 weight:(placeholder ? NSFontWeightRegular : NSFontWeightMedium)] };
-}
-
-- (NSDictionary *)capsuleSourceAttributesWithLightTheme:(BOOL)lightTheme {
-    NSColor *color = lightTheme ?
-            [NSColor colorWithCalibratedWhite:0.30 alpha:0.30] :
-            [NSColor colorWithCalibratedRed:143.0 / 255.0
-                                      green:138.0 / 255.0
-                                       blue:130.0 / 255.0
-                                      alpha:0.42];
-    return @{ NSForegroundColorAttributeName: color,
-              NSFontAttributeName: [NSFont systemFontOfSize:7.5 weight:NSFontWeightRegular] };
-}
-
-- (void)drawCapsuleSectionTitle:(NSString *)title y:(CGFloat)y inFrame:(NSRect)frame {
-    [title drawInRect:NSMakeRect(NSMinX(frame) + 10,
-                                 y,
-                                 NSWidth(frame) - 20,
-                                 12)
-       withAttributes:[self sectionTextAttributes]];
-}
-
-- (void)drawCapsuleRowWithLabel:(NSString *)label
-                         source:(NSString *)source
-                          value:(NSString *)value
-                    placeholder:(NSString *)placeholder
-                              y:(CGFloat)y
-                        inFrame:(NSRect)frame
-                     lightTheme:(BOOL)lightTheme {
-    const BOOL usingPlaceholder = (value.length == 0);
-    NSString *displayValue = [self capsuleValue:value placeholder:placeholder];
-    [label drawInRect:NSMakeRect(NSMinX(frame) + 12,
-                                 y,
-                                 44,
-                                 10)
-       withAttributes:[self capsuleLabelAttributesWithLightTheme:lightTheme]];
-    [source drawInRect:NSMakeRect(NSMinX(frame) + 12,
-                                  y + 9,
-                                  44,
-                                  9)
-        withAttributes:[self capsuleSourceAttributesWithLightTheme:lightTheme]];
-    [displayValue drawInRect:NSMakeRect(NSMinX(frame) + 58,
-                                        y,
-                                        NSWidth(frame) - 70,
-                                        14)
-          withAttributes:[self capsuleValueAttributesWithLightTheme:lightTheme placeholder:usingPlaceholder]];
-}
-
-- (void)drawCapsuleForWorkspace:(iTermWorkspace *)workspace inFrame:(NSRect)frame lightTheme:(BOOL)lightTheme {
-    NSColor *fillColor = lightTheme ? [NSColor colorWithCalibratedWhite:0 alpha:0.024] : [NSColor colorWithCalibratedRed:36.0 / 255.0 green:35.0 / 255.0 blue:32.0 / 255.0 alpha:0.34];
-    NSColor *strokeColor = lightTheme ? [NSColor colorWithCalibratedWhite:0 alpha:0.034] : [NSColor colorWithCalibratedRed:58.0 / 255.0 green:56.0 / 255.0 blue:51.0 / 255.0 alpha:0.38];
-    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:frame xRadius:7 yRadius:7];
-    [fillColor setFill];
-    [path fill];
-    [strokeColor setStroke];
-    path.lineWidth = 1.0 / MAX(1, self.window.backingScaleFactor);
-    [path stroke];
-
-    CGFloat y = NSMinY(frame) + 13;
-    [self drawCapsuleSectionTitle:@"NOW" y:y inFrame:frame];
-    y += 17;
-    [self drawCapsuleRowWithLabel:@"Goal"
-                           source:@"workspace"
-                            value:workspace.goalSummary
-                      placeholder:@"No goal captured"
-                                y:y
-                          inFrame:frame
-                       lightTheme:lightTheme];
-    y += 18;
-    [self drawCapsuleRowWithLabel:@"Next"
-                           source:@"session"
-                            value:workspace.nextMoveSummary
-                      placeholder:@"No next move"
-                                y:y
-                          inFrame:frame
-                       lightTheme:lightTheme];
-    y += 24;
-    [self drawCapsuleSectionTitle:@"CONTEXT" y:y inFrame:frame];
-    y += 17;
-    [self drawCapsuleRowWithLabel:@"Path"
-                           source:@"active cwd"
-                            value:workspace.contextSummary
-                      placeholder:@"No admitted context"
-                                y:y
-                          inFrame:frame
-                       lightTheme:lightTheme];
-    y += 24;
-    [self drawCapsuleSectionTitle:@"OUTPUTS" y:y inFrame:frame];
-    y += 17;
-    [self drawCapsuleRowWithLabel:@"Work"
-                           source:@"process"
-                            value:workspace.outputsSummary
-                      placeholder:@"No outputs yet"
-                                y:y
-                          inFrame:frame
-                       lightTheme:lightTheme];
-}
-
-- (NSDictionary *)sectionTextAttributes {
-    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    NSColor *color = lightTheme ? [NSColor colorWithCalibratedWhite:0.30 alpha:0.44] : [NSColor colorWithCalibratedRed:143.0 / 255.0 green:138.0 / 255.0 blue:130.0 / 255.0 alpha:0.54];
-    return @{ NSForegroundColorAttributeName: color,
-              NSFontAttributeName: [NSFont systemFontOfSize:8.5 weight:NSFontWeightSemibold],
-              NSKernAttributeName: @1.45 };
-}
-
-- (NSDictionary *)sectionDetailTextAttributes {
-    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    NSColor *color = lightTheme ? [NSColor colorWithCalibratedWhite:0.36 alpha:0.40] : [NSColor colorWithCalibratedRed:103.0 / 255.0 green:99.0 / 255.0 blue:93.0 / 255.0 alpha:0.70];
-    return @{ NSForegroundColorAttributeName: color,
-              NSFontAttributeName: [NSFont systemFontOfSize:10 weight:NSFontWeightRegular] };
-}
-
-- (NSColor *)branchIdentityColorForBranch:(iTermWorkspaceBranchItem *)branch lightTheme:(BOOL)lightTheme {
-    if (branch.color) {
-        return branch.color;
+    self.selectedFilePath = sender.path;
+    if ([self.delegate respondsToSelector:@selector(workspaceRailView:didClickFileWithPath:isDirectory:)]) {
+        [self.delegate workspaceRailView:self didClickFileWithPath:sender.path isDirectory:sender.directory];
     }
-    if (branch.kind == iTermWorkspaceBranchKindCanvas) {
-        return [NSColor colorWithCalibratedRed:190.0 / 255.0 green:142.0 / 255.0 blue:72.0 / 255.0 alpha:1];
-    }
-    if (branch.state == iTermWorkspaceBranchStateNeedsAttention) {
-        return [NSColor colorWithCalibratedRed:214.0 / 255.0 green:168.0 / 255.0 blue:90.0 / 255.0 alpha:1];
-    }
-    return lightTheme ? [NSColor colorWithCalibratedWhite:0.34 alpha:1] : [NSColor colorWithCalibratedRed:103.0 / 255.0 green:99.0 / 255.0 blue:93.0 / 255.0 alpha:1];
 }
 
-- (NSString *)symbolNameForBranchKind:(iTermWorkspaceBranchKind)kind {
-    switch (kind) {
-        case iTermWorkspaceBranchKindShell:
-            return @"terminal";
-        case iTermWorkspaceBranchKindNode:
-            return @"shippingbox";
-        case iTermWorkspaceBranchKindAgent:
-            return @"hexagon";
-        case iTermWorkspaceBranchKindBrowser:
-            return @"globe";
-        case iTermWorkspaceBranchKindPreview:
-            return @"eye";
-        case iTermWorkspaceBranchKindCanvas:
-            return @"square.stack";
+- (NSMenu *)filesRailRow:(iTermFilesRailRow *)row menuForEvent:(NSEvent *)event {
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+    if (!row.directory && row.path.length) {
+        NSMenuItem *openItem = [[NSMenuItem alloc] initWithTitle:@"Open" action:@selector(openFileFromMenu:) keyEquivalent:@""];
+        openItem.target = self;
+        openItem.representedObject = row.path;
+        [menu addItem:openItem];
     }
-    return @"circle";
+    if (row.path.length) {
+        NSMenuItem *promote = [[NSMenuItem alloc] initWithTitle:@"Promote to Canvas" action:@selector(menuActionPromote:) keyEquivalent:@""];
+        promote.target = self;
+        promote.representedObject = row.path;
+        [menu addItem:promote];
+        [menu addItem:[NSMenuItem separatorItem]];
+        NSMenuItem *reveal = [[NSMenuItem alloc] initWithTitle:@"Reveal in Finder" action:@selector(revealFromMenu:) keyEquivalent:@""];
+        reveal.target = self;
+        reveal.representedObject = row.path;
+        [menu addItem:reveal];
+        NSMenuItem *copyPath = [[NSMenuItem alloc] initWithTitle:@"Copy Path" action:@selector(copyPathFromMenu:) keyEquivalent:@""];
+        copyPath.target = self;
+        copyPath.representedObject = row.path;
+        [menu addItem:copyPath];
+        NSMenuItem *insert = [[NSMenuItem alloc] initWithTitle:@"Insert Path" action:@selector(menuActionInsertPath:) keyEquivalent:@""];
+        insert.target = self;
+        insert.representedObject = row.path;
+        [menu addItem:insert];
+    }
+    return menu;
 }
 
-- (void)drawBranch:(iTermWorkspaceBranchItem *)branch inFrame:(NSRect)rowFrame lightTheme:(BOOL)lightTheme {
-    const BOOL selected = branch.selected || [branch.identifier isEqualToString:self.selectedBranchIdentifier];
-    const BOOL attention = (branch.state == iTermWorkspaceBranchStateNeedsAttention);
-    NSColor *identityColor = [self branchIdentityColorForBranch:branch lightTheme:lightTheme];
-    NSRect laneFrame = NSInsetRect(rowFrame, 8, 3);
-
-    // Selection: a quiet rounded brass-tint highlight — no accent bar, no pill.
-    if (selected) {
-        NSColor *selectedFill = [NSColor colorWithCalibratedRed:190.0 / 255.0
-                                                          green:142.0 / 255.0
-                                                           blue:72.0 / 255.0
-                                                          alpha:0.12];
-        [selectedFill setFill];
-        [[NSBezierPath bezierPathWithRoundedRect:laneFrame xRadius:5 yRadius:5] fill];
+- (void)openFileFromMenu:(NSMenuItem *)sender {
+    NSString *path = sender.representedObject;
+    if (path.length) {
+        [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:path]];
     }
+}
 
-    // Leading kind glyph — minimal, stone-quiet; brass on canvas/selected rows.
-    NSColor *glyphColor;
-    if (branch.kind == iTermWorkspaceBranchKindCanvas || selected) {
-        glyphColor = [identityColor colorWithAlphaComponent:(selected ? 0.90 : 0.80)];
-    } else {
-        glyphColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.30 alpha:0.60]
-                                : [NSColor colorWithCalibratedRed:143.0 / 255.0 green:138.0 / 255.0 blue:130.0 / 255.0 alpha:0.60];
+- (void)revealFromMenu:(NSMenuItem *)sender {
+    NSString *path = sender.representedObject;
+    if (path.length) {
+        [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[[NSURL fileURLWithPath:path]]];
     }
-    const CGFloat glyphSize = 15;
-    NSRect glyphFrame = NSMakeRect(NSMinX(laneFrame) + 8, NSMidY(laneFrame) - glyphSize / 2.0, glyphSize, glyphSize);
-    NSImage *glyph = [NSImage imageWithSystemSymbolName:[self symbolNameForBranchKind:branch.kind] accessibilityDescription:nil];
-    NSImageSymbolConfiguration *glyphConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:12
-                                                                                                    weight:NSFontWeightRegular
-                                                                                                     scale:NSImageSymbolScaleSmall];
-    glyph = [glyph imageWithSymbolConfiguration:glyphConfiguration] ?: glyph;
-    if (glyph) {
-        iTermTintedImage *tintedGlyph = [[iTermTintedImage alloc] initWithImage:glyph];
-        [[tintedGlyph imageTintedWithColor:glyphColor size:glyphFrame.size] drawInRect:glyphFrame
-                                                                               fromRect:NSZeroRect
-                                                                              operation:NSCompositingOperationSourceOver
-                                                                               fraction:1
-                                                                         respectFlipped:YES
-                                                                                  hints:nil];
-    }
+}
 
-    // Single-line row (Claude-Code style): leading glyph, one label, and an
-    // optional trailing micro state-dot instead of a second line of state text.
-    NSColor *stateDotColor = nil;
-    switch (branch.state) {
-        case iTermWorkspaceBranchStateNeedsAttention:
-            stateDotColor = [NSColor colorWithCalibratedRed:214.0 / 255.0 green:168.0 / 255.0 blue:90.0 / 255.0 alpha:0.95];
-            break;
-        case iTermWorkspaceBranchStateRunning:
-            stateDotColor = [NSColor colorWithCalibratedRed:190.0 / 255.0 green:142.0 / 255.0 blue:72.0 / 255.0 alpha:0.55];
-            break;
-        case iTermWorkspaceBranchStateActive:
-        case iTermWorkspaceBranchStateIdle:
-        case iTermWorkspaceBranchStateEnded:
-            stateDotColor = nil;
-            break;
+- (void)copyPathFromMenu:(NSMenuItem *)sender {
+    NSString *path = sender.representedObject;
+    if (!path.length) {
+        return;
     }
+    NSPasteboard *pb = NSPasteboard.generalPasteboard;
+    [pb clearContents];
+    [pb setString:path forType:NSPasteboardTypeString];
+}
 
-    const CGFloat textLeft = NSMaxX(glyphFrame) + 10;
-    const CGFloat textRight = NSMaxX(laneFrame) - (stateDotColor ? 20 : 10);
-    const CGFloat textWidth = MAX(0, textRight - textLeft);
-
-    // Title: needs-attention takes the bright brass; everything else quiet ink.
-    NSColor *titleColor;
-    if (attention) {
-        titleColor = [NSColor colorWithCalibratedRed:214.0 / 255.0 green:168.0 / 255.0 blue:90.0 / 255.0 alpha:0.94];
-    } else if (lightTheme) {
-        titleColor = selected ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.96] : [NSColor colorWithCalibratedWhite:0.16 alpha:0.80];
-    } else {
-        titleColor = selected ? [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.98]
-                              : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.74];
+- (void)menuActionPromote:(NSMenuItem *)sender {
+    if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestMenuAction:path:isDirectory:)]) {
+        [self.delegate workspaceRailView:self
+                   didRequestMenuAction:@"newCanvasArtifact"
+                                   path:sender.representedObject ?: @""
+                            isDirectory:NO];
     }
-    NSMutableParagraphStyle *titleStyle = [[NSMutableParagraphStyle alloc] init];
-    titleStyle.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSDictionary *titleAttributes = @{ NSForegroundColorAttributeName: titleColor,
-                                       NSFontAttributeName: [NSFont systemFontOfSize:13 weight:(selected ? NSFontWeightSemibold : NSFontWeightMedium)],
-                                       NSParagraphStyleAttributeName: titleStyle };
-    NSRect titleFrame = NSMakeRect(textLeft, NSMidY(laneFrame) - 8, textWidth, 16);
-    [(branch.title.length ? branch.title : @"session") drawInRect:titleFrame withAttributes:titleAttributes];
+}
 
-    if (stateDotColor) {
-        const CGFloat dotSize = 6;
-        NSRect dotFrame = NSMakeRect(NSMaxX(laneFrame) - 8 - dotSize,
-                                     NSMidY(laneFrame) - dotSize / 2.0,
-                                     dotSize,
-                                     dotSize);
-        [stateDotColor setFill];
-        [[NSBezierPath bezierPathWithOvalInRect:dotFrame] fill];
+- (void)menuActionInsertPath:(NSMenuItem *)sender {
+    if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestMenuAction:path:isDirectory:)]) {
+        [self.delegate workspaceRailView:self
+                   didRequestMenuAction:@"insertPath"
+                                   path:sender.representedObject ?: @""
+                            isDirectory:NO];
     }
+}
+
+- (NSRect)headerFrame {
+    return NSMakeRect(0, self.contentTopInset, NSWidth(self.bounds), iTermWorkspaceRailHeaderHeight);
+}
+
+- (NSRect)newMenuButtonFrame {
+    NSRect header = [self headerFrame];
+    const CGFloat size = 20;
+    return NSMakeRect(NSWidth(self.bounds) - iTermWorkspaceRailHorizontalPadding - size,
+                      NSMinY(header) + floor((NSHeight(header) - size) / 2.0),
+                      size,
+                      size);
 }
 
 - (NSRect)settingsButtonFrame {
@@ -859,14 +1444,88 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
                       iTermWorkspaceRailSettingsButtonHeight);
 }
 
+- (NSRect)scrollContentFrame {
+    const CGFloat top = NSMaxY([self headerFrame]) + 4;
+    const CGFloat bottom = NSMinY([self settingsButtonFrame]) - 8;
+    return NSMakeRect(0, top, NSWidth(self.bounds), MAX(0, bottom - top));
+}
+
+- (void)layout {
+    [super layout];
+    self.filesWebView.frame = [self scrollContentFrame];
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
+    [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(lightTheme ? 0.98 : 1.0)) setFill];
+    NSRectFill(self.bounds);
+
+    const CGFloat scale = MAX(1, self.window.backingScaleFactor);
+    const CGFloat hairlineWidth = 1.0 / scale;
+    NSColor *seamColor = lightTheme ? [NSColor colorWithCalibratedWhite:0 alpha:0.060]
+                                    : [NSColor colorWithCalibratedRed:54.0 / 255.0 green:52.0 / 255.0 blue:47.0 / 255.0 alpha:0.46];
+    [seamColor setFill];
+    NSRectFill(NSMakeRect(NSMaxX(self.bounds) - hairlineWidth, 0, hairlineWidth, NSHeight(self.bounds)));
+
+    NSRect header = [self headerFrame];
+    NSColor *titleColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.12 alpha:0.92]
+                                     : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.94];
+    NSDictionary *titleAttrs = @{
+        NSForegroundColorAttributeName: titleColor,
+        NSFontAttributeName: [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold]
+    };
+    [@"Files" drawInRect:NSMakeRect(iTermWorkspaceRailHorizontalPadding,
+                                    NSMinY(header) + 10,
+                                    NSWidth(header) - iTermWorkspaceRailHorizontalPadding * 2 - 28,
+                                    16)
+          withAttributes:titleAttrs];
+    [self drawNewMenuButtonLightTheme:lightTheme];
+    [self drawSettingsButton];
+}
+
+- (void)drawNewMenuButtonLightTheme:(BOOL)lightTheme {
+    // Monochrome instrument control — same ink family as Settings (Hara / shibui).
+    NSRect frame = [self newMenuButtonFrame];
+    NSColor *fill = lightTheme
+        ? [NSColor colorWithCalibratedWhite:0 alpha:0.045]
+        : [NSColor colorWithCalibratedWhite:1 alpha:0.055];
+    [fill setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:frame xRadius:4 yRadius:4] fill];
+    NSColor *hairline = lightTheme
+        ? [NSColor colorWithCalibratedWhite:0 alpha:0.08]
+        : [NSColor colorWithCalibratedWhite:1 alpha:0.08];
+    [hairline setStroke];
+    NSBezierPath *stroke = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(frame, 0.5, 0.5) xRadius:4 yRadius:4];
+    stroke.lineWidth = 1.0 / MAX(1, self.window.backingScaleFactor);
+    [stroke stroke];
+
+    NSImage *image = [NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:@"New"];
+    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:11
+                                                                                                weight:NSFontWeightMedium
+                                                                                                 scale:NSImageSymbolScaleSmall];
+    image = [image imageWithSymbolConfiguration:configuration] ?: image;
+    NSColor *plusColor = lightTheme
+        ? [NSColor colorWithCalibratedWhite:0.24 alpha:0.68]
+        : [NSColor colorWithCalibratedWhite:1 alpha:0.58];
+    NSRect iconFrame = NSMakeRect(NSMidX(frame) - 6, NSMidY(frame) - 6, 12, 12);
+    if (image) {
+        iTermTintedImage *tinted = [[iTermTintedImage alloc] initWithImage:image];
+        [[tinted imageTintedWithColor:plusColor size:iconFrame.size] drawInRect:iconFrame
+                                                                        fromRect:NSZeroRect
+                                                                       operation:NSCompositingOperationSourceOver
+                                                                        fraction:1
+                                                                  respectFlipped:YES
+                                                                           hints:nil];
+    }
+}
+
 - (void)drawSettingsButton {
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
     NSRect buttonFrame = [self settingsButtonFrame];
-    NSRect pillFrame = NSInsetRect(buttonFrame, 1, 1);
     [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:(lightTheme ? 0.040 : 0.055)] setFill];
-    [[NSBezierPath bezierPathWithRoundedRect:pillFrame xRadius:7 yRadius:7] fill];
+    [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(buttonFrame, 1, 1) xRadius:7 yRadius:7] fill];
 
-    NSImage *image = [NSImage imageWithSystemSymbolName:@"gearshape" accessibilityDescription:@"Workspace Settings"];
+    NSImage *image = [NSImage imageWithSystemSymbolName:@"gearshape" accessibilityDescription:@"Settings"];
     NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:12
                                                                                                 weight:NSFontWeightLight
                                                                                                  scale:NSImageSymbolScaleSmall];
@@ -880,48 +1539,15 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
                                                                            fraction:1
                                                                      respectFlipped:YES
                                                                               hints:nil];
-
-    NSDictionary *attributes = @{ NSForegroundColorAttributeName: contentColor,
-                                  NSFontAttributeName: [NSFont systemFontOfSize:12 weight:NSFontWeightRegular] };
-    NSRect textFrame = NSMakeRect(NSMaxX(iconFrame) + 7,
-                                  NSMinY(buttonFrame) + 7,
-                                  NSWidth(buttonFrame) - NSMaxX(iconFrame) - 14,
-                                  14);
-    [@"Settings" drawInRect:textFrame withAttributes:attributes];
+    NSDictionary *attributes = @{
+        NSForegroundColorAttributeName: contentColor,
+        NSFontAttributeName: [NSFont systemFontOfSize:12 weight:NSFontWeightRegular]
+    };
+    [@"Settings" drawInRect:NSMakeRect(NSMaxX(iconFrame) + 7, NSMinY(buttonFrame) + 7, NSWidth(buttonFrame) - NSMaxX(iconFrame) - 14, 14)
+             withAttributes:attributes];
 }
 
-- (NSRect)newMenuButtonFrame {
-    NSRect section = [self branchSectionFrame];
-    const CGFloat size = 18;
-    return NSMakeRect(NSWidth(self.bounds) - iTermWorkspaceRailHorizontalPadding - size,
-                      NSMinY(section) + 12,
-                      size,
-                      size);
-}
-
-- (void)drawNewMenuButtonLightTheme:(BOOL)lightTheme {
-    NSRect frame = [self newMenuButtonFrame];
-    NSColor *brass = [NSColor colorWithCalibratedRed:190.0 / 255.0 green:142.0 / 255.0 blue:72.0 / 255.0 alpha:0.16];
-    [brass setFill];
-    [[NSBezierPath bezierPathWithRoundedRect:frame xRadius:4 yRadius:4] fill];
-
-    NSImage *image = [NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:@"New"];
-    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:11
-                                                                                                weight:NSFontWeightMedium
-                                                                                                 scale:NSImageSymbolScaleSmall];
-    image = [image imageWithSymbolConfiguration:configuration] ?: image;
-    NSColor *plusColor = [NSColor colorWithCalibratedRed:214.0 / 255.0 green:168.0 / 255.0 blue:90.0 / 255.0 alpha:0.95];
-    NSRect iconFrame = NSMakeRect(NSMidX(frame) - 6, NSMidY(frame) - 6, 12, 12);
-    if (image) {
-        iTermTintedImage *tinted = [[iTermTintedImage alloc] initWithImage:image];
-        [[tinted imageTintedWithColor:plusColor size:iconFrame.size] drawInRect:iconFrame
-                                                                        fromRect:NSZeroRect
-                                                                       operation:NSCompositingOperationSourceOver
-                                                                        fraction:1
-                                                                  respectFlipped:YES
-                                                                           hints:nil];
-    }
-}
+#pragma mark - New menu
 
 - (void)toggleNewMenu {
     if (self.menuHostWindow) {
@@ -931,12 +1557,28 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     }
 }
 
+- (void)repositionNewMenuWindow {
+    if (!self.menuHostWindow || !self.window) {
+        return;
+    }
+    NSSize size = self.menuHostWindow.frame.size;
+    NSRect buttonInWindow = [self convertRect:[self newMenuButtonFrame] toView:nil];
+    NSRect buttonInScreen = [self.window convertRectToScreen:buttonInWindow];
+    [self.menuHostWindow setFrameOrigin:NSMakePoint(NSMaxX(buttonInScreen) - size.width,
+                                                    NSMinY(buttonInScreen) - size.height - 4)];
+}
+
 - (void)presentNewMenu {
     [self dismissNewMenu];
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    iTermWorkspaceNewMenuView *menuView = [[iTermWorkspaceNewMenuView alloc] initWithLightTheme:lightTheme];
+    NSArray<NSDictionary *> *directories = @[];
+    if ([self.delegate respondsToSelector:@selector(workspaceRailViewSuggestedLaunchDirectories:)]) {
+        directories = [self.delegate workspaceRailViewSuggestedLaunchDirectories:self] ?: @[];
+    }
+    iTermWorkspaceNewMenuView *menuView = [[iTermWorkspaceNewMenuView alloc] initWithLightTheme:lightTheme
+                                                                                    directories:directories];
     __weak __typeof(self) weakSelf = self;
-    menuView.onPick = ^(iTermWorkspaceBranchKind kind) {
+    menuView.onPickKind = ^(iTermWorkspaceBranchKind kind) {
         __strong __typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
             return;
@@ -946,26 +1588,56 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
             [strongSelf.delegate workspaceRailView:strongSelf didRequestNewBranchOfKind:kind];
         }
     };
+    menuView.onPickShellDirectory = ^(NSString *directory) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) {
+            return;
+        }
+        [strongSelf dismissNewMenu];
+        if ([strongSelf.delegate respondsToSelector:@selector(workspaceRailView:didRequestNewShellInDirectory:)]) {
+            [strongSelf.delegate workspaceRailView:strongSelf didRequestNewShellInDirectory:directory];
+        }
+    };
+    menuView.onPickAgent = ^(NSString *agentID, NSString *directory) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) {
+            return;
+        }
+        [strongSelf dismissNewMenu];
+        if ([strongSelf.delegate respondsToSelector:@selector(workspaceRailView:didRequestNewAgentWithIdentifier:inDirectory:)]) {
+            [strongSelf.delegate workspaceRailView:strongSelf
+                 didRequestNewAgentWithIdentifier:agentID
+                                      inDirectory:directory];
+        }
+    };
+    menuView.onRequestResize = ^(NSSize size) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf.menuHostWindow) {
+            return;
+        }
+        NSRect frame = strongSelf.menuHostWindow.frame;
+        frame.size = size;
+        [strongSelf.menuHostWindow setFrame:frame display:YES];
+        [strongSelf repositionNewMenuWindow];
+    };
 
     const NSSize size = menuView.frame.size;
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, size.width, size.height)
                                                    styleMask:NSWindowStyleMaskBorderless
                                                      backing:NSBackingStoreBuffered
                                                        defer:NO];
-    window.opaque = NO;
-    window.backgroundColor = [NSColor clearColor];
-    window.hasShadow = YES;
+    // Opaque instrument plate — no SaaS float shadow / glass host (japanese-design).
+    window.opaque = YES;
+    window.backgroundColor = NSColor.clearColor; // content view paints the solid plate
+    window.hasShadow = NO;
     window.contentView = menuView;
 
-    NSRect buttonInWindow = [self convertRect:[self newMenuButtonFrame] toView:nil];
-    NSRect buttonInScreen = [self.window convertRectToScreen:buttonInWindow];
-    [window setFrameOrigin:NSMakePoint(NSMaxX(buttonInScreen) - size.width,
-                                       NSMinY(buttonInScreen) - size.height - 4)];
-    [self.window addChildWindow:window ordered:NSWindowAbove];
     self.menuHostWindow = window;
+    [self repositionNewMenuWindow];
+    [self.window addChildWindow:window ordered:NSWindowAbove];
 
     self.menuDismissMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:(NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown)
-                                                                handler:^NSEvent *(NSEvent *innerEvent) {
+                                                                    handler:^NSEvent *(NSEvent *innerEvent) {
         __strong __typeof(weakSelf) strongSelf = weakSelf;
         if (strongSelf && innerEvent.window != strongSelf.menuHostWindow) {
             [strongSelf dismissNewMenu];
@@ -988,17 +1660,7 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     [self setNeedsDisplay:YES];
 }
 
-- (iTermWorkspaceBranchItem *)branchAtPoint:(NSPoint)point {
-    NSInteger branchIndex = floor((point.y - NSMaxY([self branchSectionFrame])) / iTermWorkspaceBranchRowHeight);
-    if (branchIndex < 0 || branchIndex >= (NSInteger)self.branches.count) {
-        return nil;
-    }
-    NSRect rowFrame = [self branchRowFrameAtIndex:(NSUInteger)branchIndex];
-    if (NSMaxY(rowFrame) > NSMinY([self settingsButtonFrame]) - 6 || !NSPointInRect(point, rowFrame)) {
-        return nil;
-    }
-    return [self.branches objectAtIndex:(NSUInteger)branchIndex];
-}
+#pragma mark - Mouse
 
 - (void)mouseDown:(NSEvent *)event {
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
@@ -1008,36 +1670,17 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     }
     if (NSPointInRect(point, [self newMenuButtonFrame])) {
         [self toggleNewMenu];
-        return;
-    }
-
-    NSInteger index = floor((point.y - self.contentTopInset) / iTermWorkspaceRailRowHeight);
-    if (index >= 0 && index < (NSInteger)self.workspaces.count) {
-        iTermWorkspace *workspace = self.workspaces[index];
-        self.selectedWorkspaceIdentifier = workspace.identifier;
-        [self.delegate workspaceRailView:self didSelectWorkspaceWithIdentifier:workspace.identifier];
-        return;
-    }
-
-    iTermWorkspaceBranchItem *branch = [self branchAtPoint:point];
-    if (!branch) {
-        return;
-    }
-    self.selectedBranchIdentifier = branch.identifier;
-    if ([self.delegate respondsToSelector:@selector(workspaceRailView:didSelectBranchWithIdentifier:)]) {
-        [self.delegate workspaceRailView:self didSelectBranchWithIdentifier:branch.identifier];
     }
 }
 
-- (void)removeCanvasArtifactBranchFromMenu:(NSMenuItem *)sender {
-    if (![sender.representedObject isKindOfClass:[NSString class]]) {
-        return;
-    }
-    NSString *identifier = sender.representedObject;
-    if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestDeleteBranchWithIdentifier:)]) {
-        [self.delegate workspaceRailView:self didRequestDeleteBranchWithIdentifier:identifier];
+- (void)rightMouseDown:(NSEvent *)event {
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    if (NSPointInRect(point, [self settingsButtonFrame])) {
+        [self popUpWorkspaceSettingsMenuWithEvent:event];
     }
 }
+
+#pragma mark - Settings
 
 - (NSMenuItem *)workspaceChromeThemeMenuItemWithTitle:(NSString *)title theme:(NSString *)theme {
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(workspaceChromeThemeMenuItemDidClick:) keyEquivalent:@""];
@@ -1048,10 +1691,9 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
 }
 
 - (void)workspaceChromeThemeMenuItemDidClick:(NSMenuItem *)sender {
-    if (![sender.representedObject isKindOfClass:NSString.class]) {
-        return;
+    if ([sender.representedObject isKindOfClass:NSString.class]) {
+        iTermWorkspaceChromeSetCurrentTheme(sender.representedObject);
     }
-    iTermWorkspaceChromeSetCurrentTheme(sender.representedObject);
 }
 
 - (NSMenuItem *)workspaceMainViewThemeMenuItemWithTitle:(NSString *)title theme:(NSString *)theme {
@@ -1063,10 +1705,9 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
 }
 
 - (void)workspaceMainViewThemeMenuItemDidClick:(NSMenuItem *)sender {
-    if (![sender.representedObject isKindOfClass:NSString.class]) {
-        return;
+    if ([sender.representedObject isKindOfClass:NSString.class]) {
+        iTermWorkspaceMainViewSetCurrentTheme(sender.representedObject);
     }
-    iTermWorkspaceMainViewSetCurrentTheme(sender.representedObject);
 }
 
 - (NSMenuItem *)workspaceTerminalTabStyleMenuItemWithTitle:(NSString *)title style:(iTermPreferencesTabStyle)style {
@@ -1078,10 +1719,9 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
 }
 
 - (void)workspaceTerminalTabStyleMenuItemDidClick:(NSMenuItem *)sender {
-    if (![sender.representedObject isKindOfClass:NSNumber.class]) {
-        return;
+    if ([sender.representedObject isKindOfClass:NSNumber.class]) {
+        iTermWorkspaceSetTerminalTabStyle((iTermPreferencesTabStyle)[sender.representedObject intValue]);
     }
-    iTermWorkspaceSetTerminalTabStyle((iTermPreferencesTabStyle)[sender.representedObject intValue]);
 }
 
 - (NSMenuItem *)workspaceTerminalTabPositionMenuItemWithTitle:(NSString *)title position:(int)position {
@@ -1093,19 +1733,17 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
 }
 
 - (void)workspaceTerminalTabPositionMenuItemDidClick:(NSMenuItem *)sender {
-    if (![sender.representedObject isKindOfClass:NSNumber.class]) {
-        return;
+    if ([sender.representedObject isKindOfClass:NSNumber.class]) {
+        iTermWorkspaceSetTerminalTabPosition([sender.representedObject intValue]);
     }
-    iTermWorkspaceSetTerminalTabPosition([sender.representedObject intValue]);
 }
 
 - (NSMenuItem *)workspaceAutoHideTopTabRailMenuItem {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Auto-hide Top Tab Rail"
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Auto-hide top tab rail"
                                                   action:@selector(workspaceAutoHideTopTabRailMenuItemDidClick:)
                                            keyEquivalent:@""];
     item.target = self;
     item.state = iTermWorkspaceAutoHideTopTabRailEnabled() ? NSControlStateValueOn : NSControlStateValueOff;
-    item.toolTip = @"When Terminal Tab Location is Top, hide the tab rail until the pointer reaches the top edge.";
     return item;
 }
 
@@ -1115,13 +1753,11 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
 
 - (NSMenuItem *)workspaceTransparencyMenuItem {
     NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 54)];
-
     NSTextField *label = [NSTextField newLabelStyledTextField];
     label.frame = NSMakeRect(14, 31, 154, 17);
     label.stringValue = @"Transparency";
     label.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
     [view addSubview:label];
-
     NSTextField *valueLabel = [NSTextField newLabelStyledTextField];
     valueLabel.frame = NSMakeRect(206, 31, 42, 17);
     valueLabel.alignment = NSTextAlignmentRight;
@@ -1130,7 +1766,6 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     valueLabel.textColor = NSColor.secondaryLabelColor;
     valueLabel.tag = 1;
     [view addSubview:valueLabel];
-
     NSSlider *slider = [[NSSlider alloc] initWithFrame:NSMakeRect(12, 7, 236, 22)];
     slider.minValue = 0;
     slider.maxValue = 40;
@@ -1139,7 +1774,6 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     slider.target = self;
     slider.action = @selector(workspaceTransparencySliderDidChange:);
     [view addSubview:slider];
-
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Transparency" action:nil keyEquivalent:@""];
     item.view = view;
     return item;
@@ -1162,16 +1796,9 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
 }
 
 - (NSMenu *)workspaceSettingsMenu {
-    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Workspace Settings"];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Profile"]];
-
-    NSMenuItem *profilePlaceholderItem = [[NSMenuItem alloc] initWithTitle:@"Profile settings coming soon" action:nil keyEquivalent:@""];
-    profilePlaceholderItem.enabled = NO;
-    [menu addItem:profilePlaceholderItem];
-
-    [menu addItem:[NSMenuItem separatorItem]];
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Settings"];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Appearance"]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Sidebar Theme"]];
+    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Sidebar theme"]];
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Auto" theme:iTermWorkspaceChromeThemeAuto]];
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Light" theme:iTermWorkspaceChromeThemeLight]];
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Dark" theme:iTermWorkspaceChromeThemeDark]];
@@ -1179,22 +1806,20 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Material Dark" theme:iTermWorkspaceChromeThemeMaterialDark]];
     [menu addItem:[self workspaceTransparencyMenuItem]];
     [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal Main View"]];
+    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal main view"]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"White" theme:iTermWorkspaceMainViewThemeWhite]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Porcelain" theme:iTermWorkspaceMainViewThemePorcelain]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Mercury" theme:iTermWorkspaceMainViewThemeMercury]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Silver" theme:iTermWorkspaceMainViewThemeSilver]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Tungsten" theme:iTermWorkspaceMainViewThemeTungsten]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Black" theme:iTermWorkspaceMainViewThemeBlack]];
-
     [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal Tab Location"]];
+    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal tab location"]];
     [menu addItem:[self workspaceTerminalTabPositionMenuItemWithTitle:@"Left" position:TAB_POSITION_LEFT]];
     [menu addItem:[self workspaceTerminalTabPositionMenuItemWithTitle:@"Top" position:TAB_POSITION_TOP]];
     [menu addItem:[self workspaceAutoHideTopTabRailMenuItem]];
-
     [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal Tab Style"]];
+    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal tab style"]];
     [menu addItem:[self workspaceTerminalTabStyleMenuItemWithTitle:@"Minimal" style:TAB_STYLE_MINIMAL]];
     [menu addItem:[self workspaceTerminalTabStyleMenuItemWithTitle:@"Regular" style:TAB_STYLE_AUTOMATIC]];
     [menu addItem:[self workspaceTerminalTabStyleMenuItemWithTitle:@"Compact" style:TAB_STYLE_COMPACT]];
@@ -1207,111 +1832,9 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
 
 - (void)showWorkspaceSettingsMenu {
     NSRect buttonFrame = [self settingsButtonFrame];
-    NSPoint menuOrigin = NSMakePoint(NSMinX(buttonFrame), NSMinY(buttonFrame));
     [[self workspaceSettingsMenu] popUpMenuPositioningItem:nil
-                                                atLocation:menuOrigin
+                                                atLocation:NSMakePoint(NSMinX(buttonFrame), NSMinY(buttonFrame))
                                                     inView:self];
-}
-
-- (void)rightMouseDown:(NSEvent *)event {
-    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
-    if (NSPointInRect(point, [self settingsButtonFrame])) {
-        [self popUpWorkspaceSettingsMenuWithEvent:event];
-        return;
-    }
-
-    iTermWorkspaceBranchItem *branch = [self branchAtPoint:point];
-    if (branch && branch.kind == iTermWorkspaceBranchKindCanvas) {
-        NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Canvas Artifact"];
-        NSMenuItem *removeItem = [[NSMenuItem alloc] initWithTitle:@"Remove Canvas Artifact"
-                                                            action:@selector(removeCanvasArtifactBranchFromMenu:)
-                                                     keyEquivalent:@""];
-        removeItem.target = self;
-        removeItem.representedObject = branch.identifier;
-        [menu addItem:removeItem];
-        [NSMenu popUpContextMenu:menu withEvent:event forView:self];
-        return;
-    }
-
-    NSInteger index = floor((point.y - self.contentTopInset) / iTermWorkspaceRailRowHeight);
-    iTermWorkspace *workspace = nil;
-    if (index >= 0 && index < (NSInteger)self.workspaces.count) {
-        workspace = self.workspaces[index];
-    }
-
-    NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
-    NSMenuItem *newWorkspaceItem = [[NSMenuItem alloc] initWithTitle:@"New Workspace from Current Tab"
-                                                              action:@selector(newWorkspaceFromMenu:)
-                                                       keyEquivalent:@""];
-    newWorkspaceItem.target = self;
-    [menu addItem:newWorkspaceItem];
-
-    if (workspace) {
-        NSMenuItem *moveItem = [[NSMenuItem alloc] initWithTitle:@"Move Current Tab Here"
-                                                          action:@selector(moveCurrentTabHereFromMenu:)
-                                                   keyEquivalent:@""];
-        moveItem.target = self;
-        moveItem.representedObject = workspace.identifier;
-        [menu addItem:moveItem];
-
-        NSMenuItem *renameItem = [[NSMenuItem alloc] initWithTitle:@"Rename Workspace…"
-                                                            action:@selector(renameWorkspaceFromMenu:)
-                                                     keyEquivalent:@""];
-        renameItem.target = self;
-        renameItem.representedObject = workspace.identifier;
-        [menu addItem:renameItem];
-
-        NSMenuItem *deleteItem = [[NSMenuItem alloc] initWithTitle:@"Delete Workspace"
-                                                            action:@selector(deleteWorkspaceFromMenu:)
-                                                     keyEquivalent:@""];
-        deleteItem.target = self;
-        deleteItem.representedObject = workspace.identifier;
-        [menu addItem:deleteItem];
-    }
-
-    [NSMenu popUpContextMenu:menu withEvent:event forView:self];
-}
-
-- (void)newWorkspaceFromMenu:(id)sender {
-    if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestNewWorkspace:)]) {
-        [self.delegate workspaceRailViewDidRequestNewWorkspace:self];
-    }
-}
-
-- (void)moveCurrentTabHereFromMenu:(NSMenuItem *)sender {
-    NSString *identifier = sender.representedObject;
-    if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestMoveCurrentTabToWorkspaceWithIdentifier:)]) {
-        [self.delegate workspaceRailView:self didRequestMoveCurrentTabToWorkspaceWithIdentifier:identifier];
-    }
-}
-
-- (void)renameWorkspaceFromMenu:(NSMenuItem *)sender {
-    NSString *identifier = sender.representedObject;
-    if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestRenameWorkspaceWithIdentifier:)]) {
-        [self.delegate workspaceRailView:self didRequestRenameWorkspaceWithIdentifier:identifier];
-    }
-}
-
-- (void)deleteWorkspaceFromMenu:(NSMenuItem *)sender {
-    NSString *identifier = sender.representedObject;
-    if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestDeleteWorkspaceWithIdentifier:)]) {
-        [self.delegate workspaceRailView:self didRequestDeleteWorkspaceWithIdentifier:identifier];
-    }
-}
-
-- (NSDictionary *)textAttributesSelected:(BOOL)selected {
-    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    NSColor *color = nil;
-    if (lightTheme) {
-        color = selected ? [NSColor colorWithCalibratedWhite:0.12 alpha:0.96] : [NSColor colorWithCalibratedWhite:0.24 alpha:0.68];
-    } else {
-        color = selected ? [NSColor colorWithCalibratedWhite:1 alpha:0.96] : [NSColor colorWithCalibratedWhite:1 alpha:0.62];
-    }
-    NSFont *font = selected ? [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold] : [NSFont systemFontOfSize:12 weight:NSFontWeightRegular];
-    return @{
-        NSForegroundColorAttributeName: color,
-        NSFontAttributeName: font
-    };
 }
 
 @end
