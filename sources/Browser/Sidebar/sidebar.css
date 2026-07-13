@@ -1,0 +1,353 @@
+/* Aurelian Sidebar — Claude-style hierarchy in Hara/japanese-design surface.
+   Pinned projects + recent sessions. Hairlines over boxes, monochrome selection,
+   one status accent (attention dot). Thin scrollbar. */
+
+:root,
+[data-theme="light"] {
+  --sb-bg: transparent;
+  --sb-ink: rgba(20, 20, 20, 0.90);
+  --sb-ink-secondary: rgba(20, 20, 20, 0.52);
+  --sb-ink-muted: rgba(20, 20, 20, 0.38);
+  --sb-hover: rgba(0, 0, 0, 0.05);
+  --sb-active: rgba(0, 0, 0, 0.08);
+  --sb-pressed: rgba(0, 0, 0, 0.11);
+  --sb-eyebrow: rgba(20, 20, 20, 0.42);
+  --sb-icon: rgba(20, 20, 20, 0.55);
+  --sb-hairline: rgba(0, 0, 0, 0.09);
+  --sb-scrollbar: rgba(0, 0, 0, 0.18);
+  --sb-field-bg: rgba(0, 0, 0, 0.04);
+  --sb-field-ink: rgba(20, 20, 20, 0.82);
+  --sb-attention: rgba(58, 122, 210, 0.95); /* live w/ new output */
+  --sb-live: rgba(20, 20, 20, 0.34);        /* live, quiet */
+}
+
+[data-theme="dark"] {
+  --sb-bg: transparent;
+  --sb-ink: rgba(231, 226, 216, 0.92);
+  --sb-ink-secondary: rgba(231, 226, 216, 0.50);
+  --sb-ink-muted: rgba(143, 138, 130, 0.58);
+  --sb-hover: rgba(255, 255, 255, 0.05);
+  --sb-active: rgba(255, 255, 255, 0.09);
+  --sb-pressed: rgba(255, 255, 255, 0.13);
+  --sb-eyebrow: rgba(231, 226, 216, 0.40);
+  --sb-icon: rgba(231, 226, 216, 0.52);
+  --sb-hairline: rgba(231, 226, 216, 0.10);
+  --sb-scrollbar: rgba(255, 255, 255, 0.18);
+  --sb-field-bg: rgba(255, 255, 255, 0.05);
+  --sb-field-ink: rgba(231, 226, 216, 0.85);
+  --sb-attention: rgba(120, 165, 220, 0.95);
+  --sb-live: rgba(231, 226, 216, 0.32);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--sb-bg);
+  color: var(--sb-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.3;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+#root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+}
+
+/* ── Top bar: collapse + search ─────────────────────────────── */
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+}
+
+.iconbtn {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--sb-icon);
+}
+.iconbtn:hover {
+  background: var(--sb-hover);
+  color: var(--sb-ink);
+}
+.iconbtn:active {
+  background: var(--sb-pressed);
+}
+.iconbtn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.search {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--sb-field-bg);
+  min-width: 0;
+}
+.search svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  color: var(--sb-ink-muted);
+}
+.search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--sb-field-ink);
+  font: inherit;
+  font-size: 12px;
+}
+.search input::placeholder {
+  color: var(--sb-ink-muted);
+}
+
+/* ── Scroll body ────────────────────────────────────────────── */
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 0 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sb-scrollbar) transparent;
+}
+.scroll::-webkit-scrollbar {
+  width: 3px;
+}
+.scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll::-webkit-scrollbar-thumb {
+  background: var(--sb-scrollbar);
+  border-radius: 2px;
+}
+
+/* ── Primary action rows (+ New session, …) ─────────────────── */
+.actions {
+  padding: 2px 8px 6px;
+}
+.action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--sb-ink);
+  white-space: nowrap;
+}
+.action:hover {
+  background: var(--sb-hover);
+}
+.action:active {
+  background: var(--sb-pressed);
+}
+.action .glyph {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sb-icon);
+}
+.action .glyph svg {
+  width: 16px;
+  height: 16px;
+}
+.action .label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 450;
+}
+
+/* ── Sections: eyebrow + rows ───────────────────────────────── */
+.section {
+  padding: 0 8px;
+  margin-top: 8px;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  color: var(--sb-eyebrow);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.eyebrow .title {
+  flex: 1 1 auto;
+}
+.eyebrow .filter {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  color: var(--sb-ink-muted);
+}
+.eyebrow .filter:hover {
+  background: var(--sb-hover);
+  color: var(--sb-ink-secondary);
+}
+.eyebrow .filter svg {
+  width: 13px;
+  height: 13px;
+}
+.eyebrow .filter.on {
+  color: var(--sb-ink-secondary);
+}
+
+/* ── Rows (pinned + recents) ────────────────────────────────── */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 6px 0 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+  min-width: 0;
+}
+.row:hover {
+  background: var(--sb-hover);
+}
+.row:active {
+  background: var(--sb-pressed);
+}
+.row.active {
+  background: var(--sb-active);
+}
+
+/* leading status dot (recents) */
+.row .dot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+.row .dot.live {
+  background: var(--sb-live);
+}
+.row .dot.attention {
+  background: var(--sb-attention);
+}
+
+.row .rtext {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+.row .rtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sb-ink);
+  font-weight: 440;
+}
+.row .rsub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sb-ink-muted);
+  font-size: 10.5px;
+  line-height: 1.25;
+}
+.row.pinned .rtitle {
+  font-weight: 500;
+}
+
+/* trailing kebab, revealed on hover */
+.row .kebab {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  color: var(--sb-ink-muted);
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+.row:hover .kebab {
+  opacity: 1;
+}
+.row .kebab:hover {
+  background: var(--sb-active);
+  color: var(--sb-ink);
+}
+.row .kebab svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* inline rename input */
+.row .rename {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: var(--sb-field-bg);
+  color: var(--sb-field-ink);
+  font: inherit;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.empty-hint {
+  padding: 6px 16px 4px;
+  color: var(--sb-ink-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* ── Footer (Settings) ──────────────────────────────────────── */
+.footer {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--sb-hairline);
+  padding: 6px 8px;
+}
+.footer .action .glyph {
+  color: var(--sb-icon);
+}

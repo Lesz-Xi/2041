@@ -336,6 +336,9 @@ typedef struct {
 @property(nonatomic, strong) iTermWorkspaceSidecarView *workspaceSidecarView;
 @property(nonatomic, strong) iTermWorkspaceMarkdownPreviewView *workspaceMarkdownPreviewView;
 @property(nonatomic, strong) NSButton *workspaceSidecarToggleButton;
+// Floating glyph shown top-left of the main view when the left rail is
+// collapsed, so the sidebar is never unreachable (Claude-style affordance).
+@property(nonatomic, strong) NSButton *workspaceRailRevealButton;
 @property(nonatomic) CGFloat workspaceSidecarPreferredWidth;
 @property(nonatomic) CGFloat workspaceSidecarRestoreWidth;
 @property(nonatomic) BOOL workspaceSidecarExpanded;
@@ -7444,6 +7447,26 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self.workspaceSidecarToggleButton setNeedsDisplay:YES];
 }
 
+- (void)updateWorkspaceRailRevealButtonIcon {
+    NSButton *button = self.workspaceRailRevealButton;
+    if (!button) {
+        return;
+    }
+    NSString *description = @"Show Workspace Sidebar";
+    button.toolTip = description;
+    NSImage *image = [NSImage imageWithSystemSymbolName:@"sidebar.left" accessibilityDescription:description];
+    if (image) {
+        image.template = YES;
+        button.image = image;
+        button.contentTintColor = [self workspaceFloatingSidecarToggleGlyphColor];
+    } else {
+        button.image = [self workspaceFloatingSidecarToggleImageWithDescription:description];
+    }
+    button.imagePosition = NSImageOnly;
+    button.title = @"";
+    [button setNeedsDisplay:YES];
+}
+
 - (instancetype)initWithFrame:(NSRect)frameRect
                         color:(NSColor *)color
                tabBarDelegate:(id<iTermTabBarControlViewDelegate,PSMTabBarControlDelegate>)tabBarDelegate
@@ -7502,6 +7525,20 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         _workspaceSidecarToggleButton.action = @selector(workspaceSidecarToggleButtonDidClick:);
         [self updateWorkspaceSidecarToggleButtonIcon];
         [self addSubview:_workspaceSidecarToggleButton];
+
+        // Reveal glyph for the collapsed left rail. target=nil routes the action
+        // up the responder chain to PseudoTerminal's -toggleWorkspaceRailVisibility:,
+        // identical to the "Show Workspace Sidebar" (⌘B) menu item.
+        self.workspaceRailRevealButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+        _workspaceRailRevealButton.bordered = NO;
+        _workspaceRailRevealButton.refusesFirstResponder = YES;
+        _workspaceRailRevealButton.imagePosition = NSImageOnly;
+        _workspaceRailRevealButton.title = @"";
+        _workspaceRailRevealButton.target = nil;
+        _workspaceRailRevealButton.action = @selector(toggleWorkspaceRailVisibility:);
+        _workspaceRailRevealButton.hidden = YES;
+        [self updateWorkspaceRailRevealButtonIcon];
+        [self addSubview:_workspaceRailRevealButton];
 
         // Create the tab bar.
         NSRect tabBarFrame = self.bounds;
@@ -8271,6 +8308,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     self.color = iTermWorkspaceMainViewBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(1));
     [self updateWorkspaceSidecarToggleButtonIcon];
     [self.workspaceSidecarToggleButton setNeedsDisplay:YES];
+    [self updateWorkspaceRailRevealButtonIcon];
+    [self.workspaceRailRevealButton setNeedsDisplay:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -8966,6 +9005,37 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     self.workspaceRailView.frame = NSMakeRect(0, 0, railWidth + seamCoverWidth, NSHeight(self.bounds));
     [self.workspaceRailView removeFromSuperview];
     [self addSubview:self.workspaceRailView positioned:NSWindowAbove relativeTo:self.tabView];
+    [self layoutWorkspaceRailRevealButton];
+}
+
+- (void)layoutWorkspaceRailRevealButton {
+    NSButton *button = self.workspaceRailRevealButton;
+    if (!button) {
+        return;
+    }
+    const BOOL railVisible = [self workspaceRailWidth] > 0;
+    const BOOL hidden = railVisible || _workspaceDesignLabBackFaceActive;
+    button.hidden = hidden;
+    if (hidden) {
+        return;
+    }
+    const CGFloat buttonWidth = 24;
+    const CGFloat buttonHeight = 24;
+    const NSRect stoplightFrame = [self frameForStandardWindowButtons];
+    const BOOL haveStoplights = ![self.delegate anyFullScreen] && !CGRectIsEmpty(stoplightFrame);
+    // Claude places the collapse toggle top-left, in the traffic-light band.
+    const CGFloat buttonX = haveStoplights ? NSMaxX(stoplightFrame) + 8 : 8;
+    CGFloat buttonY;
+    if (!CGRectIsEmpty(stoplightFrame)) {
+        buttonY = NSMidY(stoplightFrame) - buttonHeight / 2.0;
+    } else {
+        buttonY = NSHeight(self.bounds) - buttonHeight - 8;
+    }
+    buttonY = MIN(MAX(8, buttonY), MAX(8, NSHeight(self.bounds) - buttonHeight - 4));
+    button.frame = NSMakeRect(buttonX, buttonY, buttonWidth, buttonHeight);
+    [self updateWorkspaceRailRevealButtonIcon];
+    [button removeFromSuperview];
+    [self addSubview:button positioned:NSWindowAbove relativeTo:nil];
 }
 
 - (NSWindow *)workspaceSidecarWindow {

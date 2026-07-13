@@ -922,6 +922,9 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
 @property(nonatomic, strong) id menuDismissMonitor;
 @property(nonatomic, strong) WKWebView *filesWebView;
 @property(nonatomic) BOOL filesRailReady;
+// Screen-space anchor for the New menu popover when presented from a web row.
+@property(nonatomic) NSRect sidebarNewMenuAnchorScreenRect;
+@property(nonatomic) BOOL sidebarNewMenuHasAnchor;
 @end
 
 @implementation iTermWorkspaceRailView
@@ -933,10 +936,13 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         _branches = @[];
         _fileItems = @[];
         _openEditorItems = @[];
+        _sidebarPinnedItems = @[];
+        _sidebarRecentItems = @[];
+        _sidebarRecentsFilter = @"all";
         self.wantsLayer = YES;
 
         WKUserContentController *userContent = [[WKUserContentController alloc] init];
-        [userContent addScriptMessageHandler:self name:@"filesRail"];
+        [userContent addScriptMessageHandler:self name:@"sidebar"];
         WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
         config.userContentController = userContent;
         if (@available(macOS 11.0, *)) {
@@ -961,7 +967,7 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
             _filesWebView.allowsMagnification = NO;
         }
         [self addSubview:_filesWebView];
-        [self loadFilesRailWebContent];
+        [self loadSidebarWebContent];
 
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(workspaceChromeThemeDidChange:)
@@ -974,7 +980,7 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
 
 - (void)dealloc {
     [self dismissNewMenu];
-    [self.filesWebView.configuration.userContentController removeScriptMessageHandlerForName:@"filesRail"];
+    [self.filesWebView.configuration.userContentController removeScriptMessageHandlerForName:@"sidebar"];
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
@@ -988,13 +994,34 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
     [self setNeedsDisplay:YES];
-    [self pushFilesRailState];
+    [self pushSidebarState];
 }
 
 - (void)updateWorkspaceChromeTheme {
     self.appearance = iTermWorkspaceChromeAppearanceForCurrentTheme();
     [self setNeedsDisplay:YES];
-    [self pushFilesRailState];
+    [self pushSidebarState];
+}
+
+- (void)loadSidebarWebContent {
+    NSString *path = [[NSBundle mainBundle] pathForResource:@"sidebar" ofType:@"html"];
+    if (!path.length) {
+        path = [[NSBundle mainBundle] pathForResource:@"sidebar" ofType:@"html" inDirectory:@"Sidebar"];
+    }
+    if (!path.length) {
+        DLog(@"Sidebar: sidebar.html missing from bundle");
+        return;
+    }
+    // Cache-bust so CSS/JS updates are not sticky in WKWebView.
+    NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+    NSDate *mtime = attrs[NSFileModificationDate];
+    NSString *version = mtime ? [NSString stringWithFormat:@"%.0f", mtime.timeIntervalSince1970] : @"1";
+    NSURL *fileURL = [NSURL fileURLWithPath:path];
+    NSURL *dir = fileURL.URLByDeletingLastPathComponent;
+    NSURLComponents *components = [NSURLComponents componentsWithURL:fileURL resolvingAgainstBaseURL:NO];
+    components.queryItems = @[ [NSURLQueryItem queryItemWithName:@"v" value:version] ];
+    NSURL *url = components.URL ?: fileURL;
+    [self.filesWebView loadFileURL:url allowingReadAccessToURL:dir];
 }
 
 - (void)loadFilesRailWebContent {
@@ -1090,9 +1117,73 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     (void)escaped;
 }
 
+#pragma mark - Sidebar surface (Pinned + Recents)
+
+- (NSArray<NSDictionary *> *)sidebarNormalizedItems:(NSArray<NSDictionary *> *)items {
+    NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
+    for (NSDictionary *item in items) {
+        if ([item isKindOfClass:NSDictionary.class]) {
+            [out addObject:item];
+        }
+    }
+    return out;
+}
+
+- (void)pushSidebarState {
+    if (!self.filesRailReady || !self.filesWebView) {
+        return;
+    }
+    NSMutableArray<NSDictionary *> *pinned = [NSMutableArray array];
+    for (NSDictionary *item in [self sidebarNormalizedItems:self.sidebarPinnedItems]) {
+        NSMutableDictionary *row = [item mutableCopy];
+        if (self.sidebarEditingPinnedIdentifier.length &&
+            [item[@"id"] isEqual:self.sidebarEditingPinnedIdentifier]) {
+            row[@"editing"] = @YES;
+        }
+        [pinned addObject:row];
+    }
+    NSDictionary *state = @{
+        @"theme": [self filesRailThemeToken],
+        @"primaryActions": @[
+            @{ @"id": @"newSession", @"label": @"New session", @"glyph": @"plus" },
+        ],
+        @"pinned": pinned,
+        @"recents": [self sidebarNormalizedItems:self.sidebarRecentItems],
+        @"recentsFilter": self.sidebarRecentsFilter ?: @"all",
+        @"footer": @{ @"label": @"Settings" },
+        @"emptyPinnedHint": self.sidebarPinnedEmptyHint ?: @"Pin a project to keep it here.",
+        @"emptyRecentsHint": self.sidebarRecentsEmptyHint ?: @"Recent sessions appear here.",
+    };
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:state options:0 error:&error];
+    if (!data || error) {
+        return;
+    }
+    NSString *b64 = [data base64EncodedStringWithOptions:0];
+    NSString *js = [NSString stringWithFormat:
+                    @"try{var s=JSON.parse(atob('%@'));if(window.AurelianSidebar){window.AurelianSidebar.setState(s);}}catch(e){}",
+                    b64];
+    [self.filesWebView evaluateJavaScript:js completionHandler:nil];
+}
+
+// Convert a web {x,y,w,h} rect (CSS px, top-left origin) to screen coordinates.
+// The webview and this view are both flipped, so -convertRect:fromView: maps
+// web coords directly.
+- (NSRect)sidebarScreenRectForWebRect:(id)rectObj {
+    if (![rectObj isKindOfClass:NSDictionary.class] || !self.window) {
+        return NSZeroRect;
+    }
+    NSDictionary *r = rectObj;
+    NSRect inWeb = NSMakeRect([r[@"x"] doubleValue], [r[@"y"] doubleValue],
+                              [r[@"w"] doubleValue], [r[@"h"] doubleValue]);
+    NSRect inSelf = [self convertRect:inWeb fromView:self.filesWebView];
+    NSRect inWindow = [self convertRect:inSelf toView:nil];
+    return [self.window convertRectToScreen:inWindow];
+}
+
 - (void)userContentController:(WKUserContentController *)userContentController
       didReceiveScriptMessage:(WKScriptMessage *)message {
-    if (![message.name isEqualToString:@"filesRail"]) {
+    if (![message.name isEqualToString:@"sidebar"]) {
         return;
     }
     id body = message.body;
@@ -1101,84 +1192,75 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     }
     NSDictionary *msg = (NSDictionary *)body;
     NSString *action = [msg[@"action"] isKindOfClass:NSString.class] ? msg[@"action"] : @"";
+    NSString *section = [msg[@"section"] isKindOfClass:NSString.class] ? msg[@"section"] : @"";
+    NSString *identifier = [msg[@"id"] isKindOfClass:NSString.class] ? msg[@"id"] : @"";
+
     if ([action isEqualToString:@"ready"]) {
         self.filesRailReady = YES;
-        [self pushFilesRailState];
+        [self pushSidebarState];
         return;
     }
-    if ([action isEqualToString:@"toggleSection"]) {
-        NSString *sectionKey = [msg[@"sectionKey"] isKindOfClass:NSString.class] ? msg[@"sectionKey"] : @"";
-        NSString *defaultsKey = iTermFilesRailDefaultsKeyForSection(sectionKey);
-        if (defaultsKey) {
-            const BOOL next = !iTermFilesRailSectionExpanded(defaultsKey);
-            iTermFilesRailSetSectionExpanded(defaultsKey, next);
-            [self pushFilesRailState];
+    if ([action isEqualToString:@"toggleCollapse"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestCollapse:)]) {
+            [self.delegate workspaceRailViewDidRequestCollapse:self];
         }
         return;
     }
-    if ([action isEqualToString:@"select"]) {
-        // Selection only — never pushFilesRailState (that re-renders the web
-        // tree and destroys the open-with plate mid-click).
-        NSString *path = [msg[@"path"] isKindOfClass:NSString.class] ? msg[@"path"] : @"";
-        if (path.length) {
-            _selectedFilePath = [path copy];
+    if ([action isEqualToString:@"primaryAction"]) {
+        // Only "newSession" for now — present the existing New menu, anchored at
+        // the reported row rect (replaces the removed native + button).
+        [self presentNewMenuAtScreenRect:[self sidebarScreenRectForWebRect:msg[@"rect"]]];
+        return;
+    }
+    if ([action isEqualToString:@"footerClick"]) {
+        [self showWorkspaceSettingsMenuAtScreenRect:[self sidebarScreenRectForWebRect:msg[@"rect"]]];
+        return;
+    }
+    if ([action isEqualToString:@"rowClick"]) {
+        if (identifier.length &&
+            [self.delegate respondsToSelector:@selector(workspaceRailView:didClickSidebarRowInSection:identifier:)]) {
+            [self.delegate workspaceRailView:self didClickSidebarRowInSection:section identifier:identifier];
         }
         return;
     }
-    if ([action isEqualToString:@"click"]) {
-        NSString *path = [msg[@"path"] isKindOfClass:NSString.class] ? msg[@"path"] : @"";
-        BOOL isDirectory = [msg[@"isDirectory"] boolValue];
-        if (!path.length) {
-            return;
+    if ([action isEqualToString:@"rowMenu"]) {
+        if (identifier.length &&
+            [self.delegate respondsToSelector:@selector(workspaceRailView:didRequestSidebarMenuInSection:identifier:screenRect:)]) {
+            [self.delegate workspaceRailView:self
+              didRequestSidebarMenuInSection:section
+                                  identifier:identifier
+                                  screenRect:[self sidebarScreenRectForWebRect:msg[@"rect"]]];
         }
-        self.selectedFilePath = path;
-        if ([self.delegate respondsToSelector:@selector(workspaceRailView:didClickFileWithPath:isDirectory:)]) {
-            [self.delegate workspaceRailView:self didClickFileWithPath:path isDirectory:isDirectory];
-        }
-        [self pushFilesRailState];
         return;
     }
-    if ([action isEqualToString:@"openWith"]) {
-        NSString *path = [msg[@"path"] isKindOfClass:NSString.class] ? msg[@"path"] : @"";
-        NSString *target = [msg[@"target"] isKindOfClass:NSString.class] ? msg[@"target"] : @"card";
-        if (!path.length) {
-            return;
+    if ([action isEqualToString:@"renameCommit"]) {
+        NSString *title = [msg[@"title"] isKindOfClass:NSString.class] ? msg[@"title"] : @"";
+        self.sidebarEditingPinnedIdentifier = nil;
+        if (identifier.length &&
+            [self.delegate respondsToSelector:@selector(workspaceRailView:didCommitSidebarRename:inSection:newTitle:)]) {
+            [self.delegate workspaceRailView:self didCommitSidebarRename:identifier inSection:section newTitle:title];
         }
-        _selectedFilePath = [path copy];
-        if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestOpenPath:withTarget:)]) {
-            [self.delegate workspaceRailView:self didRequestOpenPath:path withTarget:target];
-        } else if ([self.delegate respondsToSelector:@selector(workspaceRailView:didClickFileWithPath:isDirectory:)]) {
-            [self.delegate workspaceRailView:self didClickFileWithPath:path isDirectory:NO];
-        }
-        // Light open-editors refresh only after open (async-safe).
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [self pushFilesRailState];
-        });
+        [self pushSidebarState];
         return;
     }
-    if ([action isEqualToString:@"contextMenu"]) {
-        NSString *path = [msg[@"path"] isKindOfClass:NSString.class] ? msg[@"path"] : @"";
-        if (!path.length) {
-            return;
-        }
-        // Reuse simple native menu (Open / Promote / Reveal / Copy / Insert).
-        iTermFilesRailRow *proxy = [[iTermFilesRailRow alloc] initWithFrame:NSZeroRect];
-        proxy.path = path;
-        proxy.directory = [msg[@"isDirectory"] boolValue];
-        proxy.title = path.lastPathComponent;
-        NSEvent *event = NSApp.currentEvent;
-        if (event) {
-            NSMenu *menu = [self filesRailRow:proxy menuForEvent:event];
-            if (menu) {
-                [NSMenu popUpContextMenu:menu withEvent:event forView:self.filesWebView];
-            }
-        }
+    if ([action isEqualToString:@"renameCancel"]) {
+        self.sidebarEditingPinnedIdentifier = nil;
+        [self pushSidebarState];
+        return;
     }
+    if ([action isEqualToString:@"recentsFilter"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestRecentsFilterMenuAtScreenRect:)]) {
+            [self.delegate workspaceRailView:self
+       didRequestRecentsFilterMenuAtScreenRect:[self sidebarScreenRectForWebRect:msg[@"rect"]]];
+        }
+        return;
+    }
+    // searchChanged is handled entirely client-side (filtering); nothing to do.
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
     self.filesRailReady = YES;
-    [self pushFilesRailState];
+    [self pushSidebarState];
 }
 
 - (void)setWorkspaces:(NSArray<iTermWorkspace *> *)workspaces {
@@ -1226,8 +1308,38 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     [self setNeedsDisplay:YES];
 }
 
+- (void)setSidebarPinnedItems:(NSArray<NSDictionary *> *)sidebarPinnedItems {
+    _sidebarPinnedItems = [sidebarPinnedItems copy] ?: @[];
+    [self pushSidebarState];
+}
+
+- (void)setSidebarRecentItems:(NSArray<NSDictionary *> *)sidebarRecentItems {
+    _sidebarRecentItems = [sidebarRecentItems copy] ?: @[];
+    [self pushSidebarState];
+}
+
+- (void)setSidebarRecentsFilter:(NSString *)sidebarRecentsFilter {
+    _sidebarRecentsFilter = [sidebarRecentsFilter copy] ?: @"all";
+    [self pushSidebarState];
+}
+
+- (void)setSidebarPinnedEmptyHint:(NSString *)sidebarPinnedEmptyHint {
+    _sidebarPinnedEmptyHint = [sidebarPinnedEmptyHint copy];
+    [self pushSidebarState];
+}
+
+- (void)setSidebarRecentsEmptyHint:(NSString *)sidebarRecentsEmptyHint {
+    _sidebarRecentsEmptyHint = [sidebarRecentsEmptyHint copy];
+    [self pushSidebarState];
+}
+
+- (void)setSidebarEditingPinnedIdentifier:(NSString *)sidebarEditingPinnedIdentifier {
+    _sidebarEditingPinnedIdentifier = [sidebarEditingPinnedIdentifier copy];
+    [self pushSidebarState];
+}
+
 - (void)reloadData {
-    [self pushFilesRailState];
+    [self pushSidebarState];
     [self setNeedsDisplay:YES];
 }
 
@@ -1452,7 +1564,10 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
 
 - (void)layout {
     [super layout];
-    self.filesWebView.frame = [self scrollContentFrame];
+    // The Claude-style sidebar web surface owns the full rail below the window
+    // buttons; native chrome (header / + / Settings) moved into the web page.
+    const CGFloat top = self.contentTopInset;
+    self.filesWebView.frame = NSMakeRect(0, top, NSWidth(self.bounds), MAX(0, NSHeight(self.bounds) - top));
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
@@ -1466,21 +1581,7 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
                                     : [NSColor colorWithCalibratedRed:54.0 / 255.0 green:52.0 / 255.0 blue:47.0 / 255.0 alpha:0.46];
     [seamColor setFill];
     NSRectFill(NSMakeRect(NSMaxX(self.bounds) - hairlineWidth, 0, hairlineWidth, NSHeight(self.bounds)));
-
-    NSRect header = [self headerFrame];
-    NSColor *titleColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.12 alpha:0.92]
-                                     : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.94];
-    NSDictionary *titleAttrs = @{
-        NSForegroundColorAttributeName: titleColor,
-        NSFontAttributeName: [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold]
-    };
-    [@"Files" drawInRect:NSMakeRect(iTermWorkspaceRailHorizontalPadding,
-                                    NSMinY(header) + 10,
-                                    NSWidth(header) - iTermWorkspaceRailHorizontalPadding * 2 - 28,
-                                    16)
-          withAttributes:titleAttrs];
-    [self drawNewMenuButtonLightTheme:lightTheme];
-    [self drawSettingsButton];
+    // Header title, + button, and Settings row are rendered by the web surface.
 }
 
 - (void)drawNewMenuButtonLightTheme:(BOOL)lightTheme {
@@ -1557,11 +1658,25 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     }
 }
 
+- (void)presentNewMenuAtScreenRect:(NSRect)screenRect {
+    self.sidebarNewMenuAnchorScreenRect = screenRect;
+    self.sidebarNewMenuHasAnchor = !NSIsEmptyRect(screenRect);
+    [self toggleNewMenu];
+}
+
 - (void)repositionNewMenuWindow {
     if (!self.menuHostWindow || !self.window) {
         return;
     }
     NSSize size = self.menuHostWindow.frame.size;
+    NSRect anchorInScreen;
+    if (self.sidebarNewMenuHasAnchor && !NSIsEmptyRect(self.sidebarNewMenuAnchorScreenRect)) {
+        // Anchor under the "New session" web row, left-aligned.
+        anchorInScreen = self.sidebarNewMenuAnchorScreenRect;
+        [self.menuHostWindow setFrameOrigin:NSMakePoint(NSMinX(anchorInScreen),
+                                                        NSMinY(anchorInScreen) - size.height - 4)];
+        return;
+    }
     NSRect buttonInWindow = [self convertRect:[self newMenuButtonFrame] toView:nil];
     NSRect buttonInScreen = [self.window convertRectToScreen:buttonInWindow];
     [self.menuHostWindow setFrameOrigin:NSMakePoint(NSMaxX(buttonInScreen) - size.width,
@@ -1657,28 +1772,14 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         [self.menuHostWindow orderOut:nil];
         self.menuHostWindow = nil;
     }
+    self.sidebarNewMenuHasAnchor = NO;
     [self setNeedsDisplay:YES];
 }
 
 #pragma mark - Mouse
 
-- (void)mouseDown:(NSEvent *)event {
-    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
-    if (NSPointInRect(point, [self settingsButtonFrame])) {
-        [self popUpWorkspaceSettingsMenuWithEvent:event];
-        return;
-    }
-    if (NSPointInRect(point, [self newMenuButtonFrame])) {
-        [self toggleNewMenu];
-    }
-}
-
-- (void)rightMouseDown:(NSEvent *)event {
-    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
-    if (NSPointInRect(point, [self settingsButtonFrame])) {
-        [self popUpWorkspaceSettingsMenuWithEvent:event];
-    }
-}
+// Chrome hit-testing (Settings / + button) lives in the web surface now; the
+// native rail no longer intercepts clicks over the webview.
 
 #pragma mark - Settings
 
@@ -1834,6 +1935,18 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     NSRect buttonFrame = [self settingsButtonFrame];
     [[self workspaceSettingsMenu] popUpMenuPositioningItem:nil
                                                 atLocation:NSMakePoint(NSMinX(buttonFrame), NSMinY(buttonFrame))
+                                                    inView:self];
+}
+
+- (void)showWorkspaceSettingsMenuAtScreenRect:(NSRect)screenRect {
+    if (NSIsEmptyRect(screenRect) || !self.window) {
+        [self showWorkspaceSettingsMenu];
+        return;
+    }
+    NSRect inWindow = [self.window convertRectFromScreen:screenRect];
+    NSRect inSelf = [self convertRect:inWindow fromView:nil];
+    [[self workspaceSettingsMenu] popUpMenuPositioningItem:nil
+                                                atLocation:NSMakePoint(NSMinX(inSelf), NSMaxY(inSelf))
                                                     inView:self];
 }
 

@@ -3854,6 +3854,9 @@
 		A6F1LES0000000000000011 /* files-rail.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000001 /* files-rail.html */; };
 		A6F1LES0000000000000012 /* files-rail.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000002 /* files-rail.css */; };
 		A6F1LES0000000000000013 /* files-rail.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000003 /* files-rail.js */; };
+		A6F1LES0000000000000014 /* sidebar.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000004 /* sidebar.html */; };
+		A6F1LES0000000000000015 /* sidebar.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000005 /* sidebar.css */; };
+		A6F1LES0000000000000016 /* sidebar.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000006 /* sidebar.js */; };
 		A6D1ABE72FA1000000000001 /* aurelian-design-lab-support.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE52FA1000000000001 /* aurelian-design-lab-support.js */; };
 		A6D1ABE82FA1000000000001 /* aurelian-design-lab-support.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE52FA1000000000001 /* aurelian-design-lab-support.js */; };
 		A6D1ABF12FA1000000000001 /* react.production.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABF02FA1000000000001 /* react.production.min.js */; };
@@ -5673,6 +5676,9 @@
 		A6F1LES0000000000000001 /* files-rail.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/FilesRail/files-rail.html"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000002 /* files-rail.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/FilesRail/files-rail.css"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000003 /* files-rail.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/FilesRail/files-rail.js"; sourceTree = SOURCE_ROOT; };
+		A6F1LES0000000000000004 /* sidebar.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Sidebar/sidebar.html"; sourceTree = SOURCE_ROOT; };
+		A6F1LES0000000000000005 /* sidebar.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Sidebar/sidebar.css"; sourceTree = SOURCE_ROOT; };
+		A6F1LES0000000000000006 /* sidebar.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Sidebar/sidebar.js"; sourceTree = SOURCE_ROOT; };
 		0071478CE7978AC6B38C5DF7 /* iTermWorkgroupSessionMode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iTermWorkgroupSessionMode.swift; sourceTree = "<group>"; };
 		00885D5646181ED6CFE9A2DE /* SetTabStatusTrigger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SetTabStatusTrigger.swift; sourceTree = "<group>"; };
 		02CF16386D8605E6BC44ED81 /* CharacterAtomIterator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CharacterAtomIterator.swift; sourceTree = "<group>"; };
@@ -15451,6 +15457,16 @@
 			name = BTree;
 			sourceTree = "<group>";
 		};
+		A6F1LES0000000000000021 /* Sidebar */ = {
+			isa = PBXGroup;
+			children = (
+				A6F1LES0000000000000004 /* sidebar.html */,
+				A6F1LES0000000000000005 /* sidebar.css */,
+				A6F1LES0000000000000006 /* sidebar.js */,
+			);
+			path = Sidebar;
+			sourceTree = "<group>";
+		};
 		A6F1LES0000000000000020 /* FilesRail */ = {
 			isa = PBXGroup;
 			children = (
@@ -17733,6 +17749,9 @@
 				A6F1LES0000000000000011 /* files-rail.html in Resources */,
 				A6F1LES0000000000000012 /* files-rail.css in Resources */,
 				A6F1LES0000000000000013 /* files-rail.js in Resources */,
+				A6F1LES0000000000000014 /* sidebar.html in Resources */,
+				A6F1LES0000000000000015 /* sidebar.css in Resources */,
+				A6F1LES0000000000000016 /* sidebar.js in Resources */,
 				A6D1ABE72FA1000000000001 /* aurelian-design-lab-support.js in Resources */,
 				A6D1ABF22FA1000000000001 /* react.production.min.js in Resources */,
 				A6D1ABF62FA1000000000001 /* react-dom.production.min.js in Resources */,
@@ -18232,6 +18251,9 @@
 				A6F1LES0000000000000011 /* files-rail.html in Resources */,
 				A6F1LES0000000000000012 /* files-rail.css in Resources */,
 				A6F1LES0000000000000013 /* files-rail.js in Resources */,
+				A6F1LES0000000000000014 /* sidebar.html in Resources */,
+				A6F1LES0000000000000015 /* sidebar.css in Resources */,
+				A6F1LES0000000000000016 /* sidebar.js in Resources */,
 				A6D1ABE62FA1000000000001 /* aurelian-design-lab-support.js in Resources */,
 				A6D1ABF12FA1000000000001 /* react.production.min.js in Resources */,
 				A6D1ABF52FA1000000000001 /* react-dom.production.min.js in Resources */,
@@ -19275,6 +19297,9 @@
 				A6F1LES0000000000000011 /* files-rail.html in Resources */,
 				A6F1LES0000000000000012 /* files-rail.css in Resources */,
 				A6F1LES0000000000000013 /* files-rail.js in Resources */,
+				A6F1LES0000000000000014 /* sidebar.html in Resources */,
+				A6F1LES0000000000000015 /* sidebar.css in Resources */,
+				A6F1LES0000000000000016 /* sidebar.js in Resources */,
 				A6D1ABE82FA1000000000001 /* aurelian-design-lab-support.js in Resources */,
 				A6D1ABF32FA1000000000001 /* react.production.min.js in Resources */,
 				A6D1ABF72FA1000000000001 /* react-dom.production.min.js in Resources */,

@@ -9965,10 +9965,62 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     _contentView.workspaceRailView.workspaces = _workspaceController.workspaces;
     _contentView.workspaceRailView.selectedWorkspaceIdentifier = _workspaceController.currentWorkspaceIdentifier;
     [self updateWorkspaceBranches];
+    [self updateWorkspaceSidebarLists];
     if (_contentView.shouldShowWorkspaceSidecar) {
         [self updateWorkspaceSidecarContents];
     }
     [_contentView setNeedsLayout:YES];
+}
+
+// Feeds the Claude-style sidebar: Pinned projects (Phase 3) + Recent sessions.
+// Phase 2 skeleton: recents = live sessions in this window; pins empty.
+- (void)updateWorkspaceSidebarLists {
+    iTermWorkspaceRailView *rail = _contentView.workspaceRailView;
+    if (!rail) {
+        return;
+    }
+    NSString *currentGUID = self.currentSession.guid ?: @"";
+    NSMutableArray<NSDictionary *> *recents = [NSMutableArray array];
+    for (PTYTab *tab in self.tabs) {
+        for (PTYSession *session in tab.sessions) {
+            NSString *guid = session.guid;
+            if (!guid.length) {
+                continue;
+            }
+            NSString *cwd = session.currentLocalWorkingDirectory;
+            NSString *subtitle = cwd.length ? [cwd stringByAbbreviatingWithTildeInPath] : @"";
+            [recents addObject:@{
+                @"id": guid,
+                @"title": session.name ?: @"Session",
+                @"subtitle": subtitle ?: @"",
+                @"kind": @"shell",
+                @"live": @YES,
+                @"active": @([guid isEqualToString:currentGUID]),
+            }];
+        }
+    }
+    rail.sidebarPinnedItems = @[];
+    rail.sidebarRecentItems = recents;
+}
+
+#pragma mark - Sidebar (Pinned + Recents) delegate
+
+- (void)workspaceRailViewDidRequestCollapse:(iTermWorkspaceRailView *)railView {
+    [self toggleWorkspaceRailVisibility:railView];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didClickSidebarRowInSection:(NSString *)section
+                     identifier:(NSString *)identifier {
+    if (!identifier.length) {
+        return;
+    }
+    if ([section isEqualToString:@"recents"]) {
+        // Live session → reveal it (may live in another window/tab).
+        [[iTermController sharedInstance] revealSessionWithGUID:identifier];
+        return;
+    }
+    // Pinned project rows open in Phase 3 (needs the pinned-projects model).
 }
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
