@@ -8230,7 +8230,15 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (NSRect)frameForTitleBackgroundView {
-    const CGFloat height = [_delegate rootTerminalViewHeightOfTabBar:self];
+    CGFloat height = [_delegate rootTerminalViewHeightOfTabBar:self];
+    // Defensive: cover the entire reserved gap above the terminal content, not
+    // just one nominal band. If a resize ever opens a taller top strip, the band
+    // still fills it instead of exposing the black window background. Only grows
+    // the band (never shrinks below the nominal height).
+    if (!CGRectIsEmpty(self.tabView.frame)) {
+        const CGFloat gap = self.frame.size.height - NSMaxY(self.tabView.frame);
+        height = MAX(height, gap);
+    }
     return NSMakeRect(0,
                       self.frame.size.height - height,
                       self.frame.size.width,
@@ -8265,9 +8273,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         }
         _titleBackgroundView.color = [_delegate rootTerminalViewTabBarBackgroundColorIgnoringTabColor:NO];
         _titleBackgroundView.frame = self.frameForTitleBackgroundView;
-        if (_titleBackgroundView.superview != self) {
-            [self insertSubview:_titleBackgroundView atIndex:1];
-        }
+        // Re-assert placement unconditionally (just above the terminal content,
+        // below rail/sidecar chrome). The old `superview != self` guard let the
+        // band keep a stale z-order/frame after a ⌘T window-frame set that ran
+        // with subview autoresizing off — leaving a black strip at the top.
+        [self addSubview:_titleBackgroundView positioned:NSWindowAbove relativeTo:self.tabView];
 
         // Upstream Compact expects an NSVisualEffectMaterialTitlebar backing
         // because it routes through Yosemite/Tahoe-style tab chrome. In this
