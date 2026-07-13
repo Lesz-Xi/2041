@@ -16622,13 +16622,6 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
         }
     }
     [[self currentTab] numberOfSessionsDidChange];
-    // Rail-owns compact windows paint the titlebar band with _titleBackgroundView.
-    // A bare ⌘T insert can set the window frame with subview autoresizing off,
-    // exposing an unpainted top strip until some later layout. Force a corrective
-    // layout now so the band always repaints after an insert.
-    if ([self rootTerminalViewShouldDrawWindowTitleInPlaceOfTabBar]) {
-        [self repositionWidgets];
-    }
 }
 
 - (void)sessionDidTerminate:(PTYSession *)session {
