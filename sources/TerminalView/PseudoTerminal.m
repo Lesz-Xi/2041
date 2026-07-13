@@ -10128,9 +10128,26 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
         return;
     }
     if ([section isEqualToString:@"recents"]) {
-        // Live → reveal it (may live in another window/tab). Dead → relaunch at cwd.
-        if ([[iTermController sharedInstance] sessionWithGUID:identifier]) {
-            [[iTermController sharedInstance] revealSessionWithGUID:identifier];
+        // Live → select it. Dead → relaunch at cwd.
+        PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
+        if (session) {
+            PseudoTerminal *owner = [[iTermController sharedInstance] terminalWithSession:session];
+            PTYTab *tab = [self tabForSession:session];
+            if (owner == self && tab) {
+                // Same window: go through the workspace projection, NOT raw
+                // reveal. Raw reveal calls NSTabView selectTabViewItemWithIdentifier:
+                // which no-ops on a tab the projection has detached (a session in
+                // a non-current workspace), leaving the main view black. Making
+                // the tab's workspace current first keeps it attached + laid out.
+                [_workspaceController noteTabSelected:tab];
+                [self selectTabWithGUID:tab.stringUniqueIdentifier];
+                [tab setActiveSession:session];
+                [self updateWorkspaceRail];
+                [self focusCurrentSessionAfterWorkspaceChromeToggle];
+            } else {
+                // Session lives in another window: bring that window forward.
+                [[iTermController sharedInstance] revealSessionWithGUID:identifier];
+            }
             return;
         }
         iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:identifier];
