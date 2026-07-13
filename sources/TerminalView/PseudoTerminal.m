@@ -43,6 +43,8 @@
 #import "PTYSession.h"
 #import "PTYSession.h"
 #import "PTYTab.h"
+#import "iTermAurelianPinnedProjectsModel.h"
+#import "iTermAurelianRecentSessionsModel.h"
 #import "PTYTabView.h"
 #import "PTYTask.h"
 #import "PTYTextView+ARC.h"
@@ -817,6 +819,10 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
     _contentView.shouldShowWorkspaceRail = YES;
     _contentView.shouldShowWorkspaceSidecar = NO;
     _contentView.workspaceRailView.delegate = self;
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(workspaceSidebarPinnedProjectsDidChange:)
+                                                 name:iTermAurelianPinnedProjectsDidChangeNotification
+                                               object:nil];
     [self updateWorkspaceRail];
     self.window.contentView = _contentView;
     if (hotkeyWindowType == iTermHotkeyWindowTypeNone) {
@@ -9972,35 +9978,84 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     [_contentView setNeedsLayout:YES];
 }
 
-// Feeds the Claude-style sidebar: Pinned projects (Phase 3) + Recent sessions.
-// Phase 2 skeleton: recents = live sessions in this window; pins empty.
+static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter";
+
+// Feeds the Claude-style sidebar: Pinned projects + Recent sessions, merging
+// the persisted models with live status computed here.
 - (void)updateWorkspaceSidebarLists {
     iTermWorkspaceRailView *rail = _contentView.workspaceRailView;
     if (!rail) {
         return;
     }
     NSString *currentGUID = self.currentSession.guid ?: @"";
-    NSMutableArray<NSDictionary *> *recents = [NSMutableArray array];
+    NSString *activeCwd = [self.currentSession.currentLocalWorkingDirectory stringByStandardizingPath] ?: @"";
+
+    // Pinned projects (a pin is "active" when the current session's cwd is inside it).
+    NSMutableArray<NSDictionary *> *pinned = [NSMutableArray array];
+    for (iTermAurelianPinnedProject *pin in [iTermAurelianPinnedProjectsModel sharedInstance].orderedPins) {
+        NSString *pinPath = [pin.path stringByStandardizingPath] ?: @"";
+        BOOL active = (activeCwd.length && pinPath.length &&
+                       ([activeCwd isEqualToString:pinPath] ||
+                        [activeCwd hasPrefix:[pinPath stringByAppendingString:@"/"]]));
+        [pinned addObject:@{
+            @"id": pin.identifier ?: @"",
+            @"title": pin.displayTitle ?: @"",
+            @"path": pin.path ?: @"",
+            @"active": @(active),
+        }];
+    }
+
+    // Touch every live session so it is present + fresh in the recents model.
+    iTermAurelianRecentSessionsModel *recentsModel = [iTermAurelianRecentSessionsModel sharedInstance];
+    NSMutableSet<NSString *> *liveGUIDs = [NSMutableSet set];
     for (PTYTab *tab in self.tabs) {
         for (PTYSession *session in tab.sessions) {
             NSString *guid = session.guid;
             if (!guid.length) {
                 continue;
             }
-            NSString *cwd = session.currentLocalWorkingDirectory;
-            NSString *subtitle = cwd.length ? [cwd stringByAbbreviatingWithTildeInPath] : @"";
-            [recents addObject:@{
-                @"id": guid,
-                @"title": session.name ?: @"Session",
-                @"subtitle": subtitle ?: @"",
-                @"kind": @"shell",
-                @"live": @YES,
-                @"active": @([guid isEqualToString:currentGUID]),
-            }];
+            [liveGUIDs addObject:guid];
+            [recentsModel touchGUID:guid title:session.name cwd:session.currentLocalWorkingDirectory];
         }
     }
-    rail.sidebarPinnedItems = @[];
+
+    NSString *filter = [[NSUserDefaults standardUserDefaults] stringForKey:kAurelianRecentsFilterKey] ?: @"all";
+    NSMutableArray<NSDictionary *> *recents = [NSMutableArray array];
+    for (iTermAurelianRecentSession *rec in recentsModel.orderedRecords) {
+        NSString *kind = rec.kind.length ? rec.kind : @"shell";
+        if ([filter isEqualToString:@"shell"] && ![kind isEqualToString:@"shell"]) {
+            continue;
+        }
+        if ([filter isEqualToString:@"agent"] && ![kind isEqualToString:@"agent"]) {
+            continue;
+        }
+        BOOL live = [liveGUIDs containsObject:rec.guid] ||
+                    ([[iTermController sharedInstance] sessionWithGUID:rec.guid] != nil);
+        NSString *subtitle = rec.cwd.length ? [rec.cwd stringByAbbreviatingWithTildeInPath] : @"";
+        [recents addObject:@{
+            @"id": rec.guid ?: @"",
+            @"title": rec.title ?: @"Session",
+            @"subtitle": subtitle ?: @"",
+            @"kind": kind,
+            @"live": @(live),
+            @"attention": @([self workspaceSidebarSessionHasAttention:rec.guid live:live]),
+            @"active": @([rec.guid isEqualToString:currentGUID]),
+        }];
+    }
+
+    rail.sidebarRecentsFilter = filter;
+    rail.sidebarPinnedItems = pinned;
     rail.sidebarRecentItems = recents;
+}
+
+// Attention = live session whose tab has unseen new output. Filled in Phase 4;
+// returns NO here so dead rows never light up.
+- (BOOL)workspaceSidebarSessionHasAttention:(NSString *)guid live:(BOOL)live {
+    return NO;
+}
+
+- (void)workspaceSidebarPinnedProjectsDidChange:(NSNotification *)notification {
+    [self updateWorkspaceSidebarLists];
 }
 
 #pragma mark - Sidebar (Pinned + Recents) delegate
@@ -10016,11 +10071,242 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         return;
     }
     if ([section isEqualToString:@"recents"]) {
-        // Live session → reveal it (may live in another window/tab).
-        [[iTermController sharedInstance] revealSessionWithGUID:identifier];
+        // Live → reveal it (may live in another window/tab). Dead → relaunch at cwd.
+        if ([[iTermController sharedInstance] sessionWithGUID:identifier]) {
+            [[iTermController sharedInstance] revealSessionWithGUID:identifier];
+            return;
+        }
+        iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:identifier];
+        if (rec) {
+            NSString *dir = rec.cwd.length ? rec.cwd : NSHomeDirectory();
+            // The relaunch creates a fresh session; retire the dead record.
+            [[iTermAurelianRecentSessionsModel sharedInstance] removeGUID:identifier];
+            [self workspaceRailLaunchInDirectory:dir command:(rec.command.length ? rec.command : nil)];
+        }
         return;
     }
-    // Pinned project rows open in Phase 3 (needs the pinned-projects model).
+    if ([section isEqualToString:@"pinned"]) {
+        iTermAurelianPinnedProject *pin = [[iTermAurelianPinnedProjectsModel sharedInstance] pinForIdentifier:identifier];
+        if (pin.path.length) {
+            [self workspaceRailLaunchInDirectory:pin.path command:nil];
+        }
+        return;
+    }
+}
+
+#pragma mark Sidebar context menus
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didRequestSidebarMenuInSection:(NSString *)section
+                        identifier:(NSString *)identifier
+                        screenRect:(NSRect)screenRect {
+    if (!identifier.length) {
+        return;
+    }
+    NSMenu *menu = nil;
+    if ([section isEqualToString:@"pinned"]) {
+        menu = [self workspaceSidebarPinnedMenuForIdentifier:identifier];
+    } else if ([section isEqualToString:@"recents"]) {
+        menu = [self workspaceSidebarRecentsMenuForIdentifier:identifier];
+    }
+    if (menu) {
+        [self popUpWorkspaceSidebarMenu:menu atScreenRect:screenRect];
+    }
+}
+
+- (void)popUpWorkspaceSidebarMenu:(NSMenu *)menu atScreenRect:(NSRect)screenRect {
+    NSView *anchorView = _contentView.workspaceRailView;
+    if (!anchorView || NSIsEmptyRect(screenRect)) {
+        [menu popUpMenuPositioningItem:nil atLocation:[NSEvent mouseLocation] inView:nil];
+        return;
+    }
+    NSRect inWindow = [anchorView.window convertRectFromScreen:screenRect];
+    NSRect inView = [anchorView convertRect:inWindow fromView:nil];
+    [menu popUpMenuPositioningItem:nil
+                        atLocation:NSMakePoint(NSMinX(inView), NSMaxY(inView))
+                            inView:anchorView];
+}
+
+- (NSMenuItem *)workspaceSidebarMenuItemWithTitle:(NSString *)title
+                                          keyChar:(NSString *)keyChar
+                                           action:(SEL)action
+                                    representedObj:(id)obj {
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:action keyEquivalent:keyChar ?: @""];
+    item.keyEquivalentModifierMask = 0; // single-char hint only, no live shortcut
+    item.target = self;
+    item.representedObject = obj;
+    return item;
+}
+
+- (NSMenu *)workspaceSidebarPinnedMenuForIdentifier:(NSString *)identifier {
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Pinned"];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Unpin"
+                                                  keyChar:@"p"
+                                                   action:@selector(workspaceSidebarUnpin:)
+                                            representedObj:identifier]];
+    [menu addItem:[NSMenuItem separatorItem]];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Move Up"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarMovePinUp:)
+                                            representedObj:identifier]];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Move Down"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarMovePinDown:)
+                                            representedObj:identifier]];
+    [menu addItem:[NSMenuItem separatorItem]];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Rename…"
+                                                  keyChar:@"r"
+                                                   action:@selector(workspaceSidebarRenamePin:)
+                                            representedObj:identifier]];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Open in New Tab"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarOpenPinInNewTab:)
+                                            representedObj:identifier]];
+    [menu addItem:[NSMenuItem separatorItem]];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Reveal in Finder"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarRevealPin:)
+                                            representedObj:identifier]];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Copy Path"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarCopyPinPath:)
+                                            representedObj:identifier]];
+    return menu;
+}
+
+- (NSMenu *)workspaceSidebarRecentsMenuForIdentifier:(NSString *)identifier {
+    iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:identifier];
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Recents"];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Pin Project"
+                                                  keyChar:@"p"
+                                                   action:@selector(workspaceSidebarPinRecent:)
+                                            representedObj:identifier]];
+    [menu addItem:[NSMenuItem separatorItem]];
+    if (rec.cwd.length) {
+        [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Reveal in Finder"
+                                                      keyChar:@""
+                                                       action:@selector(workspaceSidebarRevealRecent:)
+                                                representedObj:identifier]];
+        [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Copy Path"
+                                                      keyChar:@""
+                                                       action:@selector(workspaceSidebarCopyRecentPath:)
+                                                representedObj:identifier]];
+        [menu addItem:[NSMenuItem separatorItem]];
+    }
+    NSMenuItem *remove = [self workspaceSidebarMenuItemWithTitle:@"Remove from Recents"
+                                                        keyChar:@""
+                                                         action:@selector(workspaceSidebarRemoveRecent:)
+                                                  representedObj:identifier];
+    remove.attributedTitle = [[NSAttributedString alloc] initWithString:@"Remove from Recents"
+                                                             attributes:@{ NSForegroundColorAttributeName: [NSColor systemRedColor] }];
+    [menu addItem:remove];
+    return menu;
+}
+
+#pragma mark Sidebar menu actions
+
+- (void)workspaceSidebarUnpin:(NSMenuItem *)sender {
+    [[iTermAurelianPinnedProjectsModel sharedInstance] unpinIdentifier:sender.representedObject];
+    [self updateWorkspaceSidebarLists];
+}
+
+- (void)workspaceSidebarMovePinUp:(NSMenuItem *)sender {
+    [[iTermAurelianPinnedProjectsModel sharedInstance] moveIdentifier:sender.representedObject by:-1];
+    [self updateWorkspaceSidebarLists];
+}
+
+- (void)workspaceSidebarMovePinDown:(NSMenuItem *)sender {
+    [[iTermAurelianPinnedProjectsModel sharedInstance] moveIdentifier:sender.representedObject by:1];
+    [self updateWorkspaceSidebarLists];
+}
+
+- (void)workspaceSidebarRenamePin:(NSMenuItem *)sender {
+    // Flip the row into an inline rename field on the next push.
+    _contentView.workspaceRailView.sidebarEditingPinnedIdentifier = sender.representedObject;
+}
+
+- (void)workspaceSidebarOpenPinInNewTab:(NSMenuItem *)sender {
+    iTermAurelianPinnedProject *pin = [[iTermAurelianPinnedProjectsModel sharedInstance] pinForIdentifier:sender.representedObject];
+    if (pin.path.length) {
+        [self workspaceRailLaunchInDirectory:pin.path command:nil];
+    }
+}
+
+- (void)workspaceSidebarRevealPin:(NSMenuItem *)sender {
+    iTermAurelianPinnedProject *pin = [[iTermAurelianPinnedProjectsModel sharedInstance] pinForIdentifier:sender.representedObject];
+    if (pin.path.length) {
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:pin.path] ]];
+    }
+}
+
+- (void)workspaceSidebarCopyPinPath:(NSMenuItem *)sender {
+    iTermAurelianPinnedProject *pin = [[iTermAurelianPinnedProjectsModel sharedInstance] pinForIdentifier:sender.representedObject];
+    if (pin.path.length) {
+        [[NSPasteboard generalPasteboard] clearContents];
+        [[NSPasteboard generalPasteboard] setString:pin.path forType:NSPasteboardTypeString];
+    }
+}
+
+- (void)workspaceSidebarPinRecent:(NSMenuItem *)sender {
+    iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:sender.representedObject];
+    if (rec.cwd.length) {
+        [[iTermAurelianPinnedProjectsModel sharedInstance] pinPath:rec.cwd];
+        [self updateWorkspaceSidebarLists];
+    }
+}
+
+- (void)workspaceSidebarRevealRecent:(NSMenuItem *)sender {
+    iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:sender.representedObject];
+    if (rec.cwd.length) {
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:rec.cwd] ]];
+    }
+}
+
+- (void)workspaceSidebarCopyRecentPath:(NSMenuItem *)sender {
+    iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:sender.representedObject];
+    if (rec.cwd.length) {
+        [[NSPasteboard generalPasteboard] clearContents];
+        [[NSPasteboard generalPasteboard] setString:rec.cwd forType:NSPasteboardTypeString];
+    }
+}
+
+- (void)workspaceSidebarRemoveRecent:(NSMenuItem *)sender {
+    [[iTermAurelianRecentSessionsModel sharedInstance] removeGUID:sender.representedObject];
+    [self updateWorkspaceSidebarLists];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didCommitSidebarRename:(NSString *)identifier
+                 inSection:(NSString *)section
+                  newTitle:(NSString *)title {
+    if ([section isEqualToString:@"pinned"]) {
+        [[iTermAurelianPinnedProjectsModel sharedInstance] setTitle:title forIdentifier:identifier];
+        [self updateWorkspaceSidebarLists];
+    }
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didRequestRecentsFilterMenuAtScreenRect:(NSRect)screenRect {
+    NSString *current = [[NSUserDefaults standardUserDefaults] stringForKey:kAurelianRecentsFilterKey] ?: @"all";
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Filter"];
+    NSArray<NSArray<NSString *> *> *options = @[ @[ @"all", @"All" ], @[ @"shell", @"Shell" ], @[ @"agent", @"Agent" ] ];
+    for (NSArray<NSString *> *opt in options) {
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:opt[1]
+                                                      action:@selector(workspaceSidebarSetRecentsFilter:)
+                                               keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = opt[0];
+        item.state = [current isEqualToString:opt[0]] ? NSControlStateValueOn : NSControlStateValueOff;
+        [menu addItem:item];
+    }
+    [self popUpWorkspaceSidebarMenu:menu atScreenRect:screenRect];
+}
+
+- (void)workspaceSidebarSetRecentsFilter:(NSMenuItem *)sender {
+    if ([sender.representedObject isKindOfClass:NSString.class]) {
+        [[NSUserDefaults standardUserDefaults] setObject:sender.representedObject forKey:kAurelianRecentsFilterKey];
+        [self updateWorkspaceSidebarLists];
+    }
 }
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
@@ -10241,7 +10527,15 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         }
         // New agent/shell ground: Files rebinds to this session's directory.
         [strongSelf updateWorkspaceFilesRailIfNeeded];
-        (void)newSession;
+        if (ok && newSession.guid.length) {
+            [[iTermAurelianRecentSessionsModel sharedInstance]
+                recordLaunchWithGUID:newSession.guid
+                                kind:(command.length ? @"agent" : @"shell")
+                             command:(command.length ? command : nil)
+                                 cwd:dir
+                               title:newSession.name];
+            [strongSelf updateWorkspaceSidebarLists];
+        }
         (void)ok;
     }];
     [self updateWorkspaceRail];

@@ -1116,6 +1116,8 @@
 		A6F000172F99000100ABCDEF /* iTermWorkspaceController.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F000132F99000100ABCDEF /* iTermWorkspaceController.m */; };
 		A6F000182F99000100ABCDEF /* iTermWorkspaceRailView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F000152F99000100ABCDEF /* iTermWorkspaceRailView.m */; };
 		A606CBF42145AF4800B3A97E /* iTermRootTerminalView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6BDB0BA1B470CBE00F511E6 /* iTermRootTerminalView.m */; };
+		A6F1LES0000000000000031 /* iTermAurelianPinnedProjectsModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000041 /* iTermAurelianPinnedProjectsModel.m */; };
+		A6F1LES0000000000000032 /* iTermAurelianRecentSessionsModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000042 /* iTermAurelianRecentSessionsModel.m */; };
 		A608A30927BC79C600BA4F1A /* SelectionExtraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A608A30827BC79C600BA4F1A /* SelectionExtraction.swift */; };
 		A608A58027978076003525F7 /* VT100ScreenMark.m in Sources */ = {isa = PBXBuildFile; fileRef = A693395B1851A61D00EBEA20 /* VT100ScreenMark.m */; };
 		A608A5812797811D003525F7 /* iTermCapturedOutputMark.m in Sources */ = {isa = PBXBuildFile; fileRef = A62C3B3D1BD40DC900B5629D /* iTermCapturedOutputMark.m */; };
@@ -8541,6 +8543,10 @@
 		A6BDB0B61B45FEF700F511E6 /* iTermPasteHelperTest.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermPasteHelperTest.m; sourceTree = "<group>"; };
 		A6BDB0B91B470CBE00F511E6 /* iTermRootTerminalView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = iTermRootTerminalView.h; sourceTree = "<group>"; };
 		A6BDB0BA1B470CBE00F511E6 /* iTermRootTerminalView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermRootTerminalView.m; sourceTree = "<group>"; };
+		A6F1LES0000000000000041 /* iTermAurelianPinnedProjectsModel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "sources/Aurelian/iTermAurelianPinnedProjectsModel.m"; sourceTree = SOURCE_ROOT; };
+		A6F1LES0000000000000042 /* iTermAurelianRecentSessionsModel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "sources/Aurelian/iTermAurelianRecentSessionsModel.m"; sourceTree = SOURCE_ROOT; };
+		A6F1LES0000000000000043 /* iTermAurelianPinnedProjectsModel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "sources/Aurelian/iTermAurelianPinnedProjectsModel.h"; sourceTree = SOURCE_ROOT; };
+		A6F1LES0000000000000044 /* iTermAurelianRecentSessionsModel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "sources/Aurelian/iTermAurelianRecentSessionsModel.h"; sourceTree = SOURCE_ROOT; };
 		A6BEE47526E0A623009C0C2C /* FilterIndicator@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "FilterIndicator@2x.png"; path = "images/FilterIndicator@2x.png"; sourceTree = "<group>"; };
 		A6BEE47626E0A623009C0C2C /* FilterIndicator.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = FilterIndicator.png; path = images/FilterIndicator.png; sourceTree = "<group>"; };
 		A6BEE47D26E7E4CC009C0C2C /* PTYSessionZoomState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PTYSessionZoomState.swift; sourceTree = "<group>"; };
@@ -9924,6 +9930,7 @@
 				A62A7A7B2F98895C007CAA0B /* ShellIntegrationInstaller */,
 				A62A7A6D2F988847007CAA0B /* SlowOperationXPC */,
 				A6B14FFA2F985560006C7417 /* Snippets */,
+				A6F1LES0000000000000050 /* Aurelian */,
 				A62A77BD2F987A7E007CAA0B /* SplitPanel */,
 				A62A7A802F9889CB007CAA0B /* SSH */,
 				A62A7A812F9889E5007CAA0B /* StateRestoration */,
@@ -13651,6 +13658,17 @@
 				A6EC936E24E787BA00EEADEF /* iTermSnippetsModel.m */,
 			);
 			path = Snippets;
+			sourceTree = "<group>";
+		};
+		A6F1LES0000000000000050 /* Aurelian */ = {
+			isa = PBXGroup;
+			children = (
+				A6F1LES0000000000000043 /* iTermAurelianPinnedProjectsModel.h */,
+				A6F1LES0000000000000041 /* iTermAurelianPinnedProjectsModel.m */,
+				A6F1LES0000000000000044 /* iTermAurelianRecentSessionsModel.h */,
+				A6F1LES0000000000000042 /* iTermAurelianRecentSessionsModel.m */,
+			);
+			name = Aurelian;
 			sourceTree = "<group>";
 		};
 		A6B14FFB2F9855E6006C7417 /* Swipe */ = {
@@ -20430,6 +20448,8 @@
 				A69FF3CD2E1467D800AFF7A8 /* iTermFileProviderServiceError.swift in Sources */,
 				A619DC4E2CD5A1D0004B8996 /* iTermCoreTextLineRenderingHelper.m in Sources */,
 				A606CBF42145AF4800B3A97E /* iTermRootTerminalView.m in Sources */,
+				A6F1LES0000000000000031 /* iTermAurelianPinnedProjectsModel.m in Sources */,
+				A6F1LES0000000000000032 /* iTermAurelianRecentSessionsModel.m in Sources */,
 				A6F000162F99000100ABCDEF /* iTermWorkspace.m in Sources */,
 				A6F000172F99000100ABCDEF /* iTermWorkspaceController.m in Sources */,
 				A6F000182F99000100ABCDEF /* iTermWorkspaceRailView.m in Sources */,
