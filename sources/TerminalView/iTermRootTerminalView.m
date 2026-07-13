@@ -2347,10 +2347,31 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [self addSubview:_designLabExtractionWebView];
 
         // Files explorer lives on the left rail. Sidecar no longer hosts a
-        // file tree — keep fileItems only for Context provenance metadata.
-        _fileRows = nil;
-        _fileListView = nil;
-        _fileScrollView = nil;
+        // Session workbench: the working set (git Changes + Open editors) renders
+        // as native rows in Context mode. Rows use the resurrected file-row class.
+        _fileRows = [NSMutableArray array];
+        _fileListView = [[iTermWorkspaceSidecarFileListView alloc] initWithFrame:NSZeroRect];
+        _fileListView.autoresizingMask = NSViewWidthSizable;
+        _fileListView.wantsLayer = YES;
+        _fileListView.canDrawSubviewsIntoLayer = NO;
+        _fileScrollView = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+        _fileScrollView.wantsLayer = YES;
+        _fileScrollView.drawsBackground = NO;
+        _fileScrollView.contentView.drawsBackground = NO;
+        _fileScrollView.contentView.wantsLayer = YES;
+        _fileScrollView.contentView.copiesOnScroll = YES;
+        _fileScrollView.hasVerticalScroller = YES;
+        _fileScrollView.autohidesScrollers = YES;
+        _fileScrollView.scrollerStyle = NSScrollerStyleOverlay;
+        _fileScrollView.borderType = NSNoBorder;
+        _fileScrollView.documentView = _fileListView;
+        _fileScrollView.contentView.postsBoundsChangedNotifications = YES;
+        _fileScrollView.hidden = YES;
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(fileListClipViewBoundsDidChange:)
+                                                   name:NSViewBoundsDidChangeNotification
+                                                 object:_fileScrollView.contentView];
+        [self addSubview:_fileScrollView];
 
         self.workspaceName = @"Workspace";
         self.directory = @"";
@@ -2470,8 +2491,10 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 }
 
 - (void)setFileItems:(NSArray<NSDictionary *> *)fileItems {
-    // Provenance-only feed for Context; no Sidecar file-tree UI.
+    // Feeds both the Context provenance header (root item) and the workbench
+    // working-set rows (git Changes + Open editors).
     _fileItems = [fileItems ?: @[] copy];
+    [self rebuildFileLabels];
     [self updateCopy];
 }
 
@@ -3782,7 +3805,48 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)rebuildFileLabels {
-    // No-op: Files list UI removed from Sidecar (left rail owns explorer).
+    for (iTermWorkspaceSidecarFileRow *row in _fileRows) {
+        [row removeFromSuperview];
+    }
+    [_fileRows removeAllObjects];
+    if (!_fileListView) {
+        return;
+    }
+
+    const CGFloat rowWidth = MAX(0, NSWidth(_fileListView.bounds) - 8);
+    NSUInteger rowIndex = 0;
+    for (NSDictionary *fileItem in self.fileItems) {
+        if (![fileItem isKindOfClass:NSDictionary.class]) {
+            continue;
+        }
+        // The identity root item drives the Context header, not a workbench row.
+        if ([fileItem[iTermWorkspaceSidecarFileItemRootKey] boolValue]) {
+            continue;
+        }
+        iTermWorkspaceSidecarFileRow *row = [[iTermWorkspaceSidecarFileRow alloc]
+            initWithFrame:NSMakeRect(0,
+                                     rowIndex * kWorkspaceSidecarFileRowHeight,
+                                     rowWidth,
+                                     kWorkspaceSidecarFileRowHeight)];
+        row.autoresizingMask = NSViewWidthSizable;
+        row.title = [fileItem[iTermWorkspaceSidecarFileItemNameKey] isKindOfClass:NSString.class] ? fileItem[iTermWorkspaceSidecarFileItemNameKey] : @"";
+        row.path = [fileItem[iTermWorkspaceSidecarFileItemPathKey] isKindOfClass:NSString.class] ? fileItem[iTermWorkspaceSidecarFileItemPathKey] : @"";
+        row.directory = [fileItem[iTermWorkspaceSidecarFileItemIsDirectoryKey] boolValue];
+        row.expanded = [fileItem[iTermWorkspaceSidecarFileItemExpandedKey] boolValue];
+        row.inert = [fileItem[iTermWorkspaceSidecarFileItemInertKey] boolValue];
+        row.sectionHeader = [fileItem[iTermWorkspaceSidecarFileItemSectionHeaderKey] boolValue];
+        row.gitStatus = [fileItem[iTermWorkspaceSidecarFileItemGitStatusKey] isKindOfClass:NSString.class] ? fileItem[iTermWorkspaceSidecarFileItemGitStatusKey] : @"";
+        row.contextSourceKind = [fileItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] isKindOfClass:NSString.class] ? fileItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] : @"";
+        row.depth = [fileItem[iTermWorkspaceSidecarFileItemDepthKey] integerValue];
+        row.fileSelected = row.path.length && [row.path isEqualToString:self.selectedFilePath ?: @""];
+        row.hoverSuppressed = _fileListHoverSuppressed;
+        row.target = self;
+        row.action = @selector(fileRowDidClick:);
+        [_fileListView addSubview:row];
+        [_fileRows addObject:row];
+        rowIndex++;
+    }
+    [self setNeedsLayout:YES];
 }
 
 - (void)fileRowDidClick:(iTermWorkspaceSidecarFileRow *)sender {
@@ -4201,7 +4265,12 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _contextSourcePathLabel.hidden = !showingContextCard;
     _contextOriginLabel.hidden = !showingContextCard;
     _contextAdmissionLabel.hidden = !showingContextCard;
-    _contextBoundaryLabel.hidden = !showingContextCard;
+    // Session workbench: working-set rows show in Context-at-rest, below the
+    // identity card. When a console artifact renders, it takes the space.
+    const BOOL showingWorkbench = showingContextCard && _fileRows.count > 0;
+    // The boundary "console at rest" hint only shows when there is no workbench.
+    _contextBoundaryLabel.hidden = !showingContextCard || showingWorkbench;
+    _fileScrollView.hidden = !showingWorkbench;
     _consoleEyebrowLabel.hidden = !showingConsoleArtifact;
     _consoleTitleLabel.hidden = !showingConsoleArtifact;
     _consoleStatusLabel.hidden = !showingConsoleArtifact;
@@ -4290,6 +4359,25 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         _contextOriginLabel.frame = NSMakeRect(cardInset, 74, cardWidth, 13);
         _contextAdmissionLabel.frame = NSZeroRect;
         _contextBoundaryLabel.frame = NSMakeRect(cardInset, 95, cardWidth, 36);
+        if (showingWorkbench) {
+            // Working set (git Changes + Open editors) below the identity card.
+            const CGFloat listTop = y + cardHeight + 8;
+            const CGFloat listHeight = MAX(0, NSHeight(self.bounds) - listTop - kWorkspaceSidecarInset);
+            _fileScrollView.frame = NSMakeRect(kWorkspaceSidecarInset, listTop, contentWidth, listHeight);
+            const CGFloat rowWidth = contentWidth;
+            const CGFloat totalHeight = (CGFloat)_fileRows.count * kWorkspaceSidecarFileRowHeight;
+            _fileListView.frame = NSMakeRect(0, 0, rowWidth, MAX(totalHeight, listHeight));
+            NSUInteger reflowIndex = 0;
+            for (iTermWorkspaceSidecarFileRow *row in _fileRows) {
+                row.frame = NSMakeRect(0,
+                                       reflowIndex * kWorkspaceSidecarFileRowHeight,
+                                       rowWidth,
+                                       kWorkspaceSidecarFileRowHeight);
+                reflowIndex++;
+            }
+        } else {
+            _fileScrollView.frame = NSZeroRect;
+        }
     } else if (showingConsoleArtifact) {
         _consoleEyebrowLabel.frame = NSMakeRect(kWorkspaceSidecarInset, y, contentWidth, 12);
         const CGFloat statusWidth = 96;

@@ -8630,6 +8630,51 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     return items;
 }
 
+// Session-workbench items for the Context panel: identity root + git Changes +
+// Open editors. No deep project tree (the tree left with the sidebar redesign).
+- (NSArray<NSDictionary *> *)workspaceWorkbenchItemsForDirectory:(NSString *)directory {
+    if (!directory.length) {
+        return @[];
+    }
+    BOOL isDirectory = NO;
+    if (![NSFileManager.defaultManager fileExistsAtPath:directory isDirectory:&isDirectory] || !isDirectory) {
+        return @[];
+    }
+    NSString *contextSourceOrigin = [self workspaceSidecarContextSourceOriginForDirectory:directory];
+    NSMutableArray<NSDictionary *> *items = [NSMutableArray array];
+    NSMutableDictionary<NSString *, id> *rootItem = [NSMutableDictionary dictionaryWithDictionary:@{
+        @"name": [self workspaceSidecarDisplayNameForDirectory:directory],
+        @"path": directory,
+        @"isDirectory": @YES,
+        @"depth": @0,
+        @"expanded": @YES,
+        @"inert": @NO,
+        @"root": @YES
+    }];
+    [rootItem addEntriesFromDictionary:[self workspaceSidecarContextSourceAttributesWithKind:@"directory"
+                                                                                     origin:contextSourceOrigin
+                                                                                    locator:directory
+                                                                                      state:@"visible"
+                                                                                   admitted:NO]];
+    [items addObject:rootItem];
+
+    NSUInteger changeCount = 0;
+    NSArray<NSDictionary *> *changeItems = [self workspaceSidecarGitChangeItemsForDirectory:directory
+                                                                                changeCount:&changeCount];
+    if (changeItems.count > 0) {
+        [items addObject:[self workspaceSidecarSectionHeaderItemWithTitle:
+                             [NSString stringWithFormat:@"Changes · %@", @(changeCount)]]];
+        [items addObjectsFromArray:changeItems];
+    }
+
+    NSArray<NSDictionary *> *openEditors = [self workspaceFilesRailOpenEditorItems];
+    if (openEditors.count > 0) {
+        [items addObject:[self workspaceSidecarSectionHeaderItemWithTitle:@"Open editors"]];
+        [items addObjectsFromArray:openEditors];
+    }
+    return items;
+}
+
 - (NSDictionary *)workspaceSidecarSectionHeaderItemWithTitle:(NSString *)title {
     return @{
         @"name": title ?: @"",
@@ -9052,7 +9097,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         // Files expand is reset in updateWorkspaceFilesRailIfNeeded when its root changes.
     }
     [self hydrateWorkspaceCanvasArtifactsForDirectory:directory];
-    NSArray<NSDictionary *> *fileItems = [self workspaceSidecarFileItemsForDirectory:directory];
+    NSArray<NSDictionary *> *fileItems = [self workspaceWorkbenchItemsForDirectory:directory];
     self.lastWorkspaceSidecarDirectory = directory;
     [_contentView workspaceSidecarWorkspaceNameDidChangeTo:[self workspaceSidecarWorkspaceNameForDirectory:directory]];
     // Sidecar Context provenance only.
