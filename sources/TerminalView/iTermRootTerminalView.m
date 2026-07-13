@@ -8681,6 +8681,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (BOOL)tabBarShouldBeVisibleWithAdditionalTabs:(int)numberOfAdditionalTabs {
+    if ([self workspaceRailOwnsTabBarNavigation]) {
+        // Same guard as tabBarShouldBeVisible / …EvenWhenOnLoan. Without it this
+        // predicate answered YES at 2+ tabs and windowDecorationSize reserved a
+        // phantom tab-bar-height strip that no view paints — a black band at the
+        // top from the second tab onward.
+        return NO;
+    }
     const NSInteger tabCount = [self.tabView numberOfTabViewItems] + numberOfAdditionalTabs;
     const PSMTabPosition tabPosition = [iTermPreferences intForKey:kPreferenceKeyTabPosition];
     const iTermPreferencesTabStyle tabStyle = [iTermPreferences intForKey:kPreferenceKeyTabStyle];
