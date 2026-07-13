@@ -9660,9 +9660,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (!_tabBarControlOnLoan || [self workspaceRailOwnsTabBarNavigation]) {
         self.tabBarControl.hidden = YES;
     }
-    if ([self workspaceRailOwnsTabBarNavigation]) {
-        _tabBarBacking.hidden = YES;
-    }
+    // Note: _tabBarBacking stays VISIBLE even when the rail owns navigation. It
+    // is pure titlebar chrome (a titlebar-material VEV + window-color layer);
+    // only the tab *cards* live in _tabBarControl, which is hidden above. In a
+    // full-size-content/compact window nothing else paints the titlebar band,
+    // so hiding the backing left a black gap at the top (the P7 regression).
     if ([self shouldDrawWindowTitleInPlaceOfTabBar]) {
         [self layoutSubviewsTopTabBarVisible:NO forWindow:thisWindow];
         return;
@@ -9714,11 +9716,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
     if (!_tabBarControlOnLoan) {
         self.tabBarControl.insets = [self workspaceAdjustedTabBarInsets];
-        if ([self workspaceRailOwnsTabBarNavigation]) {
-            [self setTabBarFrame:NSZeroRect];
-        } else {
-            [self setTabBarFrame:[self frameByApplyingWorkspaceChromeToFrame:outputs.tabBarFrame]];
-        }
+        // Frame the backing to the titlebar band in every case so it paints the
+        // top chrome; the tab cards stay suppressed via _tabBarControl.hidden
+        // when the rail owns navigation.
+        [self setTabBarFrame:[self frameByApplyingWorkspaceChromeToFrame:outputs.tabBarFrame]];
         [self setTabBarControlAutoresizingMask:(NSViewWidthSizable | NSViewMinYMargin)];
     }
 }

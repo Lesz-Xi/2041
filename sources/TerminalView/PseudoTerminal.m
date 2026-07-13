@@ -10269,13 +10269,19 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
                                                 representedObj:identifier]];
         [menu addItem:[NSMenuItem separatorItem]];
     }
-    NSMenuItem *remove = [self workspaceSidebarMenuItemWithTitle:@"Remove from Recents"
-                                                        keyChar:@""
-                                                         action:@selector(workspaceSidebarRemoveRecent:)
-                                                  representedObj:identifier];
-    remove.attributedTitle = [[NSAttributedString alloc] initWithString:@"Remove from Recents"
-                                                             attributes:@{ NSForegroundColorAttributeName: [NSColor systemRedColor] }];
-    [menu addItem:remove];
+    // A live session can't be "removed" from Recents — it is re-added on the
+    // next refresh while it is running. So live rows get "Close session"
+    // (which ends it and drops the record); dead rows get "Remove from Recents".
+    const BOOL live = [[iTermController sharedInstance] sessionWithGUID:identifier] != nil;
+    NSString *destructiveTitle = live ? @"Close session" : @"Remove from Recents";
+    SEL destructiveAction = live ? @selector(workspaceSidebarCloseRecent:) : @selector(workspaceSidebarRemoveRecent:);
+    NSMenuItem *destructive = [self workspaceSidebarMenuItemWithTitle:destructiveTitle
+                                                             keyChar:@""
+                                                              action:destructiveAction
+                                                       representedObj:identifier];
+    destructive.attributedTitle = [[NSAttributedString alloc] initWithString:destructiveTitle
+                                                                  attributes:@{ NSForegroundColorAttributeName: [NSColor systemRedColor] }];
+    [menu addItem:destructive];
     return menu;
 }
 
@@ -10348,6 +10354,23 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
 
 - (void)workspaceSidebarRemoveRecent:(NSMenuItem *)sender {
     [[iTermAurelianRecentSessionsModel sharedInstance] removeGUID:sender.representedObject];
+    [self updateWorkspaceSidebarLists];
+}
+
+- (void)workspaceSidebarCloseRecent:(NSMenuItem *)sender {
+    NSString *guid = sender.representedObject;
+    if (![guid isKindOfClass:NSString.class] || !guid.length) {
+        return;
+    }
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:guid];
+    PseudoTerminal *window = [[iTermController sharedInstance] windowForSessionWithGUID:guid];
+    if (session && window) {
+        // Confirmation variant prompts only if the session is running a job.
+        [window closeSessionWithConfirmation:session];
+    }
+    // Drop the record so the row disappears rather than lingering as a dead
+    // recent. (If a confirmation is declined the live session re-adds itself.)
+    [[iTermAurelianRecentSessionsModel sharedInstance] removeGUID:guid];
     [self updateWorkspaceSidebarLists];
 }
 

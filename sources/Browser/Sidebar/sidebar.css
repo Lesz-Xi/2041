@@ -253,9 +253,8 @@ body {
 .row:active {
   background: var(--sb-pressed);
 }
-.row.active {
-  background: var(--sb-active);
-}
+/* Active session carries no persistent card fill — the status dot signals it.
+   Only hover/press wash the row. */
 
 /* leading status dot (recents) */
 .row .dot {
