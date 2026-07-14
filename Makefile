@@ -31,10 +31,16 @@ ifdef _NEEDS_BUILD_DIR
   endif
 endif
 
-# Code signing: disabled by default (contributor-friendly).
+# Code signing: ad-hoc by default (contributor-friendly).
 # Use SIGNED=1 to build with the project's signing identity.
+#
+# NOTE: do NOT use CODE_SIGNING_ALLOWED=NO here. With signing fully disabled,
+# the prebuilt/SPM framework targets fail to resolve and the link silently
+# produces a ~37KB stub executable instead of the real ~81MB binary — the app
+# then runs stale code and every source change appears to have no effect.
+# Ad-hoc signing ("-") keeps the framework targets resolvable and links correctly.
 ifndef SIGNED
-  SIGNING_FLAGS = CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+  SIGNING_FLAGS = CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER=""
 endif
 
 # Architecture: native-only by default (faster builds).
@@ -259,9 +265,15 @@ TAGS:
 install: | Deployment backup-old-iterm
 	cp -R $(BUILD_DIR)/Deployment/Aurelian.app $(APPS)
 
+# NOTE: build with -target (not -scheme) and pin OBJROOT alongside SYMROOT.
+# The scheme-based invocation reports "BUILD SUCCEEDED" but links the app
+# WITHOUT the iTerm2Shared/iTerm2SharedARC static libraries, producing a ~37-57KB
+# stub executable instead of the real ~81MB binary. The app then silently runs
+# stale code and source changes appear to have no effect. Verify after building:
+#   ls -la $(BUILD_DIR)/Development/Aurelian.app/Contents/MacOS/Aurelian   # must be ~81MB
 Development:
 	echo "Using PATH for build: $(PATH)"
-	xcodebuild -scheme iTerm2 -configuration Development -destination 'platform=macOS' -skipPackagePluginValidation $(SIGNING_FLAGS) $(ARCH_FLAGS) SYMROOT="$(BUILD_DIR)" && \
+	xcodebuild -project iTerm2.xcodeproj -target iTerm2 -configuration Development -skipPackagePluginValidation $(SIGNING_FLAGS) $(ARCH_FLAGS) SYMROOT="$(BUILD_DIR)" OBJROOT="$(BUILD_DIR)/../Intermediates.noindex" && \
 	chmod -R go+rX $(BUILD_DIR)/Development
 
 Beta:
