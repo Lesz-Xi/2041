@@ -1115,6 +1115,7 @@
 		A6F000162F99000100ABCDEF /* iTermWorkspace.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F000112F99000100ABCDEF /* iTermWorkspace.m */; };
 		A6F000172F99000100ABCDEF /* iTermWorkspaceController.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F000132F99000100ABCDEF /* iTermWorkspaceController.m */; };
 		A6F000182F99000100ABCDEF /* iTermWorkspaceRailView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F000152F99000100ABCDEF /* iTermWorkspaceRailView.m */; };
+		A6F0001B2F99000100ABCDEF /* iTermTitlebarOverlayView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F0001A2F99000100ABCDEF /* iTermTitlebarOverlayView.m */; };
 		A606CBF42145AF4800B3A97E /* iTermRootTerminalView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6BDB0BA1B470CBE00F511E6 /* iTermRootTerminalView.m */; };
 		A6F1LES0000000000000031 /* iTermAurelianPinnedProjectsModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000041 /* iTermAurelianPinnedProjectsModel.m */; };
 		A6F1LES0000000000000032 /* iTermAurelianRecentSessionsModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000042 /* iTermAurelianRecentSessionsModel.m */; };
@@ -8779,6 +8780,8 @@
 		A6F000132F99000100ABCDEF /* iTermWorkspaceController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceController.m; sourceTree = "<group>"; };
 		A6F000142F99000100ABCDEF /* iTermWorkspaceRailView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWorkspaceRailView.h; sourceTree = "<group>"; };
 		A6F000152F99000100ABCDEF /* iTermWorkspaceRailView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceRailView.m; sourceTree = "<group>"; };
+		A6F000192F99000100ABCDEF /* iTermTitlebarOverlayView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermTitlebarOverlayView.h; sourceTree = "<group>"; };
+		A6F0001A2F99000100ABCDEF /* iTermTitlebarOverlayView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermTitlebarOverlayView.m; sourceTree = "<group>"; };
 		A6D20C66287CC51F0007F479 /* iTermProcessInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iTermProcessInfo.swift; sourceTree = "<group>"; };
 		A6D22A421BC8BE6B004084E0 /* Model.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = Model.xcdatamodel; sourceTree = "<group>"; };
 		A6D22B431BC9D368004084E0 /* iTermShellHistoryTest.m */ = {isa = PBXFileReference; fileEncoding = 4; indentWidth = 4; lastKnownFileType = sourcecode.c.objc; path = iTermShellHistoryTest.m; sourceTree = "<group>"; };
@@ -13718,6 +13721,8 @@
 				A6F000132F99000100ABCDEF /* iTermWorkspaceController.m */,
 				A6F000142F99000100ABCDEF /* iTermWorkspaceRailView.h */,
 				A6F000152F99000100ABCDEF /* iTermWorkspaceRailView.m */,
+				A6F000192F99000100ABCDEF /* iTermTitlebarOverlayView.h */,
+				A6F0001A2F99000100ABCDEF /* iTermTitlebarOverlayView.m */,
 				A6BDB0B91B470CBE00F511E6 /* iTermRootTerminalView.h */,
 				A6BDB0BA1B470CBE00F511E6 /* iTermRootTerminalView.m */,
 				A6905552241D48080020EA6A /* iTermSearchResultsMinimapView.h */,
@@ -20428,6 +20433,7 @@
 				A6F000162F99000100ABCDEF /* iTermWorkspace.m in Sources */,
 				A6F000172F99000100ABCDEF /* iTermWorkspaceController.m in Sources */,
 				A6F000182F99000100ABCDEF /* iTermWorkspaceRailView.m in Sources */,
+				A6F0001B2F99000100ABCDEF /* iTermTitlebarOverlayView.m in Sources */,
 				4C4BE71D1C8948BD8CD672BC /* iTermLayoutCalculator.m in Sources */,
 				A605A1DB2EB292530072ED7E /* NSButton+iTerm.swift in Sources */,
 				A65660D52372A4A600DC6744 /* iTermCache.m in Sources */,

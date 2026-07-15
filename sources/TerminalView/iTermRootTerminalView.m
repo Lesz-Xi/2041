@@ -33,6 +33,7 @@
 #import "iTermStandardWindowButtonsView.h"
 #import "iTermStatusBarViewController.h"
 #import "iTermStoplightHotbox.h"
+#import "iTermTitlebarOverlayView.h"
 #import "iTermTabBarControlView.h"
 #import "iTermToolbeltView.h"
 #import "iTermUserDefaults.h"
@@ -317,6 +318,7 @@ typedef struct {
     iTermDragHandleViewDelegate,
     iTermGenericStatusBarContainer,
     iTermStoplightHotboxDelegate,
+    iTermTitlebarOverlayViewDelegate,
     iTermWorkspaceSidecarViewDelegate,
     iTermWorkspaceMarkdownPreviewViewDelegate>
 
@@ -7466,6 +7468,9 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
     iTermLayerBackedSolidColorView *_titleBackgroundView NS_AVAILABLE_MAC(10_14);
     NSVisualEffectView *_titleBackgroundVEV NS_AVAILABLE_MAC(10_14);
+    // Overlay-titlebar mode (rail owns navigation): floating hover chrome that
+    // replaces the reserved band above. Hosts the stoplights/title/number/proxy.
+    iTermTitlebarOverlayView *_titlebarOverlayView;
 
     iTermWindowBorderView *_windowBorderView NS_AVAILABLE_MAC(10_14);
     BOOL _cornerRadiusDetectionFailed NS_AVAILABLE_MAC(10_14);
@@ -7782,6 +7787,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if ([self pointIsInWorkspaceRailResizeHandle:point]) {
         return self;
     }
+    if ([self shouldUseOverlayTitlebar]) {
+        // The overlay hosts the labels and does its own hit routing.
+        return view;
+    }
     if (!_tabBarControlOnLoan && !_windowNumberLabel.hidden && view == _windowNumberLabel && !_tabBarControl.isHidden) {
         return _tabBarControl;
     } else if (!_windowTitleLabel.hidden && view == _windowTitleLabel) {
@@ -7830,7 +7839,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [self.window invalidateCursorRectsForView:self];
         return;
     }
-    if (!_windowTitleLabel.hidden && event.clickCount == 2) {
+    // In overlay mode the title label is un-hidden inside the overlay, so its
+    // hidden bit no longer means "no titlebar strip"; the overlay owns
+    // double-click-to-zoom there.
+    if (![self shouldUseOverlayTitlebar] && !_windowTitleLabel.hidden && event.clickCount == 2) {
         const NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
         const CGFloat titleBarHeight = _tabBarControl.height;
         NSRect rect = NSMakeRect(0, self.bounds.size.height - titleBarHeight, self.bounds.size.width, titleBarHeight);
@@ -7842,7 +7854,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (NSMenu *)menuForEvent:(NSEvent *)event {
-    if (_windowTitleLabel.hidden) {
+    if (_windowTitleLabel.hidden || [self shouldUseOverlayTitlebar]) {
         return nil;
     }
     return [_tabBarControl menuForEvent:event];
@@ -8221,12 +8233,15 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (BOOL)shouldDrawWindowTitleInPlaceOfTabBar {
-    // In Workspace mode, a single top tab intentionally hides the tab strip so
-    // the rail does not waste space on an empty branch bar. The terminal still
-    // needs the compact-titlebar reservation, though; otherwise the hidden-tab
-    // layout lets the terminal fill under the window chrome until a second tab
-    // appears and forces the visible-tab layout path.
+    // Legacy reserved-band mode: a strip of tab-bar height is reserved at the
+    // top and painted as fake titlebar chrome. In overlay-titlebar mode (rail
+    // owns navigation) this is deliberately NO — content fills to the window
+    // top and chrome floats in _titlebarOverlayView instead.
     return [_delegate rootTerminalViewShouldDrawWindowTitleInPlaceOfTabBar];
+}
+
+- (BOOL)shouldUseOverlayTitlebar {
+    return [_delegate rootTerminalViewShouldUseOverlayTitlebar];
 }
 
 - (NSRect)frameForTitleBackgroundView {
@@ -8282,6 +8297,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [_titleBackgroundView removeFromSuperview];
         [_titleBackgroundVEV removeFromSuperview];
     }
+
+    // Theme/appearance changes funnel through here; keep the floating
+    // titlebar overlay's fill in sync with the same source of truth the
+    // legacy band uses.
+    [_titlebarOverlayView updateBackgroundColor];
 
     [self updateBorderViews];
     [self updateTextColors];
@@ -8513,11 +8533,14 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
 - (void)setFrameSize:(NSSize)newSize {
     [super setFrameSize:newSize];
-    // Structural invariant: the compact transparent-titlebar reservation strip is
-    // filled ONLY by _titleBackgroundView (top-pinned). Window resizes driven by
-    // fitWindowToTabSize: run with contentView.autoresizesSubviews = NO (e.g. ⌘T),
-    // so the band does not follow the frame and a black strip is exposed. Reassert
-    // it at every frame-size change so it can never lag behind the window.
+    // Structural invariant: top-pinned chrome must never lag the window frame.
+    // Window resizes driven by fitWindowToTabSize: run with
+    // contentView.autoresizesSubviews = NO (e.g. ⌘T), so autoresizing masks do
+    // not fire. Reassert the floating titlebar overlay (overlay mode) and the
+    // legacy band via updateTitleAndBorderViews on every frame-size change.
+    if (_titlebarOverlayView && !_titlebarOverlayView.isHidden) {
+        _titlebarOverlayView.frame = [self frameForTitlebarOverlay];
+    }
     if (@available(macOS 10.14, *)) {
         [self updateTitleAndBorderViews];
     }
@@ -8978,6 +9001,12 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (CGFloat)workspaceRailContentTopInset {
+    if ([self shouldUseOverlayTitlebar]) {
+        // No reserved strip: the sidebar starts at the window top (its own
+        // topbar provides breathing room) and the hover overlay floats above
+        // it, CMUX-style.
+        return 0;
+    }
     if ([self workspaceRailWidth] <= 0) {
         return 0;
     }
@@ -9193,7 +9222,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         const CGFloat sidecarX = self.workspaceSidecarExpanded ? [self workspaceRailWidth] : collapsedSidecarX;
         const PSMTabPosition tabPosition = [iTermPreferences intForKey:kPreferenceKeyTabPosition];
         const CGFloat tabBarHeight = [self retinaRound:MAX(0, [self.delegate rootTerminalViewHeightOfTabBar:self])];
-        const BOOL topTabChromePresent = (tabPosition == PSMTab_TopTab &&
+        const BOOL topTabChromePresent = (![self shouldUseOverlayTitlebar] &&
+                                          tabPosition == PSMTab_TopTab &&
                                           tabBarHeight > 0 &&
                                           (self.workspaceSidecarExpanded || [self tabBarShouldBeVisibleWithAdditionalTabs:0]));
         const CGFloat topChromeHeight = topTabChromePresent ? tabBarHeight : 0;
@@ -9682,11 +9712,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (!_tabBarControlOnLoan || [self workspaceRailOwnsTabBarNavigation]) {
         self.tabBarControl.hidden = YES;
     }
-    // Note: _tabBarBacking stays VISIBLE even when the rail owns navigation. It
-    // is pure titlebar chrome (a titlebar-material VEV + window-color layer);
-    // only the tab *cards* live in _tabBarControl, which is hidden above. In a
-    // full-size-content/compact window nothing else paints the titlebar band,
-    // so hiding the backing left a black gap at the top (the P7 regression).
+    // Overlay-titlebar mode has NO reserved band, and nothing on this code
+    // path frames _tabBarBacking, so a stale frame would paint a phantom
+    // strip over the content at the window top — hide it outright. In the
+    // legacy reserved-band mode the backing is deliberate titlebar chrome
+    // (a titlebar-material VEV framed to the band below) and must stay
+    // visible or the band shows a black gap.
+    _tabBarBacking.hidden = [self shouldUseOverlayTitlebar];
     if ([self shouldDrawWindowTitleInPlaceOfTabBar]) {
         [self layoutSubviewsTopTabBarVisible:NO forWindow:thisWindow];
         return;
@@ -9880,6 +9912,79 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     }
 }
 
+- (NSRect)frameForTitlebarOverlay {
+    const CGFloat height = [_delegate rootTerminalViewHeightOfTabBar:self];
+    return NSMakeRect(0,
+                      self.frame.size.height - height,
+                      self.frame.size.width,
+                      height);
+}
+
+// Overlay-titlebar mode: the reserved band is gone; the fake chrome
+// (stoplights, title, ⌥⌘N label, proxy icon) is hosted inside
+// _titlebarOverlayView, a floating strip pinned to the window top that fades
+// in on hover and never participates in layout. All frameFor* chrome methods
+// answer in root-view coordinates; the overlay occupies exactly the top strip
+// those methods assume, so a convertRect: is all that is needed.
+- (void)layoutTitlebarOverlay {
+    if (!_titlebarOverlayView) {
+        _titlebarOverlayView = [[iTermTitlebarOverlayView alloc] initWithFrame:[self frameForTitlebarOverlay]];
+        _titlebarOverlayView.delegate = self;
+        _titlebarOverlayView.autoresizingMask = (NSViewWidthSizable | NSViewMinYMargin);
+        [self addSubview:_titlebarOverlayView positioned:NSWindowAbove relativeTo:nil];
+    }
+    _titlebarOverlayView.hidden = NO;
+    _titlebarOverlayView.frame = [self frameForTitlebarOverlay];
+    [_titlebarOverlayView updateBackgroundColor];
+
+    // The legacy hotbox plays no role in overlay mode.
+    _stoplightHotbox.hidden = YES;
+
+    if (_standardWindowButtonsView) {
+        if (_standardWindowButtonsView.superview != _titlebarOverlayView) {
+            [_titlebarOverlayView addSubview:_standardWindowButtonsView];
+        }
+        // The overlay's alpha is the sole reveal control; the buttons stay
+        // opaque within it.
+        _standardWindowButtonsView.alphaValue = 1;
+        _standardWindowButtonsView.frame = [_titlebarOverlayView convertRect:[self frameForStandardWindowButtons]
+                                                                    fromView:self];
+    }
+
+    if (_windowNumberLabel.superview != _titlebarOverlayView) {
+        [_titlebarOverlayView addSubview:_windowNumberLabel];
+    }
+    [_windowNumberLabel sizeToFit];
+    _windowNumberLabel.frame = [_titlebarOverlayView convertRect:[self frameForWindowNumberLabel]
+                                                        fromView:self];
+    _windowNumberLabel.hidden = ![self.delegate rootTerminalViewWindowNumberLabelShouldBeVisible];
+
+    if (_windowTitleLabel.superview != _titlebarOverlayView) {
+        [_titlebarOverlayView addSubview:_windowTitleLabel];
+    }
+    // Visibility is the overlay's alpha, not the label's hidden bit.
+    _windowTitleLabel.hidden = NO;
+    _windowTitleLabel.frame = [_titlebarOverlayView convertRect:[self frameForWindowTitleLabel]
+                                                       fromView:self];
+
+    // Keep background drag alive even though the reserved band (whose title
+    // label used to gate this) is gone.
+    self.window.movableByWindowBackground = YES;
+
+    if (_standardWindowButtonsView && !_compactProxyIconView && [self shouldShowCompactProxyIcon]) {
+        [self createCompactProxyIconButtonIfNeeded];
+        [self updateProxyIcon];
+    }
+    [self updateCompactProxyIconFrame];
+    if (_compactProxyIconView) {
+        if (_compactProxyIconView.superview != _titlebarOverlayView) {
+            [_titlebarOverlayView addSubview:_compactProxyIconView];
+        }
+        _compactProxyIconView.frame = [_titlebarOverlayView convertRect:_compactProxyIconView.frame
+                                                               fromView:self];
+    }
+}
+
 - (void)layoutWindowPaneDecorations {
     [self updateTextColors];
     if (_windowTitleLabel.windowIcon) {
@@ -9889,6 +9994,21 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     }
 
     [self updateWindowNumberFont];
+
+    if ([self shouldUseOverlayTitlebar]) {
+        // Overlay-titlebar mode: no reserved strip; all fake chrome lives in
+        // the floating hover overlay. The legacy hotbox/static branches below
+        // must not run — they would fight the overlay for the same views.
+        [self layoutTitlebarOverlay];
+        [self updateTitleAndBorderViews];
+        return;
+    }
+    if (_titlebarOverlayView) {
+        // Legacy/fullscreen path: put the overlay fully to sleep (hidden also
+        // stops its tracking area) and let the branches below reclaim chrome.
+        [_titlebarOverlayView concealImmediately];
+        _titlebarOverlayView.hidden = YES;
+    }
 
     if ([self.delegate enableStoplightHotbox]) {
         _stoplightHotbox.hidden = NO;
@@ -9995,8 +10115,27 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [self.tabBarControl updateFlashing];
     }
     [self layoutWorkspaceMarkdownPreview];
+    [self assertFloatingChromeZOrder];
     DLog(@"After:\n%@", [self iterm_recursiveDescription]);
     [self.delegate rootTerminalViewDidLayoutSubviews];
+}
+
+// The titlebar overlay must float above everything laid out earlier in this
+// pass (rail, sidecar chrome, terminal), and the two floating toggle buttons
+// must in turn stay clickable above the overlay while it is revealed —
+// otherwise a hover would occlude them and a collapsed rail could never be
+// re-expanded from the top-left.
+- (void)assertFloatingChromeZOrder {
+    if (!_titlebarOverlayView || _titlebarOverlayView.isHidden) {
+        return;
+    }
+    [self addSubview:_titlebarOverlayView positioned:NSWindowAbove relativeTo:nil];
+    if (_workspaceRailRevealButton.superview == self) {
+        [self addSubview:_workspaceRailRevealButton positioned:NSWindowAbove relativeTo:nil];
+    }
+    if (_workspaceSidecarToggleButton.superview == self) {
+        [self addSubview:_workspaceSidecarToggleButton positioned:NSWindowAbove relativeTo:nil];
+    }
 }
 
 - (CGFloat)minimumTabBarWidth {
@@ -10314,6 +10453,51 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (BOOL)stoplightHotboxCanDrag {
+    return ([self.delegate iTermTabBarCanDragWindow] &&
+            ![self.delegate iTermTabBarWindowIsFullScreen]);
+}
+
+#pragma mark - iTermTitlebarOverlayViewDelegate
+
+- (NSColor *)titlebarOverlayBackgroundColor {
+    return [_delegate rootTerminalViewTabBarBackgroundColorIgnoringTabColor:NO];
+}
+
+// Same policy as shouldRevealHotbox, tested against the overlay's strip: never
+// while ⌘ is held (⌘-drag in top rows), always for non-key/inactive windows,
+// and defer to a hotbox-suppressing first responder (e.g. the mini search
+// field) that overlaps the strip.
+- (BOOL)titlebarOverlayShouldReveal {
+    if ([[iTermApplication sharedApplication] it_modifierFlags] & NSEventModifierFlagCommand) {
+        return NO;
+    }
+    if (!self.window.isKeyWindow) {
+        return YES;
+    }
+    if (!NSApp.isActive) {
+        return YES;
+    }
+    NSView *firstResponder = [NSView castFrom:self.window.firstResponder];
+    if (!firstResponder) {
+        return YES;
+    }
+    const NSRect firstResponderFrame = [firstResponder convertRect:firstResponder.bounds toView:nil];
+    const NSRect overlayFrame = [_titlebarOverlayView convertRect:_titlebarOverlayView.bounds toView:nil];
+    if (!NSIntersectsRect(firstResponderFrame, overlayFrame)) {
+        return YES;
+    }
+    if (![firstResponder respondsToSelector:@selector(delegate)]) {
+        return YES;
+    }
+    id delegate = [(id)firstResponder delegate];
+    if (![delegate conformsToProtocol:@protocol(iTermHotboxSuppressing)]) {
+        return YES;
+    }
+    id<iTermHotboxSuppressing> suppressing = delegate;
+    return ![suppressing supressesHotbox];
+}
+
+- (BOOL)titlebarOverlayCanDragWindow {
     return ([self.delegate iTermTabBarCanDragWindow] &&
             ![self.delegate iTermTabBarWindowIsFullScreen]);
 }

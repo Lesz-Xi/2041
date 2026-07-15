@@ -1240,6 +1240,12 @@ ITERM_WEAKLY_REFERENCEABLE
     // are cases in fullscreen (e.g., when entering Lion fullscreen) when the
     // window doesn't have a title bar but also isn't borderless we also check
     // if we're in fullscreen.
+    if ([self rootTerminalViewShouldUseOverlayTitlebar]) {
+        // Overlay-titlebar mode reserves no top strip, so a division line at
+        // the absolute window top would be meaningless (and COMPACT style
+        // asserts in the division-view color switch anyway).
+        return NO;
+    }
     const iTermPreferencesTabStyle preferredStyle = [iTermPreferences intForKey:kPreferenceKeyTabStyle];
     return ([iTermPreferences boolForKey:kPreferenceKeyEnableDivisionView] &&
             preferredStyle != TAB_STYLE_MINIMAL &&
@@ -1250,7 +1256,11 @@ ITERM_WEAKLY_REFERENCEABLE
             ![self tabBarVisibleOnTopEvenWhenOnLoan]);
 }
 
-- (BOOL)rootTerminalViewShouldDrawWindowTitleInPlaceOfTabBar {
+// The legacy question: would this compact window have replaced the tab bar
+// with a reserved fake-titlebar strip? Kept as a private helper because the
+// overlay-titlebar mode below deliberately answers the public question with NO
+// while still needing to know whether the strip *would* have existed.
+- (BOOL)it_wouldDrawWindowTitleInPlaceOfTabBar {
     if (togglingLionFullScreen_) {
         return NO;
     }
@@ -1267,6 +1277,25 @@ ITERM_WEAKLY_REFERENCEABLE
         return NO;
     }
     return YES;
+}
+
+// Overlay-titlebar mode: when the workspace rail owns tab navigation, the
+// compact window reserves NO top strip at all. Window chrome (stoplights,
+// title, window number) lives in a floating hover overlay that never
+// participates in layout, so the reserved-band bug class (band and content
+// layout disagreeing after tab mutations) cannot occur.
+- (BOOL)rootTerminalViewShouldUseOverlayTitlebar {
+    return [_contentView workspaceRailOwnsTabBarNavigation] &&
+           [self it_wouldDrawWindowTitleInPlaceOfTabBar];
+}
+
+- (BOOL)rootTerminalViewShouldDrawWindowTitleInPlaceOfTabBar {
+    if ([self rootTerminalViewShouldUseOverlayTitlebar]) {
+        // Overlay mode reserves nothing: windowDecorationSize, the layout
+        // calculator, and the band painters all key off this predicate.
+        return NO;
+    }
+    return [self it_wouldDrawWindowTitleInPlaceOfTabBar];
 }
 
 - (void)rootTerminalViewDidResizeContentArea {

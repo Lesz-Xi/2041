@@ -50,6 +50,9 @@
 - (NSColor *)rootTerminalViewTabBarBackgroundColorIgnoringTabColor:(BOOL)ignoreTabColor;
 - (BOOL)rootTerminalViewWindowNumberLabelShouldBeVisible;
 - (BOOL)rootTerminalViewShouldDrawWindowTitleInPlaceOfTabBar;
+// Overlay-titlebar mode: no reserved top strip; chrome lives in a floating
+// hover overlay. Mutually exclusive with ShouldDrawWindowTitleInPlaceOfTabBar.
+- (BOOL)rootTerminalViewShouldUseOverlayTitlebar;
 - (NSImage *)rootTerminalViewCurrentTabIcon;
 - (BOOL)rootTerminalViewShouldDrawStoplightButtons;
 - (BOOL)rootTerminalViewShouldRevealStandardWindowButtons;
@@ -137,6 +140,9 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 
 @property(nonatomic, readonly) BOOL tabBarShouldBeVisible;
 @property(nonatomic, readonly) BOOL tabBarShouldBeVisibleEvenWhenOnLoan;
+// YES when the workspace rail (sidebar) replaces the tab strip as the tab
+// navigation surface. Consulted by PseudoTerminal to enter overlay-titlebar mode.
+@property(nonatomic, readonly) BOOL workspaceRailOwnsTabBarNavigation;
 
 @property(nonatomic, readonly) CGFloat leftTabBarWidth;
 @property(nonatomic, readonly) CGFloat leftTabBarPreferredWidth;
