@@ -13,6 +13,7 @@ static NSString *const iTermWorkspaceKeyGoalSummary = @"Goal Summary";
 static NSString *const iTermWorkspaceKeyNextMoveSummary = @"Next Move Summary";
 static NSString *const iTermWorkspaceKeyContextSummary = @"Context Summary";
 static NSString *const iTermWorkspaceKeyOutputsSummary = @"Outputs Summary";
+static NSString *const iTermWorkspaceKeyCollapsed = @"Sidebar Collapsed";
 
 static NSString *iTermWorkspaceOptionalSummaryFromObject(id object) {
     if (![object isKindOfClass:[NSString class]]) {
@@ -84,25 +85,29 @@ static NSString *iTermWorkspaceOptionalSummaryFromObject(id object) {
     if (![lastSelectedTab isKindOfClass:[NSString class]] || lastSelectedTab.length == 0) {
         lastSelectedTab = nil;
     }
-    return [[self alloc] initWithIdentifier:identifier
-                                      name:name
-                            orderedTabGUIDs:validTabs
-                        lastSelectedTabGUID:lastSelectedTab
-                                goalSummary:goalSummary
-                             nextMoveSummary:nextMoveSummary
-                              contextSummary:contextSummary
-                              outputsSummary:outputsSummary];
+    iTermWorkspace *workspace = [[self alloc] initWithIdentifier:identifier
+                                                              name:name
+                                                    orderedTabGUIDs:validTabs
+                                                lastSelectedTabGUID:lastSelectedTab
+                                                        goalSummary:goalSummary
+                                                     nextMoveSummary:nextMoveSummary
+                                                      contextSummary:contextSummary
+                                                      outputsSummary:outputsSummary];
+    workspace.collapsed = [dictionary[iTermWorkspaceKeyCollapsed] boolValue];
+    return workspace;
 }
 
 - (id)copyWithZone:(NSZone *)zone {
-    return [[[self class] allocWithZone:zone] initWithIdentifier:self.identifier
-                                                           name:self.name
-                                                 orderedTabGUIDs:self.orderedTabGUIDs
-                                             lastSelectedTabGUID:self.lastSelectedTabGUID
-                                                     goalSummary:self.goalSummary
-                                                  nextMoveSummary:self.nextMoveSummary
-                                                   contextSummary:self.contextSummary
-                                                   outputsSummary:self.outputsSummary];
+    iTermWorkspace *copy = [[[self class] allocWithZone:zone] initWithIdentifier:self.identifier
+                                                                           name:self.name
+                                                                 orderedTabGUIDs:self.orderedTabGUIDs
+                                                             lastSelectedTabGUID:self.lastSelectedTabGUID
+                                                                     goalSummary:self.goalSummary
+                                                                  nextMoveSummary:self.nextMoveSummary
+                                                                   contextSummary:self.contextSummary
+                                                                   outputsSummary:self.outputsSummary];
+    copy.collapsed = self.collapsed;
+    return copy;
 }
 
 - (NSDictionary *)dictionaryValue {
@@ -124,6 +129,9 @@ static NSString *iTermWorkspaceOptionalSummaryFromObject(id object) {
     }
     if (self.outputsSummary) {
         dictionary[iTermWorkspaceKeyOutputsSummary] = self.outputsSummary;
+    }
+    if (self.collapsed) {
+        dictionary[iTermWorkspaceKeyCollapsed] = @YES;
     }
     return dictionary;
 }

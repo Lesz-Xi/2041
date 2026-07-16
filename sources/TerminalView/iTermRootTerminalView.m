@@ -340,6 +340,8 @@ typedef struct {
 @property(nonatomic) BOOL workspaceSidecarWidthWasAutoAdjustedForBrowserMode;
 @property(nonatomic, strong) iTermDragHandleView *verticalTabBarDragHandle;
 
+- (void)synchronizeWorkspaceRailGeometry;
+
 @end
 
 NS_CLASS_AVAILABLE_MAC(10_14)
@@ -997,7 +999,20 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
     return self;
 }
 
+// These buttons float directly over arbitrary terminal content — the reveal
+// button sits at the top-left, exactly where a shell prompt begins once the
+// rail is collapsed and the overlay conversion stopped reserving that space.
+// A bare image-only NSButton has no backing, so its glyph visually merges
+// with whatever text happens to be underneath. Paint an opaque chip first so
+// the icon always reads as a floating control, never as a mark on the prompt.
 - (void)drawRect:(NSRect)dirtyRect {
+    NSBezierPath *chip = [NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:7 yRadius:7];
+    [iTermWorkspaceMainViewBackgroundColorForView(self, iTermWorkspaceChromeBaseAlphaForView(self)) setFill];
+    [chip fill];
+    const BOOL lightTheme = iTermWorkspaceMainViewUsesLightThemeForView(self);
+    [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:(lightTheme ? 0.10 : 0.14)] setStroke];
+    chip.lineWidth = 0.8;
+    [chip stroke];
     [super drawRect:dirtyRect];
 }
 
@@ -7540,6 +7555,57 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self.workspaceSidecarToggleButton setNeedsDisplay:YES];
 }
 
+// Dedicated (not shared with workspaceSidecarToggleButton) so redesigning the
+// sidebar's own icon never silently changes the unrelated Sidecar toggle's
+// icon. Filled left segment + rounded-rect outline + divider — the same mark
+// family as the web sidebar.ts GLYPHS.sidebar SVG, so the icon reads
+// identically whether the rail is expanded (web glyph) or collapsed (this
+// floating button).
+- (NSImage *)workspaceRailRevealButtonImageWithDescription:(NSString *)description {
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(12, 12)];
+    image.template = NO;
+    image.accessibilityDescription = description;
+    [image lockFocus];
+
+    NSColor *ink = [self workspaceFloatingSidecarToggleGlyphColor];
+    NSRect outlineRect = NSMakeRect(2.25, 2.0, 7.5, 8.0);
+    const CGFloat radius = 1.6;
+    const CGFloat dividerX = 7.0;
+
+    NSBezierPath *leftFill = [NSBezierPath bezierPath];
+    [leftFill moveToPoint:NSMakePoint(dividerX, NSMaxY(outlineRect))];
+    [leftFill lineToPoint:NSMakePoint(NSMinX(outlineRect) + radius, NSMaxY(outlineRect))];
+    [leftFill appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(outlineRect) + radius, NSMaxY(outlineRect) - radius)
+                                          radius:radius
+                                      startAngle:90
+                                        endAngle:180
+                                       clockwise:NO];
+    [leftFill lineToPoint:NSMakePoint(NSMinX(outlineRect), NSMinY(outlineRect) + radius)];
+    [leftFill appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(outlineRect) + radius, NSMinY(outlineRect) + radius)
+                                          radius:radius
+                                      startAngle:180
+                                        endAngle:270
+                                       clockwise:NO];
+    [leftFill lineToPoint:NSMakePoint(dividerX, NSMinY(outlineRect))];
+    [leftFill closePath];
+    [ink setFill];
+    [leftFill fill];
+
+    NSBezierPath *outline = [NSBezierPath bezierPathWithRoundedRect:outlineRect xRadius:radius yRadius:radius];
+    outline.lineWidth = 1.0;
+    [ink setStroke];
+    [outline stroke];
+
+    NSBezierPath *divider = [NSBezierPath bezierPath];
+    [divider moveToPoint:NSMakePoint(dividerX, 2.9)];
+    [divider lineToPoint:NSMakePoint(dividerX, 9.1)];
+    divider.lineWidth = 0.9;
+    [divider stroke];
+
+    [image unlockFocus];
+    return image;
+}
+
 - (void)updateWorkspaceRailRevealButtonIcon {
     NSButton *button = self.workspaceRailRevealButton;
     if (!button) {
@@ -7547,14 +7613,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     }
     NSString *description = @"Show Workspace Sidebar";
     button.toolTip = description;
-    NSImage *image = [NSImage imageWithSystemSymbolName:@"sidebar.left" accessibilityDescription:description];
-    if (image) {
-        image.template = YES;
-        button.image = image;
-        button.contentTintColor = [self workspaceFloatingSidecarToggleGlyphColor];
-    } else {
-        button.image = [self workspaceFloatingSidecarToggleImageWithDescription:description];
-    }
+    button.image = [self workspaceRailRevealButtonImageWithDescription:description];
     button.imagePosition = NSImageOnly;
     button.title = @"";
     [button setNeedsDisplay:YES];
@@ -7621,8 +7680,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
         // Reveal glyph for the collapsed left rail. target=nil routes the action
         // up the responder chain to PseudoTerminal's -toggleWorkspaceRailVisibility:,
-        // identical to the "Show Workspace Sidebar" (⌘B) menu item.
-        self.workspaceRailRevealButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+        // identical to the "Show Workspace Sidebar" (⌘B) menu item. Uses the
+        // same floating-chip button class as the sidecar toggle so it never
+        // visually merges with the terminal content it floats above.
+        self.workspaceRailRevealButton = [[iTermWorkspaceFloatingSidecarToggleButton alloc] initWithFrame:NSZeroRect];
         _workspaceRailRevealButton.bordered = NO;
         _workspaceRailRevealButton.refusesFirstResponder = YES;
         _workspaceRailRevealButton.imagePosition = NSImageOnly;
@@ -8536,11 +8597,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     // Structural invariant: top-pinned chrome must never lag the window frame.
     // Window resizes driven by fitWindowToTabSize: run with
     // contentView.autoresizesSubviews = NO (e.g. ⌘T), so autoresizing masks do
-    // not fire. Reassert the floating titlebar overlay (overlay mode) and the
-    // legacy band via updateTitleAndBorderViews on every frame-size change.
+    // not fire. Reassert floating chrome on every frame-size change.
     if (_titlebarOverlayView && !_titlebarOverlayView.isHidden) {
         _titlebarOverlayView.frame = [self frameForTitlebarOverlay];
     }
+    [self synchronizeWorkspaceRailGeometry];
     if (@available(macOS 10.14, *)) {
         [self updateTitleAndBorderViews];
     }
@@ -9014,16 +9075,26 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                [self workspaceRailWindowButtonExclusionTopInset]);
 }
 
-- (void)layoutWorkspaceRail {
+- (void)synchronizeWorkspaceRailGeometry {
+    if (!self.workspaceRailView) {
+        return;
+    }
     const CGFloat railWidth = [self workspaceRailWidth];
     self.workspaceRailView.hidden = _workspaceDesignLabBackFaceActive || (railWidth <= 0);
     self.workspaceRailView.contentTopInset = [self workspaceRailContentTopInset];
     const CGFloat scale = MAX(1, self.window.backingScaleFactor);
     const CGFloat seamCoverWidth = railWidth > 0 ? 1.0 / scale : 0;
     self.workspaceRailView.frame = NSMakeRect(0, 0, railWidth + seamCoverWidth, NSHeight(self.bounds));
+    [self layoutWorkspaceRailRevealButton];
+}
+
+- (void)layoutWorkspaceRail {
+    [self synchronizeWorkspaceRailGeometry];
+    // Z-order is structural and only needs reassertion during the complete
+    // workspace layout. Geometry-only callbacks above must not remove/re-add a
+    // view while AppKit is traversing its native layout transaction.
     [self.workspaceRailView removeFromSuperview];
     [self addSubview:self.workspaceRailView positioned:NSWindowAbove relativeTo:self.tabView];
-    [self layoutWorkspaceRailRevealButton];
 }
 
 - (void)layoutWorkspaceRailRevealButton {
@@ -9712,13 +9783,19 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (!_tabBarControlOnLoan || [self workspaceRailOwnsTabBarNavigation]) {
         self.tabBarControl.hidden = YES;
     }
-    // Overlay-titlebar mode has NO reserved band, and nothing on this code
-    // path frames _tabBarBacking, so a stale frame would paint a phantom
-    // strip over the content at the window top — hide it outright. In the
-    // legacy reserved-band mode the backing is deliberate titlebar chrome
-    // (a titlebar-material VEV framed to the band below) and must stay
-    // visible or the band shows a black gap.
-    _tabBarBacking.hidden = [self shouldUseOverlayTitlebar];
+    // Rail-owns mode has NO reserved band on ANY path, including fullscreen —
+    // gate on workspaceRailOwnsTabBarNavigation, not shouldUseOverlayTitlebar.
+    // shouldUseOverlayTitlebar is false in fullscreen (it_wouldDrawWindow-
+    // TitleInPlaceOfTabBar excludes anyFullScreen), which used to unhide this
+    // backing view believing legacy band chrome was active. But
+    // shouldDrawWindowTitleInPlaceOfTabBar is false there too, so this method
+    // never reaches layoutSubviewsTopTabBarVisible: / setTabBarFrame: to frame
+    // it — the backing became visible with a stale frame from whatever it was
+    // last sized to, painting a black titlebar-material band at the window
+    // top on fullscreen entry. In legacy (non-rail) mode the backing is
+    // deliberate titlebar chrome and must stay visible or the band shows a
+    // black gap.
+    _tabBarBacking.hidden = [self workspaceRailOwnsTabBarNavigation];
     if ([self shouldDrawWindowTitleInPlaceOfTabBar]) {
         [self layoutSubviewsTopTabBarVisible:NO forWindow:thisWindow];
         return;
@@ -9920,6 +9997,29 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                       height);
 }
 
+- (NSRect)frameForTitlebarOverlayWindowTitleLabel {
+    NSRect frame = [_titlebarOverlayView convertRect:[self frameForWindowTitleLabel]
+                                            fromView:self];
+
+    // The legacy title frame spans almost the whole window and may be
+    // left-aligned (notably on Tahoe). In the floating overlay that lets a
+    // short title such as “-zsh” draw through the stoplights. Preserve visual
+    // centering while carving out a symmetric safe region for all leading
+    // chrome hosted by the overlay.
+    CGFloat leadingChromeMaxX = 0;
+    if (_standardWindowButtonsView) {
+        leadingChromeMaxX = NSMaxX(_standardWindowButtonsView.frame) + [self compactProxyIconWidthIncludingMargin];
+    }
+    if (!_windowNumberLabel.hidden) {
+        leadingChromeMaxX = MAX(leadingChromeMaxX, NSMaxX(_windowNumberLabel.frame));
+    }
+    const CGFloat safeInset = MIN(NSWidth(_titlebarOverlayView.bounds) / 2.0,
+                                  leadingChromeMaxX + 8);
+    frame.origin.x = safeInset;
+    frame.size.width = MAX(0, NSWidth(_titlebarOverlayView.bounds) - safeInset * 2);
+    return [self retinaRoundRect:frame];
+}
+
 // Overlay-titlebar mode: the reserved band is gone; the fake chrome
 // (stoplights, title, ⌥⌘N label, proxy icon) is hosted inside
 // _titlebarOverlayView, a floating strip pinned to the window top that fades
@@ -9931,6 +10031,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         _titlebarOverlayView = [[iTermTitlebarOverlayView alloc] initWithFrame:[self frameForTitlebarOverlay]];
         _titlebarOverlayView.delegate = self;
         _titlebarOverlayView.autoresizingMask = (NSViewWidthSizable | NSViewMinYMargin);
+    }
+    if (_titlebarOverlayView.superview != self) {
         [self addSubview:_titlebarOverlayView positioned:NSWindowAbove relativeTo:nil];
     }
     _titlebarOverlayView.hidden = NO;
@@ -9962,10 +10064,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (_windowTitleLabel.superview != _titlebarOverlayView) {
         [_titlebarOverlayView addSubview:_windowTitleLabel];
     }
-    // Visibility is the overlay's alpha, not the label's hidden bit.
+    // Visibility is the overlay's alpha, not the label's hidden bit. Its
+    // overlay-specific frame excludes the stoplight/proxy/number cluster.
     _windowTitleLabel.hidden = NO;
-    _windowTitleLabel.frame = [_titlebarOverlayView convertRect:[self frameForWindowTitleLabel]
-                                                       fromView:self];
+    _windowTitleLabel.frame = [self frameForTitlebarOverlayWindowTitleLabel];
 
     // Keep background drag alive even though the reserved band (whose title
     // label used to gate this) is gone.
@@ -10004,10 +10106,12 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         return;
     }
     if (_titlebarOverlayView) {
-        // Legacy/fullscreen path: put the overlay fully to sleep (hidden also
-        // stops its tracking area) and let the branches below reclaim chrome.
+        // Hiding a layer-backed view leaves its WindowServer host attached.
+        // Detach it for legacy/fullscreen mode so a later restore cannot reuse
+        // a host created for the pre-fullscreen window surface.
         [_titlebarOverlayView concealImmediately];
         _titlebarOverlayView.hidden = YES;
+        [_titlebarOverlayView removeFromSuperview];
     }
 
     if ([self.delegate enableStoplightHotbox]) {

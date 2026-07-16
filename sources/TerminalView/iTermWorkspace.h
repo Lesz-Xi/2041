@@ -20,6 +20,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) NSString *nextMoveSummary;
 @property(nonatomic, copy, nullable) NSString *contextSummary;
 @property(nonatomic, copy, nullable) NSString *outputsSummary;
+// Sidebar Groups section collapse state. Not part of the designated
+// initializer (mutable UI state, like the summary fields below it) — defaults
+// to NO for freshly-created workspaces.
+@property(nonatomic) BOOL collapsed;
 
 - (instancetype)initWithIdentifier:(NSString *)identifier
                               name:(NSString *)name

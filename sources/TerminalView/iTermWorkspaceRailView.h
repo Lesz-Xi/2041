@@ -79,10 +79,12 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
                     path:(NSString *)path
              isDirectory:(BOOL)isDirectory;
 
-// ── Claude-style sidebar (Pinned projects + Recent sessions) ──
+// ── Projects sidebar (Profile / Create / Search, Projects, Unfiled) ──
 // Collapse toggle in the sidebar top bar (mirrors ⌘B).
 - (void)workspaceRailViewDidRequestCollapse:(iTermWorkspaceRailView *)railView;
-// A Pinned/Recents row was clicked. section is @"pinned" | @"recents".
+// The Profile row was clicked (opens Preferences).
+- (void)workspaceRailViewDidRequestProfileClick:(iTermWorkspaceRailView *)railView;
+// A Project or Terminal-node row was clicked. section is @"project" | @"node".
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
     didClickSidebarRowInSection:(NSString *)section
                      identifier:(NSString *)identifier;
@@ -92,14 +94,26 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
     didRequestSidebarMenuInSection:(NSString *)section
                         identifier:(NSString *)identifier
                         screenRect:(NSRect)screenRect;
-// Inline rename committed on a Pinned row.
+// Inline rename committed on a Project header or Terminal-node row.
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
     didCommitSidebarRename:(NSString *)identifier
                  inSection:(NSString *)section
                   newTitle:(NSString *)title;
-// Recents filter chip tapped; present the filter menu anchored at screenRect.
+// Node-kind filter chip tapped; present the filter menu anchored at screenRect.
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
-    didRequestRecentsFilterMenuAtScreenRect:(NSRect)screenRect;
+    didRequestNodesFilterMenuAtScreenRect:(NSRect)screenRect;
+// Add Project ("+") tapped in the Projects header; present Open/GitHub/Quickstart.
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didRequestAddProjectMenuAtScreenRect:(NSRect)screenRect;
+
+// ── Projects (named containers of terminal nodes, folded in from Groups) ──
+// A project header's "+" was clicked. Called synchronously BEFORE the rail
+// presents the existing New-session menu, so the delegate can point session
+// creation at this specific project (any tab created next auto-joins it).
+- (void)workspaceRailViewWillPresentNewMenuForProjectWithIdentifier:(NSString *)identifier;
+// Collapse chevron on a project header was clicked.
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didRequestToggleProjectCollapse:(NSString *)identifier;
 @end
 
 // Sentinel path for "Choose folder…" in suggested directories.
@@ -123,17 +137,24 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 @property(nonatomic) CGFloat contentTopInset;
 @property(nonatomic, readonly) CGFloat preferredWidth;
 
-// Claude-style sidebar model. Each item is a normalized NSDictionary:
-//   pinned:  @{ @"id", @"title", @"path"?, @"active"?, @"editing"? }
-//   recents: @{ @"id", @"title", @"subtitle"?, @"kind" (@"shell"|@"agent"),
-//              @"live"?, @"attention"?, @"active"? }
-@property(nonatomic, copy) NSArray<NSDictionary *> *sidebarPinnedItems;
-@property(nonatomic, copy) NSArray<NSDictionary *> *sidebarRecentItems;
-@property(nonatomic, copy) NSString *sidebarRecentsFilter; // @"all"|@"shell"|@"agent"
-@property(nonatomic, copy, nullable) NSString *sidebarPinnedEmptyHint;
-@property(nonatomic, copy, nullable) NSString *sidebarRecentsEmptyHint;
-// Set to a pinned id to render its row as an inline rename field on next push.
-@property(nonatomic, copy, nullable) NSString *sidebarEditingPinnedIdentifier;
+// Projects-hierarchy sidebar model. Each item is a normalized NSDictionary:
+//   project: @{ @"id", @"title", @"collapsed", @"kind" (@"local"|@"github"|@"quickstart"),
+//              @"subtitle"? (path, or "owner/repo" when kind is github),
+//              @"items": [node-shaped rows], @"editing"? }
+//   node:    @{ @"id", @"title", @"subtitle"?, @"live"?, @"attention"?,
+//              @"active"?, @"color"? (hex, overrides the live/attention dot) }
+// sidebarUnfiledItems holds node-shaped rows for sessions with no Project
+// association, rendered as a fixed, undeletable trailing section.
+@property(nonatomic, copy) NSArray<NSDictionary *> *sidebarProjectItems;
+@property(nonatomic, copy) NSArray<NSDictionary *> *sidebarUnfiledItems;
+@property(nonatomic, copy) NSString *sidebarNodesFilter; // @"all"|@"shell"|@"agent"
+@property(nonatomic, copy, nullable) NSString *sidebarEmptyProjectsHint;
+// Set to a project id to render its header title as an inline rename field.
+@property(nonatomic, copy, nullable) NSString *sidebarEditingProjectIdentifier;
+// Set to a node id to render its row as an inline rename field on next push.
+@property(nonatomic, copy, nullable) NSString *sidebarEditingNodeIdentifier;
+// Display name for the top Profile row; nil hides the monogram badge text.
+@property(nonatomic, copy, nullable) NSString *sidebarProfileName;
 
 - (void)reloadData;
 - (void)showWorkspaceSettingsMenu;

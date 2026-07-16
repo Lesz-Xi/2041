@@ -69,7 +69,7 @@ body {
   position: relative;
 }
 
-/* ── Top bar: collapse + search ─────────────────────────────── */
+/* ── Top bar: collapse only ─────────────────────────────────── */
 .topbar {
   flex: 0 0 auto;
   display: flex;
@@ -77,6 +77,52 @@ body {
   gap: 8px;
   height: 40px;
   padding: 0 10px;
+}
+
+/* ── Top rail: Profile / Create / Search — fixed above the scroll ──── */
+#toprail {
+  flex: 0 0 auto;
+  padding: 0 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--sb-ink);
+}
+.profile:hover {
+  background: var(--sb-hover);
+}
+.profile:active {
+  background: var(--sb-pressed);
+}
+.profile .avatar {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--sb-active);
+  color: var(--sb-ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+.profile .label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 450;
 }
 
 .iconbtn {
@@ -102,11 +148,11 @@ body {
 }
 
 .search {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  height: 32px;
   padding: 0 8px;
   border-radius: 7px;
   background: var(--sb-field-bg);
@@ -235,6 +281,63 @@ body {
   color: var(--sb-ink-secondary);
 }
 
+/* ── Groups (named workspace sections) ─────────────────────── */
+.eyebrow.group-header {
+  cursor: default;
+}
+.eyebrow .chevron {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--sb-ink-muted);
+  transition: transform 0.12s ease;
+}
+.eyebrow .chevron svg {
+  width: 11px;
+  height: 11px;
+  transform: rotate(90deg);
+  transition: transform 0.12s ease;
+}
+.eyebrow .chevron.collapsed svg {
+  transform: rotate(0deg);
+}
+.eyebrow .glyph.project-kind {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sb-ink-muted);
+  margin-right: 1px;
+}
+.eyebrow .glyph.project-kind svg {
+  width: 13px;
+  height: 13px;
+}
+.eyebrow .count {
+  flex: 0 0 auto;
+  margin-right: 4px;
+  color: var(--sb-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.eyebrow .rename {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: var(--sb-field-bg);
+  color: var(--sb-field-ink);
+  font: inherit;
+  border-radius: 4px;
+  padding: 2px 6px;
+  margin: 0 4px;
+}
+
 /* ── Rows (pinned + recents) ────────────────────────────────── */
 .row {
   position: relative;
@@ -341,14 +444,4 @@ body {
   color: var(--sb-ink-muted);
   font-size: 11px;
   line-height: 1.4;
-}
-
-/* ── Footer (Settings) ──────────────────────────────────────── */
-.footer {
-  flex: 0 0 auto;
-  border-top: 1px solid var(--sb-hairline);
-  padding: 6px 8px;
-}
-.footer .action .glyph {
-  color: var(--sb-icon);
 }

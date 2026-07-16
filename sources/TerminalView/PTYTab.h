@@ -90,6 +90,17 @@ extern NSString *const PTYTabArrangementOptionsPendingJumps;
 // Set to nil to use the default behavior. This is a swifty string.
 @property (nonatomic, copy) NSString *titleOverride;
 @property(nonatomic, getter=isPinned) BOOL pinned;
+// Identifier of the sidebar Project this tab belongs to, or nil if unfiled.
+// Persisted alongside isPinned (see TAB_ARRANGEMENT_PROJECT_IDENTIFIER) so it
+// rides the same arrangement-encoding path used by ordinary quit/relaunch
+// state restoration, unlike iTermWorkspaceController's grouping which does not.
+@property(nonatomic, copy, nullable) NSString *projectIdentifier;
+// "shell" | "agent", set once at launch by the sidebar's New-menu flow for
+// the Projects sidebar's node-kind filter. Deliberately in-memory only (NOT
+// arrangement-encoded): it is a launch-time classification, not durable
+// state, so a tab restored after quit/relaunch reads as unclassified (nil,
+// treated as "shell") rather than carrying a stale guess forward.
+@property(nonatomic, copy, nullable) NSString *aurelianLaunchKind;
 @property(nonatomic, readonly) NSString *title;  // the effective title
 @property (nonatomic, readonly) iTermVariableScope<iTermTabScope> *variablesScope;
 @property(nonatomic, readonly) iTermMetalUnavailableReason metalUnavailableReason;

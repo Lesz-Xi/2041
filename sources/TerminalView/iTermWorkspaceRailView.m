@@ -898,6 +898,8 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
 // Screen-space anchor for the New menu popover when presented from a web row.
 @property(nonatomic) NSRect sidebarNewMenuAnchorScreenRect;
 @property(nonatomic) BOOL sidebarNewMenuHasAnchor;
+- (void)updateSidebarWebViewFrame;
+- (void)drawSettingsButton;
 @end
 
 @implementation iTermWorkspaceRailView
@@ -909,10 +911,14 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         _branches = @[];
         _fileItems = @[];
         _openEditorItems = @[];
-        _sidebarPinnedItems = @[];
-        _sidebarRecentItems = @[];
-        _sidebarRecentsFilter = @"all";
+        _sidebarProjectItems = @[];
+        _sidebarUnfiledItems = @[];
+        _sidebarNodesFilter = @"all";
         self.wantsLayer = YES;
+        // The rail is a hard visual boundary. A WKWebView may briefly retain
+        // stale fullscreen/live-resize dimensions, but it must never paint
+        // over the terminal or the native Settings footer while catching up.
+        self.layer.masksToBounds = YES;
 
         WKUserContentController *userContent = [[WKUserContentController alloc] init];
         [userContent addScriptMessageHandler:self name:@"sidebar"];
@@ -1067,12 +1073,23 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     (void)escaped;
 }
 
-#pragma mark - Sidebar surface (Pinned + Recents)
+#pragma mark - Sidebar surface (Projects + Unfiled)
 
+// Terminal-node rows; injects "editing" when a row's id matches
+// sidebarEditingNodeIdentifier, so both a Project's nested items and the
+// top-level Unfiled list can flip into inline-rename mode.
 - (NSArray<NSDictionary *> *)sidebarNormalizedItems:(NSArray<NSDictionary *> *)items {
     NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
     for (NSDictionary *item in items) {
-        if ([item isKindOfClass:NSDictionary.class]) {
+        if (![item isKindOfClass:NSDictionary.class]) {
+            continue;
+        }
+        if (self.sidebarEditingNodeIdentifier.length &&
+            [item[@"id"] isEqual:self.sidebarEditingNodeIdentifier]) {
+            NSMutableDictionary *row = [item mutableCopy];
+            row[@"editing"] = @YES;
+            [out addObject:row];
+        } else {
             [out addObject:item];
         }
     }
@@ -1083,26 +1100,29 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     if (!self.filesRailReady || !self.filesWebView) {
         return;
     }
-    NSMutableArray<NSDictionary *> *pinned = [NSMutableArray array];
-    for (NSDictionary *item in [self sidebarNormalizedItems:self.sidebarPinnedItems]) {
-        NSMutableDictionary *row = [item mutableCopy];
-        if (self.sidebarEditingPinnedIdentifier.length &&
-            [item[@"id"] isEqual:self.sidebarEditingPinnedIdentifier]) {
-            row[@"editing"] = @YES;
+    NSMutableArray<NSDictionary *> *projects = [NSMutableArray array];
+    for (NSDictionary *item in self.sidebarProjectItems) {
+        if (![item isKindOfClass:NSDictionary.class]) {
+            continue;
         }
-        [pinned addObject:row];
+        NSMutableDictionary *project = [item mutableCopy];
+        project[@"items"] = [self sidebarNormalizedItems:item[@"items"]];
+        if (self.sidebarEditingProjectIdentifier.length &&
+            [item[@"id"] isEqual:self.sidebarEditingProjectIdentifier]) {
+            project[@"editing"] = @YES;
+        }
+        [projects addObject:project];
     }
     NSDictionary *state = @{
         @"theme": [self filesRailThemeToken],
+        @"profileName": self.sidebarProfileName ?: @"",
         @"primaryActions": @[
-            @{ @"id": @"newSession", @"label": @"New session", @"glyph": @"plus" },
+            @{ @"id": @"newSession", @"label": @"Create", @"glyph": @"plus" },
         ],
-        @"pinned": pinned,
-        @"recents": [self sidebarNormalizedItems:self.sidebarRecentItems],
-        @"recentsFilter": self.sidebarRecentsFilter ?: @"all",
-        @"footer": @{ @"label": @"Settings" },
-        @"emptyPinnedHint": self.sidebarPinnedEmptyHint ?: @"Pin a project to keep it here.",
-        @"emptyRecentsHint": self.sidebarRecentsEmptyHint ?: @"Recent sessions appear here.",
+        @"projects": projects,
+        @"unfiled": [self sidebarNormalizedItems:self.sidebarUnfiledItems],
+        @"nodesFilter": self.sidebarNodesFilter ?: @"all",
+        @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
     };
     NSError *error = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:state options:0 error:&error];
@@ -1156,14 +1176,41 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         }
         return;
     }
+    if ([action isEqualToString:@"profileClick"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestProfileClick:)]) {
+            [self.delegate workspaceRailViewDidRequestProfileClick:self];
+        }
+        return;
+    }
     if ([action isEqualToString:@"primaryAction"]) {
         // Only "newSession" for now — present the existing New menu, anchored at
         // the reported row rect (replaces the removed native + button).
         [self presentNewMenuAtScreenRect:[self sidebarScreenRectForWebRect:msg[@"rect"]]];
         return;
     }
-    if ([action isEqualToString:@"footerClick"]) {
-        [self showWorkspaceSettingsMenuAtScreenRect:[self sidebarScreenRectForWebRect:msg[@"rect"]]];
+    if ([action isEqualToString:@"addProject"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestAddProjectMenuAtScreenRect:)]) {
+            [self.delegate workspaceRailView:self
+        didRequestAddProjectMenuAtScreenRect:[self sidebarScreenRectForWebRect:msg[@"rect"]]];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"projectPrimaryAction"]) {
+        // A project header's own "+". Let the delegate point session creation
+        // at this project BEFORE presenting the (unmodified) New menu, so
+        // whichever kind gets picked auto-joins this specific project.
+        if (identifier.length &&
+            [self.delegate respondsToSelector:@selector(workspaceRailViewWillPresentNewMenuForProjectWithIdentifier:)]) {
+            [self.delegate workspaceRailViewWillPresentNewMenuForProjectWithIdentifier:identifier];
+        }
+        [self presentNewMenuAtScreenRect:[self sidebarScreenRectForWebRect:msg[@"rect"]]];
+        return;
+    }
+    if ([action isEqualToString:@"toggleProjectCollapse"]) {
+        if (identifier.length &&
+            [self.delegate respondsToSelector:@selector(workspaceRailView:didRequestToggleProjectCollapse:)]) {
+            [self.delegate workspaceRailView:self didRequestToggleProjectCollapse:identifier];
+        }
         return;
     }
     if ([action isEqualToString:@"rowClick"]) {
@@ -1185,7 +1232,11 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     }
     if ([action isEqualToString:@"renameCommit"]) {
         NSString *title = [msg[@"title"] isKindOfClass:NSString.class] ? msg[@"title"] : @"";
-        self.sidebarEditingPinnedIdentifier = nil;
+        if ([section isEqualToString:@"project"]) {
+            self.sidebarEditingProjectIdentifier = nil;
+        } else {
+            self.sidebarEditingNodeIdentifier = nil;
+        }
         if (identifier.length &&
             [self.delegate respondsToSelector:@selector(workspaceRailView:didCommitSidebarRename:inSection:newTitle:)]) {
             [self.delegate workspaceRailView:self didCommitSidebarRename:identifier inSection:section newTitle:title];
@@ -1194,14 +1245,18 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         return;
     }
     if ([action isEqualToString:@"renameCancel"]) {
-        self.sidebarEditingPinnedIdentifier = nil;
+        if ([section isEqualToString:@"project"]) {
+            self.sidebarEditingProjectIdentifier = nil;
+        } else {
+            self.sidebarEditingNodeIdentifier = nil;
+        }
         [self pushSidebarState];
         return;
     }
-    if ([action isEqualToString:@"recentsFilter"]) {
-        if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestRecentsFilterMenuAtScreenRect:)]) {
+    if ([action isEqualToString:@"nodesFilter"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailView:didRequestNodesFilterMenuAtScreenRect:)]) {
             [self.delegate workspaceRailView:self
-       didRequestRecentsFilterMenuAtScreenRect:[self sidebarScreenRectForWebRect:msg[@"rect"]]];
+         didRequestNodesFilterMenuAtScreenRect:[self sidebarScreenRectForWebRect:msg[@"rect"]]];
         }
         return;
     }
@@ -1254,37 +1309,43 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         return;
     }
     _contentTopInset = contentTopInset;
+    [self updateSidebarWebViewFrame];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
 
-- (void)setSidebarPinnedItems:(NSArray<NSDictionary *> *)sidebarPinnedItems {
-    _sidebarPinnedItems = [sidebarPinnedItems copy] ?: @[];
+- (void)setSidebarProjectItems:(NSArray<NSDictionary *> *)sidebarProjectItems {
+    _sidebarProjectItems = [sidebarProjectItems copy] ?: @[];
     [self pushSidebarState];
 }
 
-- (void)setSidebarRecentItems:(NSArray<NSDictionary *> *)sidebarRecentItems {
-    _sidebarRecentItems = [sidebarRecentItems copy] ?: @[];
+- (void)setSidebarUnfiledItems:(NSArray<NSDictionary *> *)sidebarUnfiledItems {
+    _sidebarUnfiledItems = [sidebarUnfiledItems copy] ?: @[];
     [self pushSidebarState];
 }
 
-- (void)setSidebarRecentsFilter:(NSString *)sidebarRecentsFilter {
-    _sidebarRecentsFilter = [sidebarRecentsFilter copy] ?: @"all";
+- (void)setSidebarNodesFilter:(NSString *)sidebarNodesFilter {
+    _sidebarNodesFilter = [sidebarNodesFilter copy] ?: @"all";
     [self pushSidebarState];
 }
 
-- (void)setSidebarPinnedEmptyHint:(NSString *)sidebarPinnedEmptyHint {
-    _sidebarPinnedEmptyHint = [sidebarPinnedEmptyHint copy];
+- (void)setSidebarEmptyProjectsHint:(NSString *)sidebarEmptyProjectsHint {
+    _sidebarEmptyProjectsHint = [sidebarEmptyProjectsHint copy];
     [self pushSidebarState];
 }
 
-- (void)setSidebarRecentsEmptyHint:(NSString *)sidebarRecentsEmptyHint {
-    _sidebarRecentsEmptyHint = [sidebarRecentsEmptyHint copy];
+- (void)setSidebarEditingProjectIdentifier:(NSString *)sidebarEditingProjectIdentifier {
+    _sidebarEditingProjectIdentifier = [sidebarEditingProjectIdentifier copy];
     [self pushSidebarState];
 }
 
-- (void)setSidebarEditingPinnedIdentifier:(NSString *)sidebarEditingPinnedIdentifier {
-    _sidebarEditingPinnedIdentifier = [sidebarEditingPinnedIdentifier copy];
+- (void)setSidebarEditingNodeIdentifier:(NSString *)sidebarEditingNodeIdentifier {
+    _sidebarEditingNodeIdentifier = [sidebarEditingNodeIdentifier copy];
+    [self pushSidebarState];
+}
+
+- (void)setSidebarProfileName:(NSString *)sidebarProfileName {
+    _sidebarProfileName = [sidebarProfileName copy];
     [self pushSidebarState];
 }
 
@@ -1422,12 +1483,42 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     return NSMakeRect(0, top, NSWidth(self.bounds), MAX(0, bottom - top));
 }
 
+- (void)updateSidebarWebViewFrame {
+    // Keep WebKit's viewport synchronous with the native rail. Root-terminal
+    // relayouts such as ⌘T and live rail resizing can run while AppKit has
+    // autoresizesSubviews disabled, so waiting for a deferred -layout pass
+    // temporarily leaves the web content at the old dimensions.
+    const CGFloat top = self.contentTopInset;
+    const CGFloat bottom = NSMinY([self settingsButtonFrame]) - 8;
+    self.filesWebView.frame = NSMakeRect(0,
+                                        top,
+                                        NSWidth(self.bounds),
+                                        MAX(0, bottom - top));
+    // WKWebView is a nested layer-backed hierarchy. A frame assignment updates
+    // its AppKit shell immediately but can leave the CSS viewport on the prior
+    // dimensions until a later transaction; force that nested layout now so
+    // flex children anchored to the top and bottom cannot temporarily collide.
+    [self.filesWebView setNeedsLayout:YES];
+    [self.filesWebView layoutSubtreeIfNeeded];
+}
+
+- (void)setFrameSize:(NSSize)newSize {
+    const BOOL sizeChanged = !NSEqualSizes(self.frame.size, newSize);
+    [super setFrameSize:newSize];
+    [self updateSidebarWebViewFrame];
+    if (sizeChanged) {
+        // Settings and its separator are drawn from current bounds rather than
+        // represented by a child view. Explicitly invalidate the newly exposed
+        // fullscreen region so stale backing-store content cannot survive.
+        [self setNeedsDisplay:YES];
+    }
+}
+
 - (void)layout {
     [super layout];
-    // The Claude-style sidebar web surface owns the full rail below the window
-    // buttons; native chrome (header / + / Settings) moved into the web page.
-    const CGFloat top = self.contentTopInset;
-    self.filesWebView.frame = NSMakeRect(0, top, NSWidth(self.bounds), MAX(0, NSHeight(self.bounds) - top));
+    // Web content owns the rail above the native, bottom-anchored Settings
+    // control. Keep their boundary exact on every AppKit layout pass.
+    [self updateSidebarWebViewFrame];
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
@@ -1441,7 +1532,14 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
                                     : [NSColor colorWithCalibratedRed:54.0 / 255.0 green:52.0 / 255.0 blue:47.0 / 255.0 alpha:0.46];
     [seamColor setFill];
     NSRectFill(NSMakeRect(NSMaxX(self.bounds) - hairlineWidth, 0, hairlineWidth, NSHeight(self.bounds)));
-    // Header title, + button, and Settings row are rendered by the web surface.
+
+    // Settings is native, bottom-anchored chrome. Keeping it outside WebKit
+    // prevents an intrinsic-height sidebar document from pushing it below the
+    // visible rail during fullscreen and live-resize transitions.
+    const CGFloat separatorY = NSMinY([self settingsButtonFrame]) - 7;
+    [seamColor setFill];
+    NSRectFill(NSMakeRect(0, separatorY, NSWidth(self.bounds), hairlineWidth));
+    [self drawSettingsButton];
 }
 
 - (void)drawNewMenuButtonLightTheme:(BOOL)lightTheme {
@@ -1638,8 +1736,14 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
 
 #pragma mark - Mouse
 
-// Chrome hit-testing (Settings / + button) lives in the web surface now; the
-// native rail no longer intercepts clicks over the webview.
+- (void)mouseDown:(NSEvent *)event {
+    const NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    if (NSPointInRect(point, [self settingsButtonFrame])) {
+        [self showWorkspaceSettingsMenu];
+        return;
+    }
+    [super mouseDown:event];
+}
 
 #pragma mark - Settings
 
@@ -1763,18 +1867,6 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     NSRect buttonFrame = [self settingsButtonFrame];
     [[self workspaceSettingsMenu] popUpMenuPositioningItem:nil
                                                 atLocation:NSMakePoint(NSMinX(buttonFrame), NSMinY(buttonFrame))
-                                                    inView:self];
-}
-
-- (void)showWorkspaceSettingsMenuAtScreenRect:(NSRect)screenRect {
-    if (NSIsEmptyRect(screenRect) || !self.window) {
-        [self showWorkspaceSettingsMenu];
-        return;
-    }
-    NSRect inWindow = [self.window convertRectFromScreen:screenRect];
-    NSRect inSelf = [self convertRect:inWindow fromView:nil];
-    [[self workspaceSettingsMenu] popUpMenuPositioningItem:nil
-                                                atLocation:NSMakePoint(NSMinX(inSelf), NSMaxY(inSelf))
                                                     inView:self];
 }
 

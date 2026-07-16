@@ -43,8 +43,7 @@
 #import "PTYSession.h"
 #import "PTYSession.h"
 #import "PTYTab.h"
-#import "iTermAurelianPinnedProjectsModel.h"
-#import "iTermAurelianRecentSessionsModel.h"
+#import "iTermAurelianProjectsModel.h"
 #import "PTYTabView.h"
 #import "PTYTask.h"
 #import "PTYTextView+ARC.h"
@@ -266,6 +265,14 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
     PSMMinimalTabStyleDelegate>
 
 @property(nonatomic, assign) BOOL windowInitialized;
+
+// Set by a Project header's own "+" just before the New-session menu is
+// presented; consumed (and cleared) by the next tab this window creates via
+// workspaceRailLaunchInDirectory:command:, tagging it into that Project
+// instead of landing in Unfiled. A property (not a bare ivar) so it can be
+// read/written safely through a __strong-reassigned weak-self inside async
+// completion blocks without tripping ARC's weak-ivar-dereference diagnostic.
+@property(nonatomic, copy) NSString *pendingNewTabProjectIdentifier;
 
 // Session ID of session that currently has an auto-command history window open
 @property(nonatomic, copy) NSString *autoCommandHistorySessionGuid;
@@ -820,8 +827,8 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
     _contentView.shouldShowWorkspaceSidecar = NO;
     _contentView.workspaceRailView.delegate = self;
     [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(workspaceSidebarPinnedProjectsDidChange:)
-                                                 name:iTermAurelianPinnedProjectsDidChangeNotification
+                                             selector:@selector(workspaceSidebarProjectsDidChange:)
+                                                 name:iTermAurelianProjectsDidChangeNotification
                                                object:nil];
     [self updateWorkspaceRail];
     self.window.contentView = _contentView;
@@ -6446,6 +6453,9 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 }
 
 - (BOOL)tabBarShouldBeVisibleEvenWhenOnLoan {
+    if (_contentView.workspaceRailOwnsTabBarNavigation) {
+        return NO;
+    }
     if (togglingLionFullScreen_ || [self lionFullScreen]) {
         return YES;
     }
@@ -6453,6 +6463,9 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 }
 
 - (BOOL)tabBarShouldBeVisible {
+    if (_contentView.workspaceRailOwnsTabBarNavigation) {
+        return NO;
+    }
     if (togglingLionFullScreen_ || [self lionFullScreen]) {
         return YES;
     }
@@ -6630,6 +6643,11 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 }
 
 - (BOOL)shouldMoveTabBarToTitlebarAccessoryInLionFullScreen {
+    if (_contentView.workspaceRailOwnsTabBarNavigation) {
+        // The rail remains the sole tab-navigation surface in fullscreen.
+        // Never loan the retired tab bar to a titlebar accessory controller.
+        return NO;
+    }
     switch ([iTermPreferences intForKey:kPreferenceKeyTabPosition]) {
         case PSMTab_LeftTab:
         case PSMTab_RightTab:
@@ -6675,6 +6693,9 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 // It does not check if you're already in full screen.
 - (BOOL)shouldShowPermanentFullScreenTabBar {
     DLog(@"%@", self);
+    if (_contentView.workspaceRailOwnsTabBarNavigation) {
+        return NO;
+    }
     if (togglingLionFullScreen_) {
         DLog(@"togglingLionFullSCreen so return YES");
         return YES;
@@ -10052,74 +10073,88 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     [_contentView setNeedsLayout:YES];
 }
 
-static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter";
+static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
 
-// Feeds the Claude-style sidebar: Pinned projects + Recent sessions, merging
-// the persisted models with live status computed here.
+// Feeds the Projects sidebar: registered Projects (each with its currently
+// live Terminal nodes) plus a trailing Unfiled bucket for sessions whose tab
+// has no Project association. Iterates every window via iTermController, not
+// just self.tabs, so a Project's nodes render consistently regardless of
+// which window they're open in — iTermAurelianProjectsModel is one global
+// registry, unlike the old per-window iTermWorkspaceController grouping.
 - (void)updateWorkspaceSidebarLists {
     iTermWorkspaceRailView *rail = _contentView.workspaceRailView;
     if (!rail) {
         return;
     }
     NSString *currentGUID = self.currentSession.guid ?: @"";
-    NSString *activeCwd = [self.currentSession.currentLocalWorkingDirectory stringByStandardizingPath] ?: @"";
+    NSString *filter = [[NSUserDefaults standardUserDefaults] stringForKey:kAurelianNodesFilterKey] ?: @"all";
 
-    // Pinned projects (a pin is "active" when the current session's cwd is inside it).
-    NSMutableArray<NSDictionary *> *pinned = [NSMutableArray array];
-    for (iTermAurelianPinnedProject *pin in [iTermAurelianPinnedProjectsModel sharedInstance].orderedPins) {
-        NSString *pinPath = [pin.path stringByStandardizingPath] ?: @"";
-        BOOL active = (activeCwd.length && pinPath.length &&
-                       ([activeCwd isEqualToString:pinPath] ||
-                        [activeCwd hasPrefix:[pinPath stringByAppendingString:@"/"]]));
-        [pinned addObject:@{
-            @"id": pin.identifier ?: @"",
-            @"title": pin.displayTitle ?: @"",
-            @"path": pin.path ?: @"",
-            @"active": @(active),
-        }];
+    NSArray<iTermAurelianProject *> *registeredProjects = [iTermAurelianProjectsModel sharedInstance].orderedProjects;
+    NSMutableDictionary<NSString *, NSMutableArray<NSDictionary *> *> *nodeRowsByProjectID = [NSMutableDictionary dictionary];
+    for (iTermAurelianProject *project in registeredProjects) {
+        nodeRowsByProjectID[project.identifier] = [NSMutableArray array];
     }
+    NSMutableArray<NSDictionary *> *unfiled = [NSMutableArray array];
 
-    // Touch every live session so it is present + fresh in the recents model.
-    iTermAurelianRecentSessionsModel *recentsModel = [iTermAurelianRecentSessionsModel sharedInstance];
-    NSMutableSet<NSString *> *liveGUIDs = [NSMutableSet set];
-    for (PTYTab *tab in self.tabs) {
-        for (PTYSession *session in tab.sessions) {
-            NSString *guid = session.guid;
-            if (!guid.length) {
+    for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
+        for (PTYTab *tab in terminal.tabs) {
+            NSString *projectID = tab.projectIdentifier;
+            NSMutableArray<NSDictionary *> *bucket = projectID.length ? nodeRowsByProjectID[projectID] : nil;
+            NSColor *tabColor = tab.activeSession.tabColor;
+            NSString *kind = tab.aurelianLaunchKind.length ? tab.aurelianLaunchKind : @"shell";
+            if ([filter isEqualToString:@"shell"] && ![kind isEqualToString:@"shell"]) {
                 continue;
             }
-            [liveGUIDs addObject:guid];
-            [recentsModel touchGUID:guid title:session.name cwd:session.currentLocalWorkingDirectory];
+            if ([filter isEqualToString:@"agent"] && ![kind isEqualToString:@"agent"]) {
+                continue;
+            }
+            for (PTYSession *session in tab.sessions) {
+                NSString *guid = session.guid;
+                if (!guid.length) {
+                    continue;
+                }
+                NSString *cwd = session.currentLocalWorkingDirectory;
+                NSMutableDictionary *row = [@{
+                    @"id": guid,
+                    @"title": tab.titleOverride.length ? tab.titleOverride : (session.name ?: @"Session"),
+                    @"subtitle": cwd.length ? [cwd stringByAbbreviatingWithTildeInPath] : @"",
+                    @"live": @YES,
+                    @"attention": @([self workspaceSidebarSessionHasAttention:guid live:YES]),
+                    @"active": @([guid isEqualToString:currentGUID]),
+                } mutableCopy];
+                if (tabColor) {
+                    row[@"color"] = [tabColor hexString];
+                }
+                if (bucket) {
+                    [bucket addObject:row];
+                } else {
+                    [unfiled addObject:row];
+                }
+            }
         }
     }
 
-    NSString *filter = [[NSUserDefaults standardUserDefaults] stringForKey:kAurelianRecentsFilterKey] ?: @"all";
-    NSMutableArray<NSDictionary *> *recents = [NSMutableArray array];
-    for (iTermAurelianRecentSession *rec in recentsModel.orderedRecords) {
-        NSString *kind = rec.kind.length ? rec.kind : @"shell";
-        if ([filter isEqualToString:@"shell"] && ![kind isEqualToString:@"shell"]) {
-            continue;
+    NSMutableArray<NSDictionary *> *projects = [NSMutableArray array];
+    for (iTermAurelianProject *project in registeredProjects) {
+        NSMutableDictionary *row = [@{
+            @"id": project.identifier ?: @"",
+            @"title": project.displayTitle ?: @"",
+            @"collapsed": @(project.collapsed),
+            @"kind": project.kind ?: @"local",
+            @"items": nodeRowsByProjectID[project.identifier] ?: @[],
+        } mutableCopy];
+        if ([project.kind isEqualToString:@"github"] && project.githubOwner.length && project.githubRepo.length) {
+            row[@"subtitle"] = [NSString stringWithFormat:@"%@/%@", project.githubOwner, project.githubRepo];
+        } else {
+            row[@"subtitle"] = project.path ?: @"";
         }
-        if ([filter isEqualToString:@"agent"] && ![kind isEqualToString:@"agent"]) {
-            continue;
-        }
-        BOOL live = [liveGUIDs containsObject:rec.guid] ||
-                    ([[iTermController sharedInstance] sessionWithGUID:rec.guid] != nil);
-        NSString *subtitle = rec.cwd.length ? [rec.cwd stringByAbbreviatingWithTildeInPath] : @"";
-        [recents addObject:@{
-            @"id": rec.guid ?: @"",
-            @"title": rec.title ?: @"Session",
-            @"subtitle": subtitle ?: @"",
-            @"kind": kind,
-            @"live": @(live),
-            @"attention": @([self workspaceSidebarSessionHasAttention:rec.guid live:live]),
-            @"active": @([rec.guid isEqualToString:currentGUID]),
-        }];
+        [projects addObject:row];
     }
 
-    rail.sidebarRecentsFilter = filter;
-    rail.sidebarPinnedItems = pinned;
-    rail.sidebarRecentItems = recents;
+    rail.sidebarNodesFilter = filter;
+    rail.sidebarProjectItems = projects;
+    rail.sidebarUnfiledItems = unfiled;
+    rail.sidebarProfileName = NSFullUserName().length ? NSFullUserName() : NSUserName();
 }
 
 // Attention = live session whose tab has unseen new output. The new-output bit
@@ -10140,14 +10175,19 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
     return (tab.state & kPTYTabNewOutputState) != 0;
 }
 
-- (void)workspaceSidebarPinnedProjectsDidChange:(NSNotification *)notification {
+- (void)workspaceSidebarProjectsDidChange:(NSNotification *)notification {
     [self updateWorkspaceSidebarLists];
 }
 
-#pragma mark - Sidebar (Pinned + Recents) delegate
+#pragma mark - Sidebar (Projects + Unfiled) delegate
 
 - (void)workspaceRailViewDidRequestCollapse:(iTermWorkspaceRailView *)railView {
     [self toggleWorkspaceRailVisibility:railView];
+}
+
+- (void)workspaceRailViewDidRequestProfileClick:(iTermWorkspaceRailView *)railView {
+    iTermApplicationDelegate *itad = [iTermApplication.sharedApplication delegate];
+    [itad showPrefWindow:self];
 }
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
@@ -10156,62 +10196,57 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
     if (!identifier.length) {
         return;
     }
-    if ([section isEqualToString:@"recents"]) {
-        // Live → select it. Dead → relaunch at cwd.
+    if ([section isEqualToString:@"node"]) {
+        // Terminal nodes are always live now (no dead-record relaunch concept).
         PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
-        if (session) {
-            PseudoTerminal *owner = [[iTermController sharedInstance] terminalWithSession:session];
-            PTYTab *tab = [self tabForSession:session];
-            if (owner == self && tab) {
-                // Same window: go through the workspace projection, NOT raw
-                // reveal. Raw reveal calls NSTabView selectTabViewItemWithIdentifier:
-                // which no-ops on a tab the projection has detached (a session in
-                // a non-current workspace), leaving the main view black. Making
-                // the tab's workspace current first keeps it attached + laid out.
-                [_workspaceController noteTabSelected:tab];
-                [self selectTabWithGUID:tab.stringUniqueIdentifier];
-                [tab setActiveSession:session];
-                [self updateWorkspaceRail];
-                [self focusCurrentSessionAfterWorkspaceChromeToggle];
-            } else {
-                // Session lives in another window: bring that window forward.
-                [[iTermController sharedInstance] revealSessionWithGUID:identifier];
-            }
+        if (!session) {
             return;
         }
-        iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:identifier];
-        if (rec) {
-            NSString *dir = rec.cwd.length ? rec.cwd : NSHomeDirectory();
-            // The relaunch creates a fresh session; retire the dead record.
-            [[iTermAurelianRecentSessionsModel sharedInstance] removeGUID:identifier];
-            [self workspaceRailLaunchInDirectory:dir command:(rec.command.length ? rec.command : nil)];
+        PseudoTerminal *owner = [[iTermController sharedInstance] terminalWithSession:session];
+        PTYTab *tab = [self tabForSession:session];
+        if (owner == self && tab) {
+            // Same window: go through the workspace projection, NOT raw
+            // reveal. Raw reveal calls NSTabView selectTabViewItemWithIdentifier:
+            // which no-ops on a tab the projection has detached (a session in
+            // a non-current workspace), leaving the main view black. Making
+            // the tab's workspace current first keeps it attached + laid out.
+            [_workspaceController noteTabSelected:tab];
+            [self selectTabWithGUID:tab.stringUniqueIdentifier];
+            [tab setActiveSession:session];
+            [self updateWorkspaceRail];
+            [self focusCurrentSessionAfterWorkspaceChromeToggle];
+        } else {
+            // Session lives in another window: bring that window forward.
+            [[iTermController sharedInstance] revealSessionWithGUID:identifier];
         }
         return;
     }
-    if ([section isEqualToString:@"pinned"]) {
-        iTermAurelianPinnedProject *pin = [[iTermAurelianPinnedProjectsModel sharedInstance] pinForIdentifier:identifier];
-        if (!pin.path.length) {
+    if ([section isEqualToString:@"project"]) {
+        iTermAurelianProject *project = [[iTermAurelianProjectsModel sharedInstance] projectForIdentifier:identifier];
+        if (!project.path.length) {
             return;
         }
         // Focus-first: reveal the most recently active live session already
         // working inside this project. Only create a tab when none exists —
         // repeat clicks must never stack tabs.
-        NSString *pinPath = [[pin.path stringByExpandingTildeInPath] stringByStandardizingPath] ?: pin.path;
-        NSString *pinPrefix = [pinPath stringByAppendingString:@"/"];
-        for (iTermAurelianRecentSession *rec in [iTermAurelianRecentSessionsModel sharedInstance].orderedRecords) {
-            if (!rec.guid.length || !rec.cwd.length) {
-                continue;
-            }
-            if (![[iTermController sharedInstance] sessionWithGUID:rec.guid]) {
-                continue;
-            }
-            NSString *cwd = [[rec.cwd stringByExpandingTildeInPath] stringByStandardizingPath] ?: rec.cwd;
-            if ([cwd isEqualToString:pinPath] || [cwd hasPrefix:pinPrefix]) {
-                [[iTermController sharedInstance] revealSessionWithGUID:rec.guid];
-                return;
+        NSString *projectPath = [[project.path stringByExpandingTildeInPath] stringByStandardizingPath] ?: project.path;
+        NSString *projectPrefix = [projectPath stringByAppendingString:@"/"];
+        for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
+            for (PTYTab *tab in terminal.tabs) {
+                for (PTYSession *session in tab.sessions) {
+                    NSString *cwd = session.currentLocalWorkingDirectory;
+                    if (!cwd.length) {
+                        continue;
+                    }
+                    NSString *standardizedCwd = [[cwd stringByExpandingTildeInPath] stringByStandardizingPath] ?: cwd;
+                    if ([standardizedCwd isEqualToString:projectPath] || [standardizedCwd hasPrefix:projectPrefix]) {
+                        [[iTermController sharedInstance] revealSessionWithGUID:session.guid];
+                        return;
+                    }
+                }
             }
         }
-        [self workspaceRailLaunchInDirectory:pin.path command:nil];
+        [self workspaceRailLaunchInDirectory:project.path command:nil];
         return;
     }
 }
@@ -10226,10 +10261,11 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
         return;
     }
     NSMenu *menu = nil;
-    if ([section isEqualToString:@"pinned"]) {
-        menu = [self workspaceSidebarPinnedMenuForIdentifier:identifier];
-    } else if ([section isEqualToString:@"recents"]) {
-        menu = [self workspaceSidebarRecentsMenuForIdentifier:identifier];
+    if ([section isEqualToString:@"project"]) {
+        // The Project HEADER's own overflow menu (kebab), not a nested node.
+        menu = [self workspaceSidebarProjectMenuForIdentifier:identifier];
+    } else if ([section isEqualToString:@"node"]) {
+        menu = [self workspaceSidebarNodeMenuForIdentifier:identifier];
     }
     if (menu) {
         [self popUpWorkspaceSidebarMenu:menu atScreenRect:screenRect];
@@ -10260,70 +10296,107 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
     return item;
 }
 
-- (NSMenu *)workspaceSidebarPinnedMenuForIdentifier:(NSString *)identifier {
-    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Pinned"];
-    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Unpin"
-                                                  keyChar:@"p"
-                                                   action:@selector(workspaceSidebarUnpin:)
+- (NSMenu *)workspaceSidebarProjectMenuForIdentifier:(NSString *)identifier {
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Project"];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Rename…"
+                                                  keyChar:@"r"
+                                                   action:@selector(workspaceSidebarRenameProject:)
+                                            representedObj:identifier]];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Open Terminal Here"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarOpenProjectTerminal:)
                                             representedObj:identifier]];
     [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Move Up"
                                                   keyChar:@""
-                                                   action:@selector(workspaceSidebarMovePinUp:)
+                                                   action:@selector(workspaceSidebarMoveProjectUp:)
                                             representedObj:identifier]];
     [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Move Down"
                                                   keyChar:@""
-                                                   action:@selector(workspaceSidebarMovePinDown:)
-                                            representedObj:identifier]];
-    [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Rename…"
-                                                  keyChar:@"r"
-                                                   action:@selector(workspaceSidebarRenamePin:)
-                                            representedObj:identifier]];
-    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Open in New Tab"
-                                                  keyChar:@""
-                                                   action:@selector(workspaceSidebarOpenPinInNewTab:)
+                                                   action:@selector(workspaceSidebarMoveProjectDown:)
                                             representedObj:identifier]];
     [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Reveal in Finder"
                                                   keyChar:@""
-                                                   action:@selector(workspaceSidebarRevealPin:)
+                                                   action:@selector(workspaceSidebarRevealProject:)
                                             representedObj:identifier]];
     [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Copy Path"
                                                   keyChar:@""
-                                                   action:@selector(workspaceSidebarCopyPinPath:)
+                                                   action:@selector(workspaceSidebarCopyProjectPath:)
                                             representedObj:identifier]];
+    [menu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *destructive = [self workspaceSidebarMenuItemWithTitle:@"Remove Project"
+                                                               keyChar:@""
+                                                                action:@selector(workspaceSidebarRemoveProject:)
+                                                         representedObj:identifier];
+    destructive.attributedTitle = [[NSAttributedString alloc] initWithString:@"Remove Project"
+                                                                  attributes:@{ NSForegroundColorAttributeName: [NSColor systemRedColor] }];
+    [menu addItem:destructive];
     return menu;
 }
 
-- (NSMenu *)workspaceSidebarRecentsMenuForIdentifier:(NSString *)identifier {
-    iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:identifier];
-    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Recents"];
-    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Pin Project"
-                                                  keyChar:@"p"
-                                                   action:@selector(workspaceSidebarPinRecent:)
+- (NSMenu *)workspaceSidebarNodeMenuForIdentifier:(NSString *)identifier {
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
+    if (!session) {
+        return nil;
+    }
+    PseudoTerminal *owner = [[iTermController sharedInstance] terminalWithSession:session];
+    PTYTab *tab = owner ? [owner tabForSession:session] : nil;
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Terminal Node"];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Rename…"
+                                                  keyChar:@"r"
+                                                   action:@selector(workspaceSidebarRenameNode:)
                                             representedObj:identifier]];
+
+    if (owner && tab) {
+        NSSize tabColorViewSize = [ColorsMenuItemView preferredSize];
+        ColorsMenuItemView *colorView = [[[ColorsMenuItemView alloc]
+            initWithFrame:NSMakeRect(0, 0, tabColorViewSize.width, tabColorViewSize.height)] autorelease];
+        colorView.currentColor = tab.activeSession.tabColor;
+        colorView.delegate = owner;
+        NSMenuItem *colorItem = [[[NSMenuItem alloc] initWithTitle:@"Tab Color"
+                                                             action:@selector(workspaceSidebarChangeTerminalNodeColor:)
+                                                      keyEquivalent:@""] autorelease];
+        colorItem.view = colorView;
+        colorItem.representedObject = identifier;
+        colorItem.target = self;
+        [menu addItem:colorItem];
+        menu.minimumWidth = tabColorViewSize.width;
+        // Seed the eyedropper/system-picker's fallback target now, in case the
+        // user opens that path directly without clicking a swatch first — see
+        // workspaceSidebarChangeTerminalNodeColor: for why this must be the
+        // owning window, not necessarily self.
+        NSInteger tabIndex = [owner.contentView.tabView indexOfTabViewItemWithIdentifier:tab];
+        if (tabIndex != NSNotFound) {
+            owner.tabViewItemForColorPicker = [owner.contentView.tabView tabViewItemAtIndex:tabIndex];
+        }
+    }
+
     [menu addItem:[NSMenuItem separatorItem]];
-    if (rec.cwd.length) {
+    if (tab && !tab.projectIdentifier.length) {
+        [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Make This a Project"
+                                                      keyChar:@""
+                                                       action:@selector(workspaceSidebarMakeNodeAProject:)
+                                                representedObj:identifier]];
+    }
+    [self workspaceSidebarAddMoveToProjectItemsToMenu:menu forSessionIdentifier:identifier];
+
+    NSString *cwd = session.currentLocalWorkingDirectory;
+    if (cwd.length) {
         [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Reveal in Finder"
                                                       keyChar:@""
-                                                       action:@selector(workspaceSidebarRevealRecent:)
+                                                       action:@selector(workspaceSidebarRevealNode:)
                                                 representedObj:identifier]];
         [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Copy Path"
                                                       keyChar:@""
-                                                       action:@selector(workspaceSidebarCopyRecentPath:)
+                                                       action:@selector(workspaceSidebarCopyNodePath:)
                                                 representedObj:identifier]];
         [menu addItem:[NSMenuItem separatorItem]];
     }
-    // A live session can't be "removed" from Recents — it is re-added on the
-    // next refresh while it is running. So live rows get "Close session"
-    // (which ends it and drops the record); dead rows get "Remove from Recents".
-    const BOOL live = [[iTermController sharedInstance] sessionWithGUID:identifier] != nil;
-    NSString *destructiveTitle = live ? @"Close session" : @"Remove from Recents";
-    SEL destructiveAction = live ? @selector(workspaceSidebarCloseRecent:) : @selector(workspaceSidebarRemoveRecent:);
+    NSString *destructiveTitle = @"Close Session";
     NSMenuItem *destructive = [self workspaceSidebarMenuItemWithTitle:destructiveTitle
                                                              keyChar:@""
-                                                              action:destructiveAction
+                                                              action:@selector(workspaceSidebarCloseNode:)
                                                        representedObj:identifier];
     destructive.attributedTitle = [[NSAttributedString alloc] initWithString:destructiveTitle
                                                                   attributes:@{ NSForegroundColorAttributeName: [NSColor systemRedColor] }];
@@ -10331,79 +10404,169 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
     return menu;
 }
 
+// Only meaningful for a currently-live session (there's an actual tab to
+// move).
+- (void)workspaceSidebarAddMoveToProjectItemsToMenu:(NSMenu *)menu forSessionIdentifier:(NSString *)identifier {
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
+    PTYTab *tab = session ? [self tabForSession:session] : nil;
+    if (!tab) {
+        return;
+    }
+    NSString *currentProjectID = tab.projectIdentifier;
+    NSArray<iTermAurelianProject *> *otherProjects = [[iTermAurelianProjectsModel sharedInstance].orderedProjects
+        filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(iTermAurelianProject *project, NSDictionary *bindings) {
+            return ![project.identifier isEqualToString:currentProjectID];
+        }]];
+    if (otherProjects.count) {
+        NSMenuItem *moveItem = [[NSMenuItem alloc] initWithTitle:@"Move to Project" action:nil keyEquivalent:@""];
+        NSMenu *submenu = [[NSMenu alloc] initWithTitle:@"Move to Project"];
+        for (iTermAurelianProject *project in otherProjects) {
+            NSMenuItem *item = [self workspaceSidebarMenuItemWithTitle:project.displayTitle ?: @"Project"
+                                                                keyChar:@""
+                                                                 action:@selector(workspaceSidebarMoveSessionToProject:)
+                                                         representedObj:@{ @"session": identifier, @"project": project.identifier }];
+            [submenu addItem:item];
+        }
+        moveItem.submenu = submenu;
+        [menu addItem:moveItem];
+    }
+    if (currentProjectID.length) {
+        [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Remove from Project"
+                                                       keyChar:@""
+                                                        action:@selector(workspaceSidebarRemoveSessionFromProject:)
+                                                 representedObj:identifier]];
+    }
+    if (otherProjects.count || currentProjectID.length) {
+        [menu addItem:[NSMenuItem separatorItem]];
+    }
+}
+
 #pragma mark Sidebar menu actions
 
-- (void)workspaceSidebarUnpin:(NSMenuItem *)sender {
-    [[iTermAurelianPinnedProjectsModel sharedInstance] unpinIdentifier:sender.representedObject];
+- (void)workspaceSidebarRemoveProject:(NSMenuItem *)sender {
+    NSString *identifier = sender.representedObject;
+    if (![identifier isKindOfClass:NSString.class] || !identifier.length) {
+        return;
+    }
+    // Rehome member tabs to Unfiled FIRST, before the Project disappears from
+    // the registry — otherwise updateWorkspaceSidebarLists would briefly (or,
+    // depending on ordering, permanently) treat their still-tagged
+    // projectIdentifier as unknown and they'd need a second refresh to
+    // reappear. Simpler than the old Groups deletion hazard: there is no
+    // "merge into array-first sibling" behavior to route around here.
+    for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
+        for (PTYTab *tab in terminal.tabs) {
+            if ([tab.projectIdentifier isEqualToString:identifier]) {
+                tab.projectIdentifier = nil;
+            }
+        }
+    }
+    [[iTermAurelianProjectsModel sharedInstance] removeProjectWithIdentifier:identifier];
     [self updateWorkspaceSidebarLists];
 }
 
-- (void)workspaceSidebarMovePinUp:(NSMenuItem *)sender {
-    [[iTermAurelianPinnedProjectsModel sharedInstance] moveIdentifier:sender.representedObject by:-1];
+- (void)workspaceSidebarMoveProjectUp:(NSMenuItem *)sender {
+    [[iTermAurelianProjectsModel sharedInstance] moveIdentifier:sender.representedObject by:-1];
     [self updateWorkspaceSidebarLists];
 }
 
-- (void)workspaceSidebarMovePinDown:(NSMenuItem *)sender {
-    [[iTermAurelianPinnedProjectsModel sharedInstance] moveIdentifier:sender.representedObject by:1];
+- (void)workspaceSidebarMoveProjectDown:(NSMenuItem *)sender {
+    [[iTermAurelianProjectsModel sharedInstance] moveIdentifier:sender.representedObject by:1];
     [self updateWorkspaceSidebarLists];
 }
 
-- (void)workspaceSidebarRenamePin:(NSMenuItem *)sender {
-    // Flip the row into an inline rename field on the next push.
-    _contentView.workspaceRailView.sidebarEditingPinnedIdentifier = sender.representedObject;
+- (void)workspaceSidebarRenameProject:(NSMenuItem *)sender {
+    // Flip the header into an inline rename field on the next push.
+    _contentView.workspaceRailView.sidebarEditingProjectIdentifier = sender.representedObject;
 }
 
-- (void)workspaceSidebarOpenPinInNewTab:(NSMenuItem *)sender {
-    iTermAurelianPinnedProject *pin = [[iTermAurelianPinnedProjectsModel sharedInstance] pinForIdentifier:sender.representedObject];
-    if (pin.path.length) {
-        [self workspaceRailLaunchInDirectory:pin.path command:nil];
+- (void)workspaceSidebarOpenProjectTerminal:(NSMenuItem *)sender {
+    iTermAurelianProject *project = [[iTermAurelianProjectsModel sharedInstance] projectForIdentifier:sender.representedObject];
+    if (project.path.length) {
+        self.pendingNewTabProjectIdentifier = project.identifier;
+        [self workspaceRailLaunchInDirectory:project.path command:nil];
     }
 }
 
-- (void)workspaceSidebarRevealPin:(NSMenuItem *)sender {
-    iTermAurelianPinnedProject *pin = [[iTermAurelianPinnedProjectsModel sharedInstance] pinForIdentifier:sender.representedObject];
-    if (pin.path.length) {
-        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:pin.path] ]];
+- (void)workspaceSidebarRevealProject:(NSMenuItem *)sender {
+    iTermAurelianProject *project = [[iTermAurelianProjectsModel sharedInstance] projectForIdentifier:sender.representedObject];
+    if (project.path.length) {
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:project.path] ]];
     }
 }
 
-- (void)workspaceSidebarCopyPinPath:(NSMenuItem *)sender {
-    iTermAurelianPinnedProject *pin = [[iTermAurelianPinnedProjectsModel sharedInstance] pinForIdentifier:sender.representedObject];
-    if (pin.path.length) {
+- (void)workspaceSidebarCopyProjectPath:(NSMenuItem *)sender {
+    iTermAurelianProject *project = [[iTermAurelianProjectsModel sharedInstance] projectForIdentifier:sender.representedObject];
+    if (project.path.length) {
         [[NSPasteboard generalPasteboard] clearContents];
-        [[NSPasteboard generalPasteboard] setString:pin.path forType:NSPasteboardTypeString];
+        [[NSPasteboard generalPasteboard] setString:project.path forType:NSPasteboardTypeString];
     }
 }
 
-- (void)workspaceSidebarPinRecent:(NSMenuItem *)sender {
-    iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:sender.representedObject];
-    if (rec.cwd.length) {
-        [[iTermAurelianPinnedProjectsModel sharedInstance] pinPath:rec.cwd];
+- (void)workspaceSidebarRenameNode:(NSMenuItem *)sender {
+    _contentView.workspaceRailView.sidebarEditingNodeIdentifier = sender.representedObject;
+}
+
+// Mirrors -changeTabColorToMenuAction: (PseudoTerminal.m), but the sidebar
+// row may belong to a different window than self (Projects aggregate across
+// all windows), so every step below operates on the session's actual owning
+// terminal/tab rather than assuming self.
+- (void)workspaceSidebarChangeTerminalNodeColor:(NSMenuItem *)sender {
+    NSString *identifier = sender.representedObject;
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
+    PseudoTerminal *owner = session ? [[iTermController sharedInstance] terminalWithSession:session] : nil;
+    PTYTab *tab = owner ? [owner tabForSession:session] : nil;
+    if (!owner || !tab) {
+        return;
+    }
+    ColorsMenuItemView *menuItemView = (ColorsMenuItemView *)sender.view;
+    NSColor *color = menuItemView.color;
+    for (PTYSession *aSession in tab.sessions) {
+        [aSession setTabColor:color];
+    }
+    if (color) {
+        [[iTermRecentTabColors shared] addColor:color];
+    }
+    [owner updateTabColors];
+    [owner updateWorkspaceSidebarLists];
+}
+
+- (void)workspaceSidebarMakeNodeAProject:(NSMenuItem *)sender {
+    NSString *identifier = sender.representedObject;
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
+    PTYTab *tab = session ? [self tabForSession:session] : nil;
+    NSString *cwd = session.currentLocalWorkingDirectory;
+    if (!tab || !cwd.length) {
+        return;
+    }
+    iTermAurelianProject *project = [[iTermAurelianProjectsModel sharedInstance] addProjectAtPath:cwd
+                                                                                              kind:@"local"
+                                                                                       githubOwner:nil
+                                                                                        githubRepo:nil];
+    if (project) {
+        tab.projectIdentifier = project.identifier;
         [self updateWorkspaceSidebarLists];
     }
 }
 
-- (void)workspaceSidebarRevealRecent:(NSMenuItem *)sender {
-    iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:sender.representedObject];
-    if (rec.cwd.length) {
-        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:rec.cwd] ]];
+- (void)workspaceSidebarRevealNode:(NSMenuItem *)sender {
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:sender.representedObject];
+    NSString *cwd = session.currentLocalWorkingDirectory;
+    if (cwd.length) {
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:cwd] ]];
     }
 }
 
-- (void)workspaceSidebarCopyRecentPath:(NSMenuItem *)sender {
-    iTermAurelianRecentSession *rec = [[iTermAurelianRecentSessionsModel sharedInstance] recordForGUID:sender.representedObject];
-    if (rec.cwd.length) {
+- (void)workspaceSidebarCopyNodePath:(NSMenuItem *)sender {
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:sender.representedObject];
+    NSString *cwd = session.currentLocalWorkingDirectory;
+    if (cwd.length) {
         [[NSPasteboard generalPasteboard] clearContents];
-        [[NSPasteboard generalPasteboard] setString:rec.cwd forType:NSPasteboardTypeString];
+        [[NSPasteboard generalPasteboard] setString:cwd forType:NSPasteboardTypeString];
     }
 }
 
-- (void)workspaceSidebarRemoveRecent:(NSMenuItem *)sender {
-    [[iTermAurelianRecentSessionsModel sharedInstance] removeGUID:sender.representedObject];
-    [self updateWorkspaceSidebarLists];
-}
-
-- (void)workspaceSidebarCloseRecent:(NSMenuItem *)sender {
+- (void)workspaceSidebarCloseNode:(NSMenuItem *)sender {
     NSString *guid = sender.representedObject;
     if (![guid isKindOfClass:NSString.class] || !guid.length) {
         return;
@@ -10414,9 +10577,36 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
         // Confirmation variant prompts only if the session is running a job.
         [window closeSessionWithConfirmation:session];
     }
-    // Drop the record so the row disappears rather than lingering as a dead
-    // recent. (If a confirmation is declined the live session re-adds itself.)
-    [[iTermAurelianRecentSessionsModel sharedInstance] removeGUID:guid];
+    [self updateWorkspaceSidebarLists];
+}
+
+- (void)workspaceSidebarMoveSessionToProject:(NSMenuItem *)sender {
+    NSDictionary *payload = sender.representedObject;
+    if (![payload isKindOfClass:NSDictionary.class]) {
+        return;
+    }
+    NSString *sessionGUID = payload[@"session"];
+    NSString *projectID = payload[@"project"];
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:sessionGUID];
+    PTYTab *tab = session ? [self tabForSession:session] : nil;
+    if (!tab || !projectID.length) {
+        return;
+    }
+    tab.projectIdentifier = projectID;
+    [self updateWorkspaceSidebarLists];
+}
+
+- (void)workspaceSidebarRemoveSessionFromProject:(NSMenuItem *)sender {
+    NSString *sessionGUID = sender.representedObject;
+    if (![sessionGUID isKindOfClass:NSString.class] || !sessionGUID.length) {
+        return;
+    }
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:sessionGUID];
+    PTYTab *tab = session ? [self tabForSession:session] : nil;
+    if (!tab) {
+        return;
+    }
+    tab.projectIdentifier = nil;
     [self updateWorkspaceSidebarLists];
 }
 
@@ -10424,20 +10614,214 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
     didCommitSidebarRename:(NSString *)identifier
                  inSection:(NSString *)section
                   newTitle:(NSString *)title {
-    if ([section isEqualToString:@"pinned"]) {
-        [[iTermAurelianPinnedProjectsModel sharedInstance] setTitle:title forIdentifier:identifier];
+    NSString *trimmed = [title stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([section isEqualToString:@"project"]) {
+        [[iTermAurelianProjectsModel sharedInstance] setTitle:trimmed forIdentifier:identifier];
+        [self updateWorkspaceSidebarLists];
+    } else if ([section isEqualToString:@"node"]) {
+        PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
+        PTYTab *tab = session ? [self tabForSession:session] : nil;
+        if (tab) {
+            tab.titleOverride = trimmed;
+        }
         [self updateWorkspaceSidebarLists];
     }
 }
 
+#pragma mark Sidebar Projects delegate
+
+- (void)workspaceRailViewWillPresentNewMenuForProjectWithIdentifier:(NSString *)identifier {
+    // Point the next tab this window creates (consumed + cleared inside
+    // workspaceRailLaunchInDirectory:command:'s completion block) at this
+    // specific Project, regardless of whatever was focused before.
+    self.pendingNewTabProjectIdentifier = identifier;
+}
+
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
-    didRequestRecentsFilterMenuAtScreenRect:(NSRect)screenRect {
-    NSString *current = [[NSUserDefaults standardUserDefaults] stringForKey:kAurelianRecentsFilterKey] ?: @"all";
+    didRequestToggleProjectCollapse:(NSString *)identifier {
+    iTermAurelianProjectsModel *model = [iTermAurelianProjectsModel sharedInstance];
+    iTermAurelianProject *project = [model projectForIdentifier:identifier];
+    if (project) {
+        [model setCollapsed:!project.collapsed forIdentifier:identifier];
+    }
+    [self updateWorkspaceSidebarLists];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didRequestAddProjectMenuAtScreenRect:(NSRect)screenRect {
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Add Project"];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Open Project…"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarOpenProject:)
+                                            representedObj:nil]];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Open Project from GitHub…"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarOpenProjectFromGitHub:)
+                                            representedObj:nil]];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Quickstart…"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarQuickstartProject:)
+                                            representedObj:nil]];
+    [self popUpWorkspaceSidebarMenu:menu atScreenRect:screenRect];
+}
+
+- (void)workspaceSidebarOpenProject:(NSMenuItem *)sender {
+    __weak __typeof(self) weakSelf = self;
+    [self workspaceRailChooseFolderWithCompletion:^(NSString *path) {
+        if (path.length) {
+            [weakSelf registerAndOpenProjectAtPath:path detectGitHub:NO];
+        }
+    }];
+}
+
+- (void)workspaceSidebarOpenProjectFromGitHub:(NSMenuItem *)sender {
+    __weak __typeof(self) weakSelf = self;
+    [self workspaceRailChooseFolderWithCompletion:^(NSString *path) {
+        if (path.length) {
+            [weakSelf registerAndOpenProjectAtPath:path detectGitHub:YES];
+        }
+    }];
+}
+
+// "Detect, don't clone": reads an already-cloned folder's .git/config to
+// label it nicely. Never runs git, never touches the network, never rejects
+// a folder that isn't a GitHub repo — it just falls back to a plain local
+// Project.
+- (void)registerAndOpenProjectAtPath:(NSString *)path detectGitHub:(BOOL)detectGitHub {
+    NSString *owner = nil;
+    NSString *repo = nil;
+    NSString *kind = @"local";
+    if (detectGitHub && [self workspaceSidebarDetectGitHubOwner:&owner repo:&repo forPath:path]) {
+        kind = @"github";
+    }
+    iTermAurelianProject *project = [[iTermAurelianProjectsModel sharedInstance] addProjectAtPath:path
+                                                                                              kind:kind
+                                                                                       githubOwner:owner
+                                                                                        githubRepo:repo];
+    if (!project) {
+        return;
+    }
+    self.pendingNewTabProjectIdentifier = project.identifier;
+    [self workspaceRailLaunchInDirectory:project.path command:nil];
+}
+
+- (BOOL)workspaceSidebarDetectGitHubOwner:(NSString **)ownerOut repo:(NSString **)repoOut forPath:(NSString *)path {
+    NSString *configPath = [path stringByAppendingPathComponent:@".git/config"];
+    NSString *contents = [NSString stringWithContentsOfFile:configPath encoding:NSUTF8StringEncoding error:nil];
+    if (!contents.length) {
+        return NO;
+    }
+    NSError *error = nil;
+    NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:
+        @"github\\.com[:/]{1}([^/\\s]+)/([^/\\s.]+?)(?:\\.git)?\\s*$"
+                                                                             options:NSRegularExpressionAnchorsMatchLines
+                                                                               error:&error];
+    if (!regex) {
+        return NO;
+    }
+    NSTextCheckingResult *match = [regex firstMatchInString:contents options:0 range:NSMakeRange(0, contents.length)];
+    if (!match || match.numberOfRanges < 3) {
+        return NO;
+    }
+    NSString *owner = [contents substringWithRange:[match rangeAtIndex:1]];
+    NSString *repo = [contents substringWithRange:[match rangeAtIndex:2]];
+    if (!owner.length || !repo.length) {
+        return NO;
+    }
+    if (ownerOut) {
+        *ownerOut = owner;
+    }
+    if (repoOut) {
+        *repoOut = repo;
+    }
+    return YES;
+}
+
+- (void)workspaceSidebarQuickstartProject:(NSMenuItem *)sender {
+    NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+    alert.messageText = @"Quickstart Project";
+    alert.informativeText = @"Creates a new folder under ~/Projects and opens a terminal in it.";
+    NSTextField *nameField = [[[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 280, 24)] autorelease];
+    nameField.placeholderString = @"Project name";
+    alert.accessoryView = nameField;
+    [alert addButtonWithTitle:@"Create"];
+    [alert addButtonWithTitle:@"Cancel"];
+    BOOL isDark;
+    const iTermPreferencesTabStyle tabStyle = [iTermPreferences intForKey:kPreferenceKeyTabStyle];
+    if (tabStyle == TAB_STYLE_MINIMAL || tabStyle == TAB_STYLE_COMPACT) {
+        isDark = self.minimalTabStyleBackgroundColor.isDark;
+    } else {
+        isDark = [self.window.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameDarkAqua, NSAppearanceNameAqua]] == NSAppearanceNameDarkAqua;
+    }
+    alert.window.appearance = [NSAppearance appearanceNamed:isDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+    __weak __typeof(self) weakSelf = self;
+    [NSApp activateIgnoringOtherApps:YES];
+    [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse returnCode) {
+        if (returnCode == NSAlertFirstButtonReturn) {
+            [weakSelf workspaceSidebarCreateQuickstartProjectNamed:nameField.stringValue];
+        }
+    }];
+    [nameField.window makeFirstResponder:nameField];
+}
+
+- (void)workspaceSidebarCreateQuickstartProjectNamed:(NSString *)rawName {
+    NSString *trimmed = [rawName stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!trimmed.length) {
+        return;
+    }
+    NSString *slug = [self workspaceSidebarSlugify:trimmed];
+    NSString *base = [NSHomeDirectory() stringByAppendingPathComponent:@"Projects"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *candidate = [base stringByAppendingPathComponent:slug];
+    NSUInteger suffix = 2;
+    while ([fm fileExistsAtPath:candidate]) {
+        candidate = [base stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%lu", slug, (unsigned long)suffix]];
+        suffix++;
+    }
+    NSError *error = nil;
+    if (![fm createDirectoryAtPath:candidate withIntermediateDirectories:YES attributes:nil error:&error]) {
+        DLog(@"Quickstart: failed to create %@: %@", candidate, error);
+        return;
+    }
+    iTermAurelianProjectsModel *model = [iTermAurelianProjectsModel sharedInstance];
+    iTermAurelianProject *project = [model addProjectAtPath:candidate kind:@"quickstart" githubOwner:nil githubRepo:nil];
+    if (!project) {
+        return;
+    }
+    // Show the name Chief actually typed, not the slugified folder name.
+    [model setTitle:trimmed forIdentifier:project.identifier];
+    self.pendingNewTabProjectIdentifier = project.identifier;
+    [self workspaceRailLaunchInDirectory:project.path command:nil];
+}
+
+- (NSString *)workspaceSidebarSlugify:(NSString *)name {
+    NSMutableString *slug = [NSMutableString string];
+    NSCharacterSet *alnum = [NSCharacterSet alphanumericCharacterSet];
+    unichar lastAppended = 0;
+    for (NSUInteger i = 0; i < name.length; i++) {
+        unichar c = [name characterAtIndex:i];
+        if ([alnum characterIsMember:c]) {
+            [slug appendFormat:@"%C", (unichar)tolower(c)];
+            lastAppended = c;
+        } else if (lastAppended != '-' && slug.length) {
+            [slug appendString:@"-"];
+            lastAppended = '-';
+        }
+    }
+    while ([slug hasSuffix:@"-"]) {
+        [slug deleteCharactersInRange:NSMakeRange(slug.length - 1, 1)];
+    }
+    return slug.length ? slug : @"project";
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didRequestNodesFilterMenuAtScreenRect:(NSRect)screenRect {
+    NSString *current = [[NSUserDefaults standardUserDefaults] stringForKey:kAurelianNodesFilterKey] ?: @"all";
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Filter"];
     NSArray<NSArray<NSString *> *> *options = @[ @[ @"all", @"All" ], @[ @"shell", @"Shell" ], @[ @"agent", @"Agent" ] ];
     for (NSArray<NSString *> *opt in options) {
         NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:opt[1]
-                                                      action:@selector(workspaceSidebarSetRecentsFilter:)
+                                                      action:@selector(workspaceSidebarSetNodesFilter:)
                                                keyEquivalent:@""];
         item.target = self;
         item.representedObject = opt[0];
@@ -10447,9 +10831,9 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
     [self popUpWorkspaceSidebarMenu:menu atScreenRect:screenRect];
 }
 
-- (void)workspaceSidebarSetRecentsFilter:(NSMenuItem *)sender {
+- (void)workspaceSidebarSetNodesFilter:(NSMenuItem *)sender {
     if ([sender.representedObject isKindOfClass:NSString.class]) {
-        [[NSUserDefaults standardUserDefaults] setObject:sender.representedObject forKey:kAurelianRecentsFilterKey];
+        [[NSUserDefaults standardUserDefaults] setObject:sender.representedObject forKey:kAurelianNodesFilterKey];
         [self updateWorkspaceSidebarLists];
     }
 }
@@ -10673,12 +11057,12 @@ static NSString *const kAurelianRecentsFilterKey = @"NoSyncAurelianRecentsFilter
         // New agent/shell ground: Files rebinds to this session's directory.
         [strongSelf updateWorkspaceFilesRailIfNeeded];
         if (ok && newSession.guid.length) {
-            [[iTermAurelianRecentSessionsModel sharedInstance]
-                recordLaunchWithGUID:newSession.guid
-                                kind:(command.length ? @"agent" : @"shell")
-                             command:(command.length ? command : nil)
-                                 cwd:dir
-                               title:newSession.name];
+            PTYTab *newTab = [strongSelf tabForSession:newSession];
+            newTab.aurelianLaunchKind = command.length ? @"agent" : @"shell";
+            if (strongSelf.pendingNewTabProjectIdentifier.length) {
+                newTab.projectIdentifier = strongSelf.pendingNewTabProjectIdentifier;
+                strongSelf.pendingNewTabProjectIdentifier = nil;
+            }
             [strongSelf updateWorkspaceSidebarLists];
         }
         (void)ok;
@@ -16169,7 +16553,8 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
 #pragma mark - iTermTabBarControlViewDelegate
 
 - (BOOL)eligibleForFullScreenTabBarToFlash {
-    return ([self anyFullScreen] &&
+    return (!_contentView.workspaceRailOwnsTabBarNavigation &&
+            [self anyFullScreen] &&
             !exitingLionFullscreen_ &&
             ![iTermPreferences boolForKey:kPreferenceKeyShowFullscreenTabBar] &&
             ![[[self currentSession] textview] isFindingCursor]);

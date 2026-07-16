@@ -1,0 +1,220 @@
+//
+//  iTermAurelianProjectsModel.m
+//  iTerm2
+//
+
+#import "iTermAurelianProjectsModel.h"
+
+NSString *const iTermAurelianProjectsDidChangeNotification =
+    @"iTermAurelianProjectsDidChangeNotification";
+
+// Deliberately unchanged from the Pinned-projects era: every previously
+// pinned path parses as a valid Project via the defensive optional reads
+// below, with kind/githubOwner/githubRepo/collapsed defaulting to
+// local/nil/nil/NO. No migration code needed.
+static NSString *const kProjectsDefaultsKey = @"NoSyncAurelianPinnedProjects";
+static const NSUInteger kProjectsSoftCap = 50;
+
+@implementation iTermAurelianProject
+
++ (nullable instancetype)fromDictionary:(NSDictionary *)dict {
+    if (![dict isKindOfClass:NSDictionary.class]) {
+        return nil;
+    }
+    NSString *path = [dict[@"path"] isKindOfClass:NSString.class] ? dict[@"path"] : nil;
+    if (!path.length) {
+        return nil;
+    }
+    iTermAurelianProject *project = [[iTermAurelianProject alloc] init];
+    project.path = path;
+    project.identifier = [dict[@"identifier"] isKindOfClass:NSString.class] ? dict[@"identifier"] : [[NSUUID UUID] UUIDString];
+    project.title = [dict[@"title"] isKindOfClass:NSString.class] ? dict[@"title"] : nil;
+    project.createdAt = [dict[@"pinnedAt"] isKindOfClass:NSNumber.class] ? [dict[@"pinnedAt"] doubleValue] : 0;
+    project.kind = [dict[@"kind"] isKindOfClass:NSString.class] ? dict[@"kind"] : @"local";
+    project.githubOwner = [dict[@"githubOwner"] isKindOfClass:NSString.class] ? dict[@"githubOwner"] : nil;
+    project.githubRepo = [dict[@"githubRepo"] isKindOfClass:NSString.class] ? dict[@"githubRepo"] : nil;
+    project.collapsed = [dict[@"collapsed"] isKindOfClass:NSNumber.class] ? [dict[@"collapsed"] boolValue] : NO;
+    return project;
+}
+
+- (NSString *)displayTitle {
+    if (self.title.length) {
+        return self.title;
+    }
+    NSString *base = self.path.lastPathComponent;
+    return base.length ? base : self.path;
+}
+
+- (NSDictionary *)dictionaryValue {
+    NSMutableDictionary *dict = [NSMutableDictionary dictionary];
+    dict[@"identifier"] = self.identifier ?: [[NSUUID UUID] UUIDString];
+    dict[@"path"] = self.path ?: @"";
+    if (self.title.length) {
+        dict[@"title"] = self.title;
+    }
+    dict[@"pinnedAt"] = @(self.createdAt);
+    dict[@"kind"] = self.kind.length ? self.kind : @"local";
+    if (self.githubOwner.length) {
+        dict[@"githubOwner"] = self.githubOwner;
+    }
+    if (self.githubRepo.length) {
+        dict[@"githubRepo"] = self.githubRepo;
+    }
+    if (self.collapsed) {
+        dict[@"collapsed"] = @YES;
+    }
+    return dict;
+}
+
+@end
+
+@implementation iTermAurelianProjectsModel {
+    NSMutableArray<iTermAurelianProject *> *_projects;
+}
+
++ (instancetype)sharedInstance {
+    static iTermAurelianProjectsModel *instance;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        instance = [[iTermAurelianProjectsModel alloc] init];
+    });
+    return instance;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _projects = [NSMutableArray array];
+        [self load];
+    }
+    return self;
+}
+
+- (NSArray<iTermAurelianProject *> *)orderedProjects {
+    return [_projects copy];
+}
+
+- (NSString *)standardizedPath:(NSString *)path {
+    return [[path stringByExpandingTildeInPath] stringByStandardizingPath];
+}
+
+- (nullable iTermAurelianProject *)projectForPath:(NSString *)path {
+    NSString *needle = [self standardizedPath:path];
+    for (iTermAurelianProject *project in _projects) {
+        if ([[self standardizedPath:project.path] isEqualToString:needle]) {
+            return project;
+        }
+    }
+    return nil;
+}
+
+- (nullable iTermAurelianProject *)projectForIdentifier:(NSString *)identifier {
+    for (iTermAurelianProject *project in _projects) {
+        if ([project.identifier isEqualToString:identifier]) {
+            return project;
+        }
+    }
+    return nil;
+}
+
+- (BOOL)isRegisteredPath:(NSString *)path {
+    return [self projectForPath:path] != nil;
+}
+
+- (nullable iTermAurelianProject *)addProjectAtPath:(NSString *)path
+                                                kind:(nullable NSString *)kind
+                                         githubOwner:(nullable NSString *)githubOwner
+                                          githubRepo:(nullable NSString *)githubRepo {
+    NSString *standardized = [self standardizedPath:path];
+    if (!standardized.length) {
+        return nil;
+    }
+    iTermAurelianProject *existing = [self projectForPath:standardized];
+    if (existing) {
+        return existing;
+    }
+    if (_projects.count >= kProjectsSoftCap) {
+        return nil;
+    }
+    iTermAurelianProject *project = [[iTermAurelianProject alloc] init];
+    project.identifier = [[NSUUID UUID] UUIDString];
+    project.path = standardized;
+    project.createdAt = [NSDate timeIntervalSinceReferenceDate];
+    project.kind = kind.length ? kind : @"local";
+    project.githubOwner = githubOwner;
+    project.githubRepo = githubRepo;
+    [_projects addObject:project];
+    [self save];
+    return project;
+}
+
+- (void)removeProjectWithIdentifier:(NSString *)identifier {
+    iTermAurelianProject *project = [self projectForIdentifier:identifier];
+    if (!project) {
+        return;
+    }
+    [_projects removeObject:project];
+    [self save];
+}
+
+- (void)setTitle:(nullable NSString *)title forIdentifier:(NSString *)identifier {
+    iTermAurelianProject *project = [self projectForIdentifier:identifier];
+    if (!project) {
+        return;
+    }
+    NSString *trimmed = [title stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    project.title = trimmed.length ? trimmed : nil;
+    [self save];
+}
+
+- (void)setCollapsed:(BOOL)collapsed forIdentifier:(NSString *)identifier {
+    iTermAurelianProject *project = [self projectForIdentifier:identifier];
+    if (!project || project.collapsed == collapsed) {
+        return;
+    }
+    project.collapsed = collapsed;
+    [self save];
+}
+
+- (void)moveIdentifier:(NSString *)identifier by:(NSInteger)delta {
+    iTermAurelianProject *project = [self projectForIdentifier:identifier];
+    if (!project || delta == 0) {
+        return;
+    }
+    NSInteger index = [_projects indexOfObject:project];
+    NSInteger target = index + delta;
+    if (target < 0 || target >= (NSInteger)_projects.count) {
+        return;
+    }
+    [_projects removeObjectAtIndex:index];
+    [_projects insertObject:project atIndex:target];
+    [self save];
+}
+
+#pragma mark - Persistence
+
+- (void)load {
+    [_projects removeAllObjects];
+    NSArray *stored = [[NSUserDefaults standardUserDefaults] objectForKey:kProjectsDefaultsKey];
+    if (![stored isKindOfClass:NSArray.class]) {
+        return;
+    }
+    for (NSDictionary *dict in stored) {
+        iTermAurelianProject *project = [iTermAurelianProject fromDictionary:dict];
+        if (project) {
+            [_projects addObject:project];
+        }
+    }
+}
+
+- (void)save {
+    NSMutableArray<NSDictionary *> *dicts = [NSMutableArray array];
+    for (iTermAurelianProject *project in _projects) {
+        [dicts addObject:project.dictionaryValue];
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:dicts forKey:kProjectsDefaultsKey];
+    [[NSNotificationCenter defaultCenter] postNotificationName:iTermAurelianProjectsDidChangeNotification
+                                                        object:self];
+}
+
+@end
