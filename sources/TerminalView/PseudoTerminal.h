@@ -449,6 +449,10 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 
 #pragma mark - Web
 
+// Both still called from PTYSession+Browser.swift's iTermBrowserViewControllerDelegate
+// conformance (requestNewWindowForURL/openNewTabForURL/openNewSplitPaneForURL) — that
+// path is tied to the Profile "Command Type: Browser" flow, out of scope for the
+// dead-menu cleanup that retired the unrelated main-view "Web" application menu.
 - (iTermBrowserWebView *)openTabWithURL:(NSURL *)url
                             baseProfile:(Profile *)base
                         nearSessionGuid:(NSString *)sessionGuid

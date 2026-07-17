@@ -218,7 +218,6 @@ static BOOL hasBecomeActive = NO;
     IBOutlet NSMenuItem *_captureGPUFrameMenuItem;
     IBOutlet NSMenuItem *_namedMarksMenuItem;
     IBOutlet NSMenuItem *_toolbeltMenuItem;
-    IBOutlet NSMenuItem *_webMenuItem;
     IBOutlet NSMenuItem *_archivesMenuItem;
     
     // If set, skip performing launch actions.
@@ -405,8 +404,7 @@ static NSModalResponse iTermCompareRenderingRunModal(id self, SEL _cmd) {
     [[iTermBuriedSessions sharedInstance] setMenus:[NSArray arrayWithObjects:_buriedSessions, _statusIconBuriedSessions, nil]];
     _triggers.submenu.delegate = self;
     _namedMarksMenuItem.submenu.delegate = self;
-    [[iTermMainMenuMangler instance] startWithWeb:_webMenuItem];
-    
+
     // Set menu item icons for macOS 26+
 #if DEBUG
     if (NSClassFromString(@"XCTestCase") == nil) {
