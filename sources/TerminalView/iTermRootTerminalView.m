@@ -38,6 +38,7 @@
 #import "iTermToolbeltView.h"
 #import "iTermUserDefaults.h"
 #import "iTermWindowShortcutLabelTitlebarAccessoryViewController.h"
+#import "iTermWorkspaceArtifact.h"
 #import "iTermWindowSizeView.h"
 #import "iTermWorkspaceRailView.h"
 
@@ -73,7 +74,10 @@ static const CGFloat kWorkspaceBrowserSidecarMaximumWidth = 1600;
 static const CGFloat kWorkspaceBrowserSidecarMaximumWidthAsFractionOfWindow = 0.82;
 static const CGFloat kWorkspaceMinimumTerminalLayoutWidth = 160;
 static const CGFloat kWorkspaceSidecarInset = 12;
-static const CGFloat kWorkspaceSidecarFileRowHeight = 24;
+// Artifact cards: two comfortable text lines + card padding, with a gap
+// between stacked cards so each reads as its own admittable object.
+static const CGFloat kWorkspaceSidecarArtifactCardHeight = 56;
+static const CGFloat kWorkspaceSidecarArtifactCardGap = 8;
 static const CGFloat kWorkspaceSidecarAppleTVButtonWidth = 40;
 static NSString *const iTermWorkspaceSidecarAppleTVButtonTitle = @" tv";
 static NSString *const iTermWorkspaceDesignLabMessageHandlerName = @"aurelianDesignLab";
@@ -83,14 +87,17 @@ static BOOL iTermWorkspaceSidecarPathIsHTMLFile(NSString *path) {
     return [extension isEqualToString:@"html"] || [extension isEqualToString:@"htm"];
 }
 
-static BOOL iTermWorkspaceSidecarPathIsActiveCanvasArtifact(NSString *path) {
-    if (!path.length || ![path.pathExtension.lowercaseString isEqualToString:@"md"]) {
-        return NO;
-    }
-    if ([path rangeOfString:@"/.aurelian/canvas/deleted/"].location != NSNotFound) {
-        return NO;
-    }
-    return [path rangeOfString:@"/.aurelian/canvas/"].location != NSNotFound;
+// Warm brass accent, shared by the Stale gate color and the Re-admit button tint.
+static NSColor *iTermSidecarFileRowBrass(void) {
+    static NSColor *color;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        color = [NSColor colorWithCalibratedRed:201.0 / 255.0
+                                          green:163.0 / 255.0
+                                           blue:90.0 / 255.0
+                                          alpha:1.0];
+    });
+    return color;
 }
 
 static NSString *const iTermWorkspaceChromeThemePreferenceKey = @"NoSyncWorkspaceChromeTheme";
@@ -303,6 +310,13 @@ typedef struct {
 - (void)workspaceSidecarViewDidFinishResize:(iTermWorkspaceSidecarView *)sidecarView;
 - (void)workspaceSidecarViewDidChangeMode:(iTermWorkspaceSidecarView *)sidecarView;
 - (void)workspaceSidecarViewDidRequestToggleExpanded:(iTermWorkspaceSidecarView *)sidecarView;
+// Context panel Artifact admit/revoke. Digest is the artifact's currentDigest
+// at the moment of the click, so the approval binds to an exact version.
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
+                       digest:(NSString *)digest;
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
 @end
 
 @protocol iTermWorkspaceMarkdownPreviewViewDelegate<NSObject>
@@ -398,593 +412,8 @@ NS_CLASS_AVAILABLE_MAC(10_14)
 
 @end
 
-static NSString *const iTermWorkspaceSidecarFileItemNameKey = @"name";
-static NSString *const iTermWorkspaceSidecarFileItemPathKey = @"path";
-static NSString *const iTermWorkspaceSidecarFileItemIsDirectoryKey = @"isDirectory";
-static NSString *const iTermWorkspaceSidecarFileItemDepthKey = @"depth";
-static NSString *const iTermWorkspaceSidecarFileItemExpandedKey = @"expanded";
-static NSString *const iTermWorkspaceSidecarFileItemInertKey = @"inert";
-static NSString *const iTermWorkspaceSidecarFileItemRootKey = @"root";
-static NSString *const iTermWorkspaceSidecarFileItemContextSourceKindKey = @"contextSourceKind";
-static NSString *const iTermWorkspaceSidecarFileItemContextSourceOriginKey = @"contextSourceOrigin";
-static NSString *const iTermWorkspaceSidecarFileItemContextSourceLocatorKey = @"contextSourceLocator";
-static NSString *const iTermWorkspaceSidecarFileItemContextSourceStateKey = @"contextSourceState";
-static NSString *const iTermWorkspaceSidecarFileItemContextSourceAdmittedKey = @"contextSourceAdmitted";
-static NSString *const iTermWorkspaceSidecarFileItemSectionHeaderKey = @"sectionHeader";
-static NSString *const iTermWorkspaceSidecarFileItemGitStatusKey = @"gitStatus";
-static NSString *const iTermWorkspaceSidecarMenuActionInsertPath = @"insertPath";
-static NSString *const iTermWorkspaceSidecarMenuActionInsertRelativePath = @"insertRelativePath";
-static NSString *const iTermWorkspaceSidecarMenuActionNewPlanArtifact = @"newPlanArtifact";
-static NSString *const iTermWorkspaceSidecarMenuActionNewCanvasArtifact = @"newCanvasArtifact";
 static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openSourceFolder";
-static NSString *const iTermWorkspaceSidecarMenuActionRemoveCanvasArtifact = @"removeCanvasArtifact";
 
-@interface iTermWorkspaceSidecarFileRow : NSControl
-@property(nonatomic, copy) NSString *title;
-@property(nonatomic, copy) NSString *path;
-@property(nonatomic) BOOL directory;
-@property(nonatomic) BOOL expanded;
-@property(nonatomic) BOOL inert;
-@property(nonatomic) BOOL root;
-@property(nonatomic, copy) NSString *contextSourceKind;
-@property(nonatomic, copy) NSString *contextSourceOrigin;
-@property(nonatomic, copy) NSString *contextSourceLocator;
-@property(nonatomic, copy) NSString *contextSourceState;
-@property(nonatomic) BOOL contextSourceAdmitted;
-@property(nonatomic) NSInteger depth;
-@property(nonatomic) BOOL fileSelected;
-@property(nonatomic) BOOL hoverSuppressed;
-@property(nonatomic) BOOL activatedByDoubleClick;
-// Working-set row kinds. A section header renders a quiet uppercase eyebrow
-// ("CHANGES", "BROWSE") instead of a file glyph. A git status ("modified",
-// "added", "untracked", "deleted") renders a tinted change marker.
-@property(nonatomic) BOOL sectionHeader;
-@property(nonatomic, copy) NSString *gitStatus;
-@end
-
-@protocol iTermWorkspaceSidecarFileRowMenuProvider<NSObject>
-- (NSMenu *)workspaceSidecarFileRow:(iTermWorkspaceSidecarFileRow *)row menuForEvent:(NSEvent *)event;
-@end
-
-@implementation iTermWorkspaceSidecarFileRow {
-    BOOL _pressed;
-    BOOL _hovered;
-    BOOL _hoverSuppressed;
-    NSTrackingArea *_trackingArea;
-}
-
-- (instancetype)initWithFrame:(NSRect)frameRect {
-    self = [super initWithFrame:frameRect];
-    if (self) {
-        _title = @"";
-        _path = @"";
-        _contextSourceKind = @"";
-        _contextSourceOrigin = @"";
-        _contextSourceLocator = @"";
-        _contextSourceState = @"";
-        _gitStatus = @"";
-        self.wantsLayer = YES;
-        // During a sidecar width-drag each row's width changes every tick. Left-
-        // anchor and stretch the cached layer instead of re-running -drawRect,
-        // so Files resizes as smoothly as Context/Browser. The row content is
-        // left-aligned, so stretching the (empty) right edge is invisible; a
-        // crisp redraw happens on the next -setNeedsDisplay after the drag.
-        self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
-        self.layerContentsPlacement = NSViewLayerContentsPlacementLeft;
-    }
-    return self;
-}
-
-- (BOOL)isFlipped {
-    return YES;
-}
-
-- (NSString *)contextSourceSummary {
-    NSMutableArray<NSString *> *components = [NSMutableArray array];
-    if (self.contextSourceKind.length) {
-        [components addObject:self.contextSourceKind];
-    }
-    if (self.contextSourceOrigin.length) {
-        [components addObject:self.contextSourceOrigin];
-    }
-    if (self.contextSourceState.length) {
-        [components addObject:self.contextSourceState];
-    }
-    [components addObject:self.contextSourceAdmitted ? @"admitted" : @"not admitted"];
-    return [components componentsJoinedByString:@" · "];
-}
-
-- (NSString *)contextSourceTooltip {
-    NSString *locator = self.contextSourceLocator.length ? self.contextSourceLocator : self.path;
-    NSString *summary = self.contextSourceSummary;
-    if (locator.length && summary.length) {
-        return [NSString stringWithFormat:@"%@\nContextSource: %@\nLocator: %@", self.title ?: @"", summary, locator];
-    }
-    return locator.length ? locator : self.title;
-}
-
-- (void)updateToolTip {
-    self.toolTip = [self contextSourceTooltip];
-}
-
-- (void)setTitle:(NSString *)title {
-    _title = [title ?: @"" copy];
-    [self updateToolTip];
-    [self setNeedsDisplay:YES];
-}
-
-- (void)setPath:(NSString *)path {
-    _path = [path ?: @"" copy];
-    [self updateToolTip];
-    [self setNeedsDisplay:YES];
-}
-
-- (void)setContextSourceKind:(NSString *)contextSourceKind {
-    _contextSourceKind = [contextSourceKind ?: @"" copy];
-    [self updateToolTip];
-    [self setNeedsDisplay:YES];
-}
-
-- (void)setContextSourceOrigin:(NSString *)contextSourceOrigin {
-    _contextSourceOrigin = [contextSourceOrigin ?: @"" copy];
-    [self updateToolTip];
-    [self setNeedsDisplay:YES];
-}
-
-- (void)setContextSourceLocator:(NSString *)contextSourceLocator {
-    _contextSourceLocator = [contextSourceLocator ?: @"" copy];
-    [self updateToolTip];
-}
-
-- (void)setContextSourceState:(NSString *)contextSourceState {
-    _contextSourceState = [contextSourceState ?: @"" copy];
-    [self updateToolTip];
-    [self setNeedsDisplay:YES];
-}
-
-- (void)setContextSourceAdmitted:(BOOL)contextSourceAdmitted {
-    _contextSourceAdmitted = contextSourceAdmitted;
-    [self updateToolTip];
-    [self setNeedsDisplay:YES];
-}
-
-- (void)setInert:(BOOL)inert {
-    _inert = inert;
-    [self setNeedsDisplay:YES];
-}
-
-- (void)setFileSelected:(BOOL)fileSelected {
-    _fileSelected = fileSelected;
-    [self setNeedsDisplay:YES];
-}
-
-- (void)setHoverSuppressed:(BOOL)hoverSuppressed {
-    if (_hoverSuppressed == hoverSuppressed) {
-        return;
-    }
-    _hoverSuppressed = hoverSuppressed;
-    if (hoverSuppressed) {
-        _hovered = NO;
-        _pressed = NO;
-    }
-    [self setNeedsDisplay:YES];
-}
-
-- (BOOL)acceptsFirstResponder {
-    return !self.inert;
-}
-
-- (void)updateTrackingAreas {
-    [super updateTrackingAreas];
-    if (_trackingArea) {
-        [self removeTrackingArea:_trackingArea];
-    }
-    _trackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds
-                                                 options:(NSTrackingMouseEnteredAndExited |
-                                                          NSTrackingActiveInKeyWindow |
-                                                          NSTrackingInVisibleRect)
-                                                   owner:self
-                                                userInfo:nil];
-    [self addTrackingArea:_trackingArea];
-}
-
-- (void)mouseEntered:(NSEvent *)event {
-    if (self.inert || self.hoverSuppressed) {
-        return;
-    }
-    _hovered = YES;
-    [self setNeedsDisplay:YES];
-}
-
-- (void)mouseExited:(NSEvent *)event {
-    _hovered = NO;
-    _pressed = NO;
-    [self setNeedsDisplay:YES];
-}
-
-- (void)mouseDown:(NSEvent *)event {
-    if (self.inert) {
-        return;
-    }
-    _pressed = YES;
-    [self setNeedsDisplay:YES];
-}
-
-- (void)mouseUp:(NSEvent *)event {
-    if (self.inert) {
-        return;
-    }
-    const BOOL shouldSendAction = _pressed && NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds);
-    _pressed = NO;
-    [self setNeedsDisplay:YES];
-    if (shouldSendAction) {
-        self.activatedByDoubleClick = (event.clickCount >= 2);
-        [NSApp sendAction:self.action to:self.target from:self];
-        self.activatedByDoubleClick = NO;
-    }
-}
-
-- (void)rightMouseDown:(NSEvent *)event {
-    if (self.inert || !self.path.length) {
-        return;
-    }
-    SEL selector = @selector(workspaceSidecarFileRow:menuForEvent:);
-    if (![self.target respondsToSelector:selector]) {
-        return;
-    }
-    NSMenu *menu = [(id<iTermWorkspaceSidecarFileRowMenuProvider>)self.target workspaceSidecarFileRow:self menuForEvent:event];
-    if (menu) {
-        [NSMenu popUpContextMenu:menu withEvent:event forView:self];
-    }
-}
-
-- (BOOL)mouseIsCurrentlyInside {
-    if (self.inert || self.hidden || !self.window || self.hoverSuppressed) {
-        return NO;
-    }
-    NSPoint point = [self convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil];
-    return NSPointInRect(point, self.bounds);
-}
-
-// Aurelian brass accent used for row selection — matches the Workspace Rail.
-static NSColor *iTermSidecarFileRowBrass(void) {
-    static NSColor *color;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        color = [NSColor colorWithCalibratedRed:201.0 / 255.0
-                                          green:163.0 / 255.0
-                                           blue:90.0 / 255.0
-                                          alpha:1.0];
-    });
-    return color;
-}
-
-// Kind-aware SF Symbol for a file row. Falls back to `doc` for unknown kinds
-// so the grid stays visually consistent instead of empty.
-static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
-    if ([kind isEqualToString:@"canvas-artifact"]) return @"square.stack";
-    if ([kind isEqualToString:@"design-model"]) return @"hexagon";
-    if ([kind isEqualToString:@"plan"]) return @"list.bullet.rectangle";
-    NSString *ext = path.pathExtension.lowercaseString;
-    if ([ext isEqualToString:@"html"] || [ext isEqualToString:@"htm"]) return @"globe";
-    if ([ext isEqualToString:@"json"] || [ext isEqualToString:@"yaml"] || [ext isEqualToString:@"yml"]) return @"curlybraces";
-    if ([ext isEqualToString:@"md"] || [ext isEqualToString:@"markdown"] || [ext isEqualToString:@"txt"]) return @"doc.text";
-    if ([ext isEqualToString:@"png"] || [ext isEqualToString:@"jpg"] || [ext isEqualToString:@"jpeg"] ||
-        [ext isEqualToString:@"gif"] || [ext isEqualToString:@"webp"] || [ext isEqualToString:@"svg"] ||
-        [ext isEqualToString:@"heic"] || [ext isEqualToString:@"tiff"]) return @"photo";
-    if ([ext isEqualToString:@"swift"] || [ext isEqualToString:@"m"] || [ext isEqualToString:@"h"] ||
-        [ext isEqualToString:@"c"] || [ext isEqualToString:@"cpp"] || [ext isEqualToString:@"py"] ||
-        [ext isEqualToString:@"js"] || [ext isEqualToString:@"ts"]) return @"chevron.left.forwardslash.chevron.right";
-    if ([ext isEqualToString:@"pdf"]) return @"doc.richtext";
-    if ([ext isEqualToString:@"zip"] || [ext isEqualToString:@"tar"] || [ext isEqualToString:@"gz"]) return @"shippingbox";
-    return @"doc";
-}
-
-- (void)drawRect:(NSRect)dirtyRect {
-    // Static-cached paragraph style + fonts. These don't depend on theme, so
-    // hoisting them out of the hot path saves the per-frame allocation churn
-    // that made the Files pane feel less responsive than Context on resize.
-    static NSParagraphStyle *truncStyle;
-    static NSFont *titleFont;
-    static NSFont *titleFontRoot;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-        ps.lineBreakMode = NSLineBreakByTruncatingTail;
-        truncStyle = [ps copy];
-        titleFont = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
-        titleFontRoot = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
-    });
-
-    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    const BOOL hovered = [self mouseIsCurrentlyInside];
-    const BOOL pressed = _pressed && hovered;
-    const BOOL selected = self.fileSelected && !self.inert;
-    const BOOL emphasized = selected || pressed || hovered;
-
-    // Section header ("Changes · N", "Open editors"): the shared eyebrow recipe
-    // (mono, sentence case, no kern) dividing the working set. No glyph, no wash.
-    if (self.sectionHeader) {
-        static NSParagraphStyle *headerStyle;
-        static NSFont *headerFont;
-        static dispatch_once_t headerOnce;
-        dispatch_once(&headerOnce, ^{
-            NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-            ps.lineBreakMode = NSLineBreakByTruncatingTail;
-            headerStyle = [ps copy];
-            headerFont = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightMedium];
-        });
-        NSColor *headerColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.30 alpha:0.62]
-                                          : [NSColor colorWithCalibratedWhite:1.0 alpha:0.42];
-        NSDictionary *headerAttrs = @{
-            NSForegroundColorAttributeName: headerColor,
-            NSFontAttributeName: headerFont,
-            NSParagraphStyleAttributeName: headerStyle,
-        };
-        const CGFloat headerRowH = NSHeight(self.bounds);
-        NSRect headerFrame = NSMakeRect(10,
-                                        floor((headerRowH - 12) / 2.0) + 1,
-                                        MAX(0, NSWidth(self.bounds) - 18),
-                                        12);
-        [self.title drawInRect:headerFrame withAttributes:headerAttrs];
-        return;
-    }
-
-    // Selection + hover wash: monochrome (neutral white/black), not brass. The
-    // selected state simply reads a touch stronger than hover.
-    if (emphasized && !self.inert) {
-        NSRect backgroundFrame = NSInsetRect(self.bounds, 0, 2);
-        CGFloat alpha;
-        if (selected) {
-            alpha = pressed ? 0.20 : (hovered ? 0.16 : 0.13);
-        } else {
-            alpha = pressed ? 0.12 : 0.06;
-        }
-        NSColor *backgroundColor = [NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:alpha];
-        [backgroundColor setFill];
-        [[NSBezierPath bezierPathWithRoundedRect:backgroundFrame xRadius:4 yRadius:4] fill];
-    }
-
-    // Working-set change row: a tinted status dot + path + right-aligned status
-    // word. Renders instead of the tree glyph/hairlines, so it reads as the
-    // session's changed surface rather than another branch of the file tree.
-    if (self.gitStatus.length) {
-        const CGFloat changeRowH = NSHeight(self.bounds);
-        const CGFloat changeIndent = 2 + MAX(0, self.depth) * 12;
-        NSColor *statusColor;
-        NSString *statusWord;
-        if ([self.gitStatus isEqualToString:@"added"]) {
-            statusColor = lightTheme ? [NSColor colorWithCalibratedRed:0.24 green:0.52 blue:0.30 alpha:1.0]
-                                     : [NSColor colorWithCalibratedRed:0.52 green:0.78 blue:0.55 alpha:1.0];
-            statusWord = @"added";
-        } else if ([self.gitStatus isEqualToString:@"untracked"]) {
-            statusColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.42 alpha:0.85]
-                                     : [NSColor colorWithCalibratedWhite:0.72 alpha:0.85];
-            statusWord = @"untracked";
-        } else if ([self.gitStatus isEqualToString:@"deleted"]) {
-            statusColor = lightTheme ? [NSColor colorWithCalibratedRed:0.66 green:0.28 blue:0.24 alpha:1.0]
-                                     : [NSColor colorWithCalibratedRed:0.84 green:0.46 blue:0.42 alpha:1.0];
-            statusWord = @"deleted";
-        } else {
-            statusColor = iTermSidecarFileRowBrass();
-            statusWord = @"modified";
-        }
-
-        const CGFloat dotSize = 6;
-        NSRect dotRect = NSMakeRect(changeIndent + 2,
-                                    floor((changeRowH - dotSize) / 2.0),
-                                    dotSize,
-                                    dotSize);
-        [statusColor setFill];
-        [[NSBezierPath bezierPathWithOvalInRect:dotRect] fill];
-
-        static NSParagraphStyle *wordStyle;
-        static NSParagraphStyle *nameStyle;
-        static NSFont *wordFont;
-        static dispatch_once_t changeOnce;
-        dispatch_once(&changeOnce, ^{
-            NSMutableParagraphStyle *rightClipStyle = [[NSMutableParagraphStyle alloc] init];
-            rightClipStyle.alignment = NSTextAlignmentRight;
-            rightClipStyle.lineBreakMode = NSLineBreakByClipping;
-            wordStyle = [rightClipStyle copy];
-
-            NSMutableParagraphStyle *middleStyle = [[NSMutableParagraphStyle alloc] init];
-            middleStyle.lineBreakMode = NSLineBreakByTruncatingMiddle;
-            nameStyle = [middleStyle copy];
-            wordFont = [NSFont systemFontOfSize:10 weight:NSFontWeightMedium];
-        });
-        NSDictionary *wordAttrs = @{
-            NSForegroundColorAttributeName: [statusColor colorWithAlphaComponent:0.9],
-            NSFontAttributeName: wordFont,
-            NSParagraphStyleAttributeName: wordStyle,
-        };
-        const CGFloat wordWidth = ceil([statusWord sizeWithAttributes:wordAttrs].width) + 2;
-        NSRect wordFrame = NSMakeRect(MAX(0, NSWidth(self.bounds) - 8 - wordWidth),
-                                      floor((changeRowH - 13) / 2.0),
-                                      wordWidth,
-                                      13);
-        [statusWord drawInRect:wordFrame withAttributes:wordAttrs];
-
-        NSColor *changeNameColor;
-        if (selected) {
-            changeNameColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.98]
-                                         : [NSColor colorWithCalibratedWhite:0.95 alpha:0.98];
-        } else {
-            changeNameColor = NSColor.labelColor;
-        }
-        NSDictionary *nameAttrs = @{
-            NSForegroundColorAttributeName: changeNameColor,
-            NSFontAttributeName: titleFont,
-            NSParagraphStyleAttributeName: nameStyle,
-        };
-        const CGFloat nameX = changeIndent + 16;
-        NSRect nameFrame = NSMakeRect(nameX,
-                                      floor((changeRowH - 14) / 2.0),
-                                      MAX(0, NSMinX(wordFrame) - nameX - 6),
-                                      14);
-        [self.title drawInRect:nameFrame withAttributes:nameAttrs];
-        return;
-    }
-
-    NSColor *iconColor = nil;
-    if (lightTheme) {
-        iconColor = self.inert ? [NSColor colorWithCalibratedWhite:0.34 alpha:0.48] : [NSColor colorWithCalibratedWhite:0.22 alpha:0.68];
-    } else {
-        iconColor = self.inert ? NSColor.tertiaryLabelColor : NSColor.secondaryLabelColor;
-    }
-    NSColor *textColor = self.inert ? NSColor.tertiaryLabelColor : NSColor.labelColor;
-    if ((hovered || selected) && !self.inert) {
-        if (selected) {
-            iconColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.98] : NSColor.labelColor;
-            textColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.10 alpha:0.98]
-                                   : [NSColor colorWithCalibratedWhite:0.96 alpha:0.98];
-        } else {
-            iconColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.16 alpha:0.86] : NSColor.labelColor;
-        }
-    }
-
-    // Thin/micro single-line rows (Claude-Code concept): tighter indent step,
-    // one glyph, one label. No right-hand badge, no second provenance line —
-    // provenance now lives in the Console, not the file tree.
-    const CGFloat indent = 2 + MAX(0, self.depth) * 12;
-    const CGFloat chevronX = indent + 2;
-    const CGFloat iconX = indent + 16;
-    const CGFloat textX = indent + 37;
-    const CGFloat rowH = NSHeight(self.bounds);
-    const CGFloat iconSize = 15;
-
-    if (self.directory) {
-        if (!self.root) {
-            [self drawDisclosureInRect:NSMakeRect(chevronX, floor((rowH - 9) / 2.0), 9, 9) color:iconColor expanded:self.expanded];
-        }
-        [self drawFolderIconInRect:NSMakeRect(iconX, floor((rowH - iconSize) / 2.0), iconSize, iconSize) color:iconColor];
-    } else {
-        NSString *symbol = iTermSidecarFileGlyphForPath(self.path, self.contextSourceKind);
-        [self drawFileGlyphNamed:symbol inRect:NSMakeRect(iconX, floor((rowH - iconSize) / 2.0), iconSize, iconSize) color:iconColor];
-    }
-
-    NSDictionary *titleAttrs = @{
-        NSForegroundColorAttributeName: textColor,
-        NSFontAttributeName: self.root ? titleFontRoot : titleFont,
-        NSParagraphStyleAttributeName: truncStyle,
-    };
-    NSRect textFrame = NSMakeRect(textX,
-                                  floor((rowH - 14) / 2.0),
-                                  MAX(0, NSWidth(self.bounds) - textX - 8),
-                                  14);
-    [self.title drawInRect:textFrame withAttributes:titleAttrs];
-}
-
-- (void)drawDisclosureInRect:(NSRect)rect color:(NSColor *)color expanded:(BOOL)expanded {
-    if (self.inert) {
-        return;
-    }
-    [NSGraphicsContext saveGraphicsState];
-    NSAffineTransform *transform = [NSAffineTransform transform];
-    [transform translateXBy:NSMidX(rect) yBy:NSMidY(rect)];
-    if (expanded) {
-        [transform rotateByDegrees:90];
-    }
-    [transform translateXBy:-NSMidX(rect) yBy:-NSMidY(rect)];
-    [transform concat];
-    [self drawSymbolNamed:@"chevron.forward"
-                   inRect:rect
-                    color:color
-                pointSize:10
-                   weight:NSFontWeightMedium];
-    [NSGraphicsContext restoreGraphicsState];
-}
-
-- (void)drawFolderIconInRect:(NSRect)rect color:(NSColor *)color {
-    [self drawSymbolNamed:@"folder.fill"
-                   inRect:rect
-                    color:color
-                pointSize:15
-                   weight:NSFontWeightRegular];
-}
-
-- (void)drawFileGlyphNamed:(NSString *)symbolName inRect:(NSRect)rect color:(NSColor *)color {
-    [self drawSymbolNamed:symbolName
-                   inRect:rect
-                    color:color
-                pointSize:14
-                   weight:NSFontWeightRegular];
-}
-
-- (void)drawFileIconInRect:(NSRect)rect color:(NSColor *)color {
-    // Kept for source compatibility with any legacy caller; new code uses
-    // -drawFileGlyphNamed:inRect:color: with a kind-aware symbol.
-    [self drawFileGlyphNamed:@"doc" inRect:rect color:color];
-}
-
-- (NSString *)cacheKeyForSymbolNamed:(NSString *)symbolName
-                                size:(NSSize)size
-                               color:(NSColor *)color
-                           pointSize:(CGFloat)pointSize
-                              weight:(NSFontWeight)weight {
-    NSColor *resolvedColor = color ?: NSColor.labelColor;
-    NSColor *rgbColor = [resolvedColor colorUsingColorSpace:[NSColorSpace sRGBColorSpace]] ?: resolvedColor;
-    NSString *colorKey = rgbColor.description ?: @"color";
-    @try {
-        CGFloat red = 0;
-        CGFloat green = 0;
-        CGFloat blue = 0;
-        CGFloat alpha = 1;
-        [rgbColor getRed:&red green:&green blue:&blue alpha:&alpha];
-        colorKey = [NSString stringWithFormat:@"%.4f,%.4f,%.4f,%.4f", red, green, blue, alpha];
-    } @catch (NSException *exception) {
-        colorKey = rgbColor.description ?: @"color";
-    }
-    return [NSString stringWithFormat:@"%@|%.1fx%.1f|%.1f|%.3f|%@",
-                                      symbolName ?: @"",
-                                      size.width,
-                                      size.height,
-                                      pointSize,
-                                      weight,
-                                      colorKey];
-}
-
-- (void)drawSymbolNamed:(NSString *)symbolName
-                 inRect:(NSRect)rect
-                  color:(NSColor *)color
-              pointSize:(CGFloat)pointSize
-                 weight:(NSFontWeight)weight {
-    static NSMutableDictionary<NSString *, NSImage *> *symbolCache;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        symbolCache = [[NSMutableDictionary alloc] init];
-    });
-
-    NSString *cacheKey = [self cacheKeyForSymbolNamed:symbolName
-                                                size:rect.size
-                                               color:color
-                                           pointSize:pointSize
-                                              weight:weight];
-    NSImage *tinted = symbolCache[cacheKey];
-    if (!tinted) {
-        NSImage *image = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:nil];
-        NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize
-                                                                                                    weight:weight
-                                                                                                     scale:NSImageSymbolScaleSmall];
-        image = [image imageWithSymbolConfiguration:configuration] ?: image;
-        iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
-        tinted = [tintedImage imageTintedWithColor:color size:rect.size];
-        if (tinted) {
-            if (symbolCache.count > 256) {
-                [symbolCache removeAllObjects];
-            }
-            symbolCache[cacheKey] = tinted;
-        }
-    }
-    [tinted drawInRect:rect
-              fromRect:NSZeroRect
-             operation:NSCompositingOperationSourceOver
-              fraction:1
-        respectFlipped:YES
-                 hints:nil];
-}
-
-@end
 
 @interface iTermWorkspaceFloatingSidecarToggleButton : NSButton
 @end
@@ -1280,30 +709,606 @@ static NSString *iTermSidecarFileGlyphForPath(NSString *path, NSString *kind) {
 
 @class iTermWorkspaceSidecarResizeHandleView;
 
-@interface iTermWorkspaceSidecarFileListView : NSView
+// Thin overlay scrollbar for the sidecar lists. Overrides the system scroller
+// width so it stays micro even when "Show scroll bars: Always" is set, draws a
+// hairline knob with no visible track — matching the sidebar's quiet chrome.
+@interface iTermWorkspaceSidecarMicroScroller : NSScroller
 @end
 
-@implementation iTermWorkspaceSidecarFileListView
+@implementation iTermWorkspaceSidecarMicroScroller
+
++ (BOOL)isCompatibleWithOverlayScrollers {
+    return YES;
+}
+
++ (CGFloat)scrollerWidthForControlSize:(NSControlSize)controlSize scrollerStyle:(NSScrollerStyle)scrollerStyle {
+    return 8;
+}
+
+- (void)drawKnobSlotInRect:(NSRect)slotRect highlight:(BOOL)flag {
+    // No track — the scrollbar stays invisible until you scroll.
+}
+
+- (void)drawKnob {
+    NSRect knob = [self rectForPart:NSScrollerKnob];
+    if (NSIsEmptyRect(knob)) {
+        return;
+    }
+    NSRect thin = NSInsetRect(knob, 2.5, 2);
+    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
+    [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:0.26] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:thin
+                                     xRadius:NSWidth(thin) / 2.0
+                                     yRadius:NSWidth(thin) / 2.0] fill];
+}
+
+@end
+
+
+@interface iTermWorkspaceSidecarArtifactStackView : NSView
+@end
+
+@implementation iTermWorkspaceSidecarArtifactStackView
 
 - (BOOL)isFlipped {
     return YES;
 }
 
-// GPU-composite the file list so scroll and sidecar-resize match the
-// smoothness of the Context and Browser panes. The parent view refreshes
-// `layer.backgroundColor` from -updateWorkspaceChromeTheme whenever the
-// theme changes; drawRect: is intentionally NOT overridden so AppKit skips
-// the CPU redraw path on every scroll/resize tick.
-
 @end
 
-@interface iTermWorkspaceSidecarContextCardView : NSView
+// One compact card per Artifact (the code-change working set, or a ledger
+// doc). Owns two interactions — body click to expand into the trust ladder,
+// and an Admit/Revoke button — so it hand-rolls hit-testing rather than
+// leaning on NSControl's single target/action.
+@class iTermWorkspaceSidecarArtifactRowView;
+@protocol iTermWorkspaceSidecarArtifactRowViewDelegate<NSObject>
+- (void)artifactRowViewDidClickBody:(iTermWorkspaceSidecarArtifactRowView *)row;
+// The row already knows its own gate, so a single toggle covers both
+// directions; the delegate reads row.artifact.gate to decide admit vs revoke.
+- (void)artifactRowViewDidToggleAdmit:(iTermWorkspaceSidecarArtifactRowView *)row;
 @end
 
-@implementation iTermWorkspaceSidecarContextCardView
+static NSString *iTermWorkspaceArtifactKindGlyph(iTermWorkspaceArtifactKind kind) {
+    switch (kind) {
+        case iTermWorkspaceArtifactKindCodeChange: return @"arrow.triangle.branch";
+        case iTermWorkspaceArtifactKindPlan: return @"checklist";
+        case iTermWorkspaceArtifactKindDebug: return @"ladybug";
+        case iTermWorkspaceArtifactKindLearn: return @"book";
+        case iTermWorkspaceArtifactKindResearch: return @"magnifyingglass";
+        case iTermWorkspaceArtifactKindLedgerOther: return @"text.alignleft";
+    }
+    return @"doc";
+}
+
+static NSString *iTermWorkspaceArtifactGateWord(iTermWorkspaceArtifactGate gate) {
+    switch (gate) {
+        case iTermWorkspaceArtifactGateLocked: return @"Not admitted";
+        // Reserved: no evaluator exists in v1, so this word is currently unreachable
+        // (-[iTermWorkspaceArtifact gate] never returns Blocked). Kept distinct from
+        // "Not admitted" for when a future evaluator can actually fail a check.
+        case iTermWorkspaceArtifactGateBlocked: return @"Blocked";
+        case iTermWorkspaceArtifactGateStale: return @"Stale — re-admit";
+        case iTermWorkspaceArtifactGateReady: return @"Admitted";
+    }
+    return @"";
+}
+
+static NSColor *iTermWorkspaceArtifactGateColor(iTermWorkspaceArtifactGate gate, BOOL lightTheme) {
+    switch (gate) {
+        case iTermWorkspaceArtifactGateLocked:
+            return lightTheme ? [NSColor colorWithCalibratedWhite:0.42 alpha:0.85]
+                              : [NSColor colorWithCalibratedWhite:0.72 alpha:0.85];
+        // Reserved (see iTermWorkspaceArtifactGateWord); distinct red so a future
+        // evaluator failure reads unambiguously worse than "just not admitted yet."
+        case iTermWorkspaceArtifactGateBlocked:
+            return lightTheme ? [NSColor colorWithCalibratedRed:0.66 green:0.28 blue:0.24 alpha:1.0]
+                              : [NSColor colorWithCalibratedRed:0.84 green:0.46 blue:0.42 alpha:1.0];
+        case iTermWorkspaceArtifactGateStale:
+            return iTermSidecarFileRowBrass();
+        case iTermWorkspaceArtifactGateReady:
+            return lightTheme ? [NSColor colorWithCalibratedRed:0.24 green:0.52 blue:0.30 alpha:1.0]
+                              : [NSColor colorWithCalibratedRed:0.52 green:0.78 blue:0.55 alpha:1.0];
+    }
+    return NSColor.secondaryLabelColor;
+}
+
+@interface iTermWorkspaceSidecarArtifactRowView : NSControl
+@property(nonatomic, strong) iTermWorkspaceArtifact *artifact;
+@property(nonatomic) BOOL rowExpanded;
+@property(nonatomic, weak) id<iTermWorkspaceSidecarArtifactRowViewDelegate> rowDelegate;
+@end
+
+@implementation iTermWorkspaceSidecarArtifactRowView {
+    NSButton *_admitButton;
+    NSTrackingArea *_trackingArea;
+    BOOL _hovered;
+    BOOL _pressed;
+}
+
+- (instancetype)initWithFrame:(NSRect)frameRect {
+    self = [super initWithFrame:frameRect];
+    if (self) {
+        self.wantsLayer = YES;
+        _admitButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+        _admitButton.bezelStyle = NSBezelStyleRecessed;
+        _admitButton.controlSize = NSControlSizeMini;
+        _admitButton.font = [NSFont systemFontOfSize:10 weight:NSFontWeightMedium];
+        _admitButton.refusesFirstResponder = YES;
+        _admitButton.target = self;
+        _admitButton.action = @selector(admitButtonDidClick:);
+        [self addSubview:_admitButton];
+    }
+    return self;
+}
 
 - (BOOL)isFlipped {
     return YES;
+}
+
+- (BOOL)acceptsFirstResponder {
+    return YES;
+}
+
+- (void)setArtifact:(iTermWorkspaceArtifact *)artifact {
+    _artifact = artifact;
+    // The affordance is the state: Admit (locked) / Revoke (admitted, quiet) /
+    // Re-admit (stale). The gate word never needs to repeat in the meta line.
+    switch (artifact.gate) {
+        case iTermWorkspaceArtifactGateReady:
+            _admitButton.title = @"Revoke";
+            _admitButton.contentTintColor = nil;
+            break;
+        case iTermWorkspaceArtifactGateStale:
+            _admitButton.title = @"Re-admit";
+            _admitButton.contentTintColor = iTermSidecarFileRowBrass();
+            break;
+        default:
+            _admitButton.title = @"Admit";
+            _admitButton.contentTintColor = nil;
+            break;
+    }
+    [_admitButton sizeToFit];
+    self.toolTip = [NSString stringWithFormat:@"%@\n%@ · %@ · not evaluated",
+                    artifact.title ?: @"", artifact.digestShort, iTermWorkspaceArtifactGateWord(artifact.gate)];
+    [self setNeedsDisplay:YES];
+    [self setNeedsLayout:YES];
+}
+
+- (void)setRowExpanded:(BOOL)rowExpanded {
+    _rowExpanded = rowExpanded;
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)admitButtonDidClick:(id)sender {
+    [self.rowDelegate artifactRowViewDidToggleAdmit:self];
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_trackingArea) {
+        [self removeTrackingArea:_trackingArea];
+    }
+    _trackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds
+                                                 options:(NSTrackingMouseEnteredAndExited |
+                                                          NSTrackingActiveInKeyWindow |
+                                                          NSTrackingInVisibleRect)
+                                                   owner:self
+                                                userInfo:nil];
+    [self addTrackingArea:_trackingArea];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    _hovered = YES;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    _hovered = NO;
+    _pressed = NO;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    _pressed = YES;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    const BOOL inside = _pressed && NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds);
+    _pressed = NO;
+    [self setNeedsDisplay:YES];
+    if (inside) {
+        [self.rowDelegate artifactRowViewDidClickBody:self];
+    }
+}
+
+// Card padding: 12 horizontal, content spans two lines. The Admit/Re-admit
+// affordance sits on the top (title) line; the quiet Revoke for an admitted
+// artifact drops to the bottom (meta) line so the top line reads as a calm
+// green confirmation. A code-change card reserves room for its chevron.
+- (void)layout {
+    [super layout];
+    // Expanded, the Approved rung of the ladder owns admit/revoke, so the face
+    // button steps aside — a single source of state and action.
+    _admitButton.hidden = self.rowExpanded;
+    const CGFloat cardRight = NSWidth(self.bounds) - 12;
+    const CGFloat buttonWidth = MAX(52, NSWidth(_admitButton.frame));
+    const CGFloat buttonHeight = 18;
+    if (self.artifact.gate == iTermWorkspaceArtifactGateReady) {
+        // Every card now carries a chevron on the meta line; reserve room for it.
+        const CGFloat chevronReserve = 18;
+        _admitButton.frame = NSMakeRect(cardRight - chevronReserve - buttonWidth,
+                                        NSHeight(self.bounds) - 9 - buttonHeight,
+                                        buttonWidth,
+                                        buttonHeight);
+    } else {
+        _admitButton.frame = NSMakeRect(cardRight - buttonWidth, 9, buttonWidth, buttonHeight);
+    }
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
+    const iTermWorkspaceArtifactGate gate = self.artifact.gate;
+
+    // Card chrome — drawn here (not on a layer) because rows are rebuilt on
+    // every rebuildArtifactRows and never visited by the theme refresh, so a
+    // layer approach would need per-row theme plumbing. Fill recipe matches
+    // the retired identity card: chrome background blended toward white/black.
+    NSRect card = NSInsetRect(self.bounds, 0.5, 1);
+    NSBezierPath *cardPath = [NSBezierPath bezierPathWithRoundedRect:card xRadius:12 yRadius:12];
+    NSColor *chromeBackground = [iTermWorkspaceChromeBackgroundColorForView(self, 1.0)
+                                    colorUsingColorSpace:NSColorSpace.genericRGBColorSpace];
+    NSColor *cardBlendTarget = lightTheme ? NSColor.whiteColor : NSColor.blackColor;
+    NSColor *cardFill = [chromeBackground blendedColorWithFraction:(lightTheme ? 0.34 : 0.14)
+                                                           ofColor:cardBlendTarget] ?: chromeBackground;
+    [cardFill setFill];
+    [cardPath fill];
+    if (_hovered || self.rowExpanded || _pressed) {
+        const CGFloat wash = _pressed ? 0.06 : (self.rowExpanded ? 0.05 : 0.035);
+        [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:wash] setFill];
+        [cardPath fill];
+    }
+    NSColor *cardHairline = lightTheme
+        ? [NSColor colorWithCalibratedWhite:0 alpha:0.09]
+        : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.10];
+    [cardHairline setStroke];
+    cardPath.lineWidth = 0.5;
+    [cardPath stroke];
+
+    const CGFloat cardH = NSHeight(self.bounds);
+    const CGFloat glyphSize = 15;
+    const CGFloat glyphX = 12;
+    const CGFloat textX = glyphX + glyphSize + 9;
+
+    NSColor *glyphColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.22 alpha:0.68]
+                                     : NSColor.secondaryLabelColor;
+    [self drawSymbolNamed:iTermWorkspaceArtifactKindGlyph(self.artifact.kind)
+                   inRect:NSMakeRect(glyphX, 10, glyphSize, glyphSize)
+                    color:glyphColor
+                pointSize:13
+                   weight:NSFontWeightRegular];
+
+    static NSParagraphStyle *truncStyle;
+    static NSFont *titleFont;
+    static NSFont *metaFont;
+    static NSFont *stateFont;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
+        ps.lineBreakMode = NSLineBreakByTruncatingTail;
+        truncStyle = [ps copy];
+        titleFont = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
+        metaFont = [NSFont monospacedSystemFontOfSize:9.5 weight:NSFontWeightRegular];
+        stateFont = [NSFont systemFontOfSize:11 weight:NSFontWeightMedium];
+    });
+
+    // Collapsed, the face carries state: a calm green confirmation on the top
+    // line, or the Admit/Re-admit affordance. Expanded, all of that moves into
+    // the trust ladder below, so the face is just glyph + title + chevron.
+    CGFloat titleRight = NSWidth(self.bounds) - 12;
+    if (!self.rowExpanded) {
+        if (gate == iTermWorkspaceArtifactGateReady) {
+            NSColor *readyColor = iTermWorkspaceArtifactGateColor(iTermWorkspaceArtifactGateReady, lightTheme);
+            NSDictionary *stateAttrs = @{ NSForegroundColorAttributeName: readyColor,
+                                          NSFontAttributeName: stateFont };
+            NSString *readyLabel = @"✓ Admitted";
+            const CGFloat labelW = ceil([readyLabel sizeWithAttributes:stateAttrs].width);
+            NSRect labelFrame = NSMakeRect(NSWidth(self.bounds) - 12 - labelW, 10, labelW, 16);
+            [readyLabel drawInRect:labelFrame withAttributes:stateAttrs];
+            titleRight = NSMinX(labelFrame) - 8;
+        } else {
+            titleRight = NSMinX(_admitButton.frame) - 8;
+        }
+    }
+
+    NSDictionary *titleAttrs = @{
+        NSForegroundColorAttributeName: NSColor.labelColor,
+        NSFontAttributeName: titleFont,
+        NSParagraphStyleAttributeName: truncStyle,
+    };
+    NSRect titleFrame = NSMakeRect(textX, 9, MAX(0, titleRight - textX), 17);
+    [(self.artifact.title.length ? self.artifact.title : @"Untitled") drawInRect:titleFrame withAttributes:titleAttrs];
+
+    // Chevron discloses the trust ladder — present on every card kind now.
+    const CGFloat chevronSize = 11;
+    NSRect chevronRect = NSMakeRect(NSWidth(self.bounds) - 12 - chevronSize, cardH - 22, chevronSize, chevronSize);
+    [self drawSymbolNamed:(self.rowExpanded ? @"chevron.down" : @"chevron.right")
+                   inRect:chevronRect
+                    color:NSColor.tertiaryLabelColor
+                pointSize:9
+                   weight:NSFontWeightMedium];
+
+    // Meta line lives only on the collapsed face; expanded, the ladder's
+    // Produced rung carries the digest, so repeating it here would double up.
+    if (!self.rowExpanded) {
+        CGFloat metaRight = NSMinX(chevronRect) - 6;
+        if (gate == iTermWorkspaceArtifactGateReady) {
+            metaRight = MIN(metaRight, NSMinX(_admitButton.frame) - 8);
+        }
+        NSString *summary = self.artifact.summary.length ? self.artifact.summary : @"—";
+        NSString *meta = [NSString stringWithFormat:@"%@ · %@ · not evaluated",
+                          self.artifact.digestShort.length ? self.artifact.digestShort : @"………",
+                          summary];
+        NSDictionary *metaAttrs = @{
+            NSForegroundColorAttributeName: NSColor.tertiaryLabelColor,
+            NSFontAttributeName: metaFont,
+            NSParagraphStyleAttributeName: truncStyle,
+        };
+        NSRect metaFrame = NSMakeRect(textX, cardH - 22, MAX(0, metaRight - textX), 13);
+        [meta drawInRect:metaFrame withAttributes:metaAttrs];
+    }
+}
+
+- (void)drawSymbolNamed:(NSString *)symbolName
+                 inRect:(NSRect)rect
+                  color:(NSColor *)color
+              pointSize:(CGFloat)pointSize
+                 weight:(NSFontWeight)weight {
+    NSImage *image = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:nil];
+    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize
+                                                                                                weight:weight
+                                                                                                 scale:NSImageSymbolScaleSmall];
+    image = [image imageWithSymbolConfiguration:configuration] ?: image;
+    iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
+    NSImage *tinted = [tintedImage imageTintedWithColor:color size:rect.size];
+    [tinted drawInRect:rect
+              fromRect:NSZeroRect
+             operation:NSCompositingOperationSourceOver
+              fraction:1
+        respectFlipped:YES
+                 hints:nil];
+}
+
+@end
+
+// The trust ladder — the vertical spine of the Reviewable-Artifact System Map,
+// restricted to the four stages Aurelian actually owns on disk. Shown in the
+// detail pane when a card is expanded. Unlike artifact rows (rebuilt every
+// -setArtifacts:), this is a single persistent subview, so it redraws against
+// the current theme like the console reader does.
+static const CGFloat kWorkspaceSidecarLadderRungHeight = 38;
+static const CGFloat kWorkspaceSidecarLadderHeight = kWorkspaceSidecarLadderRungHeight * 4;
+
+@interface iTermWorkspaceSidecarLadderView : NSView
+@property(nonatomic, strong) iTermWorkspaceArtifact *artifact;
++ (CGFloat)ladderHeight;
+- (void)setAdmitButtonTarget:(id)target action:(SEL)action;
+@end
+
+@implementation iTermWorkspaceSidecarLadderView {
+    iTermWorkspaceArtifact *_artifact;
+    NSButton *_admitButton;
+}
+
++ (CGFloat)ladderHeight {
+    return kWorkspaceSidecarLadderHeight;
+}
+
+- (instancetype)initWithFrame:(NSRect)frameRect {
+    self = [super initWithFrame:frameRect];
+    if (self) {
+        self.wantsLayer = YES;
+        _admitButton = [[NSButton alloc] initWithFrame:NSZeroRect];
+        _admitButton.bezelStyle = NSBezelStyleRecessed;
+        _admitButton.controlSize = NSControlSizeMini;
+        _admitButton.font = [NSFont systemFontOfSize:10 weight:NSFontWeightMedium];
+        _admitButton.refusesFirstResponder = YES;
+        [self addSubview:_admitButton];
+    }
+    return self;
+}
+
+- (BOOL)isFlipped {
+    return YES;
+}
+
+- (void)setAdmitButtonTarget:(id)target action:(SEL)action {
+    _admitButton.target = target;
+    _admitButton.action = action;
+}
+
+- (void)setArtifact:(iTermWorkspaceArtifact *)artifact {
+    _artifact = artifact;
+    switch (artifact.gate) {
+        case iTermWorkspaceArtifactGateReady:
+            _admitButton.title = @"Revoke";
+            _admitButton.contentTintColor = nil;
+            break;
+        case iTermWorkspaceArtifactGateStale:
+            _admitButton.title = @"Re-admit";
+            _admitButton.contentTintColor = iTermSidecarFileRowBrass();
+            break;
+        default:
+            _admitButton.title = @"Admit";
+            _admitButton.contentTintColor = nil;
+            break;
+    }
+    [_admitButton sizeToFit];
+    // Nothing to admit without a digest (e.g. a clean repo's code-change card).
+    _admitButton.hidden = (artifact.currentDigest.length == 0);
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)layout {
+    [super layout];
+    // Approved is the third rung (index 2); its affordance sits at that rung's
+    // right edge, vertically centered in the rung slot.
+    const CGFloat buttonWidth = MAX(52, NSWidth(_admitButton.frame));
+    const CGFloat buttonHeight = 18;
+    const CGFloat rungTop = 2 * kWorkspaceSidecarLadderRungHeight;
+    _admitButton.frame = NSMakeRect(NSWidth(self.bounds) - 12 - buttonWidth,
+                                    rungTop + (kWorkspaceSidecarLadderRungHeight - buttonHeight) / 2.0,
+                                    buttonWidth,
+                                    buttonHeight);
+}
+
+- (NSString *)shortDigest:(NSString *)digest {
+    if (digest.length <= 8) {
+        return digest ?: @"";
+    }
+    return [digest substringToIndex:8];
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
+    const iTermWorkspaceArtifactGate gate = _artifact.gate;
+
+    static NSParagraphStyle *truncStyle;
+    static NSFont *nameFont;
+    static NSFont *valueFont;
+    static NSFont *monoFont;
+    static NSFont *subFont;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
+        ps.lineBreakMode = NSLineBreakByTruncatingTail;
+        truncStyle = [ps copy];
+        nameFont = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
+        valueFont = [NSFont systemFontOfSize:11.5 weight:NSFontWeightRegular];
+        monoFont = [NSFont monospacedSystemFontOfSize:11 weight:NSFontWeightRegular];
+        subFont = [NSFont systemFontOfSize:10 weight:NSFontWeightRegular];
+    });
+
+    NSColor *nameColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.20 alpha:0.92]
+                                    : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.92];
+    NSColor *valueColor = NSColor.labelColor;
+    NSColor *mutedColor = NSColor.tertiaryLabelColor;
+
+    const CGFloat glyphX = 8;
+    const CGFloat glyphSize = 15;
+    const CGFloat nameX = 32;
+    const CGFloat valueX = 112;
+
+    // Captured by the rung block below; hoisted so the block doesn't implicitly
+    // retain self through the bare ivar.
+    const BOOL admitVisible = !_admitButton.hidden;
+    const CGFloat admitLeft = NSMinX(_admitButton.frame);
+
+    // Renders one rung. mainLineOnly rungs vertically center a single line;
+    // rungs with a sub-line stack a value line above a muted reason line.
+    void (^drawRung)(NSInteger, NSString *, NSColor *, NSString *, NSString *, NSColor *, NSDictionary *, NSString *, NSColor *) =
+        ^(NSInteger index, NSString *symbol, NSColor *symbolColor, NSString *name,
+          NSString *value, NSColor *valColor, NSDictionary *valFontAttr, NSString *sub, NSColor *subColor) {
+        const CGFloat top = index * kWorkspaceSidecarLadderRungHeight;
+        const CGFloat rightMargin = NSWidth(self.bounds) - 12;
+        // The Approved rung reserves room for its button.
+        const CGFloat valueRight = (index == 2 && admitVisible) ? admitLeft - 8 : rightMargin;
+
+        [self drawSymbolNamed:symbol
+                       inRect:NSMakeRect(glyphX, top + (kWorkspaceSidecarLadderRungHeight - glyphSize) / 2.0, glyphSize, glyphSize)
+                        color:symbolColor
+                    pointSize:13
+                       weight:NSFontWeightRegular];
+
+        NSDictionary *nameAttrs = @{ NSForegroundColorAttributeName: nameColor, NSFontAttributeName: nameFont };
+        const CGFloat nameY = sub.length ? top + 6 : top + (kWorkspaceSidecarLadderRungHeight - 16) / 2.0;
+        [name drawInRect:NSMakeRect(nameX, nameY, valueX - nameX - 6, 16) withAttributes:nameAttrs];
+
+        if (value.length) {
+            NSMutableDictionary *valAttrs = [@{ NSForegroundColorAttributeName: valColor,
+                                                NSParagraphStyleAttributeName: truncStyle } mutableCopy];
+            [valAttrs addEntriesFromDictionary:valFontAttr];
+            [value drawInRect:NSMakeRect(valueX, nameY, MAX(0, valueRight - valueX), 16) withAttributes:valAttrs];
+        }
+        if (sub.length) {
+            NSDictionary *subAttrs = @{ NSForegroundColorAttributeName: subColor,
+                                        NSFontAttributeName: subFont,
+                                        NSParagraphStyleAttributeName: truncStyle };
+            [sub drawInRect:NSMakeRect(valueX, top + 22, MAX(0, rightMargin - valueX), 13) withAttributes:subAttrs];
+        }
+    };
+
+    NSColor *doneColor = iTermWorkspaceArtifactGateColor(iTermWorkspaceArtifactGateReady, lightTheme);
+    NSDictionary *monoAttr = @{ NSFontAttributeName: monoFont };
+    NSDictionary *valueAttr = @{ NSFontAttributeName: valueFont };
+
+    // 1 — Produced: the artifact exists; identify it by digest. Always satisfied.
+    drawRung(0, @"checkmark.circle.fill", [doneColor colorWithAlphaComponent:0.75], @"Produced",
+             (_artifact.digestShort.length ? _artifact.digestShort : @"………"), valueColor, monoAttr, nil, nil);
+
+    // 2 — Evaluated: no producer in v1. Honest empty, clearly a future stage.
+    drawRung(1, @"circle.dashed", mutedColor, @"Evaluated",
+             @"no evaluator yet", mutedColor, valueAttr,
+             @"Tests and hash-chain land here later", NSColor.quaternaryLabelColor);
+
+    // 3 — Approved: human authorization bound to an exact digest. Hosts the button.
+    NSString *approvedValue;
+    NSString *approvedSymbol;
+    NSColor *approvedSymbolColor;
+    switch (gate) {
+        case iTermWorkspaceArtifactGateReady:
+            approvedValue = [@"admitted " stringByAppendingString:_artifact.digestShort ?: @""];
+            approvedSymbol = @"checkmark.circle.fill";
+            approvedSymbolColor = doneColor;
+            break;
+        case iTermWorkspaceArtifactGateStale:
+            approvedValue = [NSString stringWithFormat:@"admitted %@ — superseded",
+                             [self shortDigest:_artifact.approval.approvedDigest]];
+            approvedSymbol = @"exclamationmark.circle";
+            approvedSymbolColor = iTermSidecarFileRowBrass();
+            break;
+        default:
+            approvedValue = @"not admitted";
+            approvedSymbol = @"circle.dashed";
+            approvedSymbolColor = mutedColor;
+            break;
+    }
+    drawRung(2, approvedSymbol, approvedSymbolColor, @"Approved",
+             approvedValue, valueColor, valueAttr, nil, nil);
+
+    // 4 — Gate: the derived verdict, recomputed from the rungs above.
+    NSColor *gateColor = iTermWorkspaceArtifactGateColor(gate, lightTheme);
+    NSString *gateReason;
+    switch (gate) {
+        case iTermWorkspaceArtifactGateReady:   gateReason = @"Approved at this digest"; break;
+        case iTermWorkspaceArtifactGateStale:   gateReason = @"Approved digest no longer current"; break;
+        case iTermWorkspaceArtifactGateBlocked: gateReason = @"A required check failed"; break;
+        default:                                gateReason = @"Needs approval at this digest"; break;
+    }
+    drawRung(3, (gate == iTermWorkspaceArtifactGateReady) ? @"diamond.fill" : @"diamond", gateColor, @"Gate",
+             iTermWorkspaceArtifactGateWord(gate), gateColor, valueAttr, gateReason, mutedColor);
+}
+
+- (void)drawSymbolNamed:(NSString *)symbolName
+                 inRect:(NSRect)rect
+                  color:(NSColor *)color
+              pointSize:(CGFloat)pointSize
+                 weight:(NSFontWeight)weight {
+    NSImage *image = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:nil];
+    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize
+                                                                                                weight:weight
+                                                                                                 scale:NSImageSymbolScaleSmall];
+    image = [image imageWithSymbolConfiguration:configuration] ?: image;
+    iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
+    NSImage *tinted = [tintedImage imageTintedWithColor:color size:rect.size];
+    [tinted drawInRect:rect
+              fromRect:NSZeroRect
+             operation:NSCompositingOperationSourceOver
+              fraction:1
+        respectFlipped:YES
+                 hints:nil];
 }
 
 @end
@@ -1661,12 +1666,16 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [NSColor colorWithCalibratedRed:201.0 / 255.0 green:163.0 / 255.0 blue:90.0 / 255.0 alpha:1.0] };
 }
 
-@interface iTermWorkspaceSidecarView : NSView<NSTextFieldDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSMenuDelegate, iTermSidecarBrowserAdapterDelegate>
+@interface iTermWorkspaceSidecarView : NSView<NSTextFieldDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSMenuDelegate, iTermSidecarBrowserAdapterDelegate, iTermWorkspaceSidecarArtifactRowViewDelegate>
 @property(nonatomic, assign, nullable) id<iTermWorkspaceSidecarViewDelegate> delegate;
 @property(nonatomic, copy) NSString *workspaceName;
 @property(nonatomic, copy) NSString *directory;
-@property(nonatomic, copy) NSArray<NSDictionary *> *fileItems;
-@property(nonatomic, copy) NSString *selectedFilePath;
+// The Context panel Artifacts list: the code-change artifact (if the source
+// is inside a repo) followed by every recognized ledger doc. Replaces the
+// old single activeArtifactPath as the top-level state driver — that API
+// stays, now used only to expand one ledger artifact's body into the Console
+// reader when its row is clicked.
+@property(nonatomic, copy) NSArray<iTermWorkspaceArtifact *> *artifacts;
 @property(nonatomic) NSInteger selectedModeIndex;
 @property(nonatomic) BOOL panelExpanded;
 // Push the active work-mode artifact into the Console (mode 0). Pass a nil path
@@ -1676,7 +1685,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                          type:(NSString *)type
                        status:(NSString *)status
                         title:(NSString *)title;
-- (void)scrollFileListToTopAfterNextLayout;
 - (void)openHTMLFileInBrowserAtPath:(NSString *)path;
 - (void)openDesignLabApplicationInSidecar;
 - (NSImage *)sidecarPanelImageExpanded:(BOOL)expanded description:(NSString *)description;
@@ -1736,7 +1744,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
 @implementation iTermWorkspaceSidecarView {
     NSTextField *_titleLabel;
-    NSTextField *_subtitleLabel;
     NSTextField *_directoryLabel;
     NSButton *_expandButton;
     NSButton *_toggleButton;
@@ -1747,16 +1754,11 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     iTermWorkspaceSidecarBrowserEmblemView *_browserEmblemView;
     NSTextField *_emptyTitleLabel;
     NSTextField *_emptyDetailLabel;
-    iTermWorkspaceSidecarContextCardView *_contextCardView;
-    NSTextField *_contextEyebrowLabel;
-    NSTextField *_contextSourceTitleLabel;
-    NSTextField *_contextSourcePathLabel;
-    NSTextField *_contextOriginLabel;
-    NSTextField *_contextAdmissionLabel;
+    // Standalone empty-state label (folder identity now lives in the header
+    // trio, not a card). Shown centered when the directory has no artifacts.
     NSTextField *_contextBoundaryLabel;
     // Console (mode 0 when a work-mode artifact is active): a scrollable rendered
-    // Plan/Debug/Learn/Research document. The _context* labels above remain the
-    // provenance empty state shown when no artifact is present.
+    // Plan/Debug/Learn/Research document.
     NSScrollView *_consoleScrollView;
     NSTextView *_consoleTextView;
     NSTextField *_consoleEyebrowLabel;
@@ -1788,11 +1790,20 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     // iterm2-about: scheme routing (bookmarks / history / settings) that the
     // retired main-view browser used.
     iTermSidecarBrowserAdapter *_browserAdapter;
-    NSScrollView *_fileScrollView;
-    NSView *_fileListView;
-    NSMutableArray<iTermWorkspaceSidecarFileRow *> *_fileRows;
-    BOOL _fileListHoverSuppressed;
-    BOOL _shouldScrollFileListToTopAfterLayout;
+    // Context panel Artifacts list: one row per element of self.artifacts,
+    // stacked in a plain flipped container above the expanded card's detail
+    // pane (the trust ladder, plus a Console reader for ledger docs).
+    iTermWorkspaceSidecarArtifactStackView *_artifactStackView;
+    NSMutableArray<iTermWorkspaceSidecarArtifactRowView *> *_artifactRowViews;
+    NSArray<iTermWorkspaceArtifact *> *_artifacts;
+    // The trust ladder for whichever card is expanded (Produced/Evaluated/
+    // Approved/Gate). A single persistent subview so it redraws against the
+    // current theme, unlike the rows which are rebuilt each -setArtifacts:.
+    iTermWorkspaceSidecarLadderView *_artifactLadderView;
+    // Identifier of the artifact whose detail pane is showing below the
+    // stack, or nil if none is expanded. Nil by default — the panel opens
+    // calm; the user expands a card to reveal its evidence.
+    NSString *_expandedArtifactIdentifier;
     NSMutableArray<NSDictionary<NSString *, id> *> *_browserFavorites;
     NSMutableArray<NSButton *> *_browserFavoriteButtons;
     NSButton *_browserAddFavoriteButton;
@@ -2015,11 +2026,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         _titleLabel.textColor = NSColor.labelColor;
         [self addSubview:_titleLabel];
 
-        _subtitleLabel = [NSTextField newLabelStyledTextField];
-        _subtitleLabel.font = [NSFont systemFontOfSize:11 weight:NSFontWeightRegular];
-        _subtitleLabel.textColor = NSColor.secondaryLabelColor;
-        [self addSubview:_subtitleLabel];
-
         _directoryLabel = [NSTextField newLabelStyledTextField];
         _directoryLabel.font = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular];
         _directoryLabel.textColor = NSColor.tertiaryLabelColor;
@@ -2105,38 +2111,12 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         _emptyDetailLabel.usesSingleLineMode = NO;
         [self addSubview:_emptyDetailLabel];
 
-        _contextCardView = [[iTermWorkspaceSidecarContextCardView alloc] initWithFrame:NSZeroRect];
-        _contextCardView.wantsLayer = YES;
-        _contextCardView.layer.cornerRadius = 9;
-        [self addSubview:_contextCardView];
-
-        _contextEyebrowLabel = [NSTextField newLabelStyledTextField];
-        // One eyebrow recipe (sidebar + sidecar): mono 10 Medium, sentence case.
-        _contextEyebrowLabel.font = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightMedium];
-        [_contextCardView addSubview:_contextEyebrowLabel];
-
-        _contextSourceTitleLabel = [NSTextField newLabelStyledTextField];
-        _contextSourceTitleLabel.font = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
-        [_contextCardView addSubview:_contextSourceTitleLabel];
-
-        _contextSourcePathLabel = [NSTextField newLabelStyledTextField];
-        _contextSourcePathLabel.font = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular];
-        _contextSourcePathLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
-        [_contextCardView addSubview:_contextSourcePathLabel];
-
-        _contextOriginLabel = [NSTextField newLabelStyledTextField];
-        _contextOriginLabel.font = [NSFont monospacedSystemFontOfSize:9.5 weight:NSFontWeightRegular];
-        [_contextCardView addSubview:_contextOriginLabel];
-
-        _contextAdmissionLabel = [NSTextField newLabelStyledTextField];
-        _contextAdmissionLabel.font = [NSFont monospacedSystemFontOfSize:9.5 weight:NSFontWeightRegular];
-        [_contextCardView addSubview:_contextAdmissionLabel];
-
         _contextBoundaryLabel = [NSTextField newLabelStyledTextField];
-        _contextBoundaryLabel.font = [NSFont systemFontOfSize:10.5 weight:NSFontWeightRegular];
+        _contextBoundaryLabel.font = [NSFont systemFontOfSize:11.5 weight:NSFontWeightRegular];
+        _contextBoundaryLabel.alignment = NSTextAlignmentCenter;
         _contextBoundaryLabel.lineBreakMode = NSLineBreakByWordWrapping;
         _contextBoundaryLabel.usesSingleLineMode = NO;
-        [_contextCardView addSubview:_contextBoundaryLabel];
+        [self addSubview:_contextBoundaryLabel];
 
         // Console (mode 0 with an active artifact): lens eyebrow + title + status
         // pill above a scrollable rendered document.
@@ -2171,6 +2151,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         _consoleScrollView.hasVerticalScroller = YES;
         _consoleScrollView.autohidesScrollers = YES;
         _consoleScrollView.scrollerStyle = NSScrollerStyleOverlay;
+        _consoleScrollView.verticalScroller = [[iTermWorkspaceSidecarMicroScroller alloc] initWithFrame:NSZeroRect];
         _consoleScrollView.borderType = NSNoBorder;
         _consoleScrollView.documentView = _consoleTextView;
         [self addSubview:_consoleScrollView];
@@ -2356,36 +2337,20 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         _designLabExtractionWebView.hidden = YES;
         [self addSubview:_designLabExtractionWebView];
 
-        // Files explorer lives on the left rail. Sidecar no longer hosts a
-        // Session workbench: the working set (git Changes + Open editors) renders
-        // as native rows in Context mode. Rows use the resurrected file-row class.
-        _fileRows = [NSMutableArray array];
-        _fileListView = [[iTermWorkspaceSidecarFileListView alloc] initWithFrame:NSZeroRect];
-        _fileListView.autoresizingMask = NSViewWidthSizable;
-        _fileListView.wantsLayer = YES;
-        _fileListView.canDrawSubviewsIntoLayer = NO;
-        _fileScrollView = [[NSScrollView alloc] initWithFrame:NSZeroRect];
-        _fileScrollView.wantsLayer = YES;
-        _fileScrollView.drawsBackground = NO;
-        _fileScrollView.contentView.drawsBackground = NO;
-        _fileScrollView.contentView.wantsLayer = YES;
-        _fileScrollView.contentView.copiesOnScroll = YES;
-        _fileScrollView.hasVerticalScroller = YES;
-        _fileScrollView.autohidesScrollers = YES;
-        _fileScrollView.scrollerStyle = NSScrollerStyleOverlay;
-        _fileScrollView.borderType = NSNoBorder;
-        _fileScrollView.documentView = _fileListView;
-        _fileScrollView.contentView.postsBoundsChangedNotifications = YES;
-        _fileScrollView.hidden = YES;
-        [NSNotificationCenter.defaultCenter addObserver:self
-                                               selector:@selector(fileListClipViewBoundsDidChange:)
-                                                   name:NSViewBoundsDidChangeNotification
-                                                 object:_fileScrollView.contentView];
-        [self addSubview:_fileScrollView];
+        _artifactRowViews = [NSMutableArray array];
+        _artifactStackView = [[iTermWorkspaceSidecarArtifactStackView alloc] initWithFrame:NSZeroRect];
+        _artifactStackView.wantsLayer = YES;
+        [self addSubview:_artifactStackView];
+
+        // The trust ladder for the expanded card. Persistent (redraws against
+        // the current theme); its Admit/Revoke button routes back to us.
+        _artifactLadderView = [[iTermWorkspaceSidecarLadderView alloc] initWithFrame:NSZeroRect];
+        _artifactLadderView.hidden = YES;
+        [_artifactLadderView setAdmitButtonTarget:self action:@selector(ladderAdmitButtonDidClick:)];
+        [self addSubview:_artifactLadderView];
 
         self.workspaceName = @"Workspace";
         self.directory = @"";
-        self.fileItems = @[];
         self.selectedModeIndex = 0;
         [self updateWorkspaceChromeTheme];
         [self updateCopy];
@@ -2411,16 +2376,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [self updateWorkspaceChromeTheme];
 }
 
-- (void)setFileListHoverSuppressed:(BOOL)suppressed {
-    _fileListHoverSuppressed = suppressed;
-}
-
-- (void)fileListScrollDidSettle {
-}
-
-- (void)fileListClipViewBoundsDidChange:(NSNotification *)notification {
-}
-
 - (void)updateWorkspaceChromeTheme {
     self.appearance = iTermWorkspaceChromeAppearanceForCurrentTheme();
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
@@ -2436,26 +2391,8 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     _browserURLField.appearance = self.appearance;
     _emptyTitleLabel.textColor = NSColor.labelColor;
     _emptyDetailLabel.textColor = NSColor.secondaryLabelColor;
-    // Card fill: blend the ACTUAL chrome background toward white/black so the
-    // card shares the sidebar's theme language — Material themes keep their
-    // warm channels instead of the old theme-agnostic white/black wash.
-    NSColor *chromeBackground = [iTermWorkspaceChromeBackgroundColorForView(self, 1.0)
-                                    colorUsingColorSpace:NSColorSpace.genericRGBColorSpace];
-    NSColor *cardBlendTarget = lightTheme ? NSColor.whiteColor : NSColor.blackColor;
-    NSColor *cardFill = [chromeBackground blendedColorWithFraction:(lightTheme ? 0.34 : 0.14)
-                                                            ofColor:cardBlendTarget] ?: chromeBackground;
-    _contextCardView.layer.backgroundColor = cardFill.CGColor;
-    // Hairline tokens shared with the sidebar (--sb-hairline light/dark).
-    NSColor *cardHairline = lightTheme
-        ? [NSColor colorWithCalibratedWhite:0 alpha:0.09]
-        : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.10];
-    _contextCardView.layer.borderColor = cardHairline.CGColor;
-    _contextCardView.layer.borderWidth = 0.7;
-    _contextEyebrowLabel.textColor = [NSColor.secondaryLabelColor colorWithAlphaComponent:0.72];
-    _contextSourceTitleLabel.textColor = NSColor.labelColor;
-    _contextSourcePathLabel.textColor = NSColor.secondaryLabelColor;
-    _contextOriginLabel.textColor = [NSColor.secondaryLabelColor colorWithAlphaComponent:0.76];
-    _contextAdmissionLabel.textColor = [NSColor.secondaryLabelColor colorWithAlphaComponent:0.76];
+    // Empty-state hint ("No artifacts yet…"). Artifact cards draw their own
+    // theme-derived chrome in -drawRect: (see iTermWorkspaceSidecarArtifactRowView).
     _contextBoundaryLabel.textColor = NSColor.secondaryLabelColor;
     _browserServersTitleLabel.textColor = NSColor.labelColor;
     _browserServersDetailLabel.textColor = NSColor.secondaryLabelColor;
@@ -2510,12 +2447,132 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [self updateCopy];
 }
 
-- (void)setFileItems:(NSArray<NSDictionary *> *)fileItems {
-    // Feeds both the Context provenance header (root item) and the workbench
-    // working-set rows (git Changes + Open editors).
-    _fileItems = [fileItems ?: @[] copy];
-    [self rebuildFileLabels];
+- (void)setArtifacts:(NSArray<iTermWorkspaceArtifact *> *)artifacts {
+    _artifacts = [artifacts ?: @[] copy];
+    // Nothing is expanded by default — the panel opens calm as a stack of
+    // collapsed cards; the user expands a card to see its evidence. Once
+    // expanded, the choice is preserved across refreshes (so admitting an
+    // artifact doesn't yank the detail pane away); only a vanished artifact
+    // (e.g. a removed ledger doc) collapses.
+    if (_expandedArtifactIdentifier.length) {
+        BOOL stillExists = NO;
+        for (iTermWorkspaceArtifact *artifact in _artifacts) {
+            if ([artifact.identifier isEqualToString:_expandedArtifactIdentifier]) {
+                stillExists = YES;
+                break;
+            }
+        }
+        if (!stillExists) {
+            _expandedArtifactIdentifier = nil;
+        }
+    }
+    [self rebuildArtifactRows];
+    [self updateExpandedArtifactDetailPane];
     [self updateCopy];
+}
+
+- (void)rebuildArtifactRows {
+    for (iTermWorkspaceSidecarArtifactRowView *row in _artifactRowViews) {
+        [row removeFromSuperview];
+    }
+    [_artifactRowViews removeAllObjects];
+    if (!_artifactStackView) {
+        return;
+    }
+    const CGFloat rowWidth = MAX(0, NSWidth(_artifactStackView.bounds));
+    // Seed frame only; -layout reflows to the real card height.
+    const CGFloat rowHeight = kWorkspaceSidecarArtifactCardHeight;
+    NSUInteger rowIndex = 0;
+    for (iTermWorkspaceArtifact *artifact in _artifacts) {
+        iTermWorkspaceSidecarArtifactRowView *row = [[iTermWorkspaceSidecarArtifactRowView alloc]
+            initWithFrame:NSMakeRect(0, rowIndex * rowHeight, rowWidth, rowHeight)];
+        row.autoresizingMask = NSViewWidthSizable;
+        row.artifact = artifact;
+        row.rowExpanded = [artifact.identifier isEqualToString:_expandedArtifactIdentifier];
+        row.rowDelegate = self;
+        [_artifactStackView addSubview:row];
+        [_artifactRowViews addObject:row];
+        rowIndex++;
+    }
+    [self setNeedsLayout:YES];
+}
+
+// Drives the detail pane below the artifact stack: the expanded card's trust
+// ladder (Produced/Evaluated/Approved/Gate), plus — for a ledger artifact — the
+// single-document Console reader below it. A code-change card is ladder-only:
+// its console is cleared, so nothing renders beneath the ladder.
+- (void)updateExpandedArtifactDetailPane {
+    iTermWorkspaceArtifact *expanded = nil;
+    for (iTermWorkspaceArtifact *artifact in _artifacts) {
+        if ([artifact.identifier isEqualToString:_expandedArtifactIdentifier]) {
+            expanded = artifact;
+            break;
+        }
+    }
+    [_artifactLadderView setArtifact:expanded];
+    if (!expanded || expanded.kind == iTermWorkspaceArtifactKindCodeChange) {
+        [self setActiveArtifactPath:nil contents:nil type:nil status:nil title:nil];
+        return;
+    }
+    NSString *lensType = @"";
+    switch (expanded.kind) {
+        case iTermWorkspaceArtifactKindPlan: lensType = @"PlanArtifact"; break;
+        case iTermWorkspaceArtifactKindDebug: lensType = @"DebugArtifact"; break;
+        case iTermWorkspaceArtifactKindLearn: lensType = @"LearnArtifact"; break;
+        case iTermWorkspaceArtifactKindResearch: lensType = @"ResearchArtifact"; break;
+        default: break;
+    }
+    [self setActiveArtifactPath:expanded.path
+                        contents:expanded.contents
+                            type:lensType
+                          status:iTermWorkspaceArtifactGateWord(expanded.gate)
+                           title:expanded.title];
+}
+
+#pragma mark - iTermWorkspaceSidecarArtifactRowViewDelegate
+
+- (void)artifactRowViewDidClickBody:(iTermWorkspaceSidecarArtifactRowView *)row {
+    NSString *identifier = row.artifact.identifier;
+    if (!identifier.length) {
+        return;
+    }
+    _expandedArtifactIdentifier = [identifier isEqualToString:_expandedArtifactIdentifier] ? nil : identifier;
+    for (iTermWorkspaceSidecarArtifactRowView *rowView in _artifactRowViews) {
+        rowView.rowExpanded = [rowView.artifact.identifier isEqualToString:_expandedArtifactIdentifier];
+    }
+    [self updateExpandedArtifactDetailPane];
+    [self setNeedsLayout:YES];
+}
+
+- (void)artifactRowViewDidToggleAdmit:(iTermWorkspaceSidecarArtifactRowView *)row {
+    [self toggleAdmitForArtifact:row.artifact];
+}
+
+// The ladder's Approved rung hosts the admit affordance when a card is
+// expanded; it resolves the expanded artifact and shares the row's toggle path.
+- (void)ladderAdmitButtonDidClick:(id)sender {
+    for (iTermWorkspaceArtifact *artifact in _artifacts) {
+        if ([artifact.identifier isEqualToString:_expandedArtifactIdentifier]) {
+            [self toggleAdmitForArtifact:artifact];
+            return;
+        }
+    }
+}
+
+- (void)toggleAdmitForArtifact:(iTermWorkspaceArtifact *)artifact {
+    if (!artifact.identifier.length) {
+        return;
+    }
+    if (artifact.gate == iTermWorkspaceArtifactGateReady) {
+        if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestRevokeArtifactWithIdentifier:)]) {
+            [self.delegate workspaceSidecarView:self didRequestRevokeArtifactWithIdentifier:artifact.identifier];
+        }
+    } else if (artifact.currentDigest.length &&
+               [self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestAdmitArtifactWithIdentifier:digest:)]) {
+        [self.delegate workspaceSidecarView:self
+      didRequestAdmitArtifactWithIdentifier:artifact.identifier
+                                      digest:artifact.currentDigest];
+    }
 }
 
 - (void)setActiveArtifactPath:(NSString *)path
@@ -2573,13 +2630,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [self setNeedsLayout:YES];
 }
 
-- (void)setSelectedFilePath:(NSString *)selectedFilePath {
-    _selectedFilePath = [selectedFilePath ?: @"" copy];
-}
-
-- (void)updateSelectedFileRow {
-}
-
 - (void)modeControlDidChange:(id)sender {
     self.selectedModeIndex = _modeControl.selectedSegment;
     [self.delegate workspaceSidecarViewDidChangeMode:self];
@@ -2600,11 +2650,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                             isDirectory:YES];
 }
 
-
-- (void)scrollFileListToTopAfterNextLayout {
-    _shouldScrollFileListToTopAfterLayout = YES;
-    [self setNeedsLayout:YES];
-}
 
 - (void)resizeHandleDidDragByDeltaX:(CGFloat)deltaX {
     [self.delegate workspaceSidecarView:self didRequestResizeByDeltaX:deltaX];
@@ -3824,346 +3869,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     return nil;
 }
 
-- (void)rebuildFileLabels {
-    for (iTermWorkspaceSidecarFileRow *row in _fileRows) {
-        [row removeFromSuperview];
-    }
-    [_fileRows removeAllObjects];
-    if (!_fileListView) {
-        return;
-    }
-
-    const CGFloat rowWidth = MAX(0, NSWidth(_fileListView.bounds) - 8);
-    NSUInteger rowIndex = 0;
-    for (NSDictionary *fileItem in self.fileItems) {
-        if (![fileItem isKindOfClass:NSDictionary.class]) {
-            continue;
-        }
-        // The identity root item drives the Context header, not a workbench row.
-        if ([fileItem[iTermWorkspaceSidecarFileItemRootKey] boolValue]) {
-            continue;
-        }
-        iTermWorkspaceSidecarFileRow *row = [[iTermWorkspaceSidecarFileRow alloc]
-            initWithFrame:NSMakeRect(0,
-                                     rowIndex * kWorkspaceSidecarFileRowHeight,
-                                     rowWidth,
-                                     kWorkspaceSidecarFileRowHeight)];
-        row.autoresizingMask = NSViewWidthSizable;
-        row.title = [fileItem[iTermWorkspaceSidecarFileItemNameKey] isKindOfClass:NSString.class] ? fileItem[iTermWorkspaceSidecarFileItemNameKey] : @"";
-        row.path = [fileItem[iTermWorkspaceSidecarFileItemPathKey] isKindOfClass:NSString.class] ? fileItem[iTermWorkspaceSidecarFileItemPathKey] : @"";
-        row.directory = [fileItem[iTermWorkspaceSidecarFileItemIsDirectoryKey] boolValue];
-        row.expanded = [fileItem[iTermWorkspaceSidecarFileItemExpandedKey] boolValue];
-        row.inert = [fileItem[iTermWorkspaceSidecarFileItemInertKey] boolValue];
-        row.sectionHeader = [fileItem[iTermWorkspaceSidecarFileItemSectionHeaderKey] boolValue];
-        row.gitStatus = [fileItem[iTermWorkspaceSidecarFileItemGitStatusKey] isKindOfClass:NSString.class] ? fileItem[iTermWorkspaceSidecarFileItemGitStatusKey] : @"";
-        row.contextSourceKind = [fileItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] isKindOfClass:NSString.class] ? fileItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] : @"";
-        row.depth = [fileItem[iTermWorkspaceSidecarFileItemDepthKey] integerValue];
-        row.fileSelected = row.path.length && [row.path isEqualToString:self.selectedFilePath ?: @""];
-        row.hoverSuppressed = _fileListHoverSuppressed;
-        row.target = self;
-        row.action = @selector(fileRowDidClick:);
-        [_fileListView addSubview:row];
-        [_fileRows addObject:row];
-        rowIndex++;
-    }
-    [self setNeedsLayout:YES];
-}
-
-- (void)fileRowDidClick:(iTermWorkspaceSidecarFileRow *)sender {
-    if (sender.inert || !sender.path.length) {
-        return;
-    }
-    self.selectedFilePath = sender.path;
-    if (sender.directory) {
-        if (sender.activatedByDoubleClick) {
-            return;
-        }
-        [self.delegate workspaceSidecarView:self
-                       didClickFileWithPath:sender.path
-                                isDirectory:YES];
-        return;
-    }
-    [self.delegate workspaceSidecarView:self
-                   didClickFileWithPath:sender.path
-                            isDirectory:NO];
-}
-
-// Small mono uppercase header row used to visually group the file-row menu.
-// Same disabled-header pattern used by the workspace-settings menu on the rail.
-- (NSMenuItem *)sidecarFileMenuSectionHeader:(NSString *)title {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
-    NSFont *font = [NSFont monospacedSystemFontOfSize:9.5 weight:NSFontWeightSemibold];
-    NSDictionary *attributes = @{
-        NSFontAttributeName: font,
-        NSForegroundColorAttributeName: [NSColor secondaryLabelColor],
-        NSKernAttributeName: @1.6,
-    };
-    item.attributedTitle = [[NSAttributedString alloc] initWithString:title.uppercaseString
-                                                           attributes:attributes];
-    item.enabled = NO;
-    return item;
-}
-
-- (NSMenu *)workspaceSidecarFileRow:(iTermWorkspaceSidecarFileRow *)row menuForEvent:(NSEvent *)event {
-    NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
-
-    // Section 1 — OPEN
-    NSMutableArray<NSMenuItem *> *openItems = [NSMutableArray array];
-    if (!row.directory) {
-        NSMenuItem *openItem = [[NSMenuItem alloc] initWithTitle:@"Open"
-                                                          action:@selector(openFileFromMenu:)
-                                                   keyEquivalent:@""];
-        openItem.target = self;
-        openItem.representedObject = row.path;
-        [openItems addObject:openItem];
-
-        if (iTermWorkspaceSidecarPathIsHTMLFile(row.path)) {
-            NSMenuItem *openInBrowserItem = [[NSMenuItem alloc] initWithTitle:@"Open in Browser"
-                                                                       action:@selector(openHTMLFileInBrowserFromMenu:)
-                                                                keyEquivalent:@""];
-            openInBrowserItem.target = self;
-            openInBrowserItem.representedObject = row.path;
-            [openItems addObject:openInBrowserItem];
-        }
-
-        NSURL *warpURL = [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:@"dev.warp.Warp-Stable"] ?: [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:@"com.warp.Warp"];
-        NSMenuItem *openInWarpItem = [[NSMenuItem alloc] initWithTitle:@"Open in Warp"
-                                                                action:@selector(openFileInApplicationFromMenu:)
-                                                         keyEquivalent:@""];
-        openInWarpItem.target = self;
-        openInWarpItem.enabled = (warpURL != nil);
-        if (warpURL) {
-            openInWarpItem.representedObject = @{ @"path": row.path, @"applicationURL": warpURL };
-        }
-        [openItems addObject:openInWarpItem];
-
-        NSMenuItem *openWithItem = [[NSMenuItem alloc] initWithTitle:@"Open With"
-                                                              action:nil
-                                                       keyEquivalent:@""];
-        openWithItem.submenu = [self openWithMenuForPath:row.path];
-        [openItems addObject:openWithItem];
-    }
-    if (openItems.count > 0) {
-        [menu addItem:[self sidecarFileMenuSectionHeader:@"Open"]];
-        for (NSMenuItem *item in openItems) {
-            [menu addItem:item];
-        }
-    }
-
-    // Section 2 — AURELIAN (Canvas / Design / Plan surfaces)
-    NSMutableArray<NSMenuItem *> *aurelianItems = [NSMutableArray array];
-    const BOOL rowAlreadyPromoted = [row.contextSourceKind isEqualToString:@"canvas-artifact"] ||
-            [row.contextSourceKind isEqualToString:@"design-model"];
-    const BOOL rowCanPromote = !row.inert && !rowAlreadyPromoted;
-    if (rowCanPromote) {
-        NSMenuItem *newCanvasItem = [[NSMenuItem alloc] initWithTitle:@"Promote to Canvas"
-                                                               action:@selector(newCanvasArtifactFromMenu:)
-                                                        keyEquivalent:@""];
-        newCanvasItem.target = self;
-        newCanvasItem.representedObject = row.path;
-        [aurelianItems addObject:newCanvasItem];
-    }
-    if (iTermWorkspaceSidecarPathIsActiveCanvasArtifact(row.path)) {
-        NSMenuItem *removeCanvasItem = [[NSMenuItem alloc] initWithTitle:@"Remove Canvas Artifact"
-                                                                  action:@selector(removeCanvasArtifactFromMenu:)
-                                                           keyEquivalent:@""];
-        removeCanvasItem.target = self;
-        removeCanvasItem.representedObject = row.path;
-        [aurelianItems addObject:removeCanvasItem];
-    }
-    if (row.directory) {
-        NSMenuItem *newPlanItem = [[NSMenuItem alloc] initWithTitle:@"New Plan Artifact"
-                                                             action:@selector(newPlanArtifactFromMenu:)
-                                                      keyEquivalent:@""];
-        newPlanItem.target = self;
-        newPlanItem.representedObject = row.path;
-        [aurelianItems addObject:newPlanItem];
-    }
-    if ([row.contextSourceKind isEqualToString:@"design-model"]) {
-        NSMenuItem *openInspectorItem = [[NSMenuItem alloc] initWithTitle:@"Open Design Model Inspector"
-                                                                   action:@selector(openDesignModelInspectorFromMenu:)
-                                                            keyEquivalent:@""];
-        openInspectorItem.target = self;
-        openInspectorItem.representedObject = row.path;
-        [aurelianItems addObject:openInspectorItem];
-    }
-    if (aurelianItems.count > 0) {
-        if (menu.numberOfItems > 0) {
-            [menu addItem:[NSMenuItem separatorItem]];
-        }
-        [menu addItem:[self sidecarFileMenuSectionHeader:@"Aurelian"]];
-        for (NSMenuItem *item in aurelianItems) {
-            [menu addItem:item];
-        }
-    }
-
-    // Section 3 — REVEAL & COPY (always present)
-    if (menu.numberOfItems > 0) {
-        [menu addItem:[NSMenuItem separatorItem]];
-    }
-    [menu addItem:[self sidecarFileMenuSectionHeader:@"Reveal & Copy"]];
-    NSMenuItem *revealItem = [[NSMenuItem alloc] initWithTitle:@"Reveal in Finder"
-                                                        action:@selector(revealFileFromMenu:)
-                                                 keyEquivalent:@""];
-    revealItem.target = self;
-    revealItem.representedObject = row.path;
-    [menu addItem:revealItem];
-    [self addMenuItemWithTitle:@"Copy Path" action:@selector(copyPathFromMenu:) row:row toMenu:menu];
-    [self addMenuItemWithTitle:@"Copy Relative Path" action:@selector(copyRelativePathFromMenu:) row:row toMenu:menu];
-    [self addMenuItemWithTitle:@"Insert Path" action:@selector(insertPathFromMenu:) row:row toMenu:menu];
-    [self addMenuItemWithTitle:@"Insert Relative Path" action:@selector(insertRelativePathFromMenu:) row:row toMenu:menu];
-
-    return menu;
-}
-
-- (NSMenu *)openWithMenuForPath:(NSString *)path {
-    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Open With"];
-    NSURL *fileURL = [NSURL fileURLWithPath:path];
-    NSArray<NSURL *> *applicationURLs = [NSWorkspace.sharedWorkspace URLsForApplicationsToOpenURL:fileURL];
-    NSUInteger count = 0;
-    for (NSURL *applicationURL in applicationURLs) {
-        if (count >= 12) {
-            break;
-        }
-        NSString *title = applicationURL.lastPathComponent.stringByDeletingPathExtension;
-        if (!title.length) {
-            continue;
-        }
-        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title
-                                                      action:@selector(openFileInApplicationFromMenu:)
-                                               keyEquivalent:@""];
-        item.target = self;
-        item.representedObject = @{ @"path": path, @"applicationURL": applicationURL };
-        [menu addItem:item];
-        count++;
-    }
-    if (menu.itemArray.count == 0) {
-        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"No Applications Found"
-                                                      action:nil
-                                               keyEquivalent:@""];
-        item.enabled = NO;
-        [menu addItem:item];
-    }
-    return menu;
-}
-
-- (void)addMenuItemWithTitle:(NSString *)title
-                      action:(SEL)action
-                         row:(iTermWorkspaceSidecarFileRow *)row
-                      toMenu:(NSMenu *)menu {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:action keyEquivalent:@""];
-    item.target = self;
-    item.representedObject = row.path;
-    [menu addItem:item];
-}
-
-- (NSString *)relativePathForPath:(NSString *)path {
-    if (!self.directory.length || !path.length) {
-        return path ?: @"";
-    }
-    NSString *prefix = [self.directory stringByAppendingString:@"/"];
-    if ([path isEqualToString:self.directory]) {
-        return @".";
-    }
-    if ([path hasPrefix:prefix]) {
-        return [path substringFromIndex:prefix.length];
-    }
-    return path;
-}
-
-- (void)openFileFromMenu:(NSMenuItem *)sender {
-    NSString *path = sender.representedObject;
-    if (path.length) {
-        [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:path]];
-    }
-}
-
-- (void)openHTMLFileInBrowserFromMenu:(NSMenuItem *)sender {
-    [self openHTMLFileInBrowserAtPath:sender.representedObject];
-}
-
-- (void)openDesignModelInspectorFromMenu:(NSMenuItem *)sender {
-    [self.delegate workspaceSidecarView:self
-                   didClickFileWithPath:sender.representedObject ?: @""
-                            isDirectory:NO];
-}
-
-- (void)openFileInApplicationFromMenu:(NSMenuItem *)sender {
-    NSDictionary *payload = sender.representedObject;
-    NSString *path = payload[@"path"];
-    NSURL *applicationURL = payload[@"applicationURL"];
-    if (!path.length || !applicationURL) {
-        return;
-    }
-    NSWorkspaceOpenConfiguration *configuration = [NSWorkspaceOpenConfiguration configuration];
-    [NSWorkspace.sharedWorkspace openURLs:@[ [NSURL fileURLWithPath:path] ]
-                     withApplicationAtURL:applicationURL
-                            configuration:configuration
-                        completionHandler:nil];
-}
-
-- (void)revealFileFromMenu:(NSMenuItem *)sender {
-    NSString *path = sender.representedObject;
-    if (path.length) {
-        [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:path] ]];
-    }
-}
-
-- (void)newPlanArtifactFromMenu:(NSMenuItem *)sender {
-    NSString *path = sender.representedObject;
-    [self.delegate workspaceSidecarView:self
-                   didRequestMenuAction:iTermWorkspaceSidecarMenuActionNewPlanArtifact
-                                   path:path ?: @""
-                            isDirectory:YES];
-}
-
-- (void)newCanvasArtifactFromMenu:(NSMenuItem *)sender {
-    NSString *path = sender.representedObject;
-    [self.delegate workspaceSidecarView:self
-                   didRequestMenuAction:iTermWorkspaceSidecarMenuActionNewCanvasArtifact
-                                   path:path ?: @""
-                            isDirectory:NO];
-}
-
-
-- (void)removeCanvasArtifactFromMenu:(NSMenuItem *)sender {
-    NSString *path = sender.representedObject;
-    [self.delegate workspaceSidecarView:self
-                   didRequestMenuAction:iTermWorkspaceSidecarMenuActionRemoveCanvasArtifact
-                                   path:path ?: @""
-                            isDirectory:NO];
-}
-
-- (void)insertPathFromMenu:(NSMenuItem *)sender {
-    NSString *path = sender.representedObject;
-    [self.delegate workspaceSidecarView:self
-                   didRequestMenuAction:iTermWorkspaceSidecarMenuActionInsertPath
-                                   path:path ?: @""
-                            isDirectory:NO];
-}
-
-- (void)insertRelativePathFromMenu:(NSMenuItem *)sender {
-    NSString *path = sender.representedObject;
-    [self.delegate workspaceSidecarView:self
-                   didRequestMenuAction:iTermWorkspaceSidecarMenuActionInsertRelativePath
-                                   path:[self relativePathForPath:path]
-                            isDirectory:NO];
-}
-
-- (void)copyPathFromMenu:(NSMenuItem *)sender {
-    [self copyStringToPasteboard:sender.representedObject ?: @""];
-}
-
-- (void)copyRelativePathFromMenu:(NSMenuItem *)sender {
-    [self copyStringToPasteboard:[self relativePathForPath:sender.representedObject]];
-}
-
-- (void)copyStringToPasteboard:(NSString *)string {
-    NSPasteboard *pasteboard = NSPasteboard.generalPasteboard;
-    [pasteboard clearContents];
-    [pasteboard setString:string ?: @"" forType:NSPasteboardTypeString];
-}
-
 - (NSString *)workspaceSidecarDisplayPathForDirectory:(NSString *)directory {
     NSString *home = NSHomeDirectory();
     if (directory.length && home.length && [directory hasPrefix:home]) {
@@ -4228,24 +3933,9 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                     [self workspaceSidecarEmptyDetailForStatus:status];
             break;
     }
-    _subtitleLabel.stringValue = @"";
     NSString *displayPath = [self workspaceSidecarDisplayPathForDirectory:self.directory];
     _directoryLabel.stringValue = [NSString stringWithFormat:@"Source %@", displayPath];
-
-    NSDictionary *rootItem = [self.fileItems.firstObject isKindOfClass:NSDictionary.class] ? self.fileItems.firstObject : @{};
-    NSString *sourceOrigin = [rootItem[iTermWorkspaceSidecarFileItemContextSourceOriginKey] isKindOfClass:NSString.class] ? rootItem[iTermWorkspaceSidecarFileItemContextSourceOriginKey] : @"terminal";
-    NSString *sourceKind = [rootItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] isKindOfClass:NSString.class] ? rootItem[iTermWorkspaceSidecarFileItemContextSourceKindKey] : @"directory";
-    const BOOL sourceAdmitted = [rootItem[iTermWorkspaceSidecarFileItemContextSourceAdmittedKey] boolValue];
-    NSString *sourceName = self.directory.lastPathComponent.length ? self.directory.lastPathComponent : displayPath;
-    _contextEyebrowLabel.stringValue = @"Context source";
-    _contextSourceTitleLabel.stringValue = sourceName.length ? sourceName : @"No source selected";
-    _contextSourcePathLabel.stringValue = displayPath;
-    // Provenance demoted to a single quiet metadata line; the admitted/not-admitted
-    // epistemic signal is preserved (moved into the footnote below), not deleted.
-    _contextOriginLabel.stringValue = [NSString stringWithFormat:@"origin %@ · kind %@ · %@",
-                                       sourceOrigin, sourceKind, sourceAdmitted ? @"admitted" : @"not admitted"];
-    _contextAdmissionLabel.stringValue = @"";
-    _contextBoundaryLabel.stringValue = @"Console at rest — a plan, debug, learn, or research artifact will render here. Not admitted as evidence by itself.";
+    _contextBoundaryLabel.stringValue = @"No artifacts yet — code changes and ledger docs for this directory will appear here.";
 
     // Console header (mode 0 with an active artifact). The lens keys off the
     // artifact_type; provenance labels above stay as the empty state.
@@ -4268,38 +3958,32 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     CGFloat y = kWorkspaceSidecarInset;
 
     const BOOL showingContext = (self.selectedModeIndex == 0);
-    // Mode 0 renders the Console when a work-mode artifact is active; otherwise
-    // it falls back to the provenance card (empty state).
+    // In Context mode: the header (title/source/Open) + a stack of artifact
+    // cards, always at rest. Expanding a card reveals its trust ladder below
+    // the stack; a ledger card additionally shows the Console reader beneath
+    // the ladder. Empty directory → a single centered hint instead.
     const BOOL showingConsoleArtifact = showingContext && _activeArtifactPath.length > 0;
-    const BOOL showingContextCard = showingContext && !showingConsoleArtifact;
+    const BOOL showingArtifactStack = showingContext;
+    // The ladder shows whenever any card is expanded (code-change or ledger).
+    const BOOL showingLadder = showingContext && _expandedArtifactIdentifier.length > 0;
     // Provenance header only for Context (Web=1, Design=2 have their own chrome).
-    const BOOL showingProvenance = (self.selectedModeIndex == 0);
-    const BOOL showingProvenanceHeader = showingProvenance && !showingConsoleArtifact;
+    const BOOL showingProvenanceHeader = showingContext;
     _titleLabel.hidden = !showingProvenanceHeader;
-    _subtitleLabel.hidden = YES;
     _directoryLabel.hidden = !showingProvenanceHeader;
     _sourceOpenFolderButton.hidden = !showingProvenanceHeader;
-    _contextCardView.hidden = !showingContextCard;
-    _contextEyebrowLabel.hidden = !showingContextCard;
-    _contextSourceTitleLabel.hidden = !showingContextCard;
-    _contextSourcePathLabel.hidden = !showingContextCard;
-    _contextOriginLabel.hidden = !showingContextCard;
-    _contextAdmissionLabel.hidden = !showingContextCard;
-    // Session workbench: working-set rows show in Context-at-rest, below the
-    // identity card. When a console artifact renders, it takes the space.
-    const BOOL showingWorkbench = showingContextCard && _fileRows.count > 0;
-    // The boundary "console at rest" hint only shows when there is no workbench.
-    _contextBoundaryLabel.hidden = !showingContextCard || showingWorkbench;
-    _fileScrollView.hidden = !showingWorkbench;
+    _artifactStackView.hidden = !showingArtifactStack;
+    // The empty-state hint shows only when the directory has no artifacts.
+    _contextBoundaryLabel.hidden = !showingContext || _artifacts.count > 0;
+    _artifactLadderView.hidden = !showingLadder;
     _consoleEyebrowLabel.hidden = !showingConsoleArtifact;
     _consoleTitleLabel.hidden = !showingConsoleArtifact;
     _consoleStatusLabel.hidden = !showingConsoleArtifact;
     _consoleScrollView.hidden = !showingConsoleArtifact;
     _titleLabel.frame = NSZeroRect;
-    _subtitleLabel.frame = NSZeroRect;
     _directoryLabel.frame = NSZeroRect;
     _sourceOpenFolderButton.frame = NSZeroRect;
-    _contextCardView.frame = NSZeroRect;
+    _contextBoundaryLabel.frame = NSZeroRect;
+    _artifactStackView.frame = NSZeroRect;
 
     _toggleButton.frame = NSMakeRect(NSWidth(self.bounds) - kWorkspaceSidecarInset - 28,
                                      y,
@@ -4365,51 +4049,53 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _browserServersDetailLabel.hidden = !showingBrowse || _browserHasLoadedRequest;
     _browserShowAllButton.hidden = !showingBrowse || _browserHasLoadedRequest;
 
-    if (showingContextCard) {
-        const CGFloat cardHeight = 138;
-        _contextCardView.frame = NSMakeRect(kWorkspaceSidecarInset,
-                                            y,
-                                            contentWidth,
-                                            cardHeight);
-        const CGFloat cardInset = 12;
-        const CGFloat cardWidth = MAX(0, contentWidth - cardInset * 2);
-        _contextEyebrowLabel.frame = NSMakeRect(cardInset, 12, cardWidth, 12);
-        _contextSourceTitleLabel.frame = NSMakeRect(cardInset, 30, cardWidth, 17);
-        _contextSourcePathLabel.frame = NSMakeRect(cardInset, 51, cardWidth, 14);
-        _contextOriginLabel.frame = NSMakeRect(cardInset, 74, cardWidth, 13);
-        _contextAdmissionLabel.frame = NSZeroRect;
-        _contextBoundaryLabel.frame = NSMakeRect(cardInset, 95, cardWidth, 36);
-        if (showingWorkbench) {
-            // Working set (git Changes + Open editors) below the identity card.
-            const CGFloat listTop = y + cardHeight + 8;
-            const CGFloat listHeight = MAX(0, NSHeight(self.bounds) - listTop - kWorkspaceSidecarInset);
-            _fileScrollView.frame = NSMakeRect(kWorkspaceSidecarInset, listTop, contentWidth, listHeight);
-            const CGFloat rowWidth = contentWidth;
-            const CGFloat totalHeight = (CGFloat)_fileRows.count * kWorkspaceSidecarFileRowHeight;
-            _fileListView.frame = NSMakeRect(0, 0, rowWidth, MAX(totalHeight, listHeight));
+    if (showingContext) {
+        CGFloat detailTop = y;
+        if (_artifacts.count == 0) {
+            // Calm centered empty-state, no card, no stack.
+            const CGFloat labelH = 44;
+            const CGFloat labelY = floor(NSHeight(self.bounds) * 0.30);
+            _contextBoundaryLabel.frame = NSMakeRect(kWorkspaceSidecarInset, labelY, contentWidth, labelH);
+        } else {
+            _contextBoundaryLabel.frame = NSZeroRect;
+            // Artifact card stack, with a gap between cards so each reads as
+            // its own admittable object.
+            const CGFloat cardH = kWorkspaceSidecarArtifactCardHeight;
+            const CGFloat gap = kWorkspaceSidecarArtifactCardGap;
+            const CGFloat stackHeight = (CGFloat)_artifacts.count * cardH + MAX(0, (CGFloat)_artifacts.count - 1) * gap;
+            _artifactStackView.frame = NSMakeRect(kWorkspaceSidecarInset, y, contentWidth, stackHeight);
             NSUInteger reflowIndex = 0;
-            for (iTermWorkspaceSidecarFileRow *row in _fileRows) {
-                row.frame = NSMakeRect(0,
-                                       reflowIndex * kWorkspaceSidecarFileRowHeight,
-                                       rowWidth,
-                                       kWorkspaceSidecarFileRowHeight);
+            for (iTermWorkspaceSidecarArtifactRowView *row in _artifactRowViews) {
+                row.frame = NSMakeRect(0, reflowIndex * (cardH + gap), contentWidth, cardH);
                 reflowIndex++;
             }
-        } else {
-            _fileScrollView.frame = NSZeroRect;
+            detailTop = y + stackHeight + gap;
         }
-    } else if (showingConsoleArtifact) {
-        _consoleEyebrowLabel.frame = NSMakeRect(kWorkspaceSidecarInset, y, contentWidth, 12);
-        const CGFloat statusWidth = 96;
-        _consoleStatusLabel.frame = NSMakeRect(kWorkspaceSidecarInset + contentWidth - statusWidth, y + 15, statusWidth, 15);
-        _consoleTitleLabel.frame = NSMakeRect(kWorkspaceSidecarInset, y + 15, MAX(0, contentWidth - statusWidth - 8), 20);
-        const CGFloat headerBottom = y + 42;
-        _consoleScrollView.frame = NSMakeRect(kWorkspaceSidecarInset,
-                                              headerBottom,
-                                              contentWidth,
-                                              MAX(0, NSHeight(self.bounds) - headerBottom - kWorkspaceSidecarInset));
-        _consoleTextView.textContainer.containerSize = NSMakeSize(contentWidth, CGFLOAT_MAX);
-        [_consoleTextView setFrameSize:NSMakeSize(contentWidth, MAX(NSHeight(_consoleScrollView.contentView.bounds), NSHeight(_consoleTextView.frame)))];
+
+        // Detail pane for whichever artifact card is expanded: the trust ladder
+        // flush beneath the stack, then — for a ledger card — the Console reader
+        // below the ladder. A code-change card is ladder-only.
+        if (showingLadder) {
+            const CGFloat ladderHeight = [iTermWorkspaceSidecarLadderView ladderHeight];
+            _artifactLadderView.frame = NSMakeRect(kWorkspaceSidecarInset, detailTop, contentWidth, ladderHeight);
+            detailTop += ladderHeight + kWorkspaceSidecarArtifactCardGap;
+        } else {
+            _artifactLadderView.frame = NSZeroRect;
+        }
+
+        if (showingConsoleArtifact) {
+            _consoleEyebrowLabel.frame = NSMakeRect(kWorkspaceSidecarInset, detailTop, contentWidth, 12);
+            const CGFloat statusWidth = 96;
+            _consoleStatusLabel.frame = NSMakeRect(kWorkspaceSidecarInset + contentWidth - statusWidth, detailTop + 15, statusWidth, 15);
+            _consoleTitleLabel.frame = NSMakeRect(kWorkspaceSidecarInset, detailTop + 15, MAX(0, contentWidth - statusWidth - 8), 20);
+            const CGFloat headerBottom = detailTop + 42;
+            _consoleScrollView.frame = NSMakeRect(kWorkspaceSidecarInset,
+                                                  headerBottom,
+                                                  contentWidth,
+                                                  MAX(0, NSHeight(self.bounds) - headerBottom - kWorkspaceSidecarInset));
+            _consoleTextView.textContainer.containerSize = NSMakeSize(contentWidth, CGFLOAT_MAX);
+            [_consoleTextView setFrameSize:NSMakeSize(contentWidth, MAX(NSHeight(_consoleScrollView.contentView.bounds), NSHeight(_consoleTextView.frame)))];
+        }
     }
 
     if (showingDesignLab) {
@@ -9359,12 +9045,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)workspaceSidecarDirectoryDidChangeTo:(NSString *)directory fileItems:(NSArray<NSDictionary *> *)fileItems {
-    const BOOL directoryChanged = ![self.workspaceSidecarView.directory ?: @"" isEqualToString:directory ?: @""];
+    // Context no longer renders a file list; only the header needs the directory.
+    // `fileItems` is retained in the signature for the Files-rail call paths that
+    // still pass a tree through here, but Context ignores it.
     self.workspaceSidecarView.directory = directory;
-    self.workspaceSidecarView.fileItems = fileItems;
-    if (directoryChanged) {
-        [self.workspaceSidecarView scrollFileListToTopAfterNextLayout];
-    }
 }
 
 - (void)workspaceSidecarDidChangeActiveArtifactPath:(NSString *)path
@@ -9373,6 +9057,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                              status:(NSString *)status
                                               title:(NSString *)title {
     [self.workspaceSidecarView setActiveArtifactPath:path contents:contents type:type status:status title:title];
+}
+
+- (void)workspaceSidecarDidChangeArtifacts:(NSArray<iTermWorkspaceArtifact *> *)artifacts {
+    self.workspaceSidecarView.artifacts = artifacts;
 }
 
 - (BOOL)workspaceSidecarCanUseChosenSource {
@@ -9690,6 +9378,21 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     }
     [self layoutSubviews];
     [self.delegate rootTerminalViewDidResizeContentArea];
+}
+
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
+                       digest:(NSString *)digest {
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestAdmitArtifactWithIdentifier:digest:)]) {
+        [self.delegate rootTerminalView:self didRequestAdmitArtifactWithIdentifier:identifier digest:digest];
+    }
+}
+
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestRevokeArtifactWithIdentifier:)]) {
+        [self.delegate rootTerminalView:self didRequestRevokeArtifactWithIdentifier:identifier];
+    }
 }
 
 - (void)setShouldShowWorkspaceRail:(BOOL)shouldShowWorkspaceRail {

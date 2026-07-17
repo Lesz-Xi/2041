@@ -18,6 +18,7 @@
 #import "NSAppearance+iTerm.h"
 #import "NSArray+iTerm.h"
 #import "NSColor+iTerm.h"
+#import "NSData+iTerm.h"
 #import "NSDate+iTerm.h"
 #import "NSEvent+iTerm.h"
 #import "NSImage+iTerm.h"
@@ -44,6 +45,7 @@
 #import "PTYSession.h"
 #import "PTYTab.h"
 #import "iTermAurelianProjectsModel.h"
+#import "iTermWorkspaceArtifact.h"
 #import "PTYTabView.h"
 #import "PTYTask.h"
 #import "PTYTextView+ARC.h"
@@ -293,6 +295,12 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
 // Session memory for Files rail "Open editors" (FIFO, cap 24).
 @property(nonatomic, retain) NSMutableArray<NSString *> *workspaceFilesRailOpenedPaths;
 @property(nonatomic, copy) NSString *workspaceFilesRailConsoleArtifactPath;
+// Context panel Artifact admit state. Deliberately in-memory/per-window, not
+// NSUserDefaults-backed: the code-change artifact's digest is tied to a live
+// working tree, so a durable approval surviving relaunch for an almost-certainly
+// stale digest would manufacture false confidence rather than preserve real
+// state. Keyed by iTermWorkspaceArtifact.identifier.
+@property(nonatomic, retain) NSMutableDictionary<NSString *, iTermWorkspaceArtifactApproval *> *workspaceArtifactApprovals;
 
 @property(nonatomic, readonly) iTermVariables *variables;
 @property(nonatomic, readonly) iTermSwiftyString *windowTitleOverrideSwiftyString;
@@ -1223,6 +1231,7 @@ ITERM_WEAKLY_REFERENCEABLE
     [_selectedWorkspaceCanvasArtifactPath release];
     [_workspaceFilesRailOpenedPaths release];
     [_workspaceFilesRailConsoleArtifactPath release];
+    [_workspaceArtifactApprovals release];
 
     [super dealloc];
 }
@@ -8681,50 +8690,6 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 }
 
 // Session-workbench items for the Context panel: identity root + git Changes +
-// Open editors. No deep project tree (the tree left with the sidebar redesign).
-- (NSArray<NSDictionary *> *)workspaceWorkbenchItemsForDirectory:(NSString *)directory {
-    if (!directory.length) {
-        return @[];
-    }
-    BOOL isDirectory = NO;
-    if (![NSFileManager.defaultManager fileExistsAtPath:directory isDirectory:&isDirectory] || !isDirectory) {
-        return @[];
-    }
-    NSString *contextSourceOrigin = [self workspaceSidecarContextSourceOriginForDirectory:directory];
-    NSMutableArray<NSDictionary *> *items = [NSMutableArray array];
-    NSMutableDictionary<NSString *, id> *rootItem = [NSMutableDictionary dictionaryWithDictionary:@{
-        @"name": [self workspaceSidecarDisplayNameForDirectory:directory],
-        @"path": directory,
-        @"isDirectory": @YES,
-        @"depth": @0,
-        @"expanded": @YES,
-        @"inert": @NO,
-        @"root": @YES
-    }];
-    [rootItem addEntriesFromDictionary:[self workspaceSidecarContextSourceAttributesWithKind:@"directory"
-                                                                                     origin:contextSourceOrigin
-                                                                                    locator:directory
-                                                                                      state:@"visible"
-                                                                                   admitted:NO]];
-    [items addObject:rootItem];
-
-    NSUInteger changeCount = 0;
-    NSArray<NSDictionary *> *changeItems = [self workspaceSidecarGitChangeItemsForDirectory:directory
-                                                                                changeCount:&changeCount];
-    if (changeItems.count > 0) {
-        [items addObject:[self workspaceSidecarSectionHeaderItemWithTitle:
-                             [NSString stringWithFormat:@"Changes · %@", @(changeCount)]]];
-        [items addObjectsFromArray:changeItems];
-    }
-
-    NSArray<NSDictionary *> *openEditors = [self workspaceFilesRailOpenEditorItems];
-    if (openEditors.count > 0) {
-        [items addObject:[self workspaceSidecarSectionHeaderItemWithTitle:@"Open editors"]];
-        [items addObjectsFromArray:openEditors];
-    }
-    return items;
-}
-
 - (NSDictionary *)workspaceSidecarSectionHeaderItemWithTitle:(NSString *)title {
     return @{
         @"name": title ?: @"",
@@ -8789,22 +8754,33 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     return @"modified";
 }
 
-- (NSArray<NSDictionary *> *)workspaceSidecarGitChangeItemsForDirectory:(NSString *)directory
-                                                            changeCount:(NSUInteger *)outCount {
-    if (outCount) {
-        *outCount = 0;
+// Runs `git status --porcelain=v1 -uall --no-renames -z` once for the repo
+// containing `directory` and returns the complete, uncapped set of entries
+// scoped to `directory` as {"path": absolutePath, "xy": XY} dictionaries, in
+// git's own order. Returns nil if `directory` isn't inside a git repo (an
+// empty, non-nil array means "in a repo, nothing changed"). Writes the
+// resolved repo root to `outRoot`. Shared by the capped display list
+// (-workspaceSidecarGitChangeItemsForDirectory:changeCount:) and the
+// code-change artifact's digest so a refresh never shells out to git twice.
+- (nullable NSArray<NSDictionary<NSString *, NSString *> *> *)workspaceSidecarGitStatusRawEntriesForDirectory:(NSString *)directory
+                                                                                                       repoRoot:(NSString * _Nullable * _Nonnull)outRoot {
+    if (outRoot) {
+        *outRoot = nil;
     }
     if (!directory.length) {
-        return @[];
+        return nil;
     }
     NSData *topData = [self workspaceSidecarDataFromGitArguments:@[ @"-C", directory, @"rev-parse", @"--show-toplevel" ]];
     if (!topData.length) {
-        return @[];
+        return nil;
     }
     NSString *root = [[[[NSString alloc] initWithData:topData encoding:NSUTF8StringEncoding] autorelease]
                       stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (!root.length) {
-        return @[];
+        return nil;
+    }
+    if (outRoot) {
+        *outRoot = root;
     }
     // -z NUL-separates entries so paths with spaces/newlines parse safely, and
     // --no-renames keeps every entry to a single "XY<space>PATH" record.
@@ -8818,10 +8794,8 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     const char nul = 0;
     NSData *separator = [NSData dataWithBytes:&nul length:1];
     NSString *dirPrefix = [directory hasSuffix:@"/"] ? directory : [directory stringByAppendingString:@"/"];
-    const NSUInteger kMaxShownChanges = 40;
 
-    NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
-    NSUInteger count = 0;
+    NSMutableArray<NSDictionary<NSString *, NSString *> *> *entries = [NSMutableArray array];
     NSUInteger location = 0;
     while (location < statusData.length) {
         NSRange searchRange = NSMakeRange(location, statusData.length - location);
@@ -8844,6 +8818,30 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         if (![absolute isEqualToString:directory] && ![absolute hasPrefix:dirPrefix]) {
             continue;
         }
+        [entries addObject:@{ @"path": absolute, @"xy": xy }];
+    }
+    return entries;
+}
+
+- (NSArray<NSDictionary *> *)workspaceSidecarGitChangeItemsForDirectory:(NSString *)directory
+                                                            changeCount:(NSUInteger *)outCount {
+    if (outCount) {
+        *outCount = 0;
+    }
+    NSString *root = nil;
+    NSArray<NSDictionary<NSString *, NSString *> *> *entries = [self workspaceSidecarGitStatusRawEntriesForDirectory:directory
+                                                                                                              repoRoot:&root];
+    if (!entries) {
+        return @[];
+    }
+    NSString *dirPrefix = [directory hasSuffix:@"/"] ? directory : [directory stringByAppendingString:@"/"];
+    const NSUInteger kMaxShownChanges = 40;
+
+    NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
+    NSUInteger count = 0;
+    for (NSDictionary<NSString *, NSString *> *entry in entries) {
+        NSString *absolute = entry[@"path"];
+        NSString *xy = entry[@"xy"];
         count++;
         if (rows.count >= kMaxShownChanges) {
             continue;
@@ -8878,6 +8876,134 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         }];
     }
     return rows;
+}
+
+// Builds the synthetic code-change artifact for the repo containing
+// `directory`: one artifact per repo root, digest = SHA-256 over the sorted,
+// canonicalized "XY\tpath\n" status lines for the *complete* status set (not
+// just the kMaxShownChanges rows the UI displays), so two different real
+// change-sets never collide onto the same digest just because both display
+// "40 shown, N more". Returns nil when `directory` isn't inside a git repo
+// (no code-change artifact to show); an empty-but-present repo (nothing
+// changed) still returns an artifact, digest of the empty set, so a clean
+// tree can still be admitted.
+- (nullable iTermWorkspaceArtifact *)workspaceCodeChangeArtifactForDirectory:(NSString *)directory {
+    NSString *root = nil;
+    NSArray<NSDictionary<NSString *, NSString *> *> *entries = [self workspaceSidecarGitStatusRawEntriesForDirectory:directory
+                                                                                                              repoRoot:&root];
+    if (!root.length) {
+        return nil;
+    }
+    NSMutableArray<NSString *> *lines = [NSMutableArray arrayWithCapacity:entries.count];
+    for (NSDictionary<NSString *, NSString *> *entry in entries) {
+        [lines addObject:[NSString stringWithFormat:@"%@\t%@", entry[@"xy"], entry[@"path"]]];
+    }
+    [lines sortUsingSelector:@selector(compare:)];
+    NSString *canonical = [lines componentsJoinedByString:@"\n"];
+    NSData *digestData = [[canonical dataUsingEncoding:NSUTF8StringEncoding] it_sha256];
+    NSString *digest = digestData.it_hexEncoded;
+
+    iTermWorkspaceArtifact *artifact = [[[iTermWorkspaceArtifact alloc] init] autorelease];
+    artifact.identifier = [@"codechange:" stringByAppendingString:root];
+    artifact.kind = iTermWorkspaceArtifactKindCodeChange;
+    artifact.title = @"Code changes";
+    artifact.currentDigest = digest;
+    artifact.path = nil;
+    artifact.summary = entries.count == 1 ? @"1 changed" : [NSString stringWithFormat:@"%@ changed", @(entries.count)];
+    return artifact;
+}
+
+// Enumerates every .md file in <directory>/.aurelian/ledger, producing one
+// artifact per file. Replaces the old "push only the single newest-mtime
+// ledger doc into Console" behavior (-pushNewestWorkspaceConsoleArtifactForDirectory:,
+// retired) — a Plan and a Debug artifact now render, and admit, independently
+// and simultaneously. Matches the prior behavior's "always render, even an
+// untyped doc gets the generic lens" contract: an .md file with no recognized
+// artifact_type still becomes an artifact (kind = LedgerOther), it is never
+// silently hidden.
+- (NSArray<iTermWorkspaceArtifact *> *)workspaceLedgerArtifactsForDirectory:(NSString *)directory {
+    NSString *ledgerDirectory = [[directory stringByAppendingPathComponent:@".aurelian"]
+                                 stringByAppendingPathComponent:@"ledger"];
+    NSFileManager *fm = NSFileManager.defaultManager;
+    BOOL isDir = NO;
+    if (!directory.length || ![fm fileExistsAtPath:ledgerDirectory isDirectory:&isDir] || !isDir) {
+        return @[];
+    }
+    NSArray<NSString *> *names = [fm contentsOfDirectoryAtPath:ledgerDirectory error:nil] ?: @[];
+    NSMutableArray<iTermWorkspaceArtifact *> *artifacts = [NSMutableArray array];
+    for (NSString *name in [names sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)]) {
+        if (![name.pathExtension.lowercaseString isEqualToString:@"md"]) {
+            continue;
+        }
+        NSString *path = [ledgerDirectory stringByAppendingPathComponent:name];
+        NSData *fileData = [NSData dataWithContentsOfFile:path];
+        if (!fileData) {
+            continue;
+        }
+        NSDictionary<NSString *, NSString *> *metadata = [self workspaceCanvasArtifactMetadataForPath:path];
+        NSString *type = metadata[@"artifact_type"];
+        NSString *contents = [[[NSString alloc] initWithData:fileData encoding:NSUTF8StringEncoding] autorelease] ?: @"";
+        NSString *title = metadata[@"title"];
+        if (!title.length) {
+            title = [self workspaceConsoleTitleFromMarkdownBody:contents] ?: name;
+        }
+        iTermWorkspaceArtifact *artifact = [[[iTermWorkspaceArtifact alloc] init] autorelease];
+        artifact.identifier = path;
+        artifact.kind = [self workspaceArtifactKindForLedgerArtifactType:type];
+        artifact.title = title;
+        artifact.currentDigest = fileData.it_sha256.it_hexEncoded;
+        artifact.path = path;
+        artifact.summary = type.length ? type : @"Ledger doc";
+        artifact.contents = contents;
+        [artifacts addObject:artifact];
+    }
+    return artifacts;
+}
+
+// Mirrors iTermConsoleLensDescriptorForArtifactType's known-type set
+// (iTermRootTerminalView.m) so Context and Console agree on what each
+// artifact_type means; unrecognized/absent types map to the generic lens,
+// same fallback contract as that function.
+- (iTermWorkspaceArtifactKind)workspaceArtifactKindForLedgerArtifactType:(NSString *)type {
+    if ([type isEqualToString:@"PlanArtifact"]) {
+        return iTermWorkspaceArtifactKindPlan;
+    }
+    if ([type isEqualToString:@"DebugArtifact"]) {
+        return iTermWorkspaceArtifactKindDebug;
+    }
+    if ([type isEqualToString:@"LearnArtifact"]) {
+        return iTermWorkspaceArtifactKindLearn;
+    }
+    if ([type isEqualToString:@"ResearchArtifact"]) {
+        return iTermWorkspaceArtifactKindResearch;
+    }
+    return iTermWorkspaceArtifactKindLedgerOther;
+}
+
+// Admit/revoke: the only place workspaceArtifactApprovals is mutated. Binds
+// the approval to the artifact's *current* digest as reported by the row at
+// the moment of the click (never to "the artifact" in the abstract), which is
+// what makes staleness mechanical afterward — see -[iTermWorkspaceArtifact gate].
+- (void)workspaceSidecarDidRequestAdmitArtifactWithIdentifier:(NSString *)identifier digest:(NSString *)digest {
+    if (!identifier.length || !digest.length) {
+        return;
+    }
+    if (!self.workspaceArtifactApprovals) {
+        self.workspaceArtifactApprovals = [NSMutableDictionary dictionary];
+    }
+    iTermWorkspaceArtifactApproval *approval = [[[iTermWorkspaceArtifactApproval alloc] init] autorelease];
+    approval.approvedDigest = digest;
+    approval.approvedAt = [NSDate timeIntervalSinceReferenceDate];
+    self.workspaceArtifactApprovals[identifier] = approval;
+    [self pushWorkspaceArtifactsForDirectory:[self workspaceSidecarActiveDirectory]];
+}
+
+- (void)workspaceSidecarDidRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
+    if (!identifier.length) {
+        return;
+    }
+    [self.workspaceArtifactApprovals removeObjectForKey:identifier];
+    [self pushWorkspaceArtifactsForDirectory:[self workspaceSidecarActiveDirectory]];
 }
 
 - (NSString *)workspaceSidecarDisplayNameForDirectory:(NSString *)directory {
@@ -9147,14 +9273,14 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         // Files expand is reset in updateWorkspaceFilesRailIfNeeded when its root changes.
     }
     [self hydrateWorkspaceCanvasArtifactsForDirectory:directory];
-    NSArray<NSDictionary *> *fileItems = [self workspaceWorkbenchItemsForDirectory:directory];
     self.lastWorkspaceSidecarDirectory = directory;
     [_contentView workspaceSidecarWorkspaceNameDidChangeTo:[self workspaceSidecarWorkspaceNameForDirectory:directory]];
-    // Sidecar Context provenance only.
-    [_contentView workspaceSidecarDirectoryDidChangeTo:directory fileItems:fileItems];
+    // Context renders artifact cards, not a file list — it only needs the
+    // directory for its header. (Artifacts arrive via pushWorkspaceArtifactsForDirectory.)
+    [_contentView workspaceSidecarDirectoryDidChangeTo:directory fileItems:@[]];
     // Files always follows active session cwd (may differ from Context source).
     [self updateWorkspaceFilesRailIfNeeded];
-    [self pushNewestWorkspaceConsoleArtifactForDirectory:directory];
+    [self pushWorkspaceArtifactsForDirectory:directory];
     [self startWorkspaceLedgerWatcherForDirectory:directory];
     [self updateWorkspaceBranches];
 }
@@ -9229,58 +9355,52 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         return;
     }
     NSString *directory = [self workspaceSidecarActiveDirectory];
-    [self pushNewestWorkspaceConsoleArtifactForDirectory:directory];
+    [self pushWorkspaceArtifactsForDirectory:directory];
     [self updateWorkspaceBranches];
 }
 
-// Find the newest work-mode artifact in <directory>/.aurelian/ledger and push it
-// to the Sidecar Console. Nil path clears it (Console falls back to provenance).
-- (void)pushNewestWorkspaceConsoleArtifactForDirectory:(NSString *)directory {
-    NSString *ledgerDirectory = [[directory stringByAppendingPathComponent:@".aurelian"]
-                                 stringByAppendingPathComponent:@"ledger"];
-    NSFileManager *fm = NSFileManager.defaultManager;
-    BOOL isDir = NO;
-    if (!directory.length || ![fm fileExistsAtPath:ledgerDirectory isDirectory:&isDir] || !isDir) {
-        self.workspaceFilesRailConsoleArtifactPath = nil;
-        [_contentView workspaceSidecarDidChangeActiveArtifactPath:nil contents:nil type:nil status:nil title:nil];
-        return;
+// Builds the full Artifacts list (the code-change artifact + every ledger
+// doc) for `directory`, attaches each artifact's existing approval (if any)
+// so gate state carries across refreshes, and pushes the result to the
+// sidecar. Replaces the old "push only the single newest-mtime ledger doc"
+// behavior (-pushNewestWorkspaceConsoleArtifactForDirectory:) — multiple
+// ledger artifacts, and the code-change artifact, now render and admit
+// independently and simultaneously instead of being mutually exclusive.
+//
+// Also refreshes workspaceFilesRailConsoleArtifactPath (the newest-mtime
+// ledger path), which Files rail's "Open editors" section still surfaces as
+// a single "plan" entry (-workspaceFilesRailOpenEditorItems) — that Files
+// rail behavior is intentionally unchanged by this redesign.
+- (void)pushWorkspaceArtifactsForDirectory:(NSString *)directory {
+    if (!self.workspaceArtifactApprovals) {
+        self.workspaceArtifactApprovals = [NSMutableDictionary dictionary];
     }
-    NSArray<NSString *> *names = [fm contentsOfDirectoryAtPath:ledgerDirectory error:nil] ?: @[];
-    NSString *newestPath = nil;
-    NSDate *newestDate = nil;
-    for (NSString *name in names) {
-        if (![name.pathExtension isEqualToString:@"md"]) {
-            continue;
-        }
-        NSString *candidate = [ledgerDirectory stringByAppendingPathComponent:name];
-        NSDate *modified = [fm attributesOfItemAtPath:candidate error:nil].fileModificationDate;
+    NSMutableArray<iTermWorkspaceArtifact *> *artifacts = [NSMutableArray array];
+    iTermWorkspaceArtifact *codeChangeArtifact = [self workspaceCodeChangeArtifactForDirectory:directory];
+    if (codeChangeArtifact) {
+        [artifacts addObject:codeChangeArtifact];
+    }
+    NSArray<iTermWorkspaceArtifact *> *ledgerArtifacts = [self workspaceLedgerArtifactsForDirectory:directory];
+    [artifacts addObjectsFromArray:ledgerArtifacts];
+    for (iTermWorkspaceArtifact *artifact in artifacts) {
+        artifact.approval = self.workspaceArtifactApprovals[artifact.identifier];
+    }
+
+    NSString *newestLedgerPath = nil;
+    NSDate *newestLedgerDate = nil;
+    for (iTermWorkspaceArtifact *artifact in ledgerArtifacts) {
+        NSDate *modified = [NSFileManager.defaultManager attributesOfItemAtPath:artifact.path error:nil].fileModificationDate;
         if (!modified) {
             continue;
         }
-        if (!newestDate || [modified compare:newestDate] == NSOrderedDescending) {
-            newestDate = modified;
-            newestPath = candidate;
+        if (!newestLedgerDate || [modified compare:newestLedgerDate] == NSOrderedDescending) {
+            newestLedgerDate = modified;
+            newestLedgerPath = artifact.path;
         }
     }
-    if (!newestPath) {
-        self.workspaceFilesRailConsoleArtifactPath = nil;
-        [_contentView workspaceSidecarDidChangeActiveArtifactPath:nil contents:nil type:nil status:nil title:nil];
-        return;
-    }
-    NSString *contents = [NSString stringWithContentsOfFile:newestPath encoding:NSUTF8StringEncoding error:nil] ?: @"";
-    NSDictionary<NSString *, NSString *> *metadata = [self workspaceCanvasArtifactMetadataForPath:newestPath];
-    NSString *type = metadata[@"artifact_type"];
-    NSString *status = metadata[@"status"];
-    NSString *title = metadata[@"title"];
-    if (!title.length) {
-        title = [self workspaceConsoleTitleFromMarkdownBody:contents] ?: newestPath.lastPathComponent;
-    }
-    self.workspaceFilesRailConsoleArtifactPath = newestPath;
-    [_contentView workspaceSidecarDidChangeActiveArtifactPath:newestPath
-                                                     contents:contents
-                                                         type:type
-                                                       status:status
-                                                        title:title];
+    self.workspaceFilesRailConsoleArtifactPath = newestLedgerPath;
+
+    [_contentView workspaceSidecarDidChangeArtifacts:artifacts];
 }
 
 // Derive a Console title from the first `# ` heading in a markdown body.
@@ -11388,6 +11508,17 @@ didRequestWorkspaceSidecarMenuAction:action
 
 - (void)rootTerminalViewDidChangeWorkspaceSidecarMode:(iTermRootTerminalView *)sender {
     [self updateWorkspaceSidecarContents];
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
+                   digest:(NSString *)digest {
+    [self workspaceSidecarDidRequestAdmitArtifactWithIdentifier:identifier digest:digest];
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
+    [self workspaceSidecarDidRequestRevokeArtifactWithIdentifier:identifier];
 }
 
 - (void)rootTerminalView:(iTermRootTerminalView *)sender

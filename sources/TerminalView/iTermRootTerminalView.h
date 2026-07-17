@@ -17,6 +17,7 @@
 @class iTermTabBarControlView;
 @protocol iTermTabBarControlViewDelegate;
 @class iTermToolbeltView;
+@class iTermWorkspaceArtifact;
 @class iTermWorkspaceRailView;
 @class iTermWorkspaceSidecarView;
 @protocol iTermToolbeltViewDelegate;
@@ -88,6 +89,14 @@
 - (void)rootTerminalView:(iTermRootTerminalView *)sender
     didRequestSaveWorkspaceSidecarFileAtPath:(NSString *)path
                                     contents:(NSString *)contents;
+// Context panel Artifact admit/revoke. Digest is the artifact's currentDigest
+// as reported by the row at click time, so the approval binds to an exact
+// version — see iTermWorkspaceArtifact.h.
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
+                   digest:(NSString *)digest;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
 @end
 
 extern const NSInteger iTermRootTerminalViewWindowNumberLabelMargin;
@@ -190,6 +199,9 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
                                                type:(NSString *)type
                                              status:(NSString *)status
                                               title:(NSString *)title;
+// Pushes the full Context panel Artifacts list (the code-change artifact +
+// every ledger doc) into the sidecar. See iTermWorkspaceArtifact.h.
+- (void)workspaceSidecarDidChangeArtifacts:(NSArray<iTermWorkspaceArtifact *> *)artifacts;
 - (BOOL)workspaceSidecarCanUseChosenSource;
 - (void)workspaceSidecarPreviewMarkdownFileAtPath:(NSString *)path
                                             title:(NSString *)title
