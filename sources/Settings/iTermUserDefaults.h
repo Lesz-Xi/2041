@@ -58,7 +58,6 @@ typedef NS_ENUM(NSUInteger, iTermAppleWindowTabbingMode) {
 // iTermShowSessionStatusInTabSubtitleDidChange when toggled so tabs can
 // refresh their labels live.
 @property (class, nonatomic) BOOL showSessionStatusInTabSubtitle;
-@property (class, nonatomic) BOOL haveExplainedHowToAddTouchbarControls;
 
 // Set to YES after the one-time alert that explains the ⌘⇧T shortcut now
 // performs Undo Close (it formerly toggled Show Tabs in Full Screen, which has

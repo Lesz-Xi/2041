@@ -829,15 +829,6 @@ NSLog(@"Known bug: %s should be true, but %s is.", #expressionThatShouldBeTrue, 
 - (void)screenSelectColorPresetNamed:(NSString *)name {
 }
 
-- (void)screenSetLabel:(NSString *)label forKey:(NSString *)keyName {
-}
-
-- (void)screenPushKeyLabels:(NSString *)value {
-}
-
-- (void)screenPopKeyLabels:(NSString *)value {
-}
-
 - (void)screenTerminalAttemptedPasteboardAccess {
 }
 

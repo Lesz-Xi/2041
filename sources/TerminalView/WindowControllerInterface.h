@@ -186,8 +186,6 @@
 - (void)clearTransientTitle;
 - (BOOL)isShowingTransientTitle;
 
-- (void)currentSessionWordAtCursorDidBecome:(NSString *)word;
-
 - (void)storeWindowStateInRestorableSession:(iTermRestorableSession *)restorableSession;
 
 - (PTYSession *)syntheticSessionForSession:(PTYSession *)oldSession;

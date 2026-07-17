@@ -266,8 +266,6 @@ typedef enum {
 // The background color changed.
 - (void)sessionBackgroundColorDidChange:(PTYSession *)session;
 
-- (void)sessionKeyLabelsDidChange:(PTYSession *)session;
-
 - (void)sessionCurrentDirectoryDidChange:(PTYSession *)session;
 - (void)sessionCurrentHostDidChange:(PTYSession *)session;
 - (void)sessionProxyIconDidChange:(PTYSession *)session;
@@ -637,7 +635,6 @@ backgroundColor:(nullable NSColor *)backgroundColor;
 // If we want to show quicklook this will not be nil.
 @property(nonatomic, readonly, nullable) iTermQuickLookController *quickLookController;
 
-@property(nonatomic, readonly) NSDictionary<NSString *, NSString *> *keyLabels;
 @property(nonatomic, readonly) iTermRestorableSession *restorableSession;
 @property(nonatomic) BOOL copyMode;
 
@@ -1096,7 +1093,6 @@ webViewConfiguration:(nullable WKWebViewConfiguration *)webViewConfiguration
 // Undoes burying of a session.
 - (void)disinter;
 
-- (void)jumpToLocationWhereCurrentStatusChanged;
 - (void)updateMetalDriver;
 - (id)temporarilyDisableMetal NS_AVAILABLE_MAC(10_11);
 - (void)drawFrameAndRemoveTemporarilyDisablementOfMetalForToken:(nullable id)token NS_AVAILABLE_MAC(10_11);

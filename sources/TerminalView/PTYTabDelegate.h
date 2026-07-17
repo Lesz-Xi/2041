@@ -37,7 +37,6 @@ typedef NS_OPTIONS(NSUInteger, PTYTabState) {
 - (void)tab:(PTYTab *)tab didChangeProcessingStatus:(BOOL)isProcessing;
 - (void)tab:(PTYTab *)tab didChangeIcon:(NSImage *)icon;
 - (void)tab:(PTYTab *)tab didChangeObjectCount:(NSInteger)objectCount;
-- (void)tabKeyLabelsDidChangeForSession:(PTYSession *)session;
 - (void)tabInvalidateProxyIcon:(PTYTab *)tab;
 - (void)tabRemoveTab:(PTYTab *)tab;
 - (void)tab:(PTYTab *)tab didChangeToState:(PTYTabState)newState;

@@ -697,8 +697,6 @@
 		4C4BE71D1C8948BD8CD672BC /* iTermLayoutCalculator.m in Sources */ = {isa = PBXBuildFile; fileRef = AF19E441FF824539A275D8DA /* iTermLayoutCalculator.m */; };
 		4C9D9EF0E49226A8A974CE88 /* SearchResultSoftBoundaryExtender.swift in Sources */ = {isa = PBXBuildFile; fileRef = A004AF3FD82E9DE92D43DF5E /* SearchResultSoftBoundaryExtender.swift */; };
 		4E3E450BA1D28C959FAA41DB /* ClaudeCodeIntegrationMenuController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83F411648885DE6A00CA8321 /* ClaudeCodeIntegrationMenuController.swift */; };
-		5300984C2259365B00A69348 /* iTermHapticActuator.h in Headers */ = {isa = PBXBuildFile; fileRef = 5300984A2259365B00A69348 /* iTermHapticActuator.h */; };
-		5300984D2259365B00A69348 /* iTermHapticActuator.m in Sources */ = {isa = PBXBuildFile; fileRef = 5300984B2259365B00A69348 /* iTermHapticActuator.m */; };
 		530098502259A44D00A69348 /* iTermSoundPlayer.h in Headers */ = {isa = PBXBuildFile; fileRef = 5300984E2259A44D00A69348 /* iTermSoundPlayer.h */; };
 		530098512259A44D00A69348 /* iTermSoundPlayer.m in Sources */ = {isa = PBXBuildFile; fileRef = 5300984F2259A44D00A69348 /* iTermSoundPlayer.m */; };
 		530098532259AAEF00A69348 /* keyclick.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 530098522259AAEF00A69348 /* keyclick.m4a */; };
@@ -2199,7 +2197,6 @@
 		A653F6B424D1437B0062377E /* iTermEncoderAdapter.h in Headers */ = {isa = PBXBuildFile; fileRef = A653F6B224D1437B0062377E /* iTermEncoderAdapter.h */; };
 		A653F6B524D1437B0062377E /* iTermEncoderAdapter.m in Sources */ = {isa = PBXBuildFile; fileRef = A653F6B324D1437B0062377E /* iTermEncoderAdapter.m */; };
 		A653F6BA24D2ACA90062377E /* iTermRestorableSession.m in Sources */ = {isa = PBXBuildFile; fileRef = A6C537C21939507100A08C18 /* iTermRestorableSession.m */; };
-		A653F6BB24D4C9B50062377E /* iTermKeyLabels.m in Sources */ = {isa = PBXBuildFile; fileRef = A673BFDD1E16C54500FA2386 /* iTermKeyLabels.m */; };
 		A65429A020BE71E400CE71B1 /* iTermOpenQuicklyModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A69B45AD19731D3200F5444D /* iTermOpenQuicklyModel.m */; };
 		A65429A320BE7ECA00CE71B1 /* ScriptIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = A65429A120BE7ECA00CE71B1 /* ScriptIcon.png */; };
 		A65429A420BE7ECA00CE71B1 /* ScriptIcon@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = A65429A220BE7ECA00CE71B1 /* ScriptIcon@2x.png */; };
@@ -2565,7 +2562,6 @@
 		A66DB83B1C9142C900233E88 /* iTermAltScreenMouseScrollInferrer.m in Sources */ = {isa = PBXBuildFile; fileRef = A66DB8391C9142C900233E88 /* iTermAltScreenMouseScrollInferrer.m */; };
 		A66DB8421CA24E8800233E88 /* iTermAutoMasterParser.h in Headers */ = {isa = PBXBuildFile; fileRef = A66DB8401CA24E8800233E88 /* iTermAutoMasterParser.h */; };
 		A66E5E541E6268F700E8FE35 /* iTermServiceProvider.m in Sources */ = {isa = PBXBuildFile; fileRef = 06E0C88D1DF9695400AA061B /* iTermServiceProvider.m */; };
-		A66E5E591E62691F00E8FE35 /* iTermTouchBarButton.m in Sources */ = {isa = PBXBuildFile; fileRef = A68E332A1DE6AFC6003F1D8E /* iTermTouchBarButton.m */; };
 		A66E5E5D1E63625600E8FE35 /* iTermURLActionFactory.h in Headers */ = {isa = PBXBuildFile; fileRef = A66E5E5B1E63625600E8FE35 /* iTermURLActionFactory.h */; };
 		A66E804B27544E61003ABDF9 /* SecureKeyboardEntry@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = A66E804927544E60003ABDF9 /* SecureKeyboardEntry@2x.png */; };
 		A66E804C27544E61003ABDF9 /* SecureKeyboardEntry@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = A66E804927544E60003ABDF9 /* SecureKeyboardEntry@2x.png */; };
@@ -2616,7 +2612,6 @@
 		A672CC8D2F9849A000EAC0FB /* iTermColorVectorCache.h in Headers */ = {isa = PBXBuildFile; fileRef = A672CC8C2F9849A000EAC0FB /* iTermColorVectorCache.h */; };
 		A673A62A23A2096B00869A95 /* iTermNaggingController.h in Headers */ = {isa = PBXBuildFile; fileRef = A673A62823A2096B00869A95 /* iTermNaggingController.h */; };
 		A673A62B23A2096B00869A95 /* iTermNaggingController.m in Sources */ = {isa = PBXBuildFile; fileRef = A673A62923A2096B00869A95 /* iTermNaggingController.m */; };
-		A673BFDE1E16C54500FA2386 /* iTermKeyLabels.h in Headers */ = {isa = PBXBuildFile; fileRef = A673BFDC1E16C54500FA2386 /* iTermKeyLabels.h */; };
 		A673BFEC1E1A13E600FA2386 /* iTermSetTitleTrigger.h in Headers */ = {isa = PBXBuildFile; fileRef = A673BFEA1E1A13E600FA2386 /* iTermSetTitleTrigger.h */; };
 		A673DEBE22624A90004EBF4D /* iTermCopyModeHandler.h in Headers */ = {isa = PBXBuildFile; fileRef = A673DEBC22624A90004EBF4D /* iTermCopyModeHandler.h */; };
 		A673DEBF22624A90004EBF4D /* iTermCopyModeHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = A673DEBD22624A90004EBF4D /* iTermCopyModeHandler.m */; };
@@ -2882,8 +2877,6 @@
 		A6854FEE2D8B857B0019E96C /* VT100GraphicRendition.m in Sources */ = {isa = PBXBuildFile; fileRef = A6854FED2D8B85790019E96C /* VT100GraphicRendition.m */; };
 		A68575832800F13C00D8F017 /* OpenPanelBuiltInFunction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A68575822800F13C00D8F017 /* OpenPanelBuiltInFunction.swift */; };
 		A685D9DA1E5A24AA0091C3A7 /* PTYSession.h in Headers */ = {isa = PBXBuildFile; fileRef = 1D407A2D14BABE8700BD5035 /* PTYSession.h */; };
-		A685D9FA1E5B6E100091C3A7 /* PseudoTerminal+TouchBar.h in Headers */ = {isa = PBXBuildFile; fileRef = A685D9F81E5B6E100091C3A7 /* PseudoTerminal+TouchBar.h */; };
-		A685D9FB1E5B6E100091C3A7 /* PseudoTerminal+TouchBar.m in Sources */ = {isa = PBXBuildFile; fileRef = A685D9F91E5B6E100091C3A7 /* PseudoTerminal+TouchBar.m */; };
 		A685D9FD1E5B6EFC0091C3A7 /* PseudoTerminal+Private.h in Headers */ = {isa = PBXBuildFile; fileRef = A685D9FC1E5B6EFC0091C3A7 /* PseudoTerminal+Private.h */; };
 		A6866B2723C6623E00ACD94C /* SCPFile.m in Sources */ = {isa = PBXBuildFile; fileRef = A68A30D5186D1429007F550F /* SCPFile.m */; };
 		A6866B6223C856A700ACD94C /* iTermAnnouncementViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A6AE1ED71926F89B00780C19 /* iTermAnnouncementViewController.m */; };
@@ -2960,7 +2953,6 @@
 		A68CB8652E400A2E002531F5 /* trigger-highlight-text.js in Resources */ = {isa = PBXBuildFile; fileRef = A68CB8642E400A2A002531F5 /* trigger-highlight-text.js */; };
 		A68CB8662E400A2E002531F5 /* trigger-highlight-text.js in Resources */ = {isa = PBXBuildFile; fileRef = A68CB8642E400A2A002531F5 /* trigger-highlight-text.js */; };
 		A68CB8672E400A2E002531F5 /* trigger-highlight-text.js in Resources */ = {isa = PBXBuildFile; fileRef = A68CB8642E400A2A002531F5 /* trigger-highlight-text.js */; };
-		A68E332B1DE6AFC6003F1D8E /* iTermTouchBarButton.h in Headers */ = {isa = PBXBuildFile; fileRef = A68E33291DE6AFC6003F1D8E /* iTermTouchBarButton.h */; };
 		A68E33331DE746F5003F1D8E /* Add Mark Touch Bar Icon.png in Resources */ = {isa = PBXBuildFile; fileRef = A68E332D1DE746F5003F1D8E /* Add Mark Touch Bar Icon.png */; };
 		A68E33341DE746F5003F1D8E /* Add Mark Touch Bar Icon@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = A68E332E1DE746F5003F1D8E /* Add Mark Touch Bar Icon@2x.png */; };
 		A68E33351DE746F5003F1D8E /* Next Mark Touch Bar Icon.png in Resources */ = {isa = PBXBuildFile; fileRef = A68E332F1DE746F5003F1D8E /* Next Mark Touch Bar Icon.png */; };
@@ -3265,8 +3257,6 @@
 		A6A4B2A72425D18D00184EAC /* iTermKeystroke.m in Sources */ = {isa = PBXBuildFile; fileRef = A6A4B2A52425D18D00184EAC /* iTermKeystroke.m */; };
 		A6A4B2AB2426B70C00184EAC /* iTermKeystrokeFormatter.h in Headers */ = {isa = PBXBuildFile; fileRef = A6A4B2A92426B70C00184EAC /* iTermKeystrokeFormatter.h */; };
 		A6A4B2AC2426B70C00184EAC /* iTermKeystrokeFormatter.m in Sources */ = {isa = PBXBuildFile; fileRef = A6A4B2AA2426B70C00184EAC /* iTermKeystrokeFormatter.m */; };
-		A6A4B2AF2426B8D600184EAC /* iTermTouchbarMappings.h in Headers */ = {isa = PBXBuildFile; fileRef = A6A4B2AD2426B8D600184EAC /* iTermTouchbarMappings.h */; };
-		A6A4B2B02426B8D600184EAC /* iTermTouchbarMappings.m in Sources */ = {isa = PBXBuildFile; fileRef = A6A4B2AE2426B8D600184EAC /* iTermTouchbarMappings.m */; };
 		A6A4B2B32426BA6C00184EAC /* iTermKeyBindingAction.h in Headers */ = {isa = PBXBuildFile; fileRef = A6A4B2B12426BA6C00184EAC /* iTermKeyBindingAction.h */; };
 		A6A4B2B42426BA6C00184EAC /* iTermKeyBindingAction.m in Sources */ = {isa = PBXBuildFile; fileRef = A6A4B2B22426BA6C00184EAC /* iTermKeyBindingAction.m */; };
 		A6A4B2B72426BCD900184EAC /* iTermKeyMappings.h in Headers */ = {isa = PBXBuildFile; fileRef = A6A4B2B52426BCD900184EAC /* iTermKeyMappings.h */; };
@@ -6208,8 +6198,6 @@
 		4FA57CDED6D07ADB36D49D4C /* iTermRightGutterPanelRegistry.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = iTermRightGutterPanelRegistry.m; sourceTree = "<group>"; };
 		4FC9620CA37B0A32A763C48A /* iTermWorkgroupInstance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iTermWorkgroupInstance.swift; sourceTree = "<group>"; };
 		516BF83D01B179D961D3EDB6 /* iTermImageComparison.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = iTermImageComparison.h; sourceTree = "<group>"; };
-		5300984A2259365B00A69348 /* iTermHapticActuator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermHapticActuator.h; sourceTree = "<group>"; };
-		5300984B2259365B00A69348 /* iTermHapticActuator.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermHapticActuator.m; sourceTree = "<group>"; };
 		5300984E2259A44D00A69348 /* iTermSoundPlayer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermSoundPlayer.h; sourceTree = "<group>"; };
 		5300984F2259A44D00A69348 /* iTermSoundPlayer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermSoundPlayer.m; sourceTree = "<group>"; };
 		530098522259AAEF00A69348 /* keyclick.m4a */ = {isa = PBXFileReference; lastKnownFileType = file; name = keyclick.m4a; path = OtherResources/keyclick.m4a; sourceTree = "<group>"; };
@@ -7779,8 +7767,6 @@
 		A672CC8C2F9849A000EAC0FB /* iTermColorVectorCache.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermColorVectorCache.h; sourceTree = "<group>"; };
 		A673A62823A2096B00869A95 /* iTermNaggingController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermNaggingController.h; sourceTree = "<group>"; };
 		A673A62923A2096B00869A95 /* iTermNaggingController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermNaggingController.m; sourceTree = "<group>"; };
-		A673BFDC1E16C54500FA2386 /* iTermKeyLabels.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = iTermKeyLabels.h; sourceTree = "<group>"; };
-		A673BFDD1E16C54500FA2386 /* iTermKeyLabels.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermKeyLabels.m; sourceTree = "<group>"; };
 		A673BFE01E1743F400FA2386 /* PTYTextViewTest-golden-travis-testCustomUnderline.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "PTYTextViewTest-golden-travis-testCustomUnderline.png"; path = "tests/Goldens/PTYTextViewTest-golden-travis-testCustomUnderline.png"; sourceTree = "<group>"; };
 		A673BFE11E1743F400FA2386 /* PTYTextViewTest-golden-travis-testUnderline.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "PTYTextViewTest-golden-travis-testUnderline.png"; path = "tests/Goldens/PTYTextViewTest-golden-travis-testUnderline.png"; sourceTree = "<group>"; };
 		A673BFEA1E1A13E600FA2386 /* iTermSetTitleTrigger.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = iTermSetTitleTrigger.h; sourceTree = "<group>"; };
@@ -7922,8 +7908,6 @@
 		A6854FEB2D8B85230019E96C /* VT100GraphicRendition.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VT100GraphicRendition.h; sourceTree = "<group>"; };
 		A6854FED2D8B85790019E96C /* VT100GraphicRendition.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VT100GraphicRendition.m; sourceTree = "<group>"; };
 		A68575822800F13C00D8F017 /* OpenPanelBuiltInFunction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenPanelBuiltInFunction.swift; sourceTree = "<group>"; };
-		A685D9F81E5B6E100091C3A7 /* PseudoTerminal+TouchBar.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "PseudoTerminal+TouchBar.h"; sourceTree = "<group>"; };
-		A685D9F91E5B6E100091C3A7 /* PseudoTerminal+TouchBar.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "PseudoTerminal+TouchBar.m"; sourceTree = "<group>"; };
 		A685D9FC1E5B6EFC0091C3A7 /* PseudoTerminal+Private.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "PseudoTerminal+Private.h"; sourceTree = "<group>"; };
 		A6866B6723CAA10A00ACD94C /* pidinfo.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = pidinfo.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		A6866B6923CAA10A00ACD94C /* pidinfoProtocol.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = pidinfoProtocol.h; sourceTree = "<group>"; };
@@ -8108,8 +8092,6 @@
 		A68CB8582E3FC40A002531F5 /* ReaderModeBrowserTrigger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderModeBrowserTrigger.swift; sourceTree = "<group>"; };
 		A68CB8622E4006A3002531F5 /* HighlightBrowserTrigger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighlightBrowserTrigger.swift; sourceTree = "<group>"; };
 		A68CB8642E400A2A002531F5 /* trigger-highlight-text.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "trigger-highlight-text.js"; sourceTree = "<group>"; };
-		A68E33291DE6AFC6003F1D8E /* iTermTouchBarButton.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = iTermTouchBarButton.h; sourceTree = "<group>"; };
-		A68E332A1DE6AFC6003F1D8E /* iTermTouchBarButton.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermTouchBarButton.m; sourceTree = "<group>"; };
 		A68E332D1DE746F5003F1D8E /* Add Mark Touch Bar Icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "Add Mark Touch Bar Icon.png"; path = "images/Add Mark Touch Bar Icon.png"; sourceTree = "<group>"; };
 		A68E332E1DE746F5003F1D8E /* Add Mark Touch Bar Icon@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "Add Mark Touch Bar Icon@2x.png"; path = "images/Add Mark Touch Bar Icon@2x.png"; sourceTree = "<group>"; };
 		A68E332F1DE746F5003F1D8E /* Next Mark Touch Bar Icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "Next Mark Touch Bar Icon.png"; path = "images/Next Mark Touch Bar Icon.png"; sourceTree = "<group>"; };
@@ -8320,8 +8302,6 @@
 		A6A4B2A52425D18D00184EAC /* iTermKeystroke.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermKeystroke.m; sourceTree = "<group>"; };
 		A6A4B2A92426B70C00184EAC /* iTermKeystrokeFormatter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermKeystrokeFormatter.h; sourceTree = "<group>"; };
 		A6A4B2AA2426B70C00184EAC /* iTermKeystrokeFormatter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermKeystrokeFormatter.m; sourceTree = "<group>"; };
-		A6A4B2AD2426B8D600184EAC /* iTermTouchbarMappings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermTouchbarMappings.h; sourceTree = "<group>"; };
-		A6A4B2AE2426B8D600184EAC /* iTermTouchbarMappings.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermTouchbarMappings.m; sourceTree = "<group>"; };
 		A6A4B2B12426BA6C00184EAC /* iTermKeyBindingAction.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermKeyBindingAction.h; sourceTree = "<group>"; };
 		A6A4B2B22426BA6C00184EAC /* iTermKeyBindingAction.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermKeyBindingAction.m; sourceTree = "<group>"; };
 		A6A4B2B52426BCD900184EAC /* iTermKeyMappings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermKeyMappings.h; sourceTree = "<group>"; };
@@ -9876,7 +9856,6 @@
 				A6B14FFF2F985BF5006C7417 /* Formatting */,
 				A62A77A62F9874E8007CAA0B /* GlobalSearch */,
 				A6CD8B542F9844A9003EA0C1 /* Hacks */,
-				A672CC912F984C7600EAC0FB /* Haptics */,
 				A62A782A2F987CB8007CAA0B /* Help */,
 				A62A77A72F987513007CAA0B /* Hotkey */,
 				A6CD8B492F983EA0003EA0C1 /* Infrastructure */,
@@ -9940,7 +9919,6 @@
 				A62A7B522F988BE0007CAA0B /* TIps */,
 				A62A7B532F988C02007CAA0B /* tmux */,
 				A62A7B542F988C60007CAA0B /* Toolbelt */,
-				A672CC932F984D2300EAC0FB /* TouchBar */,
 				A62A7B552F988C9F007CAA0B /* Triggers */,
 				A6CD8B562F98453A003EA0C1 /* TryingTooHard */,
 				A6B150082F986760006C7417 /* VT100 */,
@@ -12600,15 +12578,6 @@
 			path = FocusFollowsMouse;
 			sourceTree = "<group>";
 		};
-		A672CC912F984C7600EAC0FB /* Haptics */ = {
-			isa = PBXGroup;
-			children = (
-				5300984A2259365B00A69348 /* iTermHapticActuator.h */,
-				5300984B2259365B00A69348 /* iTermHapticActuator.m */,
-			);
-			path = Haptics;
-			sourceTree = "<group>";
-		};
 		A672CC922F984CB200EAC0FB /* SessionCreation */ = {
 			isa = PBXGroup;
 			children = (
@@ -12624,21 +12593,6 @@
 				A65429AE20C492F000CE71B1 /* iTermParameterPanelWindowController.m */,
 			);
 			path = SessionCreation;
-			sourceTree = "<group>";
-		};
-		A672CC932F984D2300EAC0FB /* TouchBar */ = {
-			isa = PBXGroup;
-			children = (
-				A6A4B2AD2426B8D600184EAC /* iTermTouchbarMappings.h */,
-				A6A4B2AE2426B8D600184EAC /* iTermTouchbarMappings.m */,
-				A685D9F81E5B6E100091C3A7 /* PseudoTerminal+TouchBar.h */,
-				A685D9F91E5B6E100091C3A7 /* PseudoTerminal+TouchBar.m */,
-				A673BFDC1E16C54500FA2386 /* iTermKeyLabels.h */,
-				A673BFDD1E16C54500FA2386 /* iTermKeyLabels.m */,
-				A68E33291DE6AFC6003F1D8E /* iTermTouchBarButton.h */,
-				A68E332A1DE6AFC6003F1D8E /* iTermTouchBarButton.m */,
-			);
-			path = TouchBar;
 			sourceTree = "<group>";
 		};
 		A672CC942F984DC100EAC0FB /* Logging */ = {
@@ -16256,7 +16210,6 @@
 				1D9DCBFE142D7BA60016228A /* Trigger.h in Headers */,
 				1D9DCC04142D7E570016228A /* iTermUserNotificationTrigger.h in Headers */,
 				1D9DCC0A142D7F300016228A /* BounceTrigger.h in Headers */,
-				A68E332B1DE6AFC6003F1D8E /* iTermTouchBarButton.h in Headers */,
 				A647E39F18C351F400450FA1 /* VT100DCSParser.h in Headers */,
 				1D5655C919AD2B1A001C460B /* PTYTab+Scripting.h in Headers */,
 				A6E713BA18FCCDD1008D94DD /* iTermLaunchServices.h in Headers */,
@@ -16776,7 +16729,6 @@
 				A65B0400278CAA4600CD889E /* VT100ScreenMutableState+Resizing.h in Headers */,
 				A6F718BE226597700053488E /* PTYTextView+Private.h in Headers */,
 				A6E1524627602FFE00D0F41C /* iTermWeakBox.h in Headers */,
-				5300984C2259365B00A69348 /* iTermHapticActuator.h in Headers */,
 				53B93DFD21F640B0001EC59C /* iTermBadgeConfigurationWindowController.h in Headers */,
 				A621DDA8211D01D50095A399 /* NSAppearance+iTerm.h in Headers */,
 				A6905560241E98CB0020EA6A /* iTermFileDescriptorMultiClientChild.h in Headers */,
@@ -16876,7 +16828,6 @@
 				A667194E1DCE36C3000CE608 /* iTermInitialDirectory.h in Headers */,
 				A6BF035821E179680097DA86 /* iTermRecordedVariable.h in Headers */,
 				A6866B7D23CAA31900ACD94C /* iTermPidInfoClient.h in Headers */,
-				A6A4B2AF2426B8D600184EAC /* iTermTouchbarMappings.h in Headers */,
 				A61ED2A520E99DCD0035BECD /* iTermStatusBarClockComponent.h in Headers */,
 				530AB8BC20B3D3D000D2AA08 /* iTermWindowHacks.h in Headers */,
 				A6D694012E41C094005E9AFE /* SFSymbolEnum.h in Headers */,
@@ -17068,7 +17019,6 @@
 				A6C760481B45C4CF00E3C992 /* SSKeychainQuery.h in Headers */,
 				A62C3B351BCC265F00B5629D /* iTermHostRecordMO+Additions.h in Headers */,
 				A6936B511D2F5CA200521B04 /* iTermAdditionalHotKeyObjectValue.h in Headers */,
-				A685D9FA1E5B6E100091C3A7 /* PseudoTerminal+TouchBar.h in Headers */,
 				1DECF96B1BD948CC00E75FEB /* iTermQuickLookController.h in Headers */,
 				A6CEC1171DCE8146009F4FD2 /* GPBBootstrap.h in Headers */,
 				1DDC09431B4DB9A600B1A910 /* iTermClearView.h in Headers */,
@@ -17095,7 +17045,6 @@
 				A66E5E5D1E63625600E8FE35 /* iTermURLActionFactory.h in Headers */,
 				A6CEC07E1DCE80C9009F4FD2 /* Timestamp.pbobjc.h in Headers */,
 				A66DB8361C8E4CBB00233E88 /* iTermOpenQuicklyCommands.h in Headers */,
-				A673BFDE1E16C54500FA2386 /* iTermKeyLabels.h in Headers */,
 				A6DC8135285CF3E80050788C /* GPBDuration.pbobjc.h in Headers */,
 				A6CEC1211DCE8146009F4FD2 /* GPBExtensionRegistry.h in Headers */,
 				A6DC814C285CF45C0050788C /* GPBType.pbobjc.h in Headers */,
@@ -20077,7 +20026,6 @@
 				A62132D12786109000B80724 /* CapturedOutput.m in Sources */,
 				A667C26027791223006B4DEF /* PTYAnnotation.m in Sources */,
 				A69553892DD1AA7F002E694D /* TokenArray.swift in Sources */,
-				A653F6BB24D4C9B50062377E /* iTermKeyLabels.m in Sources */,
 				A6EC0B0F2C9C9AA800598D20 /* FoldMark.swift in Sources */,
 				A6A3EDC62E0CDA9D00D711DA /* iTermBrowserActionPerforming.swift in Sources */,
 				53D0FD52237DCB5A00DAFA8A /* NSTableView+iTerm.m in Sources */,
@@ -20474,7 +20422,6 @@
 				A6D1A3ED2C7E9A1A00FECDF2 /* ReferenceContainer.swift in Sources */,
 				A667C23E276C7A44006B4DEF /* HighlightTrigger.m in Sources */,
 				A6D694022E41C094005E9AFE /* SFSymbolEnum.m in Sources */,
-				A6A4B2B02426B8D600184EAC /* iTermTouchbarMappings.m in Sources */,
 				A6AFD68524496EC2007D0660 /* iTermMultiServerMessage.m in Sources */,
 				A655E6962066C78700DC21B9 /* iTermScrollAccumulator.m in Sources */,
 				A640487529C147A10063C34A /* CRUD.swift in Sources */,
@@ -20904,7 +20851,6 @@
 				A6D420A52E53999B00E8D3EF /* StreamingUpdate.swift in Sources */,
 				A6253D6929F89814007AEDE9 /* iTermDragHandleView.m in Sources */,
 				A656185A2D65A2780059CD35 /* ChatSearchResultsViewController.swift in Sources */,
-				5300984D2259365B00A69348 /* iTermHapticActuator.m in Sources */,
 				A630117220E60DBF008114B7 /* iTermStatusBarView.m in Sources */,
 				533BDAC320DB5CE100E26F0A /* NSObject+iTerm.m in Sources */,
 				A62A78572F987DB1007CAA0B /* iTermScriptConsole.m in Sources */,
@@ -21508,7 +21454,6 @@
 				A6DC814E285CF45C0050788C /* GPBWrappers.pbobjc.m in Sources */,
 				A6CEC10A1DCE8146009F4FD2 /* GPBDescriptor.m in Sources */,
 				A6DC8149285CF45C0050788C /* GPBStruct.pbobjc.m in Sources */,
-				A66E5E591E62691F00E8FE35 /* iTermTouchBarButton.m in Sources */,
 				A6C763881B45C52B00E3C992 /* ProfileListView.m in Sources */,
 				A6CEC10E1DCE8146009F4FD2 /* GPBMessage.m in Sources */,
 				A6C763E21B45C6DD00E3C992 /* PSMTabDragWindow.m in Sources */,
@@ -21692,7 +21637,6 @@
 				A6C7635F1B45C52B00E3C992 /* iTermPopupWindowController.m in Sources */,
 				A62C3A8E1BCAE08300B5629D /* iTermDirectoryTree.m in Sources */,
 				A6C762BB1B45C52B00E3C992 /* NSMutableDictionary+Profile.m in Sources */,
-				A685D9FB1E5B6E100091C3A7 /* PseudoTerminal+TouchBar.m in Sources */,
 				A6EF5BC625BCCC0900807157 /* PseudoTerminalRestorer.m in Sources */,
 				A6DC8151285CF45C0050788C /* GPBAny.pbobjc.m in Sources */,
 				A6C762CA1B45C52B00E3C992 /* iTermApplicationDelegate.m in Sources */,

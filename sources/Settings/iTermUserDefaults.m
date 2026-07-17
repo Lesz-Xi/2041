@@ -32,7 +32,6 @@ static NSString *const iTermUserDefaultsKeyClaudeCodeTriggersInstalled = @"Claud
 static NSString *const iTermUserDefaultsKeyClaudeCodeIntegrationCompleted = @"NoSyncClaudeCodeIntegrationCompleted";
 static NSString *const iTermUserDefaultsKeyShowSessionStatusInTabSubtitle = @"ShowSessionStatusInTabSubtitle";
 NSString *const iTermShowSessionStatusInTabSubtitleDidChange = @"iTermShowSessionStatusInTabSubtitleDidChange";
-static NSString *const iTermUserDefaultsKeyHaveExplainedHowToAddTouchbarControls = @"NoSyncHaveExplainedHowToAddTouchbarControls";
 static NSString *const iTermUserDefaultsKeyHaveWarnedAboutUndoCloseShortcutChange = @"NoSyncHaveWarnedAboutUndoCloseShortcutChange";
 static NSString *const iTermUserDefaultsKeyIgnoreSystemWindowRestoration = @"NoSyncIgnoreSystemWindowRestoration";
 static NSString *const iTermUserDefaultsKeyGlobalSearchMode = @"NoSyncGlobalSearchMode";
@@ -248,15 +247,6 @@ static NSUserDefaults *iTermPrivateUserDefaults(void) {
                         forKey:iTermUserDefaultsKeyShowSessionStatusInTabSubtitle];
     [[NSNotificationCenter defaultCenter] postNotificationName:iTermShowSessionStatusInTabSubtitleDidChange
                                                         object:nil];
-}
-
-+ (BOOL)haveExplainedHowToAddTouchbarControls {
-    return [self.userDefaults boolForKey:iTermUserDefaultsKeyHaveExplainedHowToAddTouchbarControls];
-}
-
-+ (void)setHaveExplainedHowToAddTouchbarControls:(BOOL)haveExplainedHowToAddTouchbarControls {
-    [self.userDefaults setBool:haveExplainedHowToAddTouchbarControls
-                        forKey:iTermUserDefaultsKeyHaveExplainedHowToAddTouchbarControls];
 }
 
 + (BOOL)haveWarnedAboutUndoCloseShortcutChange {

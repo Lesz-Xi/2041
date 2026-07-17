@@ -474,11 +474,6 @@ typedef NS_ENUM(NSUInteger, VT100TerminalProtectedMode) {
 - (void)terminalSetColorNamed:(NSString *)name to:(NSString *)value;
 - (NSInteger)terminalUnicodeVersion;
 
-// Touch bar
-- (void)terminalSetLabel:(NSString *)label forKey:(NSString *)keyName;
-- (void)terminalPushKeyLabels:(NSString *)value;
-- (void)terminalPopKeyLabels:(NSString *)value;
-
 // Copy to pasteboard
 - (void)terminalBeginCopyToPasteboard;
 - (void)terminalDidReceiveBase64PasteboardString:(NSString *)string;

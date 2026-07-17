@@ -7004,10 +7004,6 @@ typedef struct {
     [root_ setNeedsDisplay:YES];
 }
 
-- (void)sessionKeyLabelsDidChange:(PTYSession *)session {
-    [_delegate tabKeyLabelsDidChangeForSession:session];
-}
-
 - (void)sessionCurrentDirectoryDidChange:(PTYSession *)session {
     if (session == self.activeSession) {
         [_delegate tabInvalidateProxyIcon:self];

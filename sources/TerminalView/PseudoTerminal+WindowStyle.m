@@ -6,7 +6,6 @@
 //
 
 #import "PseudoTerminal+WindowStyle.h"
-#import "PseudoTerminal+TouchBar.h"
 
 #import "DebugLogging.h"
 #import "iTerm2SharedARC-Swift.h"
@@ -699,7 +698,6 @@ iTermWindowType iTermWindowTypeNormalized(iTermWindowType windowType) {
     [self updateTabColors];
     [self saveTmuxWindowOrigins];
     [self didChangeCompactness];
-    [self updateTouchBarIfNeeded:NO];
     [self updateUseMetalInAllTabs];
     [self updateForTransparency:self.ptyWindow];
     [self updateWindowMenu];
@@ -849,7 +847,6 @@ iTermWindowType iTermWindowTypeNormalized(iTermWindowType windowType) {
         self.didEnterLionFullscreen(self);
         self.didEnterLionFullscreen = nil;
     }
-    [self updateTouchBarIfNeeded:NO];
 
     [self updateUseMetalInAllTabs];
     [self updateForTransparency:self.ptyWindow];
@@ -958,7 +955,6 @@ iTermWindowType iTermWindowTypeNormalized(iTermWindowType windowType) {
     [self notifyTmuxOfWindowResize];
     [self saveTmuxWindowOrigins];
     [self.window makeFirstResponder:self.currentSession.mainResponder];
-    [self updateTouchBarIfNeeded:NO];
     [self updateUseMetalInAllTabs];
     [self.contentView didChangeCompactness];
     [self.contentView layoutSubviews];

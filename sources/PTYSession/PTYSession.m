@@ -119,12 +119,10 @@
 #import "iTermFindPasteboard.h"
 #import "iTermGCD.h"
 #import "iTermGraphicSource.h"
-#import "iTermHapticActuator.h"
 #import "iTermHistogram.h"
 #import "iTermHotKeyController.h"
 #import "iTermInitialDirectory.h"
 #import "iTermIntervalTreeObserver.h"
-#import "iTermKeyLabels.h"
 #import "iTermKeyMappings.h"
 #import "iTermKeystroke.h"
 #import "iTermLoggingHelper.h"
@@ -414,8 +412,6 @@ static NSString *const SESSION_ARRANGEMENT_APS = @"Automatic Profile Switching";
 
 NSString *const SESSION_ARRANGEMENT_PROGRAM = @"Program";  // Dictionary. See kProgram constants below.
 static NSString *const SESSION_ARRANGEMENT_ENVIRONMENT = @"Environment";  // Dictionary of environment vars program was run in
-static NSString *const SESSION_ARRANGEMENT_KEYLABELS = @"Key Labels";  // Dictionary string -> string
-static NSString *const SESSION_ARRANGEMENT_KEYLABELS_STACK = @"Key Labels Stack";  // Array of encoded iTermKeyLables dicts
 static NSString *const SESSION_ARRANGEMENT_IS_UTF_8 = @"Is UTF-8";  // TTY is in utf-8 mode
 static NSString *const SESSION_ARRANGEMENT_HOTKEY = @"Session Hotkey";  // NSDictionary iTermShortcut dictionaryValue
 static NSString *const SESSION_ARRANGEMENT_FONT_OVERRIDES = @"Font Overrides";  // Not saved; just used internally when creating a new tmux session.
@@ -638,10 +634,6 @@ typedef NS_ENUM(NSUInteger, PTYSessionTurdType) {
     // Current unicode version.
     NSInteger _unicodeVersion;
 
-    // Touch bar labels for function keys.
-    NSMutableDictionary<NSString *, NSString *> *_keyLabels;
-    NSMutableArray<iTermKeyLabels *> *_keyLabelsStack;
-
     // The containing window is in the midst of a live resize. The update timer
     // runs in the common modes runloop in this case. That's not acceptable
     // for normal use for reasons that Apple leaves up to your imagination (it
@@ -666,9 +658,6 @@ typedef NS_ENUM(NSUInteger, PTYSessionTurdType) {
     uint32_t _autoLogId;
 
     iTermSessionModeHandler *_modeHandler;
-
-    // Absolute line number where touchbar status changed.
-    long long _statusChangedAbsLine;
 
     iTermUpdateCadenceController *_cadenceController;
 
@@ -709,8 +698,6 @@ typedef NS_ENUM(NSUInteger, PTYSessionTurdType) {
 
     NSString *_badgeFontName;
     iTermVariableScope *_variablesScope;
-
-    BOOL _showingVisualIndicatorForEsc;
 
     iTermPrintGuard *_printGuard;
     iTermBuiltInFunctions *_methods;
@@ -955,7 +942,6 @@ typedef NS_ENUM(NSUInteger, PTYSessionTurdType) {
         _promptSubscriptions = [[NSMutableDictionary alloc] init];
         _customEscapeSequenceNotifications = [[NSMutableDictionary alloc] init];
         _metalDisabledTokens = [[NSMutableSet alloc] init];
-        _statusChangedAbsLine = -1;
         _nameController = [[iTermSessionNameController alloc] init];
         _nameController.delegate = self;
         _metalGlue = [[iTermMetalGlue alloc] init];
@@ -1182,8 +1168,6 @@ ITERM_WEAKLY_REFERENCEABLE
     [_automaticProfileSwitcher release];
     [_directoryTracker release];
 
-    [_keyLabels release];
-    [_keyLabelsStack release];
     [_currentHost release];
     [_hostnameToShell release];
 
@@ -2243,19 +2227,6 @@ ITERM_WEAKLY_REFERENCEABLE
         if (restoreContents || [options[PTYSessionArrangementOptionsForDuplication] boolValue]) {
             aSession->_savedBrowserState = [[NSDictionary castFrom:arrangement[SESSION_ARRANGEMENT_BROWSER_STATE]] retain];
         }
-        if (arrangement[SESSION_ARRANGEMENT_KEYLABELS]) {
-            // restoreKeyLabels wants the cursor position to be set so do it after restoring contents.
-            [aSession restoreKeyLabels:[NSDictionary castFrom:arrangement[SESSION_ARRANGEMENT_KEYLABELS]]
-               updateStatusChangedLine:(restoreContents && contents != nil)];
-            NSArray *labels = arrangement[SESSION_ARRANGEMENT_KEYLABELS_STACK];
-            if (labels) {
-                [aSession->_keyLabelsStack release];
-                aSession->_keyLabelsStack = [[labels mapWithBlock:^id(id anObject) {
-                    return [[[iTermKeyLabels alloc] initWithDictionary:anObject] autorelease];
-                }] mutableCopy];
-            }
-        }
-
         if (runCommand) {
             // This path is NOT taken when attaching to a running server.
             //
@@ -3769,14 +3740,6 @@ webViewConfiguration:(WKWebViewConfiguration *)webViewConfiguration
     self.textview = nil;
     _metalGlue.textView = nil;
     [[NSNotificationCenter defaultCenter] postNotificationName:PTYSessionTerminatedNotification object:self];
-}
-
-- (void)jumpToLocationWhereCurrentStatusChanged {
-    if (_statusChangedAbsLine >= _screen.totalScrollbackOverflow) {
-        int line = _statusChangedAbsLine - _screen.totalScrollbackOverflow;
-        [_textview scrollLineNumberRangeIntoView:VT100GridRangeMake(line, 1)];
-        [_textview highlightMarkOnLine:line hasErrorCode:NO];
-    }
 }
 
 - (void)disinter {
@@ -6674,12 +6637,6 @@ webViewConfiguration:(WKWebViewConfiguration *)webViewConfiguration
     if (pendingJumps) {
         result[SESSION_ARRANGEMENT_PENDING_JUMPS] = [pendingJumps mapWithBlock:^id _Nullable(iTermSSHReconnectionInfo * _Nonnull info) {
             return [info serialized];
-        }];
-    }
-    if (includeContents) {
-        result[SESSION_ARRANGEMENT_KEYLABELS] = _keyLabels ?: @{};
-        result[SESSION_ARRANGEMENT_KEYLABELS_STACK] = [_keyLabelsStack mapWithBlock:^id(iTermKeyLabels *anObject) {
-            return anObject.dictionaryValue;
         }];
     }
     if (includeContents) {
@@ -11504,91 +11461,6 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     return YES;
 }
 
-- (BOOL)eventNeedsMitigation:(NSEvent *)event {
-    if (event.keyCode != kVK_Escape) {
-        return NO;
-    }
-    // Credit to https://github.com/niw/HapticKey for the magic number.
-    const int64_t keyboardType = CGEventGetIntegerValueField(event.CGEvent, kCGKeyboardEventKeyboardType);
-    static const int64_t touchbarKeyboardType = 198;
-    if (keyboardType != touchbarKeyboardType) {
-        return NO;
-    }
-    if (event.isARepeat) {
-        return NO;
-    }
-
-    return YES;
-}
-
-- (void)actuateHapticFeedbackForEvent:(NSEvent *)event {
-    if (![iTermPreferences boolForKey:kPreferenceKeyEnableHapticFeedbackForEsc]) {
-        return;
-    }
-    if (event.type == NSEventTypeKeyDown) {
-        [[iTermHapticActuator sharedActuator] actuateTouchDownFeedback];
-        return;
-    }
-    if (event.type == NSEventTypeKeyUp && event.keyCode == kVK_Escape) {
-        [[iTermHapticActuator sharedActuator] actuateTouchUpFeedback];
-        return;
-    }
-}
-
-- (void)playSoundForEvent:(NSEvent *)event {
-    if (![iTermPreferences boolForKey:kPreferenceKeyEnableSoundForEsc]) {
-        return;
-    }
-    if (event.type == NSEventTypeKeyDown) {
-        [[iTermSoundPlayer keyClick] play];
-    }
-}
-
-- (void)showVisualIndicatorForEvent:(NSEvent *)event {
-    if (_showingVisualIndicatorForEsc) {
-        return;
-    }
-    if (![iTermPreferences boolForKey:kPreferenceKeyVisualIndicatorForEsc]) {
-        return;
-    }
-    if (_view.isBrowser) {
-        // I guess I should support this but the touchbar is all but dead.
-        return;
-    }
-    _showingVisualIndicatorForEsc = YES;
-
-    NSNumber *savedCursorTypeOverride = _cursorTypeOverride;
-
-    ITermCursorType temporaryType;
-    if (self.cursorType == CURSOR_BOX) {
-        temporaryType = CURSOR_UNDERLINE;
-    } else {
-        temporaryType = CURSOR_BOX;
-    }
-
-    self.cursorTypeOverride = @(temporaryType);
-    [_textview setCursorNeedsDisplay];
-    _cursorTypeOverrideChanged = NO;
-
-    [self retain];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 / 15.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (!self->_cursorTypeOverrideChanged) {
-            self.cursorTypeOverride = savedCursorTypeOverride;
-        }
-        self->_showingVisualIndicatorForEsc = NO;
-        [self release];
-    });
-}
-
-- (void)mitigateTouchBarStupidityForEvent:(NSEvent *)event {
-    if (![self eventNeedsMitigation:event]) {
-        return;
-    }
-    [self actuateHapticFeedbackForEvent:event];
-    [self playSoundForEvent:event];
-    [self showVisualIndicatorForEvent:event];
-}
-
 - (void)textViewSelectionDidChangeToTruncatedString:(NSString *)maybeSelection {
     // Assign a maximum of maximumBytesToProvideToPythonAPI characters to the "selection"
     // iTerm Variable
@@ -11606,8 +11478,6 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 // Handle bookmark- and global-scope keybindings. If there is no keybinding then
 // pass the keystroke as input.
 - (void)keyDown:(NSEvent *)event {
-    [self mitigateTouchBarStupidityForEvent:event];
-
     if (event.charactersIgnoringModifiers.length == 0) {
         return;
     }
@@ -13139,13 +13009,6 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 }
 
 - (void)textViewDidRefresh {
-    if (_textview.window.firstResponder != _textview) {
-        return;
-    }
-    iTermTextExtractor *textExtractor = [[[iTermTextExtractor alloc] initWithDataSource:_screen] autorelease];
-    // It would be nice to support bidi here, but on the other hand that would mean thinking about the touch bar. Revisit this when death is cured.
-    NSString *word = [textExtractor fastWordAt:VT100GridCoordMake(_screen.cursorX - 1, _screen.cursorY + _screen.numberOfScrollbackLines - 1)];
-    [[_delegate realParentWindow] currentSessionWordAtCursorDidBecome:word];
 }
 
 - (void)textViewBackgroundColorDidChangeFrom:(NSColor *)before to:(NSColor *)after {
@@ -17864,79 +17727,6 @@ static const NSTimeInterval PTYSessionFocusReportBellSquelchTimeIntervalThreshol
         unicodeVersion != [iTermProfilePreferences integerForKey:KEY_UNICODE_VERSION inProfile:self.profile]) {
         [self setSessionSpecificProfileValues:@{ KEY_UNICODE_VERSION: @(unicodeVersion) }];
     }
-}
-
-- (void)updateStatusChangedLine {
-    _statusChangedAbsLine = _screen.cursorY - 1 + _screen.numberOfScrollbackLines + _screen.totalScrollbackOverflow;
-}
-
-- (void)restoreKeyLabels:(NSDictionary *)labels updateStatusChangedLine:(BOOL)updateStatusChangedLine {
-    if (labels.count == 0) {
-        return;
-    }
-    if (!_keyLabels) {
-        _keyLabels = [[NSMutableDictionary alloc] init];
-    }
-    [labels enumerateKeysAndObjectsUsingBlock:^(NSString *_Nonnull name, NSString *_Nonnull value, BOOL * _Nonnull stop) {
-        if (value.length == 0) {
-            return;
-        }
-        _keyLabels[name] = [[value copy] autorelease];
-        if ([name isEqualToString:@"status"] && updateStatusChangedLine) {
-            [self updateStatusChangedLine];
-        }
-    }];
-}
-
-- (void)screenSetLabel:(NSString *)label forKey:(NSString *)keyName {
-    if (!_keyLabels) {
-        _keyLabels = [[NSMutableDictionary alloc] init];
-    }
-    const BOOL changed = ![_keyLabels[keyName] isEqualToString:label];
-    if (label.length == 0) {
-        [_keyLabels removeObjectForKey:keyName];
-    } else {
-        _keyLabels[keyName] = [[label copy] autorelease];
-    }
-    if ([keyName isEqualToString:@"status"] && changed) {
-        [self updateStatusChangedLine];
-    }
-    [_delegate sessionKeyLabelsDidChange:self];
-}
-
-- (void)screenPushKeyLabels:(NSString *)value {
-    if (!_keyLabels) {
-        return;
-    }
-    if (!_keyLabelsStack) {
-        _keyLabelsStack = [[NSMutableArray alloc] init];
-    }
-    iTermKeyLabels *labels = [[[iTermKeyLabels alloc] init] autorelease];
-    labels.name = value;
-    labels.map = [_keyLabels.mutableCopy autorelease];
-    [_keyLabelsStack addObject:labels];
-
-    if (![value hasPrefix:@"."]) {
-        [_keyLabels removeAllObjects];
-    }
-    [_delegate sessionKeyLabelsDidChange:self];
-}
-
-- (iTermKeyLabels *)popKeyLabels {
-    iTermKeyLabels *labels = [[_keyLabelsStack.lastObject retain] autorelease];
-    [_keyLabelsStack removeLastObject];
-    return labels;
-}
-
-- (void)screenPopKeyLabels:(NSString *)value {
-    [_keyLabels release];
-    _keyLabels = nil;
-    iTermKeyLabels *labels = [self popKeyLabels];
-    while (labels && value.length > 0 && ![labels.name isEqualToString:value]) {
-        labels = [self popKeyLabels];
-    }
-    _keyLabels = [labels.map mutableCopy];
-    [_delegate sessionKeyLabelsDidChange:self];
 }
 
 - (void)screenSendModifiersDidChange {

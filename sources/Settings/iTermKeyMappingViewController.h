@@ -20,19 +20,15 @@
 - (NSDictionary *)keyMappingDictionary:(iTermKeyMappingViewController *)viewController;
 
 - (NSArray<iTermKeystroke *> *)keyMappingSortedKeystrokes:(iTermKeyMappingViewController *)viewController;
-- (NSArray<iTermTouchbarItem *> *)keyMappingSortedTouchbarItems:(iTermKeyMappingViewController *)viewController;
-
-- (NSDictionary *)keyMappingTouchBarItems;
 
 - (void)keyMapping:(iTermKeyMappingViewController *)viewController
-     didChangeItem:(iTermKeystrokeOrTouchbarItem *)item
+     didChangeItem:(iTermKeystroke *)keystroke
            atIndex:(NSInteger)index
           toAction:(iTermKeyBindingAction *)action
         isAddition:(BOOL)addition;
 
 - (void)keyMapping:(iTermKeyMappingViewController *)viewController
-  removeKeystrokes:(NSSet<iTermKeystroke *> *)keyCombos
-     touchbarItems:(NSSet<iTermTouchbarItem *> *)touchBarItems;
+  removeKeystrokes:(NSSet<iTermKeystroke *> *)keyCombos;
 
 - (NSArray *)keyMappingPresetNames:(iTermKeyMappingViewController *)viewController;
 
@@ -51,11 +47,7 @@
 
 @property(nonatomic, weak) IBOutlet id<iTermKeyMappingViewControllerDelegate> delegate;
 @property(nonatomic, strong) IBOutlet NSView *placeholderView;
-@property(nonatomic) BOOL hapticFeedbackForEscEnabled;
-@property(nonatomic) BOOL soundForEscEnabled;
-@property(nonatomic) BOOL visualIndicatorForEscEnabled;
 
-- (void)hideAddTouchBarItem;
 - (void)addViewsToSearchIndex:(iTermPreferencesBaseViewController *)vc;
 - (NSNumber *)removeBeforeLoading:(NSString *)thing;
 - (void)reloadData;

@@ -113,8 +113,6 @@ extern NSString *const TERMINAL_ARRANGEMENT_SIZE_LOCKED;
     BOOL _sizeLocked;
 }
 
-@property (nonatomic, retain) NSCustomTouchBarItem *tabsTouchBarItem;
-@property (nonatomic, retain) NSCandidateListTouchBarItem<NSString *> *autocompleteCandidateListItem;
 @property(nonatomic, readonly) BOOL wellFormed;
 @property(nonatomic, readwrite) BOOL isReplacingWindow;
 @property(nonatomic, copy) NSString *swipeIdentifier;

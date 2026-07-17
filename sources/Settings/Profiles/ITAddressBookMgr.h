@@ -302,7 +302,6 @@ extern NSString *const iTermProgressBarColorSchemeOrange;
 
 // Keyboard
 #define KEY_KEYBOARD_MAP                      @"Keyboard Map"
-#define KEY_TOUCHBAR_MAP                      @"Touch Bar Map"
 #define KEY_OPTION_KEY_SENDS                  @"Option Key Sends"
 #define KEY_RIGHT_OPTION_KEY_SENDS            @"Right Option Key Sends"
 #define KEY_LEFT_OPTION_KEY_CHANGEABLE        @"Left Option Key Changeable"

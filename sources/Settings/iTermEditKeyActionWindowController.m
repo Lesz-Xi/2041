@@ -516,9 +516,6 @@ const CGFloat sideMarginWidth = 40;
     switch (self.mode) {
         case iTermEditKeyActionWindowControllerModeKeyboardShortcut:
             break;
-        case iTermEditKeyActionWindowControllerModeTouchBarItem:
-            _touchBarLabel.placeholderString = @"Label to show in Touch Bar";
-            break;
         case iTermEditKeyActionWindowControllerModeUnbound:
             _touchBarLabel.placeholderString = self.titleIsInterpolated ? @"Title (Interpolated String)" : @"Title";
             break;
@@ -663,12 +660,10 @@ const CGFloat sideMarginWidth = 40;
                                       version:[iTermAction currentVersion]];
 }
 
-- (iTermKeystrokeOrTouchbarItem *)keystrokeOrTouchbarItem {
+- (iTermKeystroke *)boundKeystroke {
     switch (_mode) {
         case iTermEditKeyActionWindowControllerModeKeyboardShortcut:
-            return [iTermOr first:self.currentKeystroke];
-        case iTermEditKeyActionWindowControllerModeTouchBarItem:
-            return [iTermOr second:[[iTermTouchbarItem alloc] initWithIdentifier:self.touchBarItemID]];
+            return self.currentKeystroke;
         case iTermEditKeyActionWindowControllerModeUnbound:
             return nil;
     }
@@ -703,12 +698,6 @@ const CGFloat sideMarginWidth = 40;
             } else {
                 _touchBarLabel.delegate = self;
             }
-            _touchBarLabel.hidden = NO;
-            _shortcutField.hidden = YES;
-            break;
-        case iTermEditKeyActionWindowControllerModeTouchBarItem:
-            _keyboardShortcutLabel.stringValue = @"Touch Bar Label";
-            _touchBarLabel.delegate = self;
             _touchBarLabel.hidden = NO;
             _shortcutField.hidden = YES;
             break;
@@ -942,11 +931,6 @@ const CGFloat sideMarginWidth = 40;
     switch (self.mode) {
         case iTermEditKeyActionWindowControllerModeUnbound:
             break;
-        case iTermEditKeyActionWindowControllerModeTouchBarItem:
-            if (!_touchBarLabel.stringValue.length) {
-                return NO;
-            }
-            break;
         case iTermEditKeyActionWindowControllerModeKeyboardShortcut:
             if (!self.currentKeystroke) {
                 return NO;
@@ -974,14 +958,6 @@ const CGFloat sideMarginWidth = 40;
     switch (self.mode) {
         case iTermEditKeyActionWindowControllerModeUnbound:
             self.label = _touchBarLabel.stringValue ?: @"";
-            break;
-        case iTermEditKeyActionWindowControllerModeTouchBarItem:
-            if (!_touchBarLabel.stringValue.length) {
-                DLog(@"Beep: empty touch bar label");
-                NSBeep();
-                return;
-            }
-            self.label = _touchBarLabel.stringValue;
             break;
         case iTermEditKeyActionWindowControllerModeKeyboardShortcut:
             if (!self.currentKeystroke) {

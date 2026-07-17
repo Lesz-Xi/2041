@@ -4354,17 +4354,6 @@ static NSString *VT100GetURLParamForKey(NSString *params, NSString *key) {
             NSString *colorString = [part substringFromIndex:equal + 1];
             [_delegate terminalSetColorNamed:name to:colorString];
         }
-    } else if ([key isEqualToString:@"SetKeyLabel"]) {
-        NSInteger i = [value rangeOfString:@"="].location;
-        if (i != NSNotFound && i > 0 && i + 1 <= value.length) {
-            NSString *keyName = [value substringToIndex:i];
-            NSString *label = [value substringFromIndex:i + 1];
-            [_delegate terminalSetLabel:label forKey:keyName];
-        }
-    } else if ([key isEqualToString:@"PushKeyLabels"]) {
-        [_delegate terminalPushKeyLabels:value];
-    } else if ([key isEqualToString:@"PopKeyLabels"]) {
-        [_delegate terminalPopKeyLabels:value];
     } else if ([key isEqualToString:@"Disinter"]) {
         [_delegate terminalDisinterSession];
     } else if ([key isEqualToString:@"ReportVariable"]) {

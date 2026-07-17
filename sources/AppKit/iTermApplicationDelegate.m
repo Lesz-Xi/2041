@@ -1476,9 +1476,6 @@ void TurnOnDebugLoggingAutomatically(void) {
 
     [iTermLaunchExperienceController applicationDidFinishLaunching];
     [[iTermLaunchServices sharedInstance] registerForiTerm2Scheme];
-    if (IsTouchBarAvailable()) {
-        NSApp.automaticCustomizeTouchBarMenuItemEnabled = YES;
-    }
 
     if ([iTermAdvancedSettingsModel disableAppNap]) {
         [[NSProcessInfo processInfo] setAutomaticTerminationSupportEnabled:YES];

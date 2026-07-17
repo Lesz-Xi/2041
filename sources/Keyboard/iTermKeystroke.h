@@ -6,7 +6,6 @@
 //
 
 #import <Cocoa/Cocoa.h>
-#import "iTermPromise.h"
 
 typedef NS_ENUM(NSUInteger, iTermEventModifierFlags) {
     // Pray that Apple never uses this. If they do I will have a gnarly migration to deal with.
@@ -25,7 +24,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) unsigned int character;
 @property (nonatomic, readonly) UTF32Char modifiedCharacter;
 @property (nonatomic, readonly) NSString *serialized;
-@property (nonatomic, readonly) BOOL touchbar;
 @property (nonatomic, readonly) BOOL isValid;
 @property (nonatomic, readonly) BOOL isNavigation;
 
@@ -49,16 +47,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
-@interface iTermTouchbarItem: NSObject<NSCopying>
-@property (nonatomic, readonly) NSString *identifier;
-
-- (instancetype)initWithIdentifier:(NSString *)identifier NS_DESIGNATED_INITIALIZER;
-- (instancetype)init NS_UNAVAILABLE;
-
-- (nullable NSString *)keyInDictionary:(NSDictionary *)dict;
-
-@end
-
 @interface NSDictionary(Keystrokes)
 - (NSDictionary<iTermKeystroke *, id> *)it_withDeserializedKeystrokeKeys;
 - (NSDictionary *)it_withSerializedKeystrokeKeys;
@@ -70,7 +58,5 @@ NS_ASSUME_NONNULL_BEGIN
 @interface NSString(iTermKeystroke)
 - (NSComparisonResult)compareSerializedKeystroke:(NSString *)other;
 @end
-
-typedef iTermOr<iTermKeystroke *, iTermTouchbarItem *> iTermKeystrokeOrTouchbarItem;
 
 NS_ASSUME_NONNULL_END

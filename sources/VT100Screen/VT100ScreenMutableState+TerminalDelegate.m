@@ -2535,30 +2535,6 @@ typedef struct {
     return self.config.unicodeVersion;
 }
 
-- (void)terminalSetLabel:(NSString *)label forKey:(NSString *)keyName {
-    DLog(@"begin label=%@ keyName=%@", label, keyName);
-    [self addSideEffect:^(id<VT100ScreenDelegate>  _Nonnull delegate) {
-        DLog(@"begin side-effect");
-        [delegate screenSetLabel:label forKey:keyName];
-    } name:@"set label for key"];
-}
-
-- (void)terminalPushKeyLabels:(NSString *)value {
-    DLog(@"begin %@", value);
-    [self addSideEffect:^(id<VT100ScreenDelegate>  _Nonnull delegate) {
-        DLog(@"begin side-effect");
-        [delegate screenPushKeyLabels:value];
-    } name:@"push key labels"];
-}
-
-- (void)terminalPopKeyLabels:(NSString *)value {
-    DLog(@"begin %@", value);
-    [self addSideEffect:^(id<VT100ScreenDelegate>  _Nonnull delegate) {
-        DLog(@"begin side-effect");
-        [delegate screenPopKeyLabels:value];
-    } name:@"pop key labels"];
-}
-
 // fg=ff0080,bg=srgb:808080
 - (void)terminalSetColorNamed:(NSString *)name to:(NSString *)colorString {
     DLog(@"begin name=%@ colorString=%@", name, colorString);

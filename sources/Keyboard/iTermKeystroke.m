@@ -425,32 +425,6 @@ static const int iTermKeystrokeKeyCodeUnavailable = 0;
 
 @end
 
-@implementation iTermTouchbarItem
-
-- (instancetype)initWithIdentifier:(NSString *)identifier {
-    if (![identifier hasPrefix:@"touchbar:"]) {
-        return nil;
-    }
-    self = [super init];
-    if (self) {
-        _identifier = [identifier copy];
-    }
-    return self;
-}
-
-- (id)copyWithZone:(NSZone *)zone {
-    return self;
-}
-
-- (NSString *)keyInDictionary:(NSDictionary *)dict {
-    if (dict[_identifier]) {
-        return _identifier;
-    }
-    return nil;
-}
-
-@end
-
 @implementation NSDictionary(Keystrokes)
 
 - (NSDictionary<iTermKeystroke *, id> *)it_withDeserializedKeystrokeKeys {
@@ -489,10 +463,10 @@ static const int iTermKeystrokeKeyCodeUnavailable = 0;
 - (NSComparisonResult)compareSerializedKeystroke:(NSString *)other {
     iTermKeystroke *lhsKeystroke = [[iTermKeystroke alloc] initWithSerialized:self];
     iTermKeystroke *rhsKeystroke = [[iTermKeystroke alloc] initWithSerialized:other];
-    iTermTouchbarItem *lhsTouchbar = [[iTermTouchbarItem alloc] initWithIdentifier:[NSString castFrom:self]];
-    iTermTouchbarItem *rhsTouchbar = [[iTermTouchbarItem alloc] initWithIdentifier:[NSString castFrom:other]];
+    // Neither parsed as a keystroke (malformed/unknown value) — fall back to a
+    // plain string compare so this stays a valid total ordering.
     if (!lhsKeystroke && !rhsKeystroke) {
-        return [lhsTouchbar.identifier compare:rhsTouchbar.identifier];
+        return [self compare:other];
     }
     if (lhsKeystroke && !rhsKeystroke) {
         return NSOrderedAscending;

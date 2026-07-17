@@ -1,5 +1,4 @@
 #import "PseudoTerminal+Private.h"
-#import "PseudoTerminal+TouchBar.h"
 #import "PseudoTerminal+WindowStyle.h"
 #import "PseudoTerminal.h"
 
@@ -132,7 +131,6 @@
 #import "iTermTheme.h"
 #import "iTermToolSnippets.h"
 #import "iTermToolbeltView.h"
-#import "iTermTouchBarButton.h"
 #import "iTermUserDefaults.h"
 #import "iTermVariableReference.h"
 #import "iTermVariableScope+Global.h"
@@ -453,10 +451,6 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
     BOOL _inWindowDidChangeScreen;
 
     iTermPasswordManagerWindowController *_passwordManagerWindowController;
-
-    // Keeps the touch bar from updating on every keypress which is distracting.
-    iTermRateLimitedIdleUpdate *_touchBarRateLimitedUpdate;
-    NSString *_previousTouchBarWord;
 
     BOOL _windowWasJustCreated;
 
@@ -894,14 +888,6 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
                                                  name:kShowFullscreenTabsSettingDidChange
                                                object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(colorPresetsDidChange:)
-                                                 name:kRebuildColorPresetsMenuNotification
-                                               object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(keyBindingsDidChange:)
-                                                 name:kKeyBindingsChangedNotification
-                                               object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(applicationDidBecomeActive:)
                                                  name:NSApplicationDidBecomeActiveNotification
                                                object:nil];
@@ -1195,12 +1181,7 @@ ITERM_WEAKLY_REFERENCEABLE
     [_titleBarAccessoryTabBarViewController release];
     [_didEnterLionFullscreen release];
     [_desiredTitle release];
-    [_tabsTouchBarItem release];
-    [_autocompleteCandidateListItem release];
     [_passwordManagerWindowController release];
-    [_touchBarRateLimitedUpdate invalidate];
-    [_touchBarRateLimitedUpdate release];
-    [_previousTouchBarWord release];
     [_sessionFactory release];
     [_variables release];
     [_scope release];
@@ -2016,7 +1997,6 @@ ITERM_WEAKLY_REFERENCEABLE
 }
 
 - (void)tabTitleDidChange:(PTYTab *)tab {
-    [self updateTouchBarIfNeeded:NO];
 }
 
 - (void)tabAddSwiftyStringsToGraph:(iTermSwiftyStringGraph *)graph {
@@ -2724,14 +2704,6 @@ ITERM_WEAKLY_REFERENCEABLE
         DLog(@"Activating app because lion full screen window is on active space. %@", self);
         [NSApp activateIgnoringOtherApps:YES];
     }
-}
-
-- (void)keyBindingsDidChange:(NSNotification *)notification {
-    [self updateTouchBarIfNeeded:NO];
-}
-
-- (void)colorPresetsDidChange:(NSNotification *)notification {
-    [self updateColorPresets];
 }
 
 - (IBAction)closeCurrentTab:(id)sender {
@@ -4272,7 +4244,6 @@ ITERM_WEAKLY_REFERENCEABLE
         }];
     }
     [_contentView updateToolbeltForWindow:self.window];
-    [self updateTouchBarFunctionKeyLabels];
     return YES;
 }
 
@@ -7286,7 +7257,6 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     if ([[PreferencePanel sessionsInstance] isWindowLoaded] && ![iTermAdvancedSettingsModel pinEditSession]) {
         [self editSession:self.currentSession makeKey:NO];
     }
-    [self updateTouchBarIfNeeded:NO];
 
     NSInteger darkCount = 0;
     NSInteger lightCount = 0;
@@ -7867,7 +7837,6 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     [self updateTabProgress];
     [self updateToolbeltAppearance];
     [self setNeedsUpdateTabObjectCounts:YES];
-    [self updateTouchBarIfNeeded:NO];
 
     if (_contentView.tabView.numberOfTabViewItems == 1 &&
         _previousNumberOfTabs == 0 &&
@@ -13171,9 +13140,6 @@ static CGFloat iTermDimmingAmount(PSMTabBarControl *tabView) {
     if ([session.guid isEqualToString:self.autoCommandHistorySessionGuid]) {
         return YES;
     }
-    if (_autocompleteCandidateListItem && session == self.currentSession) {
-        return YES;
-    }
     return NO;
 }
 
@@ -13218,17 +13184,6 @@ static CGFloat iTermDimmingAmount(PSMTabBarControl *tabView) {
                            partialCommand:prefix
                       sortChronologically:NO];
     }
-    if (_autocompleteCandidateListItem && session == self.currentSession) {
-        iTermShellHistoryController *history = [iTermShellHistoryController sharedInstance];
-        NSArray<NSString *> *commands = [[history commandHistoryEntriesWithPrefix:prefix onHost:[session currentHost]] mapWithBlock:^id(iTermCommandHistoryEntryMO *anObject) {
-            return anObject.command;
-        }];
-        DLog(@"ACH Set candidates=%@", commands);
-        [_autocompleteCandidateListItem setCandidates:commands ?: @[]
-                                     forSelectedRange:NSMakeRange(0, prefix.length)
-                                             inString:prefix];
-    }
-
 }
 
 - (void)showAutoCommandHistoryForSession:(PTYSession *)session {
@@ -13766,7 +13721,6 @@ static CGFloat iTermDimmingAmount(PSMTabBarControl *tabView) {
     if ([iTermAdvancedSettingsModel clearBellIconAggressively]) {
         [self.currentSession setBell:NO];
     }
-    [self updateTouchBarIfNeeded:NO];
     [self updateProxyIcon];
     iTermPreferencesTabStyle preferredStyle = [iTermPreferences intForKey:kPreferenceKeyTabStyle];
     if (preferredStyle == TAB_STYLE_MINIMAL) {
@@ -16641,7 +16595,6 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
                  @([_windowPositioner getAnchoredScreenNumber]), @(_windowPositioner.isAnchoredToScreen), self);
         }
     }
-    [self updateTouchBarIfNeeded:NO];
     [[_contentView.toolbelt snippetsView] currentSessionDidChange];
     [[NSNotificationCenter defaultCenter] postNotificationName:iTermSnippetsTagsDidChange object:nil];
 }
@@ -17388,11 +17341,6 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
     [self updateWorkspaceRail];
 }
 
-- (void)tabKeyLabelsDidChangeForSession:(PTYSession *)session {
-    [self updateTouchBarFunctionKeyLabels];
-    [self invalidateRestorableState];
-}
-
 - (void)tabSessionDidChangeBackgroundColor:(PTYTab *)tab {
     iTermPreferencesTabStyle preferredStyle = [iTermPreferences intForKey:kPreferenceKeyTabStyle];
     if (preferredStyle == TAB_STYLE_MINIMAL) {
@@ -17449,22 +17397,6 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
 
 - (BOOL)tabAnyDragInProgress:(PTYTab *)tab {
     return [PSMTabBarControl isAnyDragInProgress];
-}
-
-- (void)currentSessionWordAtCursorDidBecome:(NSString *)word {
-    if (word == _previousTouchBarWord || [word isEqualToString:_previousTouchBarWord]) {
-        return;
-    }
-    [_previousTouchBarWord release];
-    _previousTouchBarWord = [word copy];
-    if (_touchBarRateLimitedUpdate == nil) {
-        _touchBarRateLimitedUpdate = [[iTermRateLimitedIdleUpdate alloc] initWithName:@"Touch bar update word"
-                                                                      minimumInterval:0.5];
-    }
-    [_touchBarRateLimitedUpdate performRateLimitedBlock:^{
-        DLog(@"Called");
-        [self updateTouchBarWithWordAtCursor:word];
-    }];
 }
 
 - (void)numberOfSessionsDidChangeInTab:(PTYTab *)tab {
