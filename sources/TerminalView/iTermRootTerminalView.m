@@ -1736,7 +1736,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
 @implementation iTermWorkspaceSidecarView {
     NSTextField *_titleLabel;
-    NSTextField *_subtitleLabel;
     NSTextField *_directoryLabel;
     NSButton *_expandButton;
     NSButton *_toggleButton;
@@ -2014,11 +2013,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         _titleLabel.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
         _titleLabel.textColor = NSColor.labelColor;
         [self addSubview:_titleLabel];
-
-        _subtitleLabel = [NSTextField newLabelStyledTextField];
-        _subtitleLabel.font = [NSFont systemFontOfSize:11 weight:NSFontWeightRegular];
-        _subtitleLabel.textColor = NSColor.secondaryLabelColor;
-        [self addSubview:_subtitleLabel];
 
         _directoryLabel = [NSTextField newLabelStyledTextField];
         _directoryLabel.font = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular];
@@ -4228,7 +4222,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                     [self workspaceSidecarEmptyDetailForStatus:status];
             break;
     }
-    _subtitleLabel.stringValue = @"";
     NSString *displayPath = [self workspaceSidecarDisplayPathForDirectory:self.directory];
     _directoryLabel.stringValue = [NSString stringWithFormat:@"Source %@", displayPath];
 
@@ -4276,7 +4269,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     const BOOL showingProvenance = (self.selectedModeIndex == 0);
     const BOOL showingProvenanceHeader = showingProvenance && !showingConsoleArtifact;
     _titleLabel.hidden = !showingProvenanceHeader;
-    _subtitleLabel.hidden = YES;
     _directoryLabel.hidden = !showingProvenanceHeader;
     _sourceOpenFolderButton.hidden = !showingProvenanceHeader;
     _contextCardView.hidden = !showingContextCard;
@@ -4296,7 +4288,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _consoleStatusLabel.hidden = !showingConsoleArtifact;
     _consoleScrollView.hidden = !showingConsoleArtifact;
     _titleLabel.frame = NSZeroRect;
-    _subtitleLabel.frame = NSZeroRect;
     _directoryLabel.frame = NSZeroRect;
     _sourceOpenFolderButton.frame = NSZeroRect;
     _contextCardView.frame = NSZeroRect;
