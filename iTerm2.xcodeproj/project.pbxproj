@@ -17323,6 +17323,8 @@
 			);
 			dependencies = (
 				A6EC804E281BBBE100493544 /* PBXTargetDependency */,
+				9C8D61A2FFE68AF44B27CC48 /* PBXTargetDependency */,
+				460D72DD8298A50EBE43BC4A /* PBXTargetDependency */,
 			);
 			name = iTerm2SharedARC;
 			productName = SSKeychain;
@@ -21846,6 +21848,14 @@
 		A6EC804E281BBBE100493544 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			productRef = A6EC804D281BBBE100493544 /* SwiftyMarkdown */;
+		};
+		9C8D61A2FFE68AF44B27CC48 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = A6C7C96C2E172F3E00AA7668 /* WebExtensionsFramework */;
+		};
+		460D72DD8298A50EBE43BC4A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = 9765F464320FDEF9BDF1D751 /* BrowserExtensionShared */;
 		};
 		CC48416BE7001BC48B0F9368 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -26623,6 +26633,10 @@
 		A6C7C96C2E172F3E00AA7668 /* WebExtensionsFramework */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WebExtensionsFramework;
+		};
+		9765F464320FDEF9BDF1D751 /* BrowserExtensionShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BrowserExtensionShared;
 		};
 		A6EC804D281BBBE100493544 /* SwiftyMarkdown */ = {
 			isa = XCSwiftPackageProductDependency;
