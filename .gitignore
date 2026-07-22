@@ -72,3 +72,6 @@ emoji-data.txt
 tools/.unicode_cache/
 emoji-sequences.txt
 .git.partial-icloud-*
+
+# Design Lab web-panel toolchain
+sources/Browser/DesignLab/app/node_modules/

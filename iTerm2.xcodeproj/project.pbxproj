@@ -3843,21 +3843,15 @@
 		A6D1ABE22FA1000000000001 /* aurelian-design-lab.html in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */; };
 		A6D1ABE32FA1000000000001 /* aurelian-design-lab.html in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */; };
 		A6D1ABE42FA1000000000001 /* aurelian-design-lab.html in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */; };
-		A6D1ABE62FA1000000000001 /* aurelian-design-lab-support.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE52FA1000000000001 /* aurelian-design-lab-support.js */; };
+		A6D1ABFD2FA1000000000001 /* aurelian-design-lab.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABFC2FA1000000000001 /* aurelian-design-lab.js */; };
+		A6D1ABFE2FA1000000000001 /* aurelian-design-lab.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABFC2FA1000000000001 /* aurelian-design-lab.js */; };
+		A6D1ABFF2FA1000000000001 /* aurelian-design-lab.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABFC2FA1000000000001 /* aurelian-design-lab.js */; };
+		A6D1AC012FA1000000000001 /* aurelian-design-lab.css in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC002FA1000000000001 /* aurelian-design-lab.css */; };
+		A6D1AC022FA1000000000001 /* aurelian-design-lab.css in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC002FA1000000000001 /* aurelian-design-lab.css */; };
+		A6D1AC032FA1000000000001 /* aurelian-design-lab.css in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC002FA1000000000001 /* aurelian-design-lab.css */; };
 		A6F1LES0000000000000014 /* sidebar.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000004 /* sidebar.html */; };
 		A6F1LES0000000000000015 /* sidebar.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000005 /* sidebar.css */; };
 		A6F1LES0000000000000016 /* sidebar.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000006 /* sidebar.js */; };
-		A6D1ABE72FA1000000000001 /* aurelian-design-lab-support.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE52FA1000000000001 /* aurelian-design-lab-support.js */; };
-		A6D1ABE82FA1000000000001 /* aurelian-design-lab-support.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE52FA1000000000001 /* aurelian-design-lab-support.js */; };
-		A6D1ABF12FA1000000000001 /* react.production.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABF02FA1000000000001 /* react.production.min.js */; };
-		A6D1ABF22FA1000000000001 /* react.production.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABF02FA1000000000001 /* react.production.min.js */; };
-		A6D1ABF32FA1000000000001 /* react.production.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABF02FA1000000000001 /* react.production.min.js */; };
-		A6D1ABF52FA1000000000001 /* react-dom.production.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABF42FA1000000000001 /* react-dom.production.min.js */; };
-		A6D1ABF62FA1000000000001 /* react-dom.production.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABF42FA1000000000001 /* react-dom.production.min.js */; };
-		A6D1ABF72FA1000000000001 /* react-dom.production.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABF42FA1000000000001 /* react-dom.production.min.js */; };
-		A6D1ABF92FA1000000000001 /* babel.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABF82FA1000000000001 /* babel.min.js */; };
-		A6D1ABFA2FA1000000000001 /* babel.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABF82FA1000000000001 /* babel.min.js */; };
-		A6D1ABFB2FA1000000000001 /* babel.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABF82FA1000000000001 /* babel.min.js */; };
 		A6CBB9042E0A823D00B2CCCB /* enter-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */; };
 		A6CBB9052E0A823D00B2CCCB /* exit-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9032E0A823D00B2CCCB /* exit-distraction-removal.js */; };
 		A6CBB9062E0A823D00B2CCCB /* enter-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */; };
@@ -8626,10 +8620,8 @@
 		A6CBB8FE2E0A754900B2CCCB /* extract-plain-text.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "extract-plain-text.js"; sourceTree = "<group>"; };
 		A6D1ABCD2FA1000000000001 /* design-lab-extract-evidence.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/DesignLab/design-lab-extract-evidence.js"; sourceTree = SOURCE_ROOT; };
 		A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/DesignLab/aurelian-design-lab.html"; sourceTree = SOURCE_ROOT; };
-		A6D1ABE52FA1000000000001 /* aurelian-design-lab-support.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/DesignLab/aurelian-design-lab-support.js"; sourceTree = SOURCE_ROOT; };
-		A6D1ABF02FA1000000000001 /* react.production.min.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/DesignLab/react.production.min.js"; sourceTree = SOURCE_ROOT; };
-		A6D1ABF42FA1000000000001 /* react-dom.production.min.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/DesignLab/react-dom.production.min.js"; sourceTree = SOURCE_ROOT; };
-		A6D1ABF82FA1000000000001 /* babel.min.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/DesignLab/babel.min.js"; sourceTree = SOURCE_ROOT; };
+		A6D1ABFC2FA1000000000001 /* aurelian-design-lab.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/DesignLab/aurelian-design-lab.js"; sourceTree = SOURCE_ROOT; };
+		A6D1AC002FA1000000000001 /* aurelian-design-lab.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/DesignLab/aurelian-design-lab.css"; sourceTree = SOURCE_ROOT; };
 		A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "enter-distraction-removal.js"; sourceTree = "<group>"; };
 		A6CBB9032E0A823D00B2CCCB /* exit-distraction-removal.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "exit-distraction-removal.js"; sourceTree = "<group>"; };
 		A6CBB90A2E0A832B00B2CCCB /* distraction-removal.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "distraction-removal.js"; sourceTree = "<group>"; };
@@ -15442,10 +15434,8 @@
 			isa = PBXGroup;
 			children = (
 				A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */,
-				A6D1ABE52FA1000000000001 /* aurelian-design-lab-support.js */,
-				A6D1ABF02FA1000000000001 /* react.production.min.js */,
-				A6D1ABF42FA1000000000001 /* react-dom.production.min.js */,
-				A6D1ABF82FA1000000000001 /* babel.min.js */,
+				A6D1ABFC2FA1000000000001 /* aurelian-design-lab.js */,
+				A6D1AC002FA1000000000001 /* aurelian-design-lab.css */,
 				A6D1ABCD2FA1000000000001 /* design-lab-extract-evidence.js */,
 			);
 			path = DesignLab;
@@ -17702,13 +17692,11 @@
 				A6CBB9002E0A754900B2CCCB /* extract-plain-text.js in Resources */,
 				A6D1ABCF2FA1000000000001 /* design-lab-extract-evidence.js in Resources */,
 				A6D1ABE32FA1000000000001 /* aurelian-design-lab.html in Resources */,
+				A6D1ABFD2FA1000000000001 /* aurelian-design-lab.js in Resources */,
+				A6D1AC012FA1000000000001 /* aurelian-design-lab.css in Resources */,
 				A6F1LES0000000000000014 /* sidebar.html in Resources */,
 				A6F1LES0000000000000015 /* sidebar.css in Resources */,
 				A6F1LES0000000000000016 /* sidebar.js in Resources */,
-				A6D1ABE72FA1000000000001 /* aurelian-design-lab-support.js in Resources */,
-				A6D1ABF22FA1000000000001 /* react.production.min.js in Resources */,
-				A6D1ABF62FA1000000000001 /* react-dom.production.min.js in Resources */,
-				A6D1ABFA2FA1000000000001 /* babel.min.js in Resources */,
 				A6F31A40295BC61F00C1A51E /* uniE0D0_PowerlineExtraSymbols.pdf in Resources */,
 				A65429A720BE7ECE00CE71B1 /* ScriptIcon.png in Resources */,
 				A6E313702E3E9AE0008222DE /* autofill-core.js in Resources */,
@@ -18201,13 +18189,11 @@
 				A6CBB8FF2E0A754900B2CCCB /* extract-plain-text.js in Resources */,
 				A6D1ABCE2FA1000000000001 /* design-lab-extract-evidence.js in Resources */,
 				A6D1ABE22FA1000000000001 /* aurelian-design-lab.html in Resources */,
+				A6D1ABFE2FA1000000000001 /* aurelian-design-lab.js in Resources */,
+				A6D1AC022FA1000000000001 /* aurelian-design-lab.css in Resources */,
 				A6F1LES0000000000000014 /* sidebar.html in Resources */,
 				A6F1LES0000000000000015 /* sidebar.css in Resources */,
 				A6F1LES0000000000000016 /* sidebar.js in Resources */,
-				A6D1ABE62FA1000000000001 /* aurelian-design-lab-support.js in Resources */,
-				A6D1ABF12FA1000000000001 /* react.production.min.js in Resources */,
-				A6D1ABF52FA1000000000001 /* react-dom.production.min.js in Resources */,
-				A6D1ABF92FA1000000000001 /* babel.min.js in Resources */,
 				A6D693E92E41446B005E9AFE /* monitor-play.js in Resources */,
 				A61220EB2E106F9800F48E64 /* adblock-css-injection.js in Resources */,
 				A6A7ECB72FA0634400B391BA /* graphic_claude_code@2x.png in Resources */,
@@ -19244,13 +19230,11 @@
 				A6CBB9012E0A754900B2CCCB /* extract-plain-text.js in Resources */,
 				A6D1ABD02FA1000000000001 /* design-lab-extract-evidence.js in Resources */,
 				A6D1ABE42FA1000000000001 /* aurelian-design-lab.html in Resources */,
+				A6D1ABFF2FA1000000000001 /* aurelian-design-lab.js in Resources */,
+				A6D1AC032FA1000000000001 /* aurelian-design-lab.css in Resources */,
 				A6F1LES0000000000000014 /* sidebar.html in Resources */,
 				A6F1LES0000000000000015 /* sidebar.css in Resources */,
 				A6F1LES0000000000000016 /* sidebar.js in Resources */,
-				A6D1ABE82FA1000000000001 /* aurelian-design-lab-support.js in Resources */,
-				A6D1ABF32FA1000000000001 /* react.production.min.js in Resources */,
-				A6D1ABF72FA1000000000001 /* react-dom.production.min.js in Resources */,
-				A6D1ABFB2FA1000000000001 /* babel.min.js in Resources */,
 				A6CB24A72C68149100005824 /* it2getvar in Resources */,
 				A68BADFC1E0DD52F00E4BB7B /* Touch Bar Function Keys@2x.png in Resources */,
 				A602AAE62B0BCDB100E6C965 /* whitebox_logo.png in Resources */,

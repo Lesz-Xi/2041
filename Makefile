@@ -107,6 +107,16 @@ all: Development
 dev: Development
 prod: Deployment
 
+# Design Lab sidecar web panel (sources/Browser/DesignLab/app).
+# The built aurelian-design-lab.{html,js,css} are committed, so xcodebuild
+# needs no Node toolchain; run this after editing app/src to refresh them.
+.PHONY: design-lab design-lab-test
+design-lab:
+	cd sources/Browser/DesignLab/app && npm ci && npm run build
+
+design-lab-test:
+	cd sources/Browser/DesignLab/app && npm ci && npm test
+
 setup:
 	@BREW_BIN=$$(PATH="/opt/homebrew/bin:/usr/local/bin:$(ORIG_PATH)" command -v brew 2>/dev/null); \
 	if [ -z "$$BREW_BIN" ]; then \

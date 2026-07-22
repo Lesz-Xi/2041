@@ -3,6 +3,8 @@
   const MAX_REGIONS = 64;
   const MAX_COMPONENTS = 96;
   const MAX_LAYER_NODES = 160;
+  const MAX_STATE_RULES = 400;
+  const MAX_STATE_TARGETS = 48;
   const MIN_AREA = 20 * 20;
   const viewport = {
     width: window.innerWidth || document.documentElement.clientWidth || 0,
@@ -382,6 +384,172 @@
       provenance: item.provenance || (item.role === 'heading' ? 'observed' : 'inferred')
     }));
 
+  /**
+   * Interaction states.
+   *
+   * A design system lives as much in its hover/focus/press behaviour as in its resting
+   * palette, but `:hover` cannot be forced from script — dispatching mouseover does not
+   * activate the pseudo-class. So we read the *declared* state rules out of the CSSOM and
+   * diff them against each element's resting computed style. What we report is therefore
+   * "declared by the author's stylesheet", which is exactly the contract a design system
+   * is supposed to publish.
+   *
+   * Limits we must stay honest about: cross-origin stylesheets throw on `.cssRules`, and
+   * JS-driven motion (Framer Motion, GSAP) never appears in the CSSOM at all. Both are
+   * counted in `coverage` so the panel can say "partially observed" instead of "none".
+   */
+  const INTERACTION_STATES = ['hover', 'focus-visible', 'focus', 'active'];
+  // Properties whose change is a design decision; everything else is noise.
+  const STATE_PROPERTIES = [
+    'color', 'background-color', 'background-image', 'border-color', 'border-width',
+    'box-shadow', 'opacity', 'transform', 'filter', 'text-decoration-color',
+    'text-decoration-line', 'outline-color', 'outline-width', 'letter-spacing', 'scale'
+  ];
+
+  /** Collapse the many spellings of "nothing" so shorthand expansion isn't read as change. */
+  function normalizedStateValue(value) {
+    const v = (value || '').trim().toLowerCase();
+    if (v === 'initial' || v === 'unset' || v === 'none' || v === 'auto' || v === '0s') {
+      return 'none';
+    }
+    if (v === 'transparent' || v === 'rgba(0, 0, 0, 0)') {
+      return 'transparent';
+    }
+    return v.replace(/\s+/g, ' ');
+  }
+
+  function collectInteractionStates() {
+    const coverage = { sheetsRead: 0, sheetsBlocked: 0, rulesFound: 0, targetsMatched: 0 };
+    const stateRules = [];
+
+    function walkRules(ruleList) {
+      if (!ruleList || stateRules.length >= MAX_STATE_RULES) {
+        return;
+      }
+      for (const rule of Array.from(ruleList)) {
+        if (stateRules.length >= MAX_STATE_RULES) {
+          return;
+        }
+        // Media / supports / layer blocks nest the rules we want.
+        if (rule.cssRules && !rule.selectorText) {
+          walkRules(rule.cssRules);
+          continue;
+        }
+        const selectorText = rule.selectorText;
+        if (!selectorText || !rule.style) {
+          continue;
+        }
+        const state = INTERACTION_STATES.find(s => selectorText.indexOf(':' + s) !== -1);
+        if (!state) {
+          continue;
+        }
+        // Ask for each property by name rather than enumerating the rule: a shorthand
+        // (`border-color`, `background`) is not always listed, but is always readable.
+        const declarations = {};
+        let kept = 0;
+        for (const property of STATE_PROPERTIES) {
+          const value = rule.style.getPropertyValue(property);
+          if (!value) {
+            continue;
+          }
+          declarations[property] = value;
+          kept += 1;
+        }
+        if (!kept) {
+          continue;
+        }
+        stateRules.push({ selectorText, state, declarations });
+        coverage.rulesFound += 1;
+      }
+    }
+
+    for (const sheet of Array.from(document.styleSheets || [])) {
+      try {
+        walkRules(sheet.cssRules);
+        coverage.sheetsRead += 1;
+      } catch (e) {
+        // Cross-origin stylesheet — unreadable by design, not a failure.
+        coverage.sheetsBlocked += 1;
+      }
+    }
+
+    // Strip the state pseudo so the rule can be matched back to real elements.
+    function restingSelector(selectorText, state) {
+      return selectorText
+        .split(',')
+        .map(part => part.replace(new RegExp(':' + state + '\\b', 'g'), '').trim())
+        .filter(part => part.length > 0 && part.indexOf('::') === -1)
+        .join(', ');
+    }
+
+    const interactions = [];
+    const seen = new Set();
+    for (const rule of stateRules) {
+      if (interactions.length >= MAX_STATE_TARGETS) {
+        break;
+      }
+      const base = restingSelector(rule.selectorText, rule.state);
+      if (!base) {
+        continue;
+      }
+      let matches = [];
+      try {
+        matches = Array.from(document.querySelectorAll(base));
+      } catch (e) {
+        continue; // selector not valid on its own (`:is()` fragments, vendor syntax)
+      }
+      // The largest painted match is the most representative instance of this rule.
+      const element = matches
+        .filter(el => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        })
+        .sort((a, b) => {
+          const ra = a.getBoundingClientRect();
+          const rb = b.getBoundingClientRect();
+          return rb.width * rb.height - ra.width * ra.height;
+        })[0];
+      if (!element) {
+        continue;
+      }
+      const selector = cssPath(element);
+      const key = selector + '::' + rule.state;
+      if (seen.has(key)) {
+        continue;
+      }
+      const computed = window.getComputedStyle(element);
+      const changes = [];
+      for (const property of Object.keys(rule.declarations)) {
+        const from = computed.getPropertyValue(property);
+        const to = rule.declarations[property];
+        // Only a real difference is a design decision worth reporting. Shorthand expansion
+        // produces spurious pairs like `none` → `initial`; those are not state changes.
+        if (to && normalizedStateValue(from) !== normalizedStateValue(to)) {
+          changes.push({ property, from: from, to: to });
+        }
+      }
+      if (!changes.length) {
+        continue;
+      }
+      seen.add(key);
+      coverage.targetsMatched += 1;
+      interactions.push({
+        selector,
+        role: roleFor(element),
+        tag: element.tagName.toLowerCase(),
+        text: textSample(element),
+        state: rule.state,
+        changes,
+        transition: computed.transition || computed.transitionProperty || '',
+        provenance: 'observed'
+      });
+    }
+
+    return { states: interactions, coverage };
+  }
+
+  const interaction = collectInteractionStates();
+
   return {
     schemaVersion: 'aurelian.design-evidence.v1',
     extractedAt: Math.floor(Date.now() / 1000),
@@ -410,6 +578,8 @@
       effects: rankedTokenMap(effects, 'observed-effect-', 8, (value, count) => ({ value, count, provenance: 'observed' }))
     },
     regions,
-    components
+    components,
+    interactions: interaction.states,
+    interactionCoverage: interaction.coverage
   };
 })();
