@@ -280,6 +280,23 @@ static NSColor *iTermWorkspaceMainViewBackgroundColorForView(NSView *view, CGFlo
                                        alpha:alpha];
 }
 
+// Design Lab theme bridge: emit chrome colors as CSS-ready strings for the panel.
+static NSString *iTermDesignLabHexFromColor(NSColor *color) {
+    NSColor *c = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace] ?: color;
+    int r = (int)round(c.redComponent * 255.0);
+    int g = (int)round(c.greenComponent * 255.0);
+    int b = (int)round(c.blueComponent * 255.0);
+    return [NSString stringWithFormat:@"#%02x%02x%02x", r, g, b];
+}
+
+static NSString *iTermDesignLabRGBAFromColor(NSColor *color, CGFloat alpha) {
+    NSColor *c = [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace] ?: color;
+    int r = (int)round(c.redComponent * 255.0);
+    int g = (int)round(c.greenComponent * 255.0);
+    int b = (int)round(c.blueComponent * 255.0);
+    return [NSString stringWithFormat:@"rgba(%d, %d, %d, %.2f)", r, g, b, alpha];
+}
+
 static NSColor *iTermWorkspaceChromePreviewBackgroundColorForView(NSView *view) {
     return iTermWorkspaceMainViewBackgroundColorForView(view, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceMainViewUsesLightThemeForView(view) ? 0.985 : 0.97));
 }
@@ -1815,6 +1832,24 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     NSURL *_designLabExtractionSourceURL;
     NSString *_designLabExtractionScript;
     BOOL _designLabSidecarWebViewLoaded;
+    // Phase 2 — remote-URL analysis (scroll-through capture) state.
+    BOOL _designLabAnalyzingRemoteURL;
+    NSURL *_designLabAnalyzeURL;
+    NSMutableArray<NSString *> *_designLabSectionShots;
+    // Monotonic run id. Every async continuation captures the generation it belongs to and
+    // bails when it no longer matches, so a superseded run can never deliver its evidence
+    // over a newer one (the stale Colors/Typography defect).
+    NSInteger _designLabAnalyzeGeneration;
+    // Generation whose capture loop has already been started, so a site that fires several
+    // didFinish callbacks (client-side redirects, SPA route settles) starts exactly one loop.
+    NSInteger _designLabCaptureStartedGeneration;
+    // The retained capture — native produced these and now keeps them so export never asks
+    // the web to hand back a re-encoded copy of bytes we already hold. `_designLabCaptureId`
+    // is minted from _designLabAnalyzeGeneration (one ordering authority, two
+    // representations) and must match the id an export payload carries.
+    NSString *_designLabCaptureId;
+    NSArray<NSString *> *_designLabRetainedSections;
+    NSString *_designLabRetainedSourceHTML;
 }
 
 - (NSAttributedString *)browserChromeTitle:(NSString *)title
@@ -2323,10 +2358,34 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         _designLabScriptMessageHandler = [[iTermWorkspaceSidecarWeakScriptMessageHandler alloc] initWithDelegate:self];
         [designLabConfiguration.userContentController addScriptMessageHandler:_designLabScriptMessageHandler
                                                                          name:iTermWorkspaceDesignLabMessageHandlerName];
+        // Apply the Aurelian chrome theme at documentStart so the panel never flashes
+        // its default palette. The value is replayed by the bundle on mount, and the
+        // authoritative current theme is pushed again on didFinish (see below).
+        NSString *themeBootstrap = [NSString stringWithFormat:
+            @"window.__aurelianInitialTheme = %@;"
+            @"(function(t){try{var r=document.documentElement;r.dataset.theme=t.mode;var v=t.vars;"
+            @"r.style.setProperty('--ink',v.ink);r.style.setProperty('--paper',v.paper);"
+            @"r.style.setProperty('--hairline',v.hairline);r.style.setProperty('--hairline-strong',v.hairlineStrong);"
+            @"r.style.setProperty('--accent',v.accent);r.style.setProperty('--text',v.text);"
+            @"r.style.setProperty('--text-dim',v.textDim);r.style.setProperty('--field',v.field);}catch(e){}})(window.__aurelianInitialTheme);",
+            [self designLabThemeJSON]];
+        WKUserScript *themeScript = [[WKUserScript alloc] initWithSource:themeBootstrap
+                                                          injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                                       forMainFrameOnly:YES];
+        [designLabConfiguration.userContentController addUserScript:themeScript];
         _designLabSidecarWebView = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:designLabConfiguration];
+        // Without this the panel gets no navigation callbacks at all: it is built here
+        // rather than through -newBrowserWebViewWithConfiguration:, which is the only
+        // other place a delegate is assigned. The didFinishNavigation: branch that pushes
+        // the authoritative chrome theme was silently dead until this line existed.
+        _designLabSidecarWebView.navigationDelegate = self;
         _designLabSidecarWebView.hidden = YES;
         _designLabSidecarWebView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         _designLabSidecarWebView.customUserAgent = [self browserCustomUserAgent];
+        if (@available(macOS 13.3, *)) {
+            // Safari Web Inspector for the Design Lab panel (dev-tool surface).
+            _designLabSidecarWebView.inspectable = YES;
+        }
         [self addSubview:_designLabSidecarWebView];
 
         WKWebViewConfiguration *designLabExtractionConfiguration = [[WKWebViewConfiguration alloc] init];
@@ -2335,6 +2394,9 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                                                           configuration:designLabExtractionConfiguration];
         _designLabExtractionWebView.navigationDelegate = self;
         _designLabExtractionWebView.hidden = YES;
+        if (@available(macOS 13.3, *)) {
+            _designLabExtractionWebView.inspectable = YES;
+        }
         [self addSubview:_designLabExtractionWebView];
 
         _artifactRowViews = [NSMutableArray array];
@@ -2435,6 +2497,54 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [_resizeHandleView setNeedsDisplay:YES];
     [self setNeedsDisplay:YES];
     [self setNeedsLayout:YES];
+    [self pushDesignLabTheme];
+}
+
+// Resolve the Aurelian chrome theme into CSS-ready vars for the Design Lab panel.
+// Chrome (ink/paper/hairline/text) tracks the app; the panel keeps the captured
+// system's own colors as content. One accent (sage) reads on both modes.
+- (NSDictionary *)designLabThemeDictionary {
+    const BOOL light = iTermWorkspaceChromeUsesLightThemeForView(self);
+    NSColor *ink = iTermWorkspaceChromeBackgroundColorForView(self, 1.0);
+    NSColor *paper = light ? [ink blendedColorWithFraction:0.55 ofColor:NSColor.whiteColor]
+                           : [ink blendedColorWithFraction:0.06 ofColor:NSColor.whiteColor];
+    NSColor *text = light ? [NSColor colorWithSRGBRed:0.11 green:0.11 blue:0.10 alpha:1.0]
+                          : [NSColor colorWithSRGBRed:0.914 green:0.898 blue:0.847 alpha:1.0];
+    NSColor *textDim = [text blendedColorWithFraction:0.45 ofColor:ink];
+    NSColor *accent = light ? [NSColor colorWithSRGBRed:0.427 green:0.478 blue:0.388 alpha:1.0]
+                            : [NSColor colorWithSRGBRed:0.686 green:0.725 blue:0.655 alpha:1.0];
+    NSColor *field = light ? NSColor.whiteColor
+                           : [ink blendedColorWithFraction:0.5 ofColor:NSColor.blackColor];
+    return @{
+        @"mode": light ? @"light" : @"dark",
+        @"vars": @{
+            @"ink": iTermDesignLabHexFromColor(ink),
+            @"paper": iTermDesignLabHexFromColor(paper),
+            @"hairline": iTermDesignLabRGBAFromColor(text, 0.12),
+            @"hairlineStrong": iTermDesignLabRGBAFromColor(text, 0.22),
+            @"accent": iTermDesignLabHexFromColor(accent),
+            @"text": iTermDesignLabHexFromColor(text),
+            @"textDim": iTermDesignLabHexFromColor(textDim),
+            @"field": iTermDesignLabHexFromColor(field),
+        }
+    };
+}
+
+- (NSString *)designLabThemeJSON {
+    NSData *data = [NSJSONSerialization dataWithJSONObject:[self designLabThemeDictionary]
+                                                  options:0
+                                                    error:nil];
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"{}";
+}
+
+- (void)pushDesignLabTheme {
+    if (!_designLabSidecarWebView || !_designLabSidecarWebViewLoaded) {
+        return;
+    }
+    NSString *script = [NSString stringWithFormat:
+        @"window.aurelianDesignLabReceiveNativeTheme && window.aurelianDesignLabReceiveNativeTheme(%@);",
+        [self designLabThemeJSON]];
+    [_designLabSidecarWebView evaluateJavaScript:script completionHandler:nil];
 }
 
 - (void)setWorkspaceName:(NSString *)workspaceName {
@@ -3279,6 +3389,551 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [_designLabExtractionWebView loadFileURL:sourceURL allowingReadAccessToURL:sourceURL.URLByDeletingLastPathComponent];
 }
 
+#pragma mark - Design Lab capture identity + retention
+
+/**
+ * Mint the identity of the capture native is about to retain. Derived from
+ * `_designLabAnalyzeGeneration` — the counter that already answers "which capture is
+ * current" for the async chain — rather than a second independent counter, so there is one
+ * ordering authority with two representations.
+ *
+ * Both paths mint: uploads are Phase 1, not an exotic case, and an upload with no id would
+ * either fail export validation or skip the identity check entirely.
+ */
+- (NSString *)mintDesignLabCaptureIdWithSlug:(NSString *)slug {
+    _designLabAnalyzeGeneration += 1;
+    NSString *safeSlug = [self designLabSlugForPackage:@{ @"name": slug ?: @"capture" }
+                                              fallback:@"capture"];
+    return [NSString stringWithFormat:@"%@-%lld-%ld",
+            safeSlug,
+            (long long)NSDate.date.timeIntervalSince1970,
+            (long)_designLabAnalyzeGeneration];
+}
+
+/** Take ownership of what this capture produced. Survives analyze teardown by design. */
+- (void)retainDesignLabCaptureWithId:(NSString *)captureId
+                            sections:(NSArray<NSString *> *)sections
+                          sourceHTML:(NSString *)sourceHTML {
+    _designLabCaptureId = captureId;
+    _designLabRetainedSections = [sections copy] ?: @[];
+    _designLabRetainedSourceHTML = [sourceHTML copy] ?: @"";
+}
+
+#pragma mark - Design Lab remote URL analysis (Phase 2)
+
+// Upper bound on scroll-through sections captured per analyze pass (guards infinite scroll).
+static const NSInteger iTermDesignLabMaxSections = 12;
+// Downscaled snapshot width (points) — keeps section data URIs light for the bridge.
+static const CGFloat iTermDesignLabSectionSnapshotWidth = 600;
+
+// Readiness gate for the first snapshot. The page is polled until it stops changing
+// rather than waited on for a fixed interval: preloaders, lazy hydration, and late
+// fonts each clear on their own schedule, so a constant tuned to one site is wrong for
+// the next. isidor.ai delivered 3 of its 10 sections as a GSAP preloader under the
+// previous fixed 0.9s delay — the top three viewport-heights of the page were never
+// captured with content at all (Coms D-3/32, /33).
+static const CGFloat iTermDesignLabReadinessProbeWidth = 64;
+static const NSTimeInterval iTermDesignLabReadinessProbeInterval = 0.30;
+// Hard ceiling. A page that animates forever must not hang the run; capture anyway.
+static const NSInteger iTermDesignLabReadinessMaxProbes = 20;
+// Consecutive unchanged probes required before the page counts as settled. Two (three
+// frames, ~0.9s) rather than one, so a preloader that pauses mid-animation can't pass.
+static const NSInteger iTermDesignLabReadinessStableStreak = 2;
+// Share of fingerprint bytes allowed to differ and still read as unchanged.
+static const double iTermDesignLabReadinessTolerance = 0.01;
+// Blank test: share of pixels allowed to differ from the first pixel, and the
+// per-channel slack that counts as "the same colour". A frame that passes this is
+// treated as not-yet-ready rather than settled — see the fingerprint doc comment.
+//
+// Deliberately tight, and the value is measured rather than guessed. Rendering test
+// scenes at 1440×1600 and downscaling to the 64pt probe (4544 px) gives: an unpainted
+// frame 0 differing px, a single headline on an otherwise empty page 9, a nav plus a
+// paragraph 72. At 0.005 (22 px) the sparse-headline case is misread as blank — which
+// would ride every minimalist page to the readiness ceiling and report "never rendered"
+// falsely. 0.001 (≈4 px) separates "nothing painted" from "sparse but painted" with
+// margin on both sides. An unpainted page is exactly uniform, so it needs no slack.
+static const double iTermDesignLabReadinessBlankTolerance = 0.001;
+static const int iTermDesignLabReadinessBlankChannelSlack = 4;
+
+// Hard ceiling on a whole analyze run, measured from the moment Analyze is pressed.
+// Distinct from the readiness ceiling, which only bounds the wait before the first
+// snapshot: this bounds everything, including a navigation that never completes.
+// over-stimulated.com needed ~76s just to reach `load` (Coms D-3/41 §2), so this is
+// deliberately generous — it exists to end hangs, not to enforce a performance budget.
+static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
+
+- (void)handleDesignLabAnalyzeUrl:(NSString *)urlString {
+    NSString *trimmed = [urlString stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSURL *url = trimmed.length ? [NSURL URLWithString:trimmed] : nil;
+    NSString *scheme = url.scheme.lowercaseString;
+    if (!url || !([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"])) {
+        [self deliverDesignLabNativeStatus:@"error" detail:@"Enter a valid http(s) URL"];
+        return;
+    }
+    if (_designLabAnalyzingRemoteURL) {
+        [self deliverDesignLabNativeStatus:@"error" detail:@"Already analyzing a URL"];
+        return;
+    }
+    // Retire anything still in flight from a previous run before starting this one.
+    _designLabAnalyzeGeneration += 1;
+    _designLabAnalyzingRemoteURL = YES;
+    _designLabAnalyzeURL = url;
+    _designLabSectionShots = [NSMutableArray array];
+    _designLabExtractionSourceURL = nil;
+    // Snapshots require the extraction webview to render; it stays offscreen (-20000).
+    _designLabExtractionWebView.hidden = NO;
+    [self deliverDesignLabNativeStatus:@"analyzing" detail:url.host ?: url.absoluteString];
+    [_designLabExtractionWebView loadRequest:[NSURLRequest requestWithURL:url]];
+    [self armDesignLabAnalyzeTimeoutForGeneration:_designLabAnalyzeGeneration];
+}
+
+/**
+ * Bound the whole run. The readiness ceiling only covers the wait before the first
+ * snapshot; nothing covered a navigation that never finishes, so a page that never
+ * fires `didFinishNavigation` parked the panel in "Analyzing…" permanently with no
+ * way out (Coms D-3/40, /41). Fires only if this generation is still the live one,
+ * so a completed or canceled run leaves it inert.
+ */
+- (void)armDesignLabAnalyzeTimeoutForGeneration:(NSInteger)generation {
+    __weak __typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                 (int64_t)(iTermDesignLabAnalyzeRunTimeout * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
+            return;
+        }
+        [strongSelf teardownDesignLabRemoteAnalyzeWithError:
+            [NSString stringWithFormat:@"Analysis timed out after %.0fs — the page never finished loading",
+             iTermDesignLabAnalyzeRunTimeout]];
+    });
+}
+
+/**
+ * User-initiated stop. Reuses the existing teardown, which already bumps the
+ * generation counter every async hop checks — so the readiness probes, the
+ * scroll-through, and the extraction all retire themselves on their next hop.
+ *
+ * Torn down with a nil detail so teardown stays silent, then reported as
+ * `"canceled"` rather than `"error"`: a deliberate choice by the user is not a
+ * failure, and the status vocabulary now carries that distinction
+ * (`NativeStatusValue`, native.ts — Coms D-3/43).
+ */
+- (void)handleDesignLabCancelAnalyze {
+    if (!_designLabAnalyzingRemoteURL) {
+        return;
+    }
+    [self teardownDesignLabRemoteAnalyzeWithError:nil];
+    [self deliverDesignLabNativeStatus:@"canceled" detail:@"Analysis canceled"];
+}
+
+/** YES only while `generation` is still the live analyze run. */
+- (BOOL)designLabAnalyzeGenerationIsLive:(NSInteger)generation {
+    return _designLabAnalyzingRemoteURL && generation == _designLabAnalyzeGeneration;
+}
+
+/**
+ * Does a finished navigation belong to the URL we were asked to analyze? The teardown
+ * blank-reload and any in-page redirect chatter must never be mistaken for the target,
+ * or they start a second capture loop against the wrong document.
+ */
+- (BOOL)designLabNavigationMatchesAnalyzeTarget:(NSURL *)finishedURL {
+    if (!finishedURL || !_designLabAnalyzeURL) {
+        return NO;
+    }
+    NSString *scheme = finishedURL.scheme.lowercaseString;
+    if (!([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"])) {
+        return NO;  // about:blank / the idle placeholder
+    }
+    // Host equality is the useful test: sites routinely redirect path, add/strip "www",
+    // or append tracking params between the request and the committed document.
+    NSString *finishedHost = finishedURL.host.lowercaseString ?: @"";
+    NSString *targetHost = _designLabAnalyzeURL.host.lowercaseString ?: @"";
+    NSString *(^bare)(NSString *) = ^NSString *(NSString *host) {
+        return [host hasPrefix:@"www."] ? [host substringFromIndex:4] : host;
+    };
+    return finishedHost.length > 0 && [bare(finishedHost) isEqualToString:bare(targetHost)];
+}
+
+/**
+ * Downsampled raw bytes of a snapshot, used only to tell "this frame differs from the
+ * last" apart from "the page stopped moving". Deliberately tiny: at 64pt wide,
+ * antialiasing and rasterization noise average out, so a match means layout settled
+ * rather than that two frames are bit-identical.
+ *
+ * Kept separate from `designLabPNGDataURIFromImage:` because this operates on the raw
+ * bitmap before any encoding — the same place the blank check belongs (Coms D-3/34).
+ *
+ * `outBlank` reports whether the frame is a near-uniform field of one colour. The
+ * readiness gate needs it because **a blank page is maximally stable**: two identical
+ * blank frames satisfy a pure stability test perfectly, so "hasn't started rendering"
+ * and "has finished rendering" are indistinguishable without it (Coms D-3/41 §3).
+ */
+- (NSData *)designLabReadinessFingerprintForImage:(NSImage *)image isBlank:(BOOL *)outBlank {
+    if (outBlank) {
+        *outBlank = NO;
+    }
+    if (!image) {
+        return nil;
+    }
+    CGImageRef cgImage = [image CGImageForProposedRect:NULL context:nil hints:nil];
+    if (!cgImage) {
+        return nil;
+    }
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:cgImage];
+    const unsigned char *bytes = rep.bitmapData;
+    const NSInteger bytesPerRow = rep.bytesPerRow;
+    const NSInteger length = bytesPerRow * rep.pixelsHigh;
+    if (!bytes || length <= 0) {
+        return nil;
+    }
+    // Compare every pixel to the first one, on colour channels only — alpha is
+    // uniformly opaque in these snapshots and would mask a real difference.
+    const NSInteger bytesPerPixel = rep.bitsPerPixel / 8;
+    if (outBlank && bytesPerPixel >= 3) {
+        const NSInteger width = rep.pixelsWide;
+        const NSInteger height = rep.pixelsHigh;
+        const NSInteger totalPixels = width * height;
+        const NSInteger budget = (NSInteger)(totalPixels * iTermDesignLabReadinessBlankTolerance);
+        NSInteger differing = 0;
+        BOOL blank = totalPixels > 0;
+        for (NSInteger y = 0; y < height && blank; y++) {
+            const unsigned char *row = bytes + (y * bytesPerRow);
+            for (NSInteger x = 0; x < width; x++) {
+                const unsigned char *pixel = row + (x * bytesPerPixel);
+                if (abs((int)pixel[0] - (int)bytes[0]) > iTermDesignLabReadinessBlankChannelSlack ||
+                    abs((int)pixel[1] - (int)bytes[1]) > iTermDesignLabReadinessBlankChannelSlack ||
+                    abs((int)pixel[2] - (int)bytes[2]) > iTermDesignLabReadinessBlankChannelSlack) {
+                    if (++differing > budget) {
+                        blank = NO;
+                        break;
+                    }
+                }
+            }
+        }
+        *outBlank = blank;
+    }
+    return [NSData dataWithBytes:bytes length:(NSUInteger)length];
+}
+
+/** YES when two fingerprints differ by less than the tolerance. */
+- (BOOL)designLabReadinessFingerprint:(NSData *)lhs matchesFingerprint:(NSData *)rhs {
+    if (!lhs || !rhs || lhs.length == 0 || lhs.length != rhs.length) {
+        return NO;
+    }
+    const unsigned char *a = lhs.bytes;
+    const unsigned char *b = rhs.bytes;
+    const NSUInteger budget = (NSUInteger)(lhs.length * iTermDesignLabReadinessTolerance);
+    NSUInteger differing = 0;
+    for (NSUInteger i = 0; i < lhs.length; i++) {
+        if (a[i] != b[i] && ++differing > budget) {
+            return NO;
+        }
+    }
+    return YES;
+}
+
+- (void)beginDesignLabRemoteCaptureForGeneration:(NSInteger)generation {
+    // Wait for the page to settle, not for the clock. See the readiness constants above.
+    [self designLabWaitForReadinessForGeneration:generation
+                                            probe:0
+                                           streak:0
+                                  lastFingerprint:nil
+                                        lastBlank:NO];
+}
+
+/**
+ * Poll the extraction webview until two consecutive probes come back unchanged, then
+ * start the scroll-through. Recursive rather than looping because every step is an async
+ * snapshot; each hop re-checks generation liveness so a retired run stops here.
+ *
+ * `lastBlank` exists only so the ceiling can say which failure happened. Both a
+ * perpetually-animating page and a never-painting page exhaust the probes, and
+ * reporting "still changing" for an empty frame would be a false status — the exact
+ * class of unearned claim this pipeline is supposed to refuse.
+ */
+- (void)designLabWaitForReadinessForGeneration:(NSInteger)generation
+                                         probe:(NSInteger)probe
+                                        streak:(NSInteger)streak
+                               lastFingerprint:(NSData *)lastFingerprint
+                                     lastBlank:(BOOL)lastBlank {
+    if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    if (probe >= iTermDesignLabReadinessMaxProbes) {
+        // Never settled. A capture of a moving page is still evidence; a hung run isn't.
+        // Say so rather than presenting the result as though the page had come to rest.
+        [self deliverDesignLabNativeStatus:@"analyzing"
+                                    detail:(lastBlank
+                                            ? @"page never rendered — capturing anyway"
+                                            : @"page still changing — capturing anyway")];
+        [self captureDesignLabSectionAtOffset:0 generation:generation];
+        return;
+    }
+    __weak __typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                 (int64_t)(iTermDesignLabReadinessProbeInterval * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
+            return;
+        }
+        WKSnapshotConfiguration *config = [[WKSnapshotConfiguration alloc] init];
+        config.snapshotWidth = @(iTermDesignLabReadinessProbeWidth);
+        [strongSelf->_designLabExtractionWebView takeSnapshotWithConfiguration:config
+                                                            completionHandler:^(NSImage *image, NSError *error) {
+            __strong __typeof(weakSelf) innerSelf = weakSelf;
+            if (!innerSelf || ![innerSelf designLabAnalyzeGenerationIsLive:generation]) {
+                return;
+            }
+            BOOL isBlank = NO;
+            NSData *fingerprint = [innerSelf designLabReadinessFingerprintForImage:image
+                                                                           isBlank:&isBlank];
+            // A failed probe is "not settled", not "settled" — never fail open here.
+            // A *blank* probe is likewise not settled: an empty frame is perfectly
+            // stable against the next empty frame, so without this the gate exits at
+            // its 0.9s floor on any page that hasn't painted yet, which is exactly the
+            // fixed delay it replaced (Coms D-3/41 §3). A page that is genuinely blank
+            // never streaks and rides to the ceiling, which is the correct outcome.
+            const NSInteger nextStreak =
+                (fingerprint && !isBlank &&
+                 [innerSelf designLabReadinessFingerprint:fingerprint
+                                       matchesFingerprint:lastFingerprint]) ? streak + 1 : 0;
+            if (nextStreak >= iTermDesignLabReadinessStableStreak) {
+                [innerSelf captureDesignLabSectionAtOffset:0 generation:generation];
+                return;
+            }
+            [innerSelf designLabWaitForReadinessForGeneration:generation
+                                                       probe:probe + 1
+                                                      streak:nextStreak
+                                             lastFingerprint:fingerprint
+                                                   lastBlank:isBlank];
+        }];
+    });
+}
+
+- (void)captureDesignLabSectionAtOffset:(CGFloat)offset generation:(NSInteger)generation {
+    if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    __weak __typeof(self) weakSelf = self;
+    NSString *scrollJS = [NSString stringWithFormat:
+        @"(function(){window.scrollTo(0,%f);var d=document.documentElement,b=document.body||d;"
+        @"return {y:window.scrollY||0,h:Math.max(d.scrollHeight||0,b.scrollHeight||0),"
+        @"vh:window.innerHeight||d.clientHeight||0};})();", offset];
+    [_designLabExtractionWebView evaluateJavaScript:scrollJS completionHandler:^(id result, NSError *error) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
+            return;
+        }
+        if (error || ![result isKindOfClass:NSDictionary.class]) {
+            [strongSelf finishDesignLabRemoteCaptureForGeneration:generation];
+            return;
+        }
+        NSDictionary *metrics = (NSDictionary *)result;
+        CGFloat pageHeight = [metrics[@"h"] doubleValue];
+        CGFloat viewportHeight = [metrics[@"vh"] doubleValue];
+        [strongSelf deliverDesignLabNativeStatus:@"analyzing"
+                                          detail:[NSString stringWithFormat:@"capturing section %@",
+                                                  @(strongSelf->_designLabSectionShots.count + 1)]];
+        // Let lazy-load / scroll-reveal settle, then snapshot this section.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            [strongSelf snapshotDesignLabSectionFromOffset:offset
+                                                pageHeight:pageHeight
+                                            viewportHeight:viewportHeight
+                                                generation:generation];
+        });
+    }];
+}
+
+- (void)snapshotDesignLabSectionFromOffset:(CGFloat)offset
+                                pageHeight:(CGFloat)pageHeight
+                            viewportHeight:(CGFloat)viewportHeight
+                                generation:(NSInteger)generation {
+    if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    __weak __typeof(self) weakSelf = self;
+    WKSnapshotConfiguration *config = [[WKSnapshotConfiguration alloc] init];
+    config.snapshotWidth = @(iTermDesignLabSectionSnapshotWidth);
+    [_designLabExtractionWebView takeSnapshotWithConfiguration:config
+                                            completionHandler:^(NSImage *image, NSError *error) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
+            return;
+        }
+        NSString *dataURI = [strongSelf designLabPNGDataURIFromImage:image];
+        if (dataURI.length) {
+            [strongSelf->_designLabSectionShots addObject:dataURI];
+        }
+        CGFloat step = viewportHeight > 0 ? viewportHeight : 800;
+        CGFloat nextOffset = offset + step;
+        BOOL more = viewportHeight > 0 &&
+                    nextOffset < pageHeight - 1 &&
+                    strongSelf->_designLabSectionShots.count < iTermDesignLabMaxSections;
+        if (more) {
+            [strongSelf captureDesignLabSectionAtOffset:nextOffset generation:generation];
+        } else {
+            // Say why a one-section capture is one section. A scroll-hijacked page
+            // (body pinned to viewport height, content moved sideways or by transform)
+            // reports exactly one viewport of scrollable document, so the scroll-through
+            // is reading it correctly — but silently yielding a single section is
+            // indistinguishable from a broken capture (Coms D-3/41 §1).
+            if (strongSelf->_designLabSectionShots.count == 1 &&
+                viewportHeight > 0 &&
+                pageHeight <= viewportHeight + 1) {
+                [strongSelf deliverDesignLabNativeStatus:@"analyzing"
+                                                  detail:@"page reports one viewport tall — captured 1 section"];
+            }
+            [strongSelf finishDesignLabRemoteCaptureForGeneration:generation];
+        }
+    }];
+}
+
+- (NSString *)designLabPNGDataURIFromImage:(NSImage *)image {
+    if (!image) {
+        return nil;
+    }
+    CGImageRef cgImage = [image CGImageForProposedRect:NULL context:nil hints:nil];
+    if (!cgImage) {
+        return nil;
+    }
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:cgImage];
+    NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    if (!png.length) {
+        return nil;
+    }
+    return [@"data:image/png;base64," stringByAppendingString:[png base64EncodedStringWithOptions:0]];
+}
+
+- (void)finishDesignLabRemoteCaptureForGeneration:(NSInteger)generation {
+    if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    // Return to the top so the final full-DOM extraction sees natural layout.
+    __weak __typeof(self) weakSelf = self;
+    [_designLabExtractionWebView evaluateJavaScript:@"window.scrollTo(0,0);"
+                                  completionHandler:^(id result, NSError *error) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
+            return;
+        }
+        [strongSelf extractRemoteDesignLabEvidenceAndDeliverForGeneration:generation];
+    }];
+}
+
+- (void)extractRemoteDesignLabEvidenceAndDeliverForGeneration:(NSInteger)generation {
+    if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    NSString *script = [self designLabSidecarExtractionScript];
+    if (!script.length) {
+        [self teardownDesignLabRemoteAnalyzeWithError:@"Design Lab extraction script unavailable"];
+        return;
+    }
+    NSURL *analyzeURL = _designLabAnalyzeURL;
+    NSArray<NSString *> *shots = [_designLabSectionShots copy] ?: @[];
+    __weak __typeof(self) weakSelf = self;
+    [_designLabExtractionWebView evaluateJavaScript:script completionHandler:^(id result, NSError *error) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        // A superseded run must never deliver: its evidence belongs to the previous page.
+        if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
+            return;
+        }
+        if (error || ![result isKindOfClass:NSDictionary.class]) {
+            [strongSelf teardownDesignLabRemoteAnalyzeWithError:error.localizedDescription ?: @"Extraction returned no evidence"];
+            return;
+        }
+        NSDictionary *evidenceResult = (NSDictionary *)result;
+        // Capture the rendered HTML for the Preview iframe.
+        [strongSelf->_designLabExtractionWebView
+            evaluateJavaScript:@"(function(){try{return document.documentElement.outerHTML;}catch(e){return '';}})();"
+             completionHandler:^(id htmlResult, NSError *htmlError) {
+            __strong __typeof(weakSelf) innerSelf = weakSelf;
+            if (!innerSelf || ![innerSelf designLabAnalyzeGenerationIsLive:generation]) {
+                return;
+            }
+            NSString *rawHTML = [htmlResult isKindOfClass:NSString.class] ? htmlResult : @"";
+            // A <base> lets the sandboxed srcdoc iframe resolve the page's relative assets.
+            NSString *escapedBase = [(analyzeURL.absoluteString ?: @"")
+                                     stringByReplacingOccurrencesOfString:@"\"" withString:@"%22"];
+            NSString *html = escapedBase.length
+                ? [NSString stringWithFormat:@"<base href=\"%@\">%@", escapedBase, rawHTML]
+                : rawHTML;
+            [innerSelf deliverRemoteAnalyzeResult:evidenceResult
+                                             html:html
+                                         sections:shots
+                                       analyzeURL:analyzeURL];
+            [innerSelf teardownDesignLabRemoteAnalyzeWithError:nil];
+        }];
+    }];
+}
+
+- (void)deliverRemoteAnalyzeResult:(NSDictionary *)result
+                              html:(NSString *)html
+                          sections:(NSArray<NSString *> *)sections
+                        analyzeURL:(NSURL *)analyzeURL {
+    // Retain what this capture produced before anything is delivered — export reads these,
+    // not a copy shipped back across the bridge.
+    NSString *captureId = [self mintDesignLabCaptureIdWithSlug:analyzeURL.host ?: @"capture"];
+    [self retainDesignLabCaptureWithId:captureId sections:sections sourceHTML:html];
+
+    // 1) HTML as an "import" so the Preview card + source name populate (does not mark
+    //    captured). `sourceKind` is stated here because this event fires on BOTH paths —
+    //    presence of html is not an upload discriminator.
+    [self deliverDesignLabNativeImportPayload:@{
+        @"name": analyzeURL.host ?: (analyzeURL.absoluteString ?: @"captured"),
+        @"html": html ?: @"",
+        @"sourcePath": analyzeURL.absoluteString ?: @"",
+        @"assetRoot": @"",
+        @"sourceKind": @"url",
+        @"captureId": captureId
+    }];
+    // 2) Scroll-through section screenshots (the recording).
+    [self deliverDesignLabNativeSections:sections];
+    // 3) Evidence → classify → captured.
+    [self deliverDesignLabNativeExtractionResult:result sourceURL:analyzeURL];
+    NSArray *evidence = [result[@"evidence"] isKindOfClass:NSArray.class] ? result[@"evidence"] : @[];
+    [self deliverDesignLabNativeStatus:@"extracted"
+                                detail:[NSString stringWithFormat:@"%@ sections · %@ evidence rows",
+                                        @(sections.count), @(evidence.count)]];
+}
+
+- (void)deliverDesignLabNativeSections:(NSArray<NSString *> *)sections {
+    if (!_designLabSidecarWebView) {
+        return;
+    }
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@{ @"sections": sections ?: @[] }
+                                                  options:0 error:&error];
+    if (!data.length) {
+        NSLog(@"Design Lab sections callback failed: %@", error.localizedDescription ?: @"could not serialize sections");
+        return;
+    }
+    NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"{}";
+    NSString *script = [NSString stringWithFormat:@"window.aurelianDesignLabReceiveNativeSections && window.aurelianDesignLabReceiveNativeSections(%@);", json];
+    [_designLabSidecarWebView evaluateJavaScript:script completionHandler:nil];
+}
+
+- (void)teardownDesignLabRemoteAnalyzeWithError:(NSString *)detail {
+    BOOL wasAnalyzing = _designLabAnalyzingRemoteURL;
+    // Retire the run: any continuation still in flight now fails its generation check,
+    // and the blank reload below cannot be mistaken for a live capture target.
+    _designLabAnalyzeGeneration += 1;
+    _designLabAnalyzingRemoteURL = NO;
+    _designLabAnalyzeURL = nil;
+    _designLabSectionShots = nil;
+    _designLabExtractionSourceURL = nil;
+    _designLabExtractionWebView.hidden = YES;
+    if (detail.length && wasAnalyzing) {
+        [self deliverDesignLabNativeStatus:@"error" detail:detail];
+    }
+    // Drop the remote page from the offscreen webview (privacy + resource release).
+    // didFinish for this blank load is ignored (no source URL, not analyzing).
+    [_designLabExtractionWebView loadHTMLString:@"<!doctype html><title>idle</title>" baseURL:nil];
+}
+
 - (NSDictionary *)designLabNativeImportPayloadForURL:(NSURL *)url error:(NSError **)error {
     NSURL *htmlURL = [self preferredDesignLabHTMLURLForImportURL:url];
     if (!htmlURL) {
@@ -3315,11 +3970,18 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         @"importedAt": @((long long)NSDate.date.timeIntervalSince1970)
     };
     [self writeDesignLabJSON:manifest toPath:[sourcePackagePath stringByAppendingPathComponent:@"source-manifest.json"] error:nil];
+    // Uploads mint an identity too — Phase 1 is not an exotic path, and an upload without
+    // an id would fail export validation or skip the identity check entirely. No stills on
+    // this path, so `expects.sections` will be 0 and the folder slug comes from the file.
+    NSString *captureId = [self mintDesignLabCaptureIdWithSlug:htmlURL.lastPathComponent ?: @"source"];
+    [self retainDesignLabCaptureWithId:captureId sections:@[] sourceHTML:inlinedHTML];
     return @{
         @"name": htmlURL.lastPathComponent ?: @"source.html",
         @"html": inlinedHTML ?: @"",
         @"sourcePath": sourceHTMLPath ?: @"",
-        @"assetRoot": sourcePackagePath ?: @""
+        @"assetRoot": sourcePackagePath ?: @"",
+        @"sourceKind": @"upload",
+        @"captureId": captureId
     };
 }
 
@@ -3509,53 +4171,299 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [self deliverDesignLabNativeStatus:@"saved" detail:path ?: @""];
 }
 
-- (void)handleDesignLabExportPackage:(NSDictionary *)package {
-    NSString *exportsRootPath = [[self designLabCanvasRootPath] stringByAppendingPathComponent:@"exports"];
-    NSString *slug = [self designLabSlugForPackage:package fallback:@"design-package"];
-    NSString *exportPath = [exportsRootPath stringByAppendingPathComponent:[NSString stringWithFormat:@"design-%@-%@", slug, [self designLabTimestampString]]];
-    NSError *error = nil;
-    if (![NSFileManager.defaultManager createDirectoryAtPath:exportPath
-                                  withIntermediateDirectories:YES
-                                                   attributes:nil
-                                                        error:&error]) {
-        NSString *message = error.localizedDescription ?: @"could not create export directory";
-        NSLog(@"Design Lab export failed: %@", message);
-        [self deliverDesignLabNativeStatus:@"error" detail:message];
+
+- (void)handleDesignLabDownloadDesignMd:(NSString *)name markdown:(NSString *)markdown {
+    if (!markdown.length) {
+        [self deliverDesignLabNativeStatus:@"error" detail:@"nothing to download"];
         return;
     }
-
-    NSDictionary *tokens = [package[@"tokens"] isKindOfClass:NSDictionary.class] ? package[@"tokens"] : @{};
-    NSArray *components = [package[@"components"] isKindOfClass:NSArray.class] ? package[@"components"] : @[];
-    NSArray *regions = [package[@"regions"] isKindOfClass:NSArray.class] ? package[@"regions"] : @[];
-    NSDictionary *source = [package[@"source"] isKindOfClass:NSDictionary.class] ? package[@"source"] : @{};
-    NSDictionary *evidence = [package[@"evidence"] isKindOfClass:NSDictionary.class] ? package[@"evidence"] : @{};
-    NSDictionary *layoutSchema = @{
-        @"source": source,
-        @"regions": regions
-    };
-    NSDictionary *sourceReport = @{
-        @"source": source,
-        @"evidence": evidence,
-        @"regionCount": @(regions.count),
-        @"componentCount": @(components.count)
-    };
-    NSDictionary<NSString *, id> *artifacts = @{
-        @"design-tokens.json": tokens,
-        @"component-manifest.json": components,
-        @"layout-schema.json": layoutSchema,
-        @"source-report.json": sourceReport,
-        @"aurelian-design-package.json": package
-    };
-    for (NSString *fileName in artifacts) {
-        NSString *artifactPath = [exportPath stringByAppendingPathComponent:fileName];
-        if (![self writeDesignLabJSON:artifacts[fileName] toPath:artifactPath error:&error]) {
-            NSString *message = [NSString stringWithFormat:@"%@: %@", fileName, error.localizedDescription ?: @"could not write artifact"];
-            NSLog(@"Design Lab export failed for %@: %@", fileName, error.localizedDescription ?: @"could not write artifact");
-            [self deliverDesignLabNativeStatus:@"error" detail:message];
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.nameFieldStringValue = @"DESIGN.md";
+    panel.title = @"Download DESIGN.md";
+    panel.message = [NSString stringWithFormat:@"Save the captured design system%@",
+                     name.length ? [NSString stringWithFormat:@" for %@", name] : @""];
+    NSString *copyOfMarkdown = [markdown copy];
+    __weak __typeof(self) weakSelf = self;
+    void (^completion)(NSModalResponse) = ^(NSModalResponse result) {
+        if (result != NSModalResponseOK || !panel.URL) {
             return;
         }
+        NSError *error = nil;
+        if ([copyOfMarkdown writeToURL:panel.URL atomically:YES encoding:NSUTF8StringEncoding error:&error]) {
+            [weakSelf deliverDesignLabNativeStatus:@"saved" detail:panel.URL.path ?: @""];
+        } else {
+            [weakSelf deliverDesignLabNativeStatus:@"error"
+                                            detail:error.localizedDescription ?: @"could not write DESIGN.md"];
+        }
+    };
+    if (self.window) {
+        [panel beginSheetModalForWindow:self.window completionHandler:completion];
+    } else {
+        completion([panel runModal]);
     }
-    [self deliverDesignLabNativeStatus:@"exported" detail:exportPath ?: @""];
+}
+
+#pragma mark - Design Lab export bundle (D-3)
+
+/** Decode a `data:...;base64,...` URI to bytes. Returns nil for anything else. */
+- (NSData *)designLabDataFromDataURI:(NSString *)dataURI {
+    NSRange marker = [dataURI rangeOfString:@";base64,"];
+    if (marker.location == NSNotFound) {
+        return nil;
+    }
+    NSString *encoded = [dataURI substringFromIndex:NSMaxRange(marker)];
+    return [[NSData alloc] initWithBase64EncodedString:encoded
+                                               options:NSDataBase64DecodingIgnoreUnknownCharacters];
+}
+
+/**
+ * Validate that the capture the web wants to export is the one we are holding.
+ *
+ * `captureId` catches "wrong capture" (analyze A, analyze B, export). `expects` catches a
+ * failure the id cannot see: identity correct but retention lost or partial. Two detectors
+ * because they mean different things — and either way we refuse rather than ship a bundle
+ * whose stills and tokens describe different pages.
+ */
+- (NSString *)designLabExportRefusalReasonForBundle:(NSDictionary *)bundle {
+    NSString *captureId = [bundle[@"captureId"] isKindOfClass:NSString.class] ? bundle[@"captureId"] : @"";
+    if (!_designLabCaptureId.length) {
+        return @"Nothing captured yet — analyze a URL or import an HTML reference first";
+    }
+    if (![captureId isEqualToString:_designLabCaptureId]) {
+        return @"This capture is no longer the current one — re-analyze before exporting";
+    }
+    NSDictionary *expects = [bundle[@"expects"] isKindOfClass:NSDictionary.class] ? bundle[@"expects"] : @{};
+    NSInteger expectedSections = [expects[@"sections"] respondsToSelector:@selector(integerValue)]
+        ? [expects[@"sections"] integerValue] : -1;
+    if (expectedSections >= 0 && expectedSections != (NSInteger)_designLabRetainedSections.count) {
+        return [NSString stringWithFormat:@"Capture retention mismatch: panel expects %ld sections, %lu retained",
+                (long)expectedSections, (unsigned long)_designLabRetainedSections.count];
+    }
+    if ([expects[@"sourceHtml"] boolValue] && !_designLabRetainedSourceHTML.length) {
+        return @"Capture retention mismatch: panel expects source HTML, none retained";
+    }
+    return nil;
+}
+
+/** Ask for the parent directory — Chief chose "a chosen folder"; we name the bundle inside it. */
+- (void)handleDesignLabExportBundle:(NSDictionary *)bundle {
+    NSString *refusal = [self designLabExportRefusalReasonForBundle:bundle];
+    if (refusal.length) {
+        [self deliverDesignLabNativeStatus:@"error" detail:refusal];
+        return;
+    }
+    NSDictionary *documents = [bundle[@"documents"] isKindOfClass:NSDictionary.class] ? bundle[@"documents"] : @{};
+    if (documents.count == 0) {
+        [self deliverDesignLabNativeStatus:@"error" detail:@"Export bundle carried no documents"];
+        return;
+    }
+    NSString *rawFolder = [bundle[@"folderName"] isKindOfClass:NSString.class] ? bundle[@"folderName"] : @"";
+    NSString *folderName = rawFolder.lastPathComponent.length ? rawFolder.lastPathComponent : @"aurelian-design-export";
+
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.canChooseDirectories = YES;
+    panel.canChooseFiles = NO;
+    panel.canCreateDirectories = YES;
+    panel.allowsMultipleSelection = NO;
+    panel.prompt = @"Export Here";
+    panel.message = @"Choose where to write the design bundle";
+
+    NSArray<NSString *> *sections = [_designLabRetainedSections copy];
+    NSString *sourceHTML = [_designLabRetainedSourceHTML copy];
+    NSString *captureId = _designLabCaptureId;
+    __weak __typeof(self) weakSelf = self;
+    void (^completion)(NSModalResponse) = ^(NSModalResponse response) {
+        if (response != NSModalResponseOK || !panel.URL) {
+            return;
+        }
+        [weakSelf writeDesignLabBundleInParent:panel.URL
+                                    folderName:folderName
+                                     documents:documents
+                                      sections:sections
+                                    sourceHTML:sourceHTML
+                                     captureId:captureId];
+    };
+    if (self.window) {
+        [panel beginSheetModalForWindow:self.window completionHandler:completion];
+    } else {
+        completion([panel runModal]);
+    }
+}
+
+/**
+ * Build the whole bundle in a staging directory, then rename it into place.
+ *
+ * The staging directory lives INSIDE the chosen parent, not in NSTemporaryDirectory():
+ * `moveItemAtURL:` is atomic only within one volume, and a chosen folder can sit on an
+ * external disk or a mounted share. Cross-volume it degrades to copy+delete, which
+ * resurrects exactly the half-written-folder failure this design exists to prevent. A
+ * partial bundle is worse than none — it looks complete.
+ */
+- (void)writeDesignLabBundleInParent:(NSURL *)parentURL
+                          folderName:(NSString *)folderName
+                           documents:(NSDictionary<NSString *, NSString *> *)documents
+                            sections:(NSArray<NSString *> *)sections
+                          sourceHTML:(NSString *)sourceHTML
+                           captureId:(NSString *)captureId {
+    __weak __typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSFileManager *fm = NSFileManager.defaultManager;
+        NSURL *stagingURL = [parentURL URLByAppendingPathComponent:
+                             [NSString stringWithFormat:@".aurelian-export-%@", captureId ?: @"capture"]];
+        NSError *error = nil;
+
+        void (^fail)(NSString *) = ^(NSString *detail) {
+            [fm removeItemAtURL:stagingURL error:nil];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [weakSelf deliverDesignLabNativeStatus:@"error"
+                                                detail:detail ?: @"could not write export bundle"];
+            });
+        };
+
+        [fm removeItemAtURL:stagingURL error:nil];  // leftover from an earlier crash
+        if (![fm createDirectoryAtURL:stagingURL withIntermediateDirectories:YES attributes:nil error:&error]) {
+            fail(error.localizedDescription);
+            return;
+        }
+
+        // Text artifacts — written verbatim. Every provenance decision was made in
+        // design-core; no formatting rule is reimplemented in Objective-C.
+        for (NSString *rawName in documents) {
+            NSString *fileName = rawName.lastPathComponent;  // the bridge is the trust boundary
+            if (!fileName.length) {
+                continue;
+            }
+            NSString *contents = [documents[rawName] isKindOfClass:NSString.class] ? documents[rawName] : @"";
+            NSURL *fileURL = [stagingURL URLByAppendingPathComponent:fileName];
+            if (![contents writeToURL:fileURL atomically:NO encoding:NSUTF8StringEncoding error:&error]) {
+                fail([NSString stringWithFormat:@"%@: %@", fileName, error.localizedDescription ?: @"write failed"]);
+                return;
+            }
+        }
+
+        if (sourceHTML.length) {
+            if (![sourceHTML writeToURL:[stagingURL URLByAppendingPathComponent:@"source.html"]
+                             atomically:NO
+                               encoding:NSUTF8StringEncoding
+                                  error:&error]) {
+                fail([NSString stringWithFormat:@"source.html: %@", error.localizedDescription ?: @"write failed"]);
+                return;
+            }
+        }
+
+        if (sections.count > 0) {
+            NSURL *sectionsURL = [stagingURL URLByAppendingPathComponent:@"sections"];
+            if (![fm createDirectoryAtURL:sectionsURL withIntermediateDirectories:YES attributes:nil error:&error]) {
+                fail(error.localizedDescription);
+                return;
+            }
+            for (NSUInteger i = 0; i < sections.count; i++) {
+                NSData *png = [weakSelf designLabDataFromDataURI:sections[i]];
+                if (!png.length) {
+                    fail([NSString stringWithFormat:@"section %lu could not be decoded", (unsigned long)(i + 1)]);
+                    return;
+                }
+                // Numbered in read order — the sequence is itself evidence.
+                NSString *name = [NSString stringWithFormat:@"%02lu.png", (unsigned long)(i + 1)];
+                if (![png writeToURL:[sectionsURL URLByAppendingPathComponent:name] options:0 error:&error]) {
+                    fail([NSString stringWithFormat:@"%@: %@", name, error.localizedDescription ?: @"write failed"]);
+                    return;
+                }
+            }
+        }
+
+        // Never overwrite something already there — suffix and report the real path.
+        NSURL *finalURL = [parentURL URLByAppendingPathComponent:folderName];
+        NSUInteger suffix = 2;
+        while ([fm fileExistsAtPath:finalURL.path]) {
+            finalURL = [parentURL URLByAppendingPathComponent:
+                        [NSString stringWithFormat:@"%@-%lu", folderName, (unsigned long)suffix++]];
+        }
+        if (![fm moveItemAtURL:stagingURL toURL:finalURL error:&error]) {
+            fail(error.localizedDescription);
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf deliverDesignLabNativeStatus:@"exported" detail:finalURL.path ?: @""];
+        });
+    });
+}
+
+/** One text artifact, user-named. Mirrors the downloadDesignMd save-panel idiom. */
+- (void)handleDesignLabSaveArtifact:(NSString *)fileName text:(NSString *)text {
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.nameFieldStringValue = fileName.lastPathComponent.length ? fileName.lastPathComponent : @"artifact.txt";
+    NSString *copyOfText = [text copy] ?: @"";
+    __weak __typeof(self) weakSelf = self;
+    void (^completion)(NSModalResponse) = ^(NSModalResponse result) {
+        if (result != NSModalResponseOK || !panel.URL) {
+            return;
+        }
+        NSError *error = nil;
+        if ([copyOfText writeToURL:panel.URL atomically:YES encoding:NSUTF8StringEncoding error:&error]) {
+            [weakSelf deliverDesignLabNativeStatus:@"saved" detail:panel.URL.path ?: @""];
+        } else {
+            [weakSelf deliverDesignLabNativeStatus:@"error"
+                                            detail:error.localizedDescription ?: @"could not write artifact"];
+        }
+    };
+    if (self.window) {
+        [panel beginSheetModalForWindow:self.window completionHandler:completion];
+    } else {
+        completion([panel runModal]);
+    }
+}
+
+/**
+ * Save one retained still. Takes an index, not a data URI — native holds the original bytes,
+ * and `<a download>` on a data: URI cannot write a file from this panel (the sidecar webview
+ * has no navigation or download delegate, and the file has no download machinery at all).
+ * `captureId` guards the narrower staleness window of a re-analyze racing an open overlay.
+ */
+- (void)handleDesignLabSaveCapturedSection:(NSString *)captureId index:(NSInteger)index {
+    if (!_designLabCaptureId.length || ![captureId isEqualToString:_designLabCaptureId]) {
+        [self deliverDesignLabNativeStatus:@"error" detail:@"This capture is no longer the current one"];
+        return;
+    }
+    if (index < 0 || index >= (NSInteger)_designLabRetainedSections.count) {
+        [self deliverDesignLabNativeStatus:@"error" detail:@"That section is no longer retained"];
+        return;
+    }
+    NSData *png = [self designLabDataFromDataURI:_designLabRetainedSections[index]];
+    if (!png.length) {
+        [self deliverDesignLabNativeStatus:@"error" detail:@"Section could not be decoded"];
+        return;
+    }
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.nameFieldStringValue = [NSString stringWithFormat:@"%02ld.png", (long)(index + 1)];
+    __weak __typeof(self) weakSelf = self;
+    void (^completion)(NSModalResponse) = ^(NSModalResponse result) {
+        if (result != NSModalResponseOK || !panel.URL) {
+            return;
+        }
+        NSError *error = nil;
+        if ([png writeToURL:panel.URL options:0 error:&error]) {
+            [weakSelf deliverDesignLabNativeStatus:@"saved" detail:panel.URL.path ?: @""];
+        } else {
+            [weakSelf deliverDesignLabNativeStatus:@"error"
+                                            detail:error.localizedDescription ?: @"could not write section"];
+        }
+    };
+    if (self.window) {
+        [panel beginSheetModalForWindow:self.window completionHandler:completion];
+    } else {
+        completion([panel runModal]);
+    }
+}
+
+/** Turn the inert saved-path status into a place. */
+- (void)handleDesignLabRevealPath:(NSString *)path {
+    if (!path.length || ![NSFileManager.defaultManager fileExistsAtPath:path]) {
+        [self deliverDesignLabNativeStatus:@"error" detail:@"That path no longer exists"];
+        return;
+    }
+    [NSWorkspace.sharedWorkspace selectFile:path
+                   inFileViewerRootedAtPath:path.stringByDeletingLastPathComponent];
 }
 
 - (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
@@ -3573,14 +4481,53 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [self handleDesignLabLoadPackagesRequest];
         return;
     }
+    if ([action isEqualToString:@"downloadDesignMd"]) {
+        NSString *name = [body[@"name"] isKindOfClass:NSString.class] ? body[@"name"] : @"design";
+        NSString *markdown = [body[@"markdown"] isKindOfClass:NSString.class] ? body[@"markdown"] : @"";
+        [self handleDesignLabDownloadDesignMd:name markdown:markdown];
+        return;
+    }
+    if ([action isEqualToString:@"requestAnalyzeUrl"]) {
+        NSString *urlString = [body[@"url"] isKindOfClass:NSString.class] ? body[@"url"] : @"";
+        [self handleDesignLabAnalyzeUrl:urlString];
+        return;
+    }
+    if ([action isEqualToString:@"cancelAnalyze"]) {
+        [self handleDesignLabCancelAnalyze];
+        return;
+    }
+    if ([action isEqualToString:@"exportBundle"]) {
+        NSDictionary *bundle = [body[@"bundle"] isKindOfClass:NSDictionary.class] ? body[@"bundle"] : @{};
+        [self handleDesignLabExportBundle:bundle];
+        return;
+    }
+    if ([action isEqualToString:@"saveArtifact"]) {
+        NSString *fileName = [body[@"fileName"] isKindOfClass:NSString.class] ? body[@"fileName"] : @"";
+        NSString *text = [body[@"text"] isKindOfClass:NSString.class] ? body[@"text"] : @"";
+        [self handleDesignLabSaveArtifact:fileName text:text];
+        return;
+    }
+    if ([action isEqualToString:@"saveCapturedSection"]) {
+        NSString *captureId = [body[@"captureId"] isKindOfClass:NSString.class] ? body[@"captureId"] : @"";
+        NSInteger index = [body[@"index"] respondsToSelector:@selector(integerValue)]
+            ? [body[@"index"] integerValue] : -1;
+        [self handleDesignLabSaveCapturedSection:captureId index:index];
+        return;
+    }
+    if ([action isEqualToString:@"revealPath"]) {
+        NSString *path = [body[@"path"] isKindOfClass:NSString.class] ? body[@"path"] : @"";
+        [self handleDesignLabRevealPath:path];
+        return;
+    }
     NSDictionary *package = [body[@"package"] isKindOfClass:NSDictionary.class] ? body[@"package"] : @{};
     if (package.count == 0) {
         return;
     }
+    // `savePackage` writes the canvas model that the history reader scans; it is the
+    // shelf's storage, not an export path. The old `exportPackage` (five JSONs, none of
+    // the product's actual output) is gone — `exportBundle` supersedes it.
     if ([action isEqualToString:@"savePackage"]) {
         [self handleDesignLabSavePackage:package];
-    } else if ([action isEqualToString:@"exportPackage"]) {
-        [self handleDesignLabExportPackage:package];
     }
 }
 
@@ -3784,7 +4731,23 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
     if (webView == _designLabExtractionWebView) {
-        [self extractDesignLabEvidenceForImportedSourceURL:_designLabExtractionSourceURL];
+        if (_designLabAnalyzingRemoteURL) {
+            // Only the analyze target may start a capture. The teardown blank-reload and
+            // redirect chatter otherwise race a fresh run and deliver the previous page.
+            if ([self designLabNavigationMatchesAnalyzeTarget:webView.URL] &&
+                _designLabCaptureStartedGeneration != _designLabAnalyzeGeneration) {
+                _designLabCaptureStartedGeneration = _designLabAnalyzeGeneration;
+                [self beginDesignLabRemoteCaptureForGeneration:_designLabAnalyzeGeneration];
+            }
+        } else if (_designLabExtractionSourceURL) {
+            [self extractDesignLabEvidenceForImportedSourceURL:_designLabExtractionSourceURL];
+        }
+        // Otherwise this is the idle blank reload after a teardown — ignore.
+        return;
+    }
+    if (webView == _designLabSidecarWebView) {
+        // Push the authoritative current chrome theme now that the panel has loaded.
+        [self pushDesignLabTheme];
         return;
     }
     NSInteger index = [self browserTabIndexForWebView:webView];
@@ -3836,8 +4799,17 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 }
 
 - (void)webView:(WKWebView *)webView didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    if (webView == _designLabSidecarWebView) {
+        // The panel is not a browser tab; browser chrome must not react to its failures.
+        NSLog(@"Design Lab panel failed to load: %@", error.localizedDescription ?: @"WebKit error");
+        return;
+    }
     if (webView == _designLabExtractionWebView) {
-        [self deliverDesignLabNativeStatus:@"error" detail:error.localizedDescription ?: @"extraction page load failed"];
+        if (_designLabAnalyzingRemoteURL) {
+            [self teardownDesignLabRemoteAnalyzeWithError:error.localizedDescription ?: @"URL failed to load"];
+        } else {
+            [self deliverDesignLabNativeStatus:@"error" detail:error.localizedDescription ?: @"extraction page load failed"];
+        }
         return;
     }
     if ([self browserTabIndexForWebView:webView] == _activeBrowserTabIndex) {
@@ -3847,8 +4819,16 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 }
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    if (webView == _designLabSidecarWebView) {
+        NSLog(@"Design Lab panel failed to load: %@", error.localizedDescription ?: @"WebKit error");
+        return;
+    }
     if (webView == _designLabExtractionWebView) {
-        [self deliverDesignLabNativeStatus:@"error" detail:error.localizedDescription ?: @"extraction page load failed"];
+        if (_designLabAnalyzingRemoteURL) {
+            [self teardownDesignLabRemoteAnalyzeWithError:error.localizedDescription ?: @"URL failed to load"];
+        } else {
+            [self deliverDesignLabNativeStatus:@"error" detail:error.localizedDescription ?: @"extraction page load failed"];
+        }
         return;
     }
     if ([self browserTabIndexForWebView:webView] == _activeBrowserTabIndex) {
@@ -4926,13 +5906,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [self addSubview:_saveButton];
 
         _designLabExportButton = [[NSButton alloc] initWithFrame:NSZeroRect];
-        _designLabExportButton.title = @"Export Package";
+        _designLabExportButton.title = @"Export Model Snapshot";
         _designLabExportButton.bezelStyle = NSBezelStyleTexturedRounded;
         _designLabExportButton.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
         _designLabExportButton.refusesFirstResponder = YES;
         _designLabExportButton.target = self;
         _designLabExportButton.action = @selector(designLabExportButtonDidClick:);
-        _designLabExportButton.toolTip = @"Export Canonical Design Package";
+        _designLabExportButton.toolTip = @"Export this saved model's tokens and manifest — no section stills, no DESIGN.md";
         _designLabExportButton.hidden = YES;
         [self addSubview:_designLabExportButton];
 
@@ -8979,10 +9959,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         const CGFloat sidecarX = self.workspaceSidecarExpanded ? [self workspaceRailWidth] : collapsedSidecarX;
         const PSMTabPosition tabPosition = [iTermPreferences intForKey:kPreferenceKeyTabPosition];
         const CGFloat tabBarHeight = [self retinaRound:MAX(0, [self.delegate rootTerminalViewHeightOfTabBar:self])];
-        const BOOL topTabChromePresent = (![self shouldUseOverlayTitlebar] &&
+        // Expanded is an immersive take-over: cover the tab strip instead of
+        // reserving it, so the terminal's tab row never peeks above the panel.
+        const BOOL topTabChromePresent = (!self.workspaceSidecarExpanded &&
+                                          ![self shouldUseOverlayTitlebar] &&
                                           tabPosition == PSMTab_TopTab &&
                                           tabBarHeight > 0 &&
-                                          (self.workspaceSidecarExpanded || [self tabBarShouldBeVisibleWithAdditionalTabs:0]));
+                                          [self tabBarShouldBeVisibleWithAdditionalTabs:0]);
         const CGFloat topChromeHeight = topTabChromePresent ? tabBarHeight : 0;
         const NSRect localRect = NSMakeRect(sidecarX,
                                             0,
