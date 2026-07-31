@@ -2043,9 +2043,23 @@ extension iTermBrowserManager: iTermBrowserAudioHandlerDelegate {
                                                                                            permissionType: .audioPlayback,
                                                                                            decision: .denied)
                 case .none:
-                    // Was closed without selecting an item
-                    NSLog("%@", "Audio: announcement closed without making a selection")
-                    break
+                    // No selection came back. That happens when the user closed the
+                    // announcement, but also when no selection was ever possible:
+                    // PTYSession returns nil immediately if an announcement with this
+                    // identifier is already queued, and the identifier is per-origin,
+                    // so a site emitting repeated play events suppresses every prompt
+                    // after the first. The sidecar adapter returns nil unconditionally
+                    // and has no announcement UI at all.
+                    //
+                    // We already muted above. Staying muted here leaves the page silent
+                    // with no explanation and no working control -- the site's own
+                    // volume slider and unmute button write to properties this script
+                    // did not set, so they cannot clear it. A mute we cannot justify to
+                    // the user is worse than audio we did not gate, so release it and
+                    // stand down for this page.
+                    NSLog("%@", "Audio: no selection returned for \(origin). Releasing the mute.")
+                    audioHandler?.disabled = true
+                    await audioHandler?.unmute(webView, frame: frame)
                 }
             }
         }
