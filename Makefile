@@ -107,6 +107,14 @@ all: Development
 dev: Development
 prod: Deployment
 
+# Catches a stale committed Swift framework before xcodebuild reports it as an
+# unattributed module-resolution error. The matching post-build check (that the
+# app is not a stub) runs at the end of the Development recipe below.
+# See tools/check-build-integrity.
+.PHONY: check-swift-abi
+check-swift-abi:
+	@tools/check-build-integrity --prebuilt-abi
+
 # Design Lab sidecar web panel (sources/Browser/DesignLab/app).
 # The built aurelian-design-lab.{html,js,css} are committed, so xcodebuild
 # needs no Node toolchain; run this after editing app/src to refresh them.
@@ -279,21 +287,29 @@ install: | Deployment backup-old-iterm
 # The scheme-based invocation reports "BUILD SUCCEEDED" but links the app
 # WITHOUT the iTerm2Shared/iTerm2SharedARC static libraries, producing a ~37-57KB
 # stub executable instead of the real ~81MB binary. The app then silently runs
-# stale code and source changes appear to have no effect. Verify after building:
-#   ls -la $(BUILD_DIR)/Development/Aurelian.app/Contents/MacOS/Aurelian   # must be ~81MB
-Development:
+# stale code and source changes appear to have no effect. This is now asserted
+# automatically by the --built-app step at the end of the recipe, rather than
+# left to a manual ls.
+Development: check-swift-abi
 	echo "Using PATH for build: $(PATH)"
 	xcodebuild -project iTerm2.xcodeproj -target iTerm2 -configuration Development -skipPackagePluginValidation $(SIGNING_FLAGS) $(ARCH_FLAGS) SYMROOT="$(BUILD_DIR)" OBJROOT="$(BUILD_DIR)/../Intermediates.noindex" && \
-	chmod -R go+rX $(BUILD_DIR)/Development
+	chmod -R go+rX $(BUILD_DIR)/Development && \
+	tools/check-build-integrity --built-app "$(BUILD_DIR)/Development/Aurelian.app"
 
 Beta:
 	cp plists/beta-iTerm2.plist plists/iTerm2.plist
 	xcodebuild -scheme iTerm2 -configuration Beta -destination 'platform=macOS' -skipPackagePluginValidation $(SIGNING_FLAGS) $(ARCH_FLAGS) SYMROOT="$(BUILD_DIR)" ENABLE_ADDRESS_SANITIZER=NO && \
 	chmod -R go+rX $(BUILD_DIR)/Beta
 
-Deployment:
+# Deployment builds with -scheme, which is what produces a stub in Development.
+# Measured 2026-07-31: it does NOT here -- 51,404,160 bytes, a real binary. The
+# stub is specific to Development's debug-dylib split, which Deployment does not
+# use. Checked anyway: install: copies this bundle straight into /Applications,
+# so a stub reaching it would be shipped, not just run.
+Deployment: check-swift-abi
 	xcodebuild -scheme iTerm2 -configuration Deployment -destination 'platform=macOS' -skipPackagePluginValidation $(SIGNING_FLAGS) $(ARCH_FLAGS) SYMROOT="$(BUILD_DIR)" ENABLE_ADDRESS_SANITIZER=NO && \
-	chmod -R go+rX $(BUILD_DIR)/Deployment
+	chmod -R go+rX $(BUILD_DIR)/Deployment && \
+	tools/check-build-integrity --built-app "$(BUILD_DIR)/Deployment/Aurelian.app"
 
 Nightly: force
 	cp plists/nightly-iTerm2.plist plists/iTerm2.plist

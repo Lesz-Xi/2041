@@ -1,0 +1,216 @@
+#!/bin/bash
+# Build integrity guards for Aurelian. Two checks, two phases, one place to look.
+#
+#   --prebuilt-abi          run BEFORE building
+#   --built-app <app path>  run AFTER building
+#
+# Both exist because the failure they catch is silent: the build reports success,
+# or reports a failure that names the wrong thing, and the damage only shows up
+# much later as "my source changes have no effect" or an unattributed link error.
+#
+# Fails closed. If a check cannot determine the answer, that is a failure.
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+# ---------------------------------------------------------------------------
+# Phase 1 -- committed Swift frameworks must match the active toolchain
+# ---------------------------------------------------------------------------
+#
+# This repo commits built frameworks as binaries, not just source. A Swift
+# .swiftmodule is only readable by the exact compiler version that wrote it, so
+# anything that swaps those binaries out from under you -- an Xcode update, a
+# merge from an upstream iTerm2 tree, an older checkout, a fresh clone --
+# produces this at link time:
+#
+#   unable to resolve Swift module dependency to a compatible module: 'Foo'
+#
+# naming the module that failed to load, not the stale framework that caused it.
+#
+# The last-xcode-version guard cannot see this: it compares Xcode versions to
+# each other and never looks at the frameworks, and it is itself a tracked file,
+# so a merge overwrites the guard and the binaries in one operation and the
+# guard still reports "in sync". This check reads the compiler stamp out of each
+# .swiftmodule instead, so it does not care how a stale binary arrived.
+
+check_prebuilt_abi() {
+    local active checked=0 stale="" unreadable="" frameworks
+
+    active="$(swift --version 2>/dev/null | grep -o 'swiftlang-[0-9.]*' | head -1)" || true
+    if [ -z "${active:-}" ]; then
+        echo "check-build-integrity: cannot determine the active Swift toolchain." >&2
+        echo "  'swift --version' produced no swiftlang- stamp. Refusing to pass." >&2
+        return 1
+    fi
+
+    # Every distinct *.framework root git tracks, at any depth. Committed
+    # frameworks are not only under ThirdParty/ -- BetterFontPicker/,
+    # ColorPicker/, and SearchableComboListView/ each commit one too.
+    #
+    # Do not reach for grep -oE '^[^\n]*\.framework' here: in ERE, [^\n] is a
+    # bracket expression meaning "not backslash, not the letter n" -- not "not
+    # newline" -- so it silently skips every framework whose path contains an n
+    # (BetterFontPicker, SwiftyMarkdown) while still reporting success. grep is
+    # line-oriented already; sed truncation is unambiguous.
+    frameworks="$(git ls-files | grep '\.framework' | sed -E 's|(\.framework).*|\1|' | sort -u)" || true
+    if [ -z "${frameworks:-}" ]; then
+        echo "check-build-integrity: git tracks no .framework directories." >&2
+        echo "  Expected several. Is this the right repo, or is the index empty?" >&2
+        return 1
+    fi
+
+    local fw name modules module stamp arch
+    while IFS= read -r fw; do
+        [ -d "$fw" ] || continue
+        name="$(basename "$fw" .framework)"
+
+        # Frameworks use either the flat layout (Modules/Foo.swiftmodule/) or the
+        # versioned one (Versions/A/Modules/Foo.swiftmodule/). The per-arch module
+        # is a *file* inside that directory; -type f skips the directory itself,
+        # and find does not follow the Versions/Current symlink. Check every arch
+        # slice: a partially rebuilt framework is still broken.
+        modules="$(find "$fw" -type f -name '*.swiftmodule' 2>/dev/null)" || true
+
+        # No swiftmodule means no Swift, which means no ABI exposure. C and ObjC
+        # frameworks (CoreParse, NMSSH, Sparkle, ColorPicker) are stable across
+        # Xcode minors and are correctly skipped rather than rebuilt out of caution.
+        [ -n "$modules" ] || continue
+
+        while IFS= read -r module; do
+            [ -n "$module" ] || continue
+            checked=$((checked + 1))
+            stamp="$(strings "$module" 2>/dev/null | grep -o 'swiftlang-[0-9.]*' | head -1)" || true
+
+            if [ -z "${stamp:-}" ]; then
+                unreadable+="  $name: no swiftlang stamp in $module"$'\n'
+            elif [ "$stamp" != "$active" ]; then
+                arch="$(basename "$module" .swiftmodule)"
+                stale+="  $name ($arch): built by $stamp   -> make $name"$'\n'
+            fi
+        done <<< "$modules"
+    done <<< "$frameworks"
+
+    if [ "$checked" -eq 0 ]; then
+        echo "check-build-integrity: no Swift modules found in any tracked framework." >&2
+        echo "  Expected at least one. The working tree may be incomplete." >&2
+        return 1
+    fi
+
+    if [ -n "$unreadable" ]; then
+        echo "check-build-integrity: could not read a compiler stamp:" >&2
+        printf '%s' "$unreadable" >&2
+        echo "  Treating an unreadable framework as stale. Rebuild it." >&2
+        return 1
+    fi
+
+    if [ -n "$stale" ]; then
+        echo "" >&2
+        echo "Committed Swift frameworks were built by a different compiler than the" >&2
+        echo "one now active ($active). Linking will fail with 'unable to resolve" >&2
+        echo "Swift module dependency to a compatible module'." >&2
+        echo "" >&2
+        printf '%s' "$stale" >&2
+        echo "" >&2
+        echo "Run the target(s) listed above, then build again." >&2
+        echo "" >&2
+        return 1
+    fi
+
+    echo "check-build-integrity: $checked Swift module(s) match toolchain $active."
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# Phase 2 -- the built app must not be a stub
+# ---------------------------------------------------------------------------
+#
+# From the note above the Development target in the Makefile: a scheme-based
+# invocation reports "BUILD SUCCEEDED" but links the app WITHOUT the
+# iTerm2Shared/iTerm2SharedARC static libraries, producing a ~37-57KB stub
+# instead of the real ~81MB binary. The app then silently runs stale code and
+# source changes appear to have no effect.
+#
+# That is the worst failure mode in this build: a green build that ships an app
+# which ignores your work. This was previously a comment asking you to ls by
+# hand. It is mechanical, so it is asserted here instead.
+#
+# Note the stub case can still carry a large Aurelian.debug.dylib beside the
+# small main binary -- that arrangement is exactly the broken one the Makefile
+# describes, so the assertion is on the main executable specifically, not on the
+# total bundle size.
+
+# Observed: stub 57,152 B; real 81,504,528 B. 10 MB sits ~175x above the stub
+# and ~8x below the real binary -- far from both, so ordinary growth or a lean
+# refactor will not brush against it.
+MIN_EXECUTABLE_BYTES=10485760
+
+check_built_app() {
+    local app="${1:-}"
+
+    if [ -z "$app" ]; then
+        echo "check-build-integrity --built-app: no .app path given." >&2
+        return 1
+    fi
+    if [ ! -d "$app" ]; then
+        echo "check-build-integrity: no app bundle at $app" >&2
+        echo "  The build reported success but produced no bundle here." >&2
+        return 1
+    fi
+
+    # Prefer the bundle's declared executable; fall back to the bundle name.
+    local exec_name=""
+    if [ -f "$app/Contents/Info.plist" ]; then
+        exec_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' \
+                     "$app/Contents/Info.plist" 2>/dev/null)" || true
+    fi
+    [ -n "$exec_name" ] || exec_name="$(basename "$app" .app)"
+
+    local bin="$app/Contents/MacOS/$exec_name"
+    if [ ! -f "$bin" ]; then
+        echo "check-build-integrity: no executable at $bin" >&2
+        return 1
+    fi
+
+    local size
+    size="$(stat -f %z "$bin" 2>/dev/null)" || true
+    if [ -z "${size:-}" ]; then
+        echo "check-build-integrity: could not stat $bin. Refusing to pass." >&2
+        return 1
+    fi
+
+    if [ "$size" -lt "$MIN_EXECUTABLE_BYTES" ]; then
+        echo "" >&2
+        echo "The build succeeded but produced a STUB executable." >&2
+        echo "" >&2
+        echo "  $bin" >&2
+        echo "  $size bytes (expected at least $MIN_EXECUTABLE_BYTES)" >&2
+        echo "" >&2
+        echo "This app was linked without the iTerm2Shared/iTerm2SharedARC static" >&2
+        echo "libraries. It will launch, and it will silently run stale code --" >&2
+        echo "your source changes will appear to have no effect." >&2
+        echo "" >&2
+        echo "Build with -target (not -scheme) and pin OBJROOT alongside SYMROOT," >&2
+        echo "as the Development target in the Makefile does." >&2
+        echo "" >&2
+        return 1
+    fi
+
+    echo "check-build-integrity: $exec_name is $size bytes (not a stub)."
+    return 0
+}
+
+case "${1:-}" in
+    --prebuilt-abi)
+        check_prebuilt_abi
+        ;;
+    --built-app)
+        shift
+        check_built_app "${1:-}"
+        ;;
+    *)
+        echo "usage: tools/check-build-integrity --prebuilt-abi" >&2
+        echo "       tools/check-build-integrity --built-app <path to .app>" >&2
+        exit 2
+        ;;
+esac

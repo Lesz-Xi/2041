@@ -1,0 +1,38 @@
+# Prebuilt binary dependencies must move as a single unit.
+#
+# ThirdParty/*.framework are committed build products, not vendored source.
+# Each one mixes true binaries (the Mach-O, the .swiftmodule) with text-ish
+# files git would happily three-way merge on its own: Info.plist, the
+# generated -Swift.h, module.modulemap. Merging those independently produces a
+# framework whose header, module map, and binary come from different builds --
+# incoherent, and it fails at link time with no indication why.
+#
+# Marking them binary (-diff -merge -text) forces the whole framework to
+# conflict as a unit so it gets resolved deliberately, by rebuilding it.
+#
+# SCOPE: only build products. The rest of ThirdParty/ is vendored source
+# (BTree/*.swift, fmdb/*.m, PSMTabBarControl/, ...) and must keep merging
+# normally, so there is deliberately no ThirdParty/** rule here.
+#
+# LIMIT, stated so it is not mistaken for full cover: this only engages when
+# BOTH sides changed a file. If an upstream tree changes a framework and the
+# local tree has not, git takes upstream's copy with no merge and no conflict.
+# tools/check-prebuilt-swift-abi is what catches that case, by reading the
+# compiler stamp out of the framework itself before a build starts.
+
+# Committed frameworks are not only under ThirdParty/ -- BetterFontPicker/,
+# ColorPicker/, and SearchableComboListView/ each commit a built .framework
+# too. Match at any depth (**/ can match zero directories, so this also covers
+# a framework at the repo root) rather than naming directories that will drift.
+**/*.framework/**       binary
+**/*.framework.dSYM/**  binary
+
+# Prebuilt static libraries. C/C++ ABI is stable across Xcode minors, so these
+# carry no Swift-module risk -- listed to keep the classification explicit
+# rather than left to git's NUL-byte heuristic.
+ThirdParty/**/*.a               binary
+
+# The dependency-freshness guard read by the pbxproj build phase. A text merge
+# here can silently produce a version string matching neither side, leaving the
+# guard reporting "in sync" against nothing real. Conflict instead.
+last-xcode-version              -merge
