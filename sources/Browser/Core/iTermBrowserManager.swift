@@ -571,6 +571,13 @@ class iTermBrowserManager: NSObject, WKURLSchemeHandler, WKScriptMessageHandler 
 
     func unmuteCurrentPage() {
         Task {
+            // Disable the handler before unmuting, exactly as the "Allow Once"
+            // branch of the audio permission prompt does. Without this the next
+            // play event -- and a video site emits those constantly, on seeks,
+            // segment boundaries, and quality switches -- re-enters the handler,
+            // reads no saved decision, and mutes the page again. The user sees
+            // audio return for a few seconds and then die, with no way out.
+            audioHandler?.disabled = true
             for frame in audioHandler?.mutedFrames ?? [] {
                 await audioHandler?.unmute(webView, frame: frame)
             }
