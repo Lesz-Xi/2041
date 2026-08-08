@@ -10189,7 +10189,6 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
         for (PTYTab *tab in terminal.tabs) {
             NSString *projectID = tab.projectIdentifier;
             NSMutableArray<NSDictionary *> *bucket = projectID.length ? nodeRowsByProjectID[projectID] : nil;
-            NSColor *tabColor = tab.activeSession.tabColor;
             NSString *kind = tab.aurelianLaunchKind.length ? tab.aurelianLaunchKind : @"shell";
             if ([filter isEqualToString:@"shell"] && ![kind isEqualToString:@"shell"]) {
                 continue;
@@ -10203,6 +10202,9 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
                     continue;
                 }
                 NSString *cwd = session.currentLocalWorkingDirectory;
+                // Prefer this session's tab color (not only activeSession) so every
+                // pane in a split keeps its own marker color in the rail.
+                NSColor *sessionTabColor = session.tabColor ?: tab.activeSession.tabColor;
                 NSMutableDictionary *row = [@{
                     @"id": guid,
                     @"title": tab.titleOverride.length ? tab.titleOverride : (session.name ?: @"Session"),
@@ -10211,8 +10213,12 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
                     @"attention": @([self workspaceSidebarSessionHasAttention:guid live:YES]),
                     @"active": @([guid isEqualToString:currentGUID]),
                 } mutableCopy];
-                if (tabColor) {
-                    row[@"color"] = [tabColor hexString];
+                if (sessionTabColor) {
+                    // sRGB #rrggbb only — raw hexString can be p3#… which CSS rejects.
+                    NSString *hex = [sessionTabColor srgbHexString];
+                    if (hex.length) {
+                        row[@"color"] = hex;
+                    }
                 }
                 if (bucket) {
                     [bucket addObject:row];
@@ -10443,7 +10449,7 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
             initWithFrame:NSMakeRect(0, 0, tabColorViewSize.width, tabColorViewSize.height)] autorelease];
         colorView.currentColor = tab.activeSession.tabColor;
         colorView.delegate = owner;
-        NSMenuItem *colorItem = [[[NSMenuItem alloc] initWithTitle:@"Tab Color"
+        NSMenuItem *colorItem = [[[NSMenuItem alloc] initWithTitle:@"Color"
                                                              action:@selector(workspaceSidebarChangeTerminalNodeColor:)
                                                       keyEquivalent:@""] autorelease];
         colorItem.view = colorView;
@@ -10493,11 +10499,23 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
     return menu;
 }
 
+// Global tab lookup: Projects sidebar aggregates sessions across every
+// window, so window-local -tabForSession: would miss foreign-window rows.
+- (PTYTab *)workspaceSidebarTabForSessionGUID:(NSString *)guid {
+    if (!guid.length) {
+        return nil;
+    }
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:guid];
+    if (!session) {
+        return nil;
+    }
+    return [[iTermController sharedInstance] tabForSession:session];
+}
+
 // Only meaningful for a currently-live session (there's an actual tab to
 // move).
 - (void)workspaceSidebarAddMoveToProjectItemsToMenu:(NSMenu *)menu forSessionIdentifier:(NSString *)identifier {
-    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
-    PTYTab *tab = session ? [self tabForSession:session] : nil;
+    PTYTab *tab = [self workspaceSidebarTabForSessionGUID:identifier];
     if (!tab) {
         return;
     }
@@ -10567,6 +10585,11 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
 - (void)workspaceSidebarRenameProject:(NSMenuItem *)sender {
     // Flip the header into an inline rename field on the next push.
     _contentView.workspaceRailView.sidebarEditingProjectIdentifier = sender.representedObject;
+    // Defer focus until after the context menu finishes tearing down.
+    iTermWorkspaceRailView *rail = _contentView.workspaceRailView;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [rail focusSidebarRenameField];
+    });
 }
 
 - (void)workspaceSidebarOpenProjectTerminal:(NSMenuItem *)sender {
@@ -10594,6 +10617,10 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
 
 - (void)workspaceSidebarRenameNode:(NSMenuItem *)sender {
     _contentView.workspaceRailView.sidebarEditingNodeIdentifier = sender.representedObject;
+    iTermWorkspaceRailView *rail = _contentView.workspaceRailView;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [rail focusSidebarRenameField];
+    });
 }
 
 // Mirrors -changeTabColorToMenuAction: (PseudoTerminal.m), but the sidebar
@@ -10601,29 +10628,52 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
 // all windows), so every step below operates on the session's actual owning
 // terminal/tab rather than assuming self.
 - (void)workspaceSidebarChangeTerminalNodeColor:(NSMenuItem *)sender {
-    NSString *identifier = sender.representedObject;
-    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
+    // ColorsMenuItemView sets .color then performActionForItemAtIndex:. Prefer
+    // the view's chosen color; fall back to representedObject if a future
+    // caller passes a dictionary payload.
+    NSString *identifier = nil;
+    ColorsMenuItemView *menuItemView = nil;
+    NSColor *color = nil;
+    if ([sender.representedObject isKindOfClass:NSString.class]) {
+        identifier = sender.representedObject;
+    } else if ([sender.representedObject isKindOfClass:NSDictionary.class]) {
+        NSDictionary *payload = sender.representedObject;
+        identifier = [payload[@"id"] isKindOfClass:NSString.class] ? payload[@"id"] : nil;
+    }
+    if ([sender.view isKindOfClass:ColorsMenuItemView.class]) {
+        menuItemView = (ColorsMenuItemView *)sender.view;
+        color = menuItemView.color;
+    }
+    PTYSession *session = identifier.length ? [[iTermController sharedInstance] sessionWithGUID:identifier] : nil;
     PseudoTerminal *owner = session ? [[iTermController sharedInstance] terminalWithSession:session] : nil;
-    PTYTab *tab = owner ? [owner tabForSession:session] : nil;
-    if (!owner || !tab) {
+    PTYTab *tab = owner ? [owner tabForSession:session] : [self workspaceSidebarTabForSessionGUID:identifier];
+    if (!tab) {
         return;
     }
-    ColorsMenuItemView *menuItemView = (ColorsMenuItemView *)sender.view;
-    NSColor *color = menuItemView.color;
-    for (PTYSession *aSession in tab.sessions) {
+    if (!owner) {
+        owner = self;
+    }
+    // Apply to every pane in the tab (matches classic tab-color menu behavior).
+    NSArray<PTYSession *> *targets = tab.sessions.count ? tab.sessions : (session ? @[ session ] : @[]);
+    for (PTYSession *aSession in targets) {
         [aSession setTabColor:color];
     }
     if (color) {
         [[iTermRecentTabColors shared] addColor:color];
     }
     [owner updateTabColors];
-    [owner updateWorkspaceSidebarLists];
+    // Every window's rail aggregates the same sessions — refresh all so the
+    // circular marker recolors immediately (not only on next focus change).
+    for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
+        [terminal updateWorkspaceSidebarLists];
+        [terminal.contentView.workspaceRailView reloadData];
+    }
 }
 
 - (void)workspaceSidebarMakeNodeAProject:(NSMenuItem *)sender {
     NSString *identifier = sender.representedObject;
     PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
-    PTYTab *tab = session ? [self tabForSession:session] : nil;
+    PTYTab *tab = [self workspaceSidebarTabForSessionGUID:identifier];
     NSString *cwd = session.currentLocalWorkingDirectory;
     if (!tab || !cwd.length) {
         return;
@@ -10676,8 +10726,7 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
     }
     NSString *sessionGUID = payload[@"session"];
     NSString *projectID = payload[@"project"];
-    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:sessionGUID];
-    PTYTab *tab = session ? [self tabForSession:session] : nil;
+    PTYTab *tab = [self workspaceSidebarTabForSessionGUID:sessionGUID];
     if (!tab || !projectID.length) {
         return;
     }
@@ -10690,8 +10739,7 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
     if (![sessionGUID isKindOfClass:NSString.class] || !sessionGUID.length) {
         return;
     }
-    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:sessionGUID];
-    PTYTab *tab = session ? [self tabForSession:session] : nil;
+    PTYTab *tab = [self workspaceSidebarTabForSessionGUID:sessionGUID];
     if (!tab) {
         return;
     }
@@ -10705,15 +10753,18 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
                   newTitle:(NSString *)title {
     NSString *trimmed = [title stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if ([section isEqualToString:@"project"]) {
-        [[iTermAurelianProjectsModel sharedInstance] setTitle:trimmed forIdentifier:identifier];
-        [self updateWorkspaceSidebarLists];
+        [[iTermAurelianProjectsModel sharedInstance] setTitle:trimmed.length ? trimmed : nil
+                                                forIdentifier:identifier];
     } else if ([section isEqualToString:@"node"]) {
-        PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
-        PTYTab *tab = session ? [self tabForSession:session] : nil;
+        PTYTab *tab = [self workspaceSidebarTabForSessionGUID:identifier];
         if (tab) {
-            tab.titleOverride = trimmed;
+            // Empty string clears the override so the live session name returns.
+            tab.titleOverride = trimmed.length ? trimmed : nil;
         }
-        [self updateWorkspaceSidebarLists];
+    }
+    // Projects rails are global views — refresh every window.
+    for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
+        [terminal updateWorkspaceSidebarLists];
     }
 }
 
@@ -16097,6 +16148,10 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
         iTermTabColorMenuItem *colorMenuItem = [iTermTabColorMenuItem castFrom:item];
         colorMenuItem.colorsView.currentColor = self.currentSession.tabColor;
         return self.currentSession != nil;
+    } else if (item.action == @selector(workspaceSidebarChangeTerminalNodeColor:)) {
+        // Custom ColorsMenuItemView swatches invoke performActionForItemAtIndex;
+        // keep the item enabled so mouseUp is accepted.
+        return YES;
     } else if (item.action == @selector(setWindowStyle:)) {
         iTermWindowType normalized = iTermWindowTypeNormalized(self.windowType);
         // For backward compatibility the main menu still makes a distinction between full-width/height

@@ -1,42 +1,57 @@
-/* Aurelian Sidebar — Claude-style hierarchy in Hara/japanese-design surface.
-   Pinned projects + recent sessions. Hairlines over boxes, monochrome selection,
-   one status accent (attention dot). Thin scrollbar. */
+/* Aurelian Sidebar — project → session identity surface.
+   Conductor-inspired type hierarchy and monograms; Hara surface (hairlines,
+   monochrome selection, one status accent + optional per-session color). */
 
 :root,
 [data-theme="light"] {
   --sb-bg: transparent;
-  --sb-ink: rgba(20, 20, 20, 0.90);
-  --sb-ink-secondary: rgba(20, 20, 20, 0.52);
-  --sb-ink-muted: rgba(20, 20, 20, 0.38);
-  --sb-hover: rgba(0, 0, 0, 0.05);
-  --sb-active: rgba(0, 0, 0, 0.08);
-  --sb-pressed: rgba(0, 0, 0, 0.11);
-  --sb-eyebrow: rgba(20, 20, 20, 0.42);
-  --sb-icon: rgba(20, 20, 20, 0.55);
+  --sb-ink: rgba(20, 20, 20, 0.92);
+  --sb-ink-secondary: rgba(20, 20, 20, 0.58);
+  --sb-ink-muted: rgba(20, 20, 20, 0.42);
+  --sb-hover: rgba(0, 0, 0, 0.055);
+  --sb-active: rgba(0, 0, 0, 0.09);
+  --sb-pressed: rgba(0, 0, 0, 0.12);
+  --sb-selected: rgba(0, 0, 0, 0.075);
+  --sb-eyebrow: rgba(20, 20, 20, 0.48);
+  --sb-icon: rgba(20, 20, 20, 0.58);
   --sb-hairline: rgba(0, 0, 0, 0.09);
   --sb-scrollbar: rgba(0, 0, 0, 0.18);
-  --sb-field-bg: rgba(0, 0, 0, 0.04);
-  --sb-field-ink: rgba(20, 20, 20, 0.82);
-  --sb-attention: rgba(58, 122, 210, 0.95); /* live w/ new output */
-  --sb-live: rgba(20, 20, 20, 0.34);        /* live, quiet */
+  --sb-field-bg: rgba(0, 0, 0, 0.045);
+  --sb-field-ink: rgba(20, 20, 20, 0.86);
+  --sb-avatar-bg: rgba(0, 0, 0, 0.08);
+  --sb-attention: rgba(58, 122, 210, 0.95);
+  --sb-live: rgba(20, 20, 20, 0.36);
+  --sb-accent-bar: rgba(20, 20, 20, 0.55);
+
+  --sb-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    system-ui, sans-serif;
+  --sb-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --sb-size: 13.5px;
+  --sb-size-sm: 12px;
+  --sb-size-xs: 11px;
+  --sb-title-weight: 500;
+  --sb-strong-weight: 600;
 }
 
 [data-theme="dark"] {
   --sb-bg: transparent;
-  --sb-ink: rgba(231, 226, 216, 0.92);
-  --sb-ink-secondary: rgba(231, 226, 216, 0.50);
-  --sb-ink-muted: rgba(143, 138, 130, 0.58);
-  --sb-hover: rgba(255, 255, 255, 0.05);
-  --sb-active: rgba(255, 255, 255, 0.09);
-  --sb-pressed: rgba(255, 255, 255, 0.13);
-  --sb-eyebrow: rgba(231, 226, 216, 0.40);
-  --sb-icon: rgba(231, 226, 216, 0.52);
+  --sb-ink: rgba(231, 226, 216, 0.94);
+  --sb-ink-secondary: rgba(231, 226, 216, 0.56);
+  --sb-ink-muted: rgba(143, 138, 130, 0.62);
+  --sb-hover: rgba(255, 255, 255, 0.055);
+  --sb-active: rgba(255, 255, 255, 0.10);
+  --sb-pressed: rgba(255, 255, 255, 0.14);
+  --sb-selected: rgba(255, 255, 255, 0.08);
+  --sb-eyebrow: rgba(231, 226, 216, 0.46);
+  --sb-icon: rgba(231, 226, 216, 0.56);
   --sb-hairline: rgba(231, 226, 216, 0.10);
   --sb-scrollbar: rgba(255, 255, 255, 0.18);
-  --sb-field-bg: rgba(255, 255, 255, 0.05);
-  --sb-field-ink: rgba(231, 226, 216, 0.85);
+  --sb-field-bg: rgba(255, 255, 255, 0.055);
+  --sb-field-ink: rgba(231, 226, 216, 0.88);
+  --sb-avatar-bg: rgba(255, 255, 255, 0.10);
   --sb-attention: rgba(120, 165, 220, 0.95);
-  --sb-live: rgba(231, 226, 216, 0.32);
+  --sb-live: rgba(231, 226, 216, 0.34);
+  --sb-accent-bar: rgba(231, 226, 216, 0.55);
 }
 
 * {
@@ -50,15 +65,15 @@ body {
   height: 100%;
   background: var(--sb-bg);
   color: var(--sb-ink);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
-    system-ui, sans-serif;
-  font-size: 12.5px;
+  font-family: var(--sb-font);
+  font-size: var(--sb-size);
   font-weight: 400;
-  line-height: 1.3;
+  line-height: 1.35;
   overflow: hidden;
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
+  -webkit-font-smoothing: antialiased;
 }
 
 #root {
@@ -79,10 +94,10 @@ body {
   padding: 0 10px;
 }
 
-/* ── Top rail: Profile / Create / Search — fixed above the scroll ──── */
+/* ── Top rail: Profile / Create / Search ────────────────────── */
 #toprail {
   flex: 0 0 auto;
-  padding: 0 8px 6px;
+  padding: 0 8px 8px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -92,9 +107,9 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 34px;
+  height: 36px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--sb-ink);
 }
 .profile:hover {
@@ -104,17 +119,17 @@ body {
   background: var(--sb-pressed);
 }
 .profile .avatar {
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: var(--sb-active);
+  background: var(--sb-avatar-bg);
   color: var(--sb-ink-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 9.5px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 650;
   letter-spacing: 0.2px;
 }
 .profile .label {
@@ -122,17 +137,18 @@ body {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 450;
+  font-size: var(--sb-size);
+  font-weight: 560;
 }
 
 .iconbtn {
   flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: 7px;
   color: var(--sb-icon);
 }
 .iconbtn:hover {
@@ -151,17 +167,18 @@ body {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 8px;
-  border-radius: 7px;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
   background: var(--sb-field-bg);
   min-width: 0;
+  margin-top: 2px;
 }
 .search svg {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 13px;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
   color: var(--sb-ink-muted);
 }
 .search input {
@@ -172,7 +189,7 @@ body {
   background: transparent;
   color: var(--sb-field-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--sb-size-sm);
 }
 .search input::placeholder {
   color: var(--sb-ink-muted);
@@ -184,7 +201,7 @@ body {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 2px 0 10px;
+  padding: 2px 0 12px;
   scrollbar-width: thin;
   scrollbar-color: var(--sb-scrollbar) transparent;
 }
@@ -199,7 +216,7 @@ body {
   border-radius: 2px;
 }
 
-/* ── Primary action rows (+ New session, …) ─────────────────── */
+/* ── Primary action rows (Create) ───────────────────────────── */
 .actions {
   padding: 2px 8px 6px;
 }
@@ -207,9 +224,9 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 34px;
+  height: 36px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--sb-ink);
   white-space: nowrap;
 }
@@ -237,36 +254,46 @@ body {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 450;
+  font-size: var(--sb-size);
+  font-weight: var(--sb-title-weight);
 }
 
-/* ── Sections: eyebrow + rows ───────────────────────────────── */
+/* ── Sections ───────────────────────────────────────────────── */
 .section {
   padding: 0 8px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
+.section.group {
+  margin-top: 2px;
+  padding: 0 6px;
+}
+
+/* Section label only ("Projects", "Unfiled") — not a project identity row */
 .eyebrow {
   display: flex;
   align-items: center;
-  height: 24px;
+  height: 26px;
   padding: 0 8px;
   color: var(--sb-eyebrow);
-  /* One eyebrow recipe across sidebar + sidecar: mono whisper, sentence case. */
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 10px;
-  font-weight: 500;
+  font-family: var(--sb-font);
+  font-size: var(--sb-size-xs);
+  font-weight: var(--sb-strong-weight);
+  letter-spacing: 0.01em;
 }
 .eyebrow .title {
   flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .eyebrow .filter {
   flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--sb-ink-muted);
 }
 .eyebrow .filter:hover {
@@ -281,11 +308,26 @@ body {
   color: var(--sb-ink-secondary);
 }
 
-/* ── Groups (named workspace sections) ─────────────────────── */
-.eyebrow.group-header {
+/* ── Project identity header (Conductor-like monogram row) ──── */
+.project-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 4px;
+  border-radius: 8px;
+  color: var(--sb-ink);
+  white-space: nowrap;
+  min-width: 0;
   cursor: default;
 }
-.eyebrow .chevron {
+.project-header:hover {
+  background: var(--sb-hover);
+}
+.project-header:active {
+  background: var(--sb-pressed);
+}
+.project-header .chevron {
   flex: 0 0 auto;
   width: 16px;
   height: 16px;
@@ -294,38 +336,62 @@ body {
   justify-content: center;
   border-radius: 4px;
   color: var(--sb-ink-muted);
-  transition: transform 0.12s ease;
 }
-.eyebrow .chevron svg {
+.project-header .chevron svg {
   width: 11px;
   height: 11px;
   transform: rotate(90deg);
   transition: transform 0.12s ease;
 }
-.eyebrow .chevron.collapsed svg {
+.project-header .chevron.collapsed svg {
   transform: rotate(0deg);
 }
-.eyebrow .glyph.project-kind {
-  flex: 0 0 auto;
-  width: 13px;
-  height: 13px;
+.project-header .avatar {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--sb-avatar-bg);
+  color: var(--sb-ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.15px;
+}
+.project-header .glyph.project-kind {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--sb-ink-muted);
-  margin-right: 1px;
+  margin-left: -2px;
 }
-.eyebrow .glyph.project-kind svg {
+.project-header .glyph.project-kind svg {
   width: 13px;
   height: 13px;
 }
-.eyebrow .count {
-  flex: 0 0 auto;
-  margin-right: 4px;
-  color: var(--sb-ink-muted);
-  font-variant-numeric: tabular-nums;
+.project-header .title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: var(--sb-strong-weight);
+  color: var(--sb-ink);
 }
-.eyebrow .rename {
+.project-header .count {
+  flex: 0 0 auto;
+  margin-right: 2px;
+  color: var(--sb-ink-muted);
+  font-size: var(--sb-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.project-header .rename {
   flex: 1 1 auto;
   min-width: 0;
   border: 0;
@@ -333,20 +399,43 @@ body {
   background: var(--sb-field-bg);
   color: var(--sb-field-ink);
   font: inherit;
-  border-radius: 4px;
-  padding: 2px 6px;
-  margin: 0 4px;
+  font-size: 13px;
+  font-weight: var(--sb-strong-weight);
+  border-radius: 5px;
+  padding: 3px 7px;
+}
+.project-header .filter {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--sb-ink-muted);
+  opacity: 0.85;
+}
+.project-header:hover .filter {
+  opacity: 1;
+}
+.project-header .filter:hover {
+  background: var(--sb-active);
+  color: var(--sb-ink);
+}
+.project-header .filter svg {
+  width: 13px;
+  height: 13px;
 }
 
-/* ── Rows (pinned + recents) ────────────────────────────────── */
+/* ── Session rows ───────────────────────────────────────────── */
 .row {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 6px 0 10px;
-  border-radius: 7px;
+  gap: 10px;
+  min-height: 34px;
+  padding: 5px 6px 5px 12px;
+  border-radius: 8px;
   white-space: nowrap;
   min-width: 0;
 }
@@ -356,22 +445,61 @@ body {
 .row:active {
   background: var(--sb-pressed);
 }
-/* Active session carries no persistent card fill — the status dot signals it.
-   Only hover/press wash the row. */
+.row.active {
+  background: var(--sb-selected);
+}
 
-/* leading status dot (recents) */
+/* Leading circular marker — 12-dot spinner matching circular.png.
+   Inline SVG in sidebar.js (currentColor). Avoid CSS-masking black PNGs:
+   WebKit luminance masks made the icon invisible. */
+.row .marker {
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  border-radius: 0;
+  background: none;
+  box-sizing: border-box;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sb-ink);
+  opacity: 0;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+.row .marker .marker-svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+.row .marker.live {
+  opacity: 0.55;
+  color: var(--sb-live);
+}
+.row .marker.active {
+  opacity: 1;
+  color: var(--sb-ink);
+}
+.row .marker.attention:not(.custom) {
+  opacity: 1;
+  color: var(--sb-attention);
+}
+.row .marker.custom,
+.row .marker.custom.active,
+.row .marker.custom.live,
+.row .marker.custom.attention,
+.row.active .marker.custom {
+  opacity: 1 !important;
+  color: var(--marker-color, var(--sb-ink));
+}
+.row.active .marker {
+  opacity: 1;
+}
+
+/* legacy alias kept so any leftover .dot rules don't break */
 .row .dot {
-  flex: 0 0 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: transparent;
-}
-.row .dot.live {
-  background: var(--sb-live);
-}
-.row .dot.attention {
-  background: var(--sb-attention);
+  display: none;
 }
 
 .row .rtext {
@@ -380,41 +508,47 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  gap: 1px;
   overflow: hidden;
 }
 .row .rtitle {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--sb-ink);
-  font-weight: 440;
+  font-size: 13px;
+  font-weight: var(--sb-title-weight);
+  line-height: 1.3;
+}
+.row.active .rtitle {
+  font-weight: 560;
 }
 .row .rsub {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--sb-ink-muted);
-  /* Mono whisper — matches the Context card's path/origin metadata voice. */
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 10px;
+  font-family: var(--sb-mono);
+  font-size: var(--sb-size-xs);
   line-height: 1.3;
 }
 .row.pinned .rtitle {
-  font-weight: 500;
+  font-weight: var(--sb-title-weight);
 }
 
 /* trailing kebab, revealed on hover */
 .row .kebab {
   flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--sb-ink-muted);
   opacity: 0;
   transition: opacity 0.1s ease;
 }
-.row:hover .kebab {
+.row:hover .kebab,
+.row.active .kebab {
   opacity: 1;
 }
 .row .kebab:hover {
@@ -435,13 +569,15 @@ body {
   background: var(--sb-field-bg);
   color: var(--sb-field-ink);
   font: inherit;
-  border-radius: 4px;
-  padding: 2px 6px;
+  font-size: 13px;
+  font-weight: var(--sb-title-weight);
+  border-radius: 5px;
+  padding: 4px 8px;
 }
 
 .empty-hint {
-  padding: 6px 16px 4px;
+  padding: 8px 16px 6px 34px;
   color: var(--sb-ink-muted);
-  font-size: 11px;
+  font-size: var(--sb-size-sm);
   line-height: 1.4;
 }

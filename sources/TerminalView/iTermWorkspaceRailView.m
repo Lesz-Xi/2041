@@ -1354,6 +1354,30 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     [self setNeedsDisplay:YES];
 }
 
+- (void)focusSidebarRenameField {
+    if (!self.filesWebView) {
+        return;
+    }
+    // Menu dismissal often leaves the terminal session as first responder.
+    // Push focus into the rail webview, then focus the inline rename input.
+    NSWindow *window = self.window;
+    if (window) {
+        [window makeFirstResponder:self.filesWebView];
+    }
+    // Two-step: immediate attempt + short delayed retry after menu teardown.
+    void (^focusJS)(void) = ^{
+        NSString *js =
+            @"try{"
+             "var el=document.querySelector('input.rename');"
+             "if(el){el.focus();el.select();}"
+             "}catch(e){}";
+        [self.filesWebView evaluateJavaScript:js completionHandler:nil];
+    };
+    focusJS();
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), focusJS);
+}
+
 - (NSDictionary *)sectionHeaderItemWithTitle:(NSString *)title
                                   sectionKey:(NSString *)sectionKey
                                     expanded:(BOOL)expanded {

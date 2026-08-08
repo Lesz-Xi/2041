@@ -10,6 +10,22 @@
  * Bridge: inbound  window.AurelianSidebar.setState(state)
  *         outbound window.webkit.messageHandlers.sidebar.postMessage({action,...})
  */
+/** 12-dot circular spinner matching circular.png — SVG so recolor is reliable in WKWebView. */
+function circularMarkerSvg() {
+    const cx = 48;
+    const cy = 48;
+    const ringR = 34;
+    const dotR = 6;
+    const dots = [];
+    for (let i = 0; i < 12; i++) {
+        // Start at top, clockwise — matches the circular.png asset.
+        const ang = ((-90 + i * 30) * Math.PI) / 180;
+        const x = cx + ringR * Math.cos(ang);
+        const y = cy + ringR * Math.sin(ang);
+        dots.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${dotR}" fill="currentColor"/>`);
+    }
+    return `<svg class="marker-svg" viewBox="0 0 96 96" width="15" height="15" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">${dots.join("")}</svg>`;
+}
 const GLYPHS = {
     sidebar: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4,3 H6.2 V13 H4 A2,2 0 0 1 2,11 V5 A2,2 0 0 1 4,3 Z" fill="currentColor" stroke="none"/><rect x="2" y="3" width="12" height="10" rx="2"/><line x1="6.2" y1="3.4" x2="6.2" y2="12.6"/></svg>`,
     search: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="7" cy="7" r="4.2"/><line x1="10.2" y1="10.2" x2="13.5" y2="13.5" stroke-linecap="round"/></svg>`,
@@ -25,7 +41,7 @@ function post(msg) {
     try {
         (_c = (_b = (_a = w.webkit) === null || _a === void 0 ? void 0 : _a.messageHandlers) === null || _b === void 0 ? void 0 : _b.sidebar) === null || _c === void 0 ? void 0 : _c.postMessage(msg);
     }
-    catch (_d) {
+    catch {
         /* preview / plain browser */
     }
 }
@@ -81,23 +97,55 @@ function makeTerminalNodeRow(row) {
             input.focus();
             input.select();
         });
-        const commit = () => post({ action: "renameCommit", section: "node", id: row.id, title: input.value });
+        // Guard double-commit (Enter then blur).
+        let committed = false;
+        const commit = () => {
+            if (committed)
+                return;
+            committed = true;
+            post({ action: "renameCommit", section: "node", id: row.id, title: input.value });
+        };
         input.addEventListener("keydown", (e) => {
             if (e.key === "Enter") {
+                e.preventDefault();
                 commit();
             }
             else if (e.key === "Escape") {
+                e.preventDefault();
+                committed = true;
                 post({ action: "renameCancel", section: "node", id: row.id });
             }
         });
         input.addEventListener("blur", commit);
         return node;
     }
-    const dot = el("span", `dot${!row.color && row.attention ? " attention" : !row.color && row.live ? " live" : ""}`);
-    if (row.color) {
-        dot.style.background = row.color;
+    // Leading circular marker — 12-dot spinner matching circular.png.
+    // Inline SVG (not CSS mask of a black PNG): WKWebView luminance masks made
+    // the asset invisible; SVG currentColor recolors reliably.
+    const color = typeof row.color === "string" && row.color.trim() ? row.color.trim() : "";
+    const markerClasses = ["marker"];
+    if (color) {
+        markerClasses.push("custom");
     }
-    node.appendChild(dot);
+    else if (row.attention) {
+        markerClasses.push("attention");
+    }
+    else if (row.active) {
+        markerClasses.push("active");
+    }
+    else if (row.live) {
+        markerClasses.push("live");
+    }
+    if (row.active)
+        markerClasses.push("is-active");
+    const marker = el("span", markerClasses.join(" "));
+    marker.innerHTML = circularMarkerSvg();
+    if (color) {
+        marker.style.color = color;
+        marker.setAttribute("data-color", color);
+        marker.title = `Color ${color}`;
+    }
+    node.appendChild(marker);
     const text = el("div", "rtext");
     const title = el("div", "rtitle");
     title.textContent = row.title || "";
@@ -124,35 +172,48 @@ function makeTerminalNodeRow(row) {
 }
 function makeProjectSection(project) {
     const section = el("div", "section group");
-    const eyebrow = el("div", "eyebrow group-header");
+    // Project identity row (Conductor-like monogram + semibold title), not a mono eyebrow.
+    const header = el("div", "project-header");
     const chevron = el("span", `chevron${project.collapsed ? " collapsed" : ""}`);
     chevron.innerHTML = GLYPHS.chevron;
     chevron.addEventListener("click", (e) => {
         e.stopPropagation();
         post({ action: "toggleProjectCollapse", id: project.id });
     });
-    eyebrow.appendChild(chevron);
+    header.appendChild(chevron);
+    const avatar = el("span", "avatar");
+    avatar.textContent = monogram(project.title || "P");
+    header.appendChild(avatar);
     if (project.kind === "github") {
         const badge = el("span", "glyph project-kind");
         badge.innerHTML = GLYPHS.github;
-        eyebrow.appendChild(badge);
+        header.appendChild(badge);
     }
     if (project.editing) {
         const input = el("input", "rename");
         input.type = "text";
         input.value = project.title || "";
         input.spellcheck = false;
-        eyebrow.appendChild(input);
+        header.appendChild(input);
         requestAnimationFrame(() => {
             input.focus();
             input.select();
         });
-        const commit = () => post({ action: "renameCommit", section: "project", id: project.id, title: input.value });
+        let committed = false;
+        const commit = () => {
+            if (committed)
+                return;
+            committed = true;
+            post({ action: "renameCommit", section: "project", id: project.id, title: input.value });
+        };
         input.addEventListener("keydown", (e) => {
             if (e.key === "Enter") {
+                e.preventDefault();
                 commit();
             }
             else if (e.key === "Escape") {
+                e.preventDefault();
+                committed = true;
                 post({ action: "renameCancel", section: "project", id: project.id });
             }
         });
@@ -164,11 +225,11 @@ function makeProjectSection(project) {
         title.textContent = project.title || "Project";
         if (project.subtitle)
             title.title = project.subtitle;
-        eyebrow.appendChild(title);
+        header.appendChild(title);
         if (project.items.length) {
             const count = el("span", "count");
             count.textContent = String(project.items.length);
-            eyebrow.appendChild(count);
+            header.appendChild(count);
         }
     }
     const addBtn = el("span", "filter");
@@ -178,7 +239,7 @@ function makeProjectSection(project) {
         e.stopPropagation();
         post({ action: "projectPrimaryAction", id: project.id, rect: rectOf(addBtn) });
     });
-    eyebrow.appendChild(addBtn);
+    header.appendChild(addBtn);
     if (!project.editing) {
         const kebab = el("span", "filter project-kebab");
         kebab.innerHTML = GLYPHS.kebab;
@@ -187,10 +248,10 @@ function makeProjectSection(project) {
             e.stopPropagation();
             post({ action: "rowMenu", section: "project", id: project.id, rect: rectOf(kebab) });
         });
-        eyebrow.appendChild(kebab);
+        header.appendChild(kebab);
     }
-    eyebrow.addEventListener("click", () => post({ action: "toggleProjectCollapse", id: project.id }));
-    section.appendChild(eyebrow);
+    header.addEventListener("click", () => post({ action: "toggleProjectCollapse", id: project.id }));
+    section.appendChild(header);
     if (!project.collapsed) {
         const items = project.items.filter((r) => matches(r.title) || matches(r.subtitle));
         if (items.length) {

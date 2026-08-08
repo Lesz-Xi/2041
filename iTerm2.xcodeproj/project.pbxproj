@@ -3852,6 +3852,7 @@
 		A6F1LES0000000000000014 /* sidebar.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000004 /* sidebar.html */; };
 		A6F1LES0000000000000015 /* sidebar.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000005 /* sidebar.css */; };
 		A6F1LES0000000000000016 /* sidebar.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000006 /* sidebar.js */; };
+		A6F1LES0000000000000017 /* circular.png in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000007 /* circular.png */; };
 		A6CBB9042E0A823D00B2CCCB /* enter-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */; };
 		A6CBB9052E0A823D00B2CCCB /* exit-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9032E0A823D00B2CCCB /* exit-distraction-removal.js */; };
 		A6CBB9062E0A823D00B2CCCB /* enter-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */; };
@@ -5660,6 +5661,7 @@
 		A6F1LES0000000000000004 /* sidebar.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Sidebar/sidebar.html"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000005 /* sidebar.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Sidebar/sidebar.css"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000006 /* sidebar.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Sidebar/sidebar.js"; sourceTree = SOURCE_ROOT; };
+		A6F1LES0000000000000007 /* circular.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "sources/Browser/Sidebar/circular.png"; sourceTree = SOURCE_ROOT; };
 		0071478CE7978AC6B38C5DF7 /* iTermWorkgroupSessionMode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iTermWorkgroupSessionMode.swift; sourceTree = "<group>"; };
 		00885D5646181ED6CFE9A2DE /* SetTabStatusTrigger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SetTabStatusTrigger.swift; sourceTree = "<group>"; };
 		02CF16386D8605E6BC44ED81 /* CharacterAtomIterator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CharacterAtomIterator.swift; sourceTree = "<group>"; };
@@ -15426,6 +15428,7 @@
 				A6F1LES0000000000000004 /* sidebar.html */,
 				A6F1LES0000000000000005 /* sidebar.css */,
 				A6F1LES0000000000000006 /* sidebar.js */,
+				A6F1LES0000000000000007 /* circular.png */,
 			);
 			path = Sidebar;
 			sourceTree = "<group>";
@@ -17697,6 +17700,7 @@
 				A6F1LES0000000000000014 /* sidebar.html in Resources */,
 				A6F1LES0000000000000015 /* sidebar.css in Resources */,
 				A6F1LES0000000000000016 /* sidebar.js in Resources */,
+				A6F1LES0000000000000017 /* circular.png in Resources */,
 				A6F31A40295BC61F00C1A51E /* uniE0D0_PowerlineExtraSymbols.pdf in Resources */,
 				A65429A720BE7ECE00CE71B1 /* ScriptIcon.png in Resources */,
 				A6E313702E3E9AE0008222DE /* autofill-core.js in Resources */,
@@ -18194,6 +18198,7 @@
 				A6F1LES0000000000000014 /* sidebar.html in Resources */,
 				A6F1LES0000000000000015 /* sidebar.css in Resources */,
 				A6F1LES0000000000000016 /* sidebar.js in Resources */,
+				A6F1LES0000000000000017 /* circular.png in Resources */,
 				A6D693E92E41446B005E9AFE /* monitor-play.js in Resources */,
 				A61220EB2E106F9800F48E64 /* adblock-css-injection.js in Resources */,
 				A6A7ECB72FA0634400B391BA /* graphic_claude_code@2x.png in Resources */,
@@ -19235,6 +19240,7 @@
 				A6F1LES0000000000000014 /* sidebar.html in Resources */,
 				A6F1LES0000000000000015 /* sidebar.css in Resources */,
 				A6F1LES0000000000000016 /* sidebar.js in Resources */,
+				A6F1LES0000000000000017 /* circular.png in Resources */,
 				A6CB24A72C68149100005824 /* it2getvar in Resources */,
 				A68BADFC1E0DD52F00E4BB7B /* Touch Bar Function Keys@2x.png in Resources */,
 				A602AAE62B0BCDB100E6C965 /* whitebox_logo.png in Resources */,

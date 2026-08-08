@@ -158,6 +158,9 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 
 - (void)reloadData;
 - (void)showWorkspaceSettingsMenu;
+// After a native Rename menu action, hand keyboard focus to the WKWebView and
+// focus the inline rename field (menu dismissal otherwise steals first responder).
+- (void)focusSidebarRenameField;
 
 @end
 

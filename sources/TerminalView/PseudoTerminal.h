@@ -409,6 +409,10 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 - (IBAction)toggleWorkspaceSidecarVisibility:(id)sender;
 - (IBAction)showWorkspaceSettings:(id)sender;
 
+// Projects sidebar model push (Profile / Create / Search + Projects / Unfiled).
+// Public so Swift tab-color apply can refresh row markers after a picker change.
+- (void)updateWorkspaceSidebarLists;
+
 - (void)setupSession:(PTYSession *)aSession
             withSize:(NSSize *)size;
 

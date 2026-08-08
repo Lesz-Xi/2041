@@ -27,7 +27,7 @@ interface TerminalNodeRow {
   live?: boolean;
   attention?: boolean;
   active?: boolean;
-  color?: string; // hex; overrides the live/attention dot when present
+  color?: string; // hex; fills the leading circular marker when present
   editing?: boolean;
 }
 
@@ -55,6 +55,23 @@ interface SidebarState {
 interface SidebarMessage {
   action: string;
   [key: string]: unknown;
+}
+
+/** 12-dot circular spinner matching circular.png — SVG so recolor is reliable in WKWebView. */
+function circularMarkerSvg(): string {
+  const cx = 48;
+  const cy = 48;
+  const ringR = 34;
+  const dotR = 6;
+  const dots: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    // Start at top, clockwise — matches the circular.png asset.
+    const ang = ((-90 + i * 30) * Math.PI) / 180;
+    const x = cx + ringR * Math.cos(ang);
+    const y = cy + ringR * Math.sin(ang);
+    dots.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${dotR}" fill="currentColor"/>`);
+  }
+  return `<svg class="marker-svg" viewBox="0 0 96 96" width="15" height="15" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">${dots.join("")}</svg>`;
 }
 
 const GLYPHS: Record<string, string> = {
@@ -139,20 +156,48 @@ function makeTerminalNodeRow(row: TerminalNodeRow): HTMLElement {
       input.focus();
       input.select();
     });
-    const commit = () => post({ action: "renameCommit", section: "node", id: row.id, title: input.value });
+    // Guard double-commit (Enter then blur).
+    let committed = false;
+    const commit = () => {
+      if (committed) return;
+      committed = true;
+      post({ action: "renameCommit", section: "node", id: row.id, title: input.value });
+    };
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { commit(); }
-      else if (e.key === "Escape") { post({ action: "renameCancel", section: "node", id: row.id }); }
+      if (e.key === "Enter") { e.preventDefault(); commit(); }
+      else if (e.key === "Escape") {
+        e.preventDefault();
+        committed = true;
+        post({ action: "renameCancel", section: "node", id: row.id });
+      }
     });
     input.addEventListener("blur", commit);
     return node;
   }
 
-  const dot = el("span", `dot${!row.color && row.attention ? " attention" : !row.color && row.live ? " live" : ""}`);
-  if (row.color) {
-    dot.style.background = row.color;
+  // Leading circular marker — 12-dot spinner matching circular.png.
+  // Inline SVG (not CSS mask of a black PNG): WKWebView luminance masks made
+  // the asset invisible; SVG currentColor recolors reliably.
+  const color = typeof row.color === "string" && row.color.trim() ? row.color.trim() : "";
+  const markerClasses = ["marker"];
+  if (color) {
+    markerClasses.push("custom");
+  } else if (row.attention) {
+    markerClasses.push("attention");
+  } else if (row.active) {
+    markerClasses.push("active");
+  } else if (row.live) {
+    markerClasses.push("live");
   }
-  node.appendChild(dot);
+  if (row.active) markerClasses.push("is-active");
+  const marker = el("span", markerClasses.join(" "));
+  marker.innerHTML = circularMarkerSvg();
+  if (color) {
+    marker.style.color = color;
+    marker.setAttribute("data-color", color);
+    marker.title = `Color ${color}`;
+  }
+  node.appendChild(marker);
 
   const text = el("div", "rtext");
   const title = el("div", "rtitle");
@@ -183,7 +228,8 @@ function makeTerminalNodeRow(row: TerminalNodeRow): HTMLElement {
 
 function makeProjectSection(project: ProjectRow): HTMLElement {
   const section = el("div", "section group");
-  const eyebrow = el("div", "eyebrow group-header");
+  // Project identity row (Conductor-like monogram + semibold title), not a mono eyebrow.
+  const header = el("div", "project-header");
 
   const chevron = el("span", `chevron${project.collapsed ? " collapsed" : ""}`);
   chevron.innerHTML = GLYPHS.chevron;
@@ -191,12 +237,16 @@ function makeProjectSection(project: ProjectRow): HTMLElement {
     e.stopPropagation();
     post({ action: "toggleProjectCollapse", id: project.id });
   });
-  eyebrow.appendChild(chevron);
+  header.appendChild(chevron);
+
+  const avatar = el("span", "avatar");
+  avatar.textContent = monogram(project.title || "P");
+  header.appendChild(avatar);
 
   if (project.kind === "github") {
     const badge = el("span", "glyph project-kind");
     badge.innerHTML = GLYPHS.github;
-    eyebrow.appendChild(badge);
+    header.appendChild(badge);
   }
 
   if (project.editing) {
@@ -204,15 +254,24 @@ function makeProjectSection(project: ProjectRow): HTMLElement {
     input.type = "text";
     input.value = project.title || "";
     input.spellcheck = false;
-    eyebrow.appendChild(input);
+    header.appendChild(input);
     requestAnimationFrame(() => {
       input.focus();
       input.select();
     });
-    const commit = () => post({ action: "renameCommit", section: "project", id: project.id, title: input.value });
+    let committed = false;
+    const commit = () => {
+      if (committed) return;
+      committed = true;
+      post({ action: "renameCommit", section: "project", id: project.id, title: input.value });
+    };
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { commit(); }
-      else if (e.key === "Escape") { post({ action: "renameCancel", section: "project", id: project.id }); }
+      if (e.key === "Enter") { e.preventDefault(); commit(); }
+      else if (e.key === "Escape") {
+        e.preventDefault();
+        committed = true;
+        post({ action: "renameCancel", section: "project", id: project.id });
+      }
     });
     input.addEventListener("blur", commit);
     input.addEventListener("click", (e) => e.stopPropagation());
@@ -220,11 +279,11 @@ function makeProjectSection(project: ProjectRow): HTMLElement {
     const title = el("span", "title");
     title.textContent = project.title || "Project";
     if (project.subtitle) title.title = project.subtitle;
-    eyebrow.appendChild(title);
+    header.appendChild(title);
     if (project.items.length) {
       const count = el("span", "count");
       count.textContent = String(project.items.length);
-      eyebrow.appendChild(count);
+      header.appendChild(count);
     }
   }
 
@@ -235,7 +294,7 @@ function makeProjectSection(project: ProjectRow): HTMLElement {
     e.stopPropagation();
     post({ action: "projectPrimaryAction", id: project.id, rect: rectOf(addBtn) });
   });
-  eyebrow.appendChild(addBtn);
+  header.appendChild(addBtn);
 
   if (!project.editing) {
     const kebab = el("span", "filter project-kebab");
@@ -245,11 +304,11 @@ function makeProjectSection(project: ProjectRow): HTMLElement {
       e.stopPropagation();
       post({ action: "rowMenu", section: "project", id: project.id, rect: rectOf(kebab) });
     });
-    eyebrow.appendChild(kebab);
+    header.appendChild(kebab);
   }
 
-  eyebrow.addEventListener("click", () => post({ action: "toggleProjectCollapse", id: project.id }));
-  section.appendChild(eyebrow);
+  header.addEventListener("click", () => post({ action: "toggleProjectCollapse", id: project.id }));
+  section.appendChild(header);
 
   if (!project.collapsed) {
     const items = project.items.filter((r) => matches(r.title) || matches(r.subtitle));

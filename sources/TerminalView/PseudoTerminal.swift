@@ -107,13 +107,15 @@ extension PseudoTerminal: ColorsMenuItemViewDelegate {
     private func showCustomTabColorPicker() {
         let tab = targetTab()
         let currentColor = tab?.activeSession?.tabColor ?? NSColor.gray
-        guard let tabBar = tabBarControl() else { return }
-        let anchorRect = rectOfTab(in: tabBar)
+        // Prefer the tab strip when visible; in workspace-rail mode the tab bar
+        // is often hidden/zero-sized, so fall back to the left rail (or window).
+        let (anchorView, anchorRect) = colorPickerAnchor()
+        guard let anchorView else { return }
 
         let state = pickerState
         state.popover = CPKPopover.presentRelative(
             to: anchorRect,
-            of: tabBar,
+            of: anchorView,
             preferredEdge: .maxY,
             initialColor: currentColor,
             colorSpace: NSColorSpace.it_default(),
@@ -131,6 +133,31 @@ extension PseudoTerminal: ColorsMenuItemViewDelegate {
                 self.showSystemTabColorPicker()
             }
         )
+    }
+
+    /// Anchor for the tab-color popover: visible tab bar, else workspace rail, else content view.
+    private func colorPickerAnchor() -> (NSView?, NSRect) {
+        if let tabBar = tabBarControl(), !tabBar.isHidden {
+            let frame = tabBar.bounds
+            if frame.width > 1 && frame.height > 1 {
+                return (tabBar, rectOfTab(in: tabBar))
+            }
+        }
+        // window.contentView is iTermRootTerminalView (set in PseudoTerminal.m).
+        // KVC avoids the Private.h __unsafe_unretained contentView property,
+        // which does not import cleanly into Swift, and skips needing
+        // iTermRootTerminalView in the SharedARC bridging header.
+        if let root = window?.contentView {
+            if let rail = root.value(forKey: "workspaceRailView") as? NSView, !rail.isHidden {
+                let b = rail.bounds
+                // Anchor near the top of the rail where project rows live.
+                let rect = NSRect(x: 8, y: max(0, b.height - 120), width: max(40, b.width - 16), height: 36)
+                return (rail, rect)
+            }
+            let b = root.bounds
+            return (root, NSRect(x: 12, y: max(0, b.height - 80), width: 160, height: 36))
+        }
+        return (nil, .zero)
     }
 
     // MARK: - System Picker (NSColorPanel)
@@ -254,6 +281,11 @@ extension PseudoTerminal: ColorsMenuItemViewDelegate {
             session.tabColor = color
         }
         updateTabColors()
+        // Sidebar row color markers live in every window's Projects rail —
+        // refresh them so a picker change is immediately visible.
+        for terminal in iTermController.sharedInstance().terminals() {
+            terminal.updateWorkspaceSidebarLists()
+        }
     }
 
     private func debounceRecentColorSave(_ color: NSColor) {
