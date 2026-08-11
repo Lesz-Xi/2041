@@ -451,6 +451,12 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 - (NSArray<NSString *> *)currentSnippetTags;
 - (PTYTextView *)checkFirstResponder;
 
+#pragma mark - Aurelian Sidebar
+
+// Returns YES when the owning rail has deferred New Tab long enough to commit
+// an active inline rename through its WebKit bridge.
+- (BOOL)commitActiveSidebarRenameAndRequestNewSessionIfNeeded;
+
 #pragma mark - Web
 
 // Both still called from PTYSession+Browser.swift's iTermBrowserViewControllerDelegate

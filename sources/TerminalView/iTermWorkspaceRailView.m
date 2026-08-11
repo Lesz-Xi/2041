@@ -895,6 +895,8 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
 @property(nonatomic, strong) id menuDismissMonitor;
 @property(nonatomic, strong) WKWebView *filesWebView;
 @property(nonatomic) BOOL filesRailReady;
+@property(nonatomic) NSUInteger sidebarStateRevision;
+@property(nonatomic) BOOL sidebarRenameShortcutPending;
 // Screen-space anchor for the New menu popover when presented from a web row.
 @property(nonatomic) NSRect sidebarNewMenuAnchorScreenRect;
 @property(nonatomic) BOOL sidebarNewMenuHasAnchor;
@@ -1100,6 +1102,7 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     if (!self.filesRailReady || !self.filesWebView) {
         return;
     }
+    const NSUInteger revision = ++self.sidebarStateRevision;
     NSMutableArray<NSDictionary *> *projects = [NSMutableArray array];
     for (NSDictionary *item in self.sidebarProjectItems) {
         if (![item isKindOfClass:NSDictionary.class]) {
@@ -1114,6 +1117,7 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         [projects addObject:project];
     }
     NSDictionary *state = @{
+        @"revision": @(revision),
         @"theme": [self filesRailThemeToken],
         @"profileName": self.sidebarProfileName ?: @"",
         @"primaryActions": @[
@@ -1131,9 +1135,16 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     }
     NSString *b64 = [data base64EncodedStringWithOptions:0];
     NSString *js = [NSString stringWithFormat:
-                    @"try{var s=JSON.parse(atob('%@'));if(window.AurelianSidebar){window.AurelianSidebar.setState(s);}}catch(e){}",
+                    @"try{var s=JSON.parse(atob('%@'));if(window.AurelianSidebar){window.AurelianSidebar.setState(s);}}catch(e){throw e;}",
                     b64];
-    [self.filesWebView evaluateJavaScript:js completionHandler:nil];
+    [self.filesWebView evaluateJavaScript:js completionHandler:^(__unused id result, NSError *error) {
+        if (error) {
+            // This bridge is the sidebar's only native-to-WebKit state path.
+            // Keep delivery failures visible even when debug logging is off;
+            // otherwise stale editing UI can survive with no actionable trace.
+            XLog(@"Sidebar state revision %@ failed: %@", @(revision), error);
+        }
+    }];
 }
 
 // Convert a web {x,y,w,h} rect (CSS px, top-left origin) to screen coordinates.
@@ -1230,27 +1241,50 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         }
         return;
     }
-    if ([action isEqualToString:@"renameCommit"]) {
+    const BOOL renameAndCreateSession = [action isEqualToString:@"renameCommitAndNewSession"];
+    if ([action isEqualToString:@"renameCommit"] || renameAndCreateSession) {
+        if (renameAndCreateSession) {
+            self.sidebarRenameShortcutPending = NO;
+        }
         NSString *title = [msg[@"title"] isKindOfClass:NSString.class] ? msg[@"title"] : @"";
+        // Clear editing without invoking the property setters' intermediate
+        // bridge push. The delegate updates the authoritative model first, so
+        // every subsequent push publishes a coherent post-rename snapshot.
         if ([section isEqualToString:@"project"]) {
-            self.sidebarEditingProjectIdentifier = nil;
+            _sidebarEditingProjectIdentifier = nil;
         } else {
-            self.sidebarEditingNodeIdentifier = nil;
+            _sidebarEditingNodeIdentifier = nil;
         }
         if (identifier.length &&
             [self.delegate respondsToSelector:@selector(workspaceRailView:didCommitSidebarRename:inSection:newTitle:)]) {
             [self.delegate workspaceRailView:self didCommitSidebarRename:identifier inSection:section newTitle:title];
         }
         [self pushSidebarState];
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidFinishSidebarRename:)]) {
+            [self.delegate workspaceRailViewDidFinishSidebarRename:self];
+        }
+        if (renameAndCreateSession &&
+            [self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestNewSessionShortcut:)]) {
+            [self.delegate workspaceRailViewDidRequestNewSessionShortcut:self];
+        }
         return;
     }
     if ([action isEqualToString:@"renameCancel"]) {
         if ([section isEqualToString:@"project"]) {
-            self.sidebarEditingProjectIdentifier = nil;
+            _sidebarEditingProjectIdentifier = nil;
         } else {
-            self.sidebarEditingNodeIdentifier = nil;
+            _sidebarEditingNodeIdentifier = nil;
         }
         [self pushSidebarState];
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidFinishSidebarRename:)]) {
+            [self.delegate workspaceRailViewDidFinishSidebarRename:self];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"newSessionShortcut"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestNewSessionShortcut:)]) {
+            [self.delegate workspaceRailViewDidRequestNewSessionShortcut:self];
+        }
         return;
     }
     if ([action isEqualToString:@"nodesFilter"]) {
@@ -1349,6 +1383,17 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     [self pushSidebarState];
 }
 
+- (void)setSidebarProjectItems:(NSArray<NSDictionary *> *)projectItems
+                 unfiledItems:(NSArray<NSDictionary *> *)unfiledItems
+                  nodesFilter:(NSString *)nodesFilter
+                  profileName:(NSString *)profileName {
+    _sidebarProjectItems = [projectItems copy] ?: @[];
+    _sidebarUnfiledItems = [unfiledItems copy] ?: @[];
+    _sidebarNodesFilter = [nodesFilter copy] ?: @"all";
+    _sidebarProfileName = [profileName copy];
+    [self pushSidebarState];
+}
+
 - (void)reloadData {
     [self pushSidebarState];
     [self setNeedsDisplay:YES];
@@ -1376,6 +1421,45 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     focusJS();
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), focusJS);
+}
+
+- (BOOL)commitActiveSidebarRenameAndRequestNewSession {
+    const BOOL hasActiveRename = (_sidebarEditingProjectIdentifier.length > 0 ||
+                                  _sidebarEditingNodeIdentifier.length > 0);
+    if (!hasActiveRename) {
+        return NO;
+    }
+    // Consume key-repeat while one bridge round-trip owns the transaction.
+    if (self.sidebarRenameShortcutPending) {
+        return YES;
+    }
+    self.sidebarRenameShortcutPending = YES;
+    NSString *js =
+        @"Boolean(window.AurelianSidebar && "
+         "window.AurelianSidebar.commitActiveRenameAndNewSession && "
+         "window.AurelianSidebar.commitActiveRenameAndNewSession())";
+    __weak __typeof(self) weakSelf = self;
+    [self.filesWebView evaluateJavaScript:js completionHandler:^(id result, NSError *error) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || (!error && [result respondsToSelector:@selector(boolValue)] && [result boolValue])) {
+            return;
+        }
+        // If the web process cannot supply the draft, do not leave the UI in a
+        // permanent edit transaction or drop the requested New Tab. This rare
+        // fallback cancels the inaccessible draft and preserves canonical motion.
+        XLog(@"Sidebar Command-T rename handoff failed: %@", error ?: @"no active web rename");
+        strongSelf.sidebarRenameShortcutPending = NO;
+        strongSelf->_sidebarEditingProjectIdentifier = nil;
+        strongSelf->_sidebarEditingNodeIdentifier = nil;
+        [strongSelf pushSidebarState];
+        if ([strongSelf.delegate respondsToSelector:@selector(workspaceRailViewDidFinishSidebarRename:)]) {
+            [strongSelf.delegate workspaceRailViewDidFinishSidebarRename:strongSelf];
+        }
+        if ([strongSelf.delegate respondsToSelector:@selector(workspaceRailViewDidRequestNewSessionShortcut:)]) {
+            [strongSelf.delegate workspaceRailViewDidRequestNewSessionShortcut:strongSelf];
+        }
+    }];
+    return YES;
 }
 
 - (NSDictionary *)sectionHeaderItemWithTitle:(NSString *)title

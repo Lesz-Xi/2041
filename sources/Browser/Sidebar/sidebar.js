@@ -49,12 +49,16 @@ function rectOf(node) {
     const r = node.getBoundingClientRect();
     return { x: r.left, y: r.top, w: r.width, h: r.height };
 }
-function el(tag, className) {
+// Keep the element factory in a lexical binding. A top-level function becomes
+// a writable window property in classic scripts; WebKit can then replace that
+// property with a live input element during inline editing, poisoning every
+// later render with "el is not a function".
+const el = (tag, className) => {
     const node = document.createElement(tag);
     if (className)
         node.className = className;
     return node;
-}
+};
 function glyph(name) {
     const span = el("span", "glyph");
     span.innerHTML = GLYPHS[name] || "";
@@ -79,44 +83,141 @@ let current = {
     nodesFilter: "all",
 };
 let searchQuery = "";
+let activeRename = null;
+let activeRenameFinisher = null;
+let rendering = false;
+let renderGeneration = 0;
+let lastAppliedStateRevision = 0;
 function matches(text) {
     if (!searchQuery)
         return true;
     return (text || "").toLowerCase().includes(searchQuery);
 }
+function renameKey(section, id) {
+    return `${section}:${id}`;
+}
+function beginRename(section, id, fallbackValue) {
+    const key = renameKey(section, id);
+    if (!activeRename || activeRename.key !== key) {
+        activeRename = { key, section, id, value: fallbackValue, settled: false };
+    }
+    return activeRename;
+}
+function stateContainsActiveRename(state) {
+    if (!activeRename)
+        return false;
+    if (activeRename.section === "project") {
+        return state.projects.some((project) => project.id === (activeRename === null || activeRename === void 0 ? void 0 : activeRename.id) && project.editing === true);
+    }
+    return state.unfiled.some((row) => row.id === (activeRename === null || activeRename === void 0 ? void 0 : activeRename.id) && row.editing === true) ||
+        state.projects.some((project) => project.items.some((row) => row.id === (activeRename === null || activeRename === void 0 ? void 0 : activeRename.id) && row.editing === true));
+}
+function settleRenameLocally(rename, cancel) {
+    const settleNode = (row) => {
+        if (rename.section !== "node" || row.id !== rename.id)
+            return row;
+        return {
+            ...row,
+            title: cancel ? row.title : rename.value,
+            editing: false,
+        };
+    };
+    current = {
+        ...current,
+        projects: current.projects.map((project) => {
+            if (rename.section === "project" && project.id === rename.id) {
+                return {
+                    ...project,
+                    title: cancel ? project.title : rename.value,
+                    editing: false,
+                };
+            }
+            return { ...project, items: project.items.map(settleNode) };
+        }),
+        unfiled: current.unfiled.map(settleNode),
+    };
+    activeRename = null;
+    activeRenameFinisher = null;
+    render();
+}
+function makeRenameInput(section, id, fallbackValue) {
+    const rename = beginRename(section, id, fallbackValue);
+    const inputGeneration = renderGeneration;
+    const input = el("input", "rename");
+    input.type = "text";
+    input.value = rename.value;
+    input.spellcheck = false;
+    input.addEventListener("input", () => {
+        if ((activeRename === null || activeRename === void 0 ? void 0 : activeRename.key) === rename.key && !activeRename.settled) {
+            activeRename.value = input.value;
+        }
+    });
+    const finish = (cancel, createNewSession = false) => {
+        if (!activeRename || activeRename.key !== rename.key || activeRename.settled)
+            return false;
+        activeRename.value = input.value;
+        activeRename.settled = true;
+        if (cancel) {
+            post({ action: "renameCancel", section, id });
+        }
+        else {
+            post({
+                action: createNewSession ? "renameCommitAndNewSession" : "renameCommit",
+                section,
+                id,
+                title: input.value,
+            });
+        }
+        // Native remains authoritative, but the disposable editing projection must
+        // not linger while its bridge round-trip is queued. A later native state
+        // either confirms this optimistic teardown or corrects it.
+        settleRenameLocally(activeRename, cancel);
+        return true;
+    };
+    // AppKit consumes Command-T as a menu key equivalent before WKWebView can
+    // dispatch keydown. Native calls this current-generation finisher first,
+    // preserving the exact draft before it re-enters the canonical New Tab path.
+    activeRenameFinisher = finish;
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            finish(false);
+        }
+        else if (event.key === "Escape") {
+            event.preventDefault();
+            finish(true);
+        }
+        else if (event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey &&
+            event.key.toLowerCase() === "t") {
+            // WKWebView owns focus while inline rename is active. Finish the rename
+            // first, then explicitly route the standard macOS New Tab shortcut back
+            // to native so WebKit cannot consume it as a browser command.
+            event.preventDefault();
+            event.stopPropagation();
+            if (!finish(false, true)) {
+                post({ action: "newSessionShortcut" });
+            }
+        }
+    });
+    input.addEventListener("blur", () => {
+        // Native state refreshes replace the DOM. A programmatic replacement is
+        // not a user commit; preserve the draft for the replacement input. The
+        // generation check remains correct even if WebKit dispatches blur later.
+        if (!rendering && inputGeneration === renderGeneration)
+            finish(false);
+    });
+    return input;
+}
 /* ── Row builders ───────────────────────────────────────────── */
 function makeTerminalNodeRow(row) {
     const node = el("div", `row recent${row.active ? " active" : ""}`);
     if (row.editing) {
-        const input = el("input", "rename");
-        input.type = "text";
-        input.value = row.title || "";
-        input.spellcheck = false;
+        const input = makeRenameInput("node", row.id, row.title || "");
         node.appendChild(input);
         requestAnimationFrame(() => {
             input.focus();
             input.select();
         });
-        // Guard double-commit (Enter then blur).
-        let committed = false;
-        const commit = () => {
-            if (committed)
-                return;
-            committed = true;
-            post({ action: "renameCommit", section: "node", id: row.id, title: input.value });
-        };
-        input.addEventListener("keydown", (e) => {
-            if (e.key === "Enter") {
-                e.preventDefault();
-                commit();
-            }
-            else if (e.key === "Escape") {
-                e.preventDefault();
-                committed = true;
-                post({ action: "renameCancel", section: "node", id: row.id });
-            }
-        });
-        input.addEventListener("blur", commit);
         return node;
     }
     // Leading circular marker — 12-dot spinner matching circular.png.
@@ -190,34 +291,12 @@ function makeProjectSection(project) {
         header.appendChild(badge);
     }
     if (project.editing) {
-        const input = el("input", "rename");
-        input.type = "text";
-        input.value = project.title || "";
-        input.spellcheck = false;
+        const input = makeRenameInput("project", project.id, project.title || "");
         header.appendChild(input);
         requestAnimationFrame(() => {
             input.focus();
             input.select();
         });
-        let committed = false;
-        const commit = () => {
-            if (committed)
-                return;
-            committed = true;
-            post({ action: "renameCommit", section: "project", id: project.id, title: input.value });
-        };
-        input.addEventListener("keydown", (e) => {
-            if (e.key === "Enter") {
-                e.preventDefault();
-                commit();
-            }
-            else if (e.key === "Escape") {
-                e.preventDefault();
-                committed = true;
-                post({ action: "renameCancel", section: "project", id: project.id });
-            }
-        });
-        input.addEventListener("blur", commit);
         input.addEventListener("click", (e) => e.stopPropagation());
     }
     else {
@@ -348,9 +427,16 @@ function renderScroll() {
     }
 }
 function render() {
-    document.documentElement.setAttribute("data-theme", current.theme);
-    renderTopRail();
-    renderScroll();
+    renderGeneration += 1;
+    rendering = true;
+    try {
+        document.documentElement.setAttribute("data-theme", current.theme);
+        renderTopRail();
+        renderScroll();
+    }
+    finally {
+        rendering = false;
+    }
 }
 /* ── Static chrome (collapse + search) ──────────────────────── */
 function wireChrome() {
@@ -372,6 +458,15 @@ function wireChrome() {
     }
 }
 function setState(state) {
+    const revision = typeof state.revision === "number" && Number.isFinite(state.revision)
+        ? state.revision
+        : null;
+    if (revision !== null && revision <= lastAppliedStateRevision) {
+        return;
+    }
+    if (revision !== null) {
+        lastAppliedStateRevision = revision;
+    }
     current = {
         theme: state.theme === "light" ? "light" : "dark",
         profileName: state.profileName || "",
@@ -382,6 +477,10 @@ function setState(state) {
         emptyProjectsHint: state.emptyProjectsHint || "",
         searchQuery: state.searchQuery || "",
     };
+    if (activeRename && !stateContainsActiveRename(current)) {
+        activeRename = null;
+        activeRenameFinisher = null;
+    }
     const search = document.getElementById("search");
     if (search && typeof state.searchQuery === "string" && document.activeElement !== search) {
         search.value = state.searchQuery;
@@ -389,6 +488,10 @@ function setState(state) {
     }
     render();
 }
-w.AurelianSidebar = { setState };
+function commitActiveRenameAndNewSession() {
+    var _a;
+    return (_a = activeRenameFinisher === null || activeRenameFinisher === void 0 ? void 0 : activeRenameFinisher(false, true)) !== null && _a !== void 0 ? _a : false;
+}
+w.AurelianSidebar = { setState, commitActiveRenameAndNewSession };
 wireChrome();
 post({ action: "ready" });

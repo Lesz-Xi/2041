@@ -10164,12 +10164,25 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 
 static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
 
-// Feeds the Projects sidebar: registered Projects (each with its currently
-// live Terminal nodes) plus a trailing Unfiled bucket for sessions whose tab
-// has no Project association. Iterates every window via iTermController, not
-// just self.tabs, so a Project's nodes render consistently regardless of
-// which window they're open in — iTermAurelianProjectsModel is one global
-// registry, unlike the old per-window iTermWorkspaceController grouping.
+// Feeds the Projects sidebar. Project metadata is global, but live Terminal
+// nodes are window-local: each rail controls only tabs owned by its terminal.
+// workspaceAllTabs includes this window's workspace-detached tabs without
+// leaking sessions from another Aurelian window into the current rail.
+- (void)refreshWorkspaceSidebarListsForAllTerminals {
+    for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
+        [terminal updateWorkspaceSidebarLists];
+    }
+}
+
+- (void)scheduleWorkspaceSidebarListsRefresh {
+    // Tab insertion callbacks run both before and during NSTabView mutation.
+    // Reconcile this owning rail on the next main-loop turn, after its tab,
+    // session, and workspace membership have settled.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self updateWorkspaceSidebarLists];
+    });
+}
+
 - (void)updateWorkspaceSidebarLists {
     iTermWorkspaceRailView *rail = _contentView.workspaceRailView;
     if (!rail) {
@@ -10185,46 +10198,44 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
     }
     NSMutableArray<NSDictionary *> *unfiled = [NSMutableArray array];
 
-    for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
-        for (PTYTab *tab in terminal.tabs) {
-            NSString *projectID = tab.projectIdentifier;
-            NSMutableArray<NSDictionary *> *bucket = projectID.length ? nodeRowsByProjectID[projectID] : nil;
-            NSString *kind = tab.aurelianLaunchKind.length ? tab.aurelianLaunchKind : @"shell";
-            if ([filter isEqualToString:@"shell"] && ![kind isEqualToString:@"shell"]) {
+    for (PTYTab *tab in [self workspaceAllTabs]) {
+        NSString *projectID = tab.projectIdentifier;
+        NSMutableArray<NSDictionary *> *bucket = projectID.length ? nodeRowsByProjectID[projectID] : nil;
+        NSString *kind = tab.aurelianLaunchKind.length ? tab.aurelianLaunchKind : @"shell";
+        if ([filter isEqualToString:@"shell"] && ![kind isEqualToString:@"shell"]) {
+            continue;
+        }
+        if ([filter isEqualToString:@"agent"] && ![kind isEqualToString:@"agent"]) {
+            continue;
+        }
+        for (PTYSession *session in tab.sessions) {
+            NSString *guid = session.guid;
+            if (!guid.length) {
                 continue;
             }
-            if ([filter isEqualToString:@"agent"] && ![kind isEqualToString:@"agent"]) {
-                continue;
+            NSString *cwd = session.currentLocalWorkingDirectory;
+            // Prefer this session's tab color (not only activeSession) so every
+            // pane in a split keeps its own marker color in the rail.
+            NSColor *sessionTabColor = session.tabColor ?: tab.activeSession.tabColor;
+            NSMutableDictionary *row = [@{
+                @"id": guid,
+                @"title": tab.titleOverride.length ? tab.titleOverride : (session.name ?: @"Session"),
+                @"subtitle": cwd.length ? [cwd stringByAbbreviatingWithTildeInPath] : @"",
+                @"live": @YES,
+                @"attention": @([self workspaceSidebarSessionHasAttention:guid live:YES]),
+                @"active": @([guid isEqualToString:currentGUID]),
+            } mutableCopy];
+            if (sessionTabColor) {
+                // sRGB #rrggbb only — raw hexString can be p3#… which CSS rejects.
+                NSString *hex = [sessionTabColor srgbHexString];
+                if (hex.length) {
+                    row[@"color"] = hex;
+                }
             }
-            for (PTYSession *session in tab.sessions) {
-                NSString *guid = session.guid;
-                if (!guid.length) {
-                    continue;
-                }
-                NSString *cwd = session.currentLocalWorkingDirectory;
-                // Prefer this session's tab color (not only activeSession) so every
-                // pane in a split keeps its own marker color in the rail.
-                NSColor *sessionTabColor = session.tabColor ?: tab.activeSession.tabColor;
-                NSMutableDictionary *row = [@{
-                    @"id": guid,
-                    @"title": tab.titleOverride.length ? tab.titleOverride : (session.name ?: @"Session"),
-                    @"subtitle": cwd.length ? [cwd stringByAbbreviatingWithTildeInPath] : @"",
-                    @"live": @YES,
-                    @"attention": @([self workspaceSidebarSessionHasAttention:guid live:YES]),
-                    @"active": @([guid isEqualToString:currentGUID]),
-                } mutableCopy];
-                if (sessionTabColor) {
-                    // sRGB #rrggbb only — raw hexString can be p3#… which CSS rejects.
-                    NSString *hex = [sessionTabColor srgbHexString];
-                    if (hex.length) {
-                        row[@"color"] = hex;
-                    }
-                }
-                if (bucket) {
-                    [bucket addObject:row];
-                } else {
-                    [unfiled addObject:row];
-                }
+            if (bucket) {
+                [bucket addObject:row];
+            } else {
+                [unfiled addObject:row];
             }
         }
     }
@@ -10246,10 +10257,10 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
         [projects addObject:row];
     }
 
-    rail.sidebarNodesFilter = filter;
-    rail.sidebarProjectItems = projects;
-    rail.sidebarUnfiledItems = unfiled;
-    rail.sidebarProfileName = NSFullUserName().length ? NSFullUserName() : NSUserName();
+    [rail setSidebarProjectItems:projects
+                   unfiledItems:unfiled
+                    nodesFilter:filter
+                    profileName:NSFullUserName().length ? NSFullUserName() : NSUserName()];
 }
 
 // Attention = live session whose tab has unseen new output. The new-output bit
@@ -10271,6 +10282,8 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
 }
 
 - (void)workspaceSidebarProjectsDidChange:(NSNotification *)notification {
+    // The notification is delivered to every PseudoTerminal, so each window
+    // rebuilds its own local node projection around the shared project catalog.
     [self updateWorkspaceSidebarLists];
 }
 
@@ -10292,28 +10305,21 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
         return;
     }
     if ([section isEqualToString:@"node"]) {
-        // Terminal nodes are always live now (no dead-record relaunch concept).
+        // Ordinary node rows are window-local. Reject a stale or forged bridge
+        // message instead of turning the rail into cross-window navigation.
         PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:identifier];
-        if (!session) {
+        PTYTab *tab = session ? [self tabForSession:session] : nil;
+        if (!session || !tab) {
             return;
         }
-        PseudoTerminal *owner = [[iTermController sharedInstance] terminalWithSession:session];
-        PTYTab *tab = [self tabForSession:session];
-        if (owner == self && tab) {
-            // Same window: go through the workspace projection, NOT raw
-            // reveal. Raw reveal calls NSTabView selectTabViewItemWithIdentifier:
-            // which no-ops on a tab the projection has detached (a session in
-            // a non-current workspace), leaving the main view black. Making
-            // the tab's workspace current first keeps it attached + laid out.
-            [_workspaceController noteTabSelected:tab];
-            [self selectTabWithGUID:tab.stringUniqueIdentifier];
-            [tab setActiveSession:session];
-            [self updateWorkspaceRail];
-            [self focusCurrentSessionAfterWorkspaceChromeToggle];
-        } else {
-            // Session lives in another window: bring that window forward.
-            [[iTermController sharedInstance] revealSessionWithGUID:identifier];
-        }
+        // Go through the workspace projection, NOT raw reveal. Raw reveal calls
+        // NSTabView selectTabViewItemWithIdentifier:, which no-ops on a tab the
+        // projection has detached, leaving the main view black.
+        [_workspaceController noteTabSelected:tab];
+        [self selectTabWithGUID:tab.stringUniqueIdentifier];
+        [tab setActiveSession:session];
+        [self updateWorkspaceRail];
+        [self focusCurrentSessionAfterWorkspaceChromeToggle];
         return;
     }
     if ([section isEqualToString:@"project"]) {
@@ -10321,23 +10327,25 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
         if (!project.path.length) {
             return;
         }
-        // Focus-first: reveal the most recently active live session already
-        // working inside this project. Only create a tab when none exists —
-        // repeat clicks must never stack tabs.
+        // Focus a matching session in this window. A global project header may
+        // be shared, but activating it must not teleport to another window.
+        // Only create a local tab when this terminal has no matching session.
         NSString *projectPath = [[project.path stringByExpandingTildeInPath] stringByStandardizingPath] ?: project.path;
         NSString *projectPrefix = [projectPath stringByAppendingString:@"/"];
-        for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
-            for (PTYTab *tab in terminal.tabs) {
-                for (PTYSession *session in tab.sessions) {
-                    NSString *cwd = session.currentLocalWorkingDirectory;
-                    if (!cwd.length) {
-                        continue;
-                    }
-                    NSString *standardizedCwd = [[cwd stringByExpandingTildeInPath] stringByStandardizingPath] ?: cwd;
-                    if ([standardizedCwd isEqualToString:projectPath] || [standardizedCwd hasPrefix:projectPrefix]) {
-                        [[iTermController sharedInstance] revealSessionWithGUID:session.guid];
-                        return;
-                    }
+        for (PTYTab *tab in [self workspaceAllTabs]) {
+            for (PTYSession *session in tab.sessions) {
+                NSString *cwd = session.currentLocalWorkingDirectory;
+                if (!cwd.length) {
+                    continue;
+                }
+                NSString *standardizedCwd = [[cwd stringByExpandingTildeInPath] stringByStandardizingPath] ?: cwd;
+                if ([standardizedCwd isEqualToString:projectPath] || [standardizedCwd hasPrefix:projectPrefix]) {
+                    [_workspaceController noteTabSelected:tab];
+                    [self selectTabWithGUID:tab.stringUniqueIdentifier];
+                    [tab setActiveSession:session];
+                    [self updateWorkspaceRail];
+                    [self focusCurrentSessionAfterWorkspaceChromeToggle];
+                    return;
                 }
             }
         }
@@ -10499,17 +10507,13 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
     return menu;
 }
 
-// Global tab lookup: Projects sidebar aggregates sessions across every
-// window, so window-local -tabForSession: would miss foreign-window rows.
+// Node actions are constrained to the window that owns this rail.
 - (PTYTab *)workspaceSidebarTabForSessionGUID:(NSString *)guid {
     if (!guid.length) {
         return nil;
     }
     PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:guid];
-    if (!session) {
-        return nil;
-    }
-    return [[iTermController sharedInstance] tabForSession:session];
+    return session ? [self tabForSession:session] : nil;
 }
 
 // Only meaningful for a currently-live session (there's an actual tab to
@@ -10569,17 +10573,17 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
         }
     }
     [[iTermAurelianProjectsModel sharedInstance] removeProjectWithIdentifier:identifier];
-    [self updateWorkspaceSidebarLists];
+    [self refreshWorkspaceSidebarListsForAllTerminals];
 }
 
 - (void)workspaceSidebarMoveProjectUp:(NSMenuItem *)sender {
     [[iTermAurelianProjectsModel sharedInstance] moveIdentifier:sender.representedObject by:-1];
-    [self updateWorkspaceSidebarLists];
+    [self refreshWorkspaceSidebarListsForAllTerminals];
 }
 
 - (void)workspaceSidebarMoveProjectDown:(NSMenuItem *)sender {
     [[iTermAurelianProjectsModel sharedInstance] moveIdentifier:sender.representedObject by:1];
-    [self updateWorkspaceSidebarLists];
+    [self refreshWorkspaceSidebarListsForAllTerminals];
 }
 
 - (void)workspaceSidebarRenameProject:(NSMenuItem *)sender {
@@ -10684,7 +10688,7 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
                                                                                         githubRepo:nil];
     if (project) {
         tab.projectIdentifier = project.identifier;
-        [self updateWorkspaceSidebarLists];
+        [self refreshWorkspaceSidebarListsForAllTerminals];
     }
 }
 
@@ -10716,7 +10720,7 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
         // Confirmation variant prompts only if the session is running a job.
         [window closeSessionWithConfirmation:session];
     }
-    [self updateWorkspaceSidebarLists];
+    [self refreshWorkspaceSidebarListsForAllTerminals];
 }
 
 - (void)workspaceSidebarMoveSessionToProject:(NSMenuItem *)sender {
@@ -10731,7 +10735,7 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
         return;
     }
     tab.projectIdentifier = projectID;
-    [self updateWorkspaceSidebarLists];
+    [self refreshWorkspaceSidebarListsForAllTerminals];
 }
 
 - (void)workspaceSidebarRemoveSessionFromProject:(NSMenuItem *)sender {
@@ -10744,7 +10748,30 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
         return;
     }
     tab.projectIdentifier = nil;
+    [self refreshWorkspaceSidebarListsForAllTerminals];
+}
+
+- (void)workspaceRailViewDidFinishSidebarRename:(iTermWorkspaceRailView *)railView {
     [self updateWorkspaceSidebarLists];
+    [self focusCurrentSessionAfterWorkspaceChromeToggle];
+}
+
+- (BOOL)commitActiveSidebarRenameAndRequestNewSessionIfNeeded {
+    return [_contentView.workspaceRailView commitActiveSidebarRenameAndRequestNewSession];
+}
+
+- (void)workspaceRailViewDidRequestNewSessionShortcut:(iTermWorkspaceRailView *)railView {
+    // Preserve the canonical Command-T behavior instead of creating a parallel
+    // launch path for the web sidebar. The bridge only restores routing that
+    // WKWebView can consume while its inline text field owns focus. Make this
+    // terminal key first; otherwise the app delegate's front-terminal route can
+    // create the tab in another Aurelian window.
+    [self.window makeKeyAndOrderFront:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+    [[iTermController sharedInstance] setCurrentTerminal:self];
+    iTermApplicationDelegate *applicationDelegate = [iTermApplication.sharedApplication delegate];
+    [applicationDelegate newSession:nil];
+    [self scheduleWorkspaceSidebarListsRefresh];
 }
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
@@ -10755,16 +10782,14 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
     if ([section isEqualToString:@"project"]) {
         [[iTermAurelianProjectsModel sharedInstance] setTitle:trimmed.length ? trimmed : nil
                                                 forIdentifier:identifier];
+        [self refreshWorkspaceSidebarListsForAllTerminals];
     } else if ([section isEqualToString:@"node"]) {
         PTYTab *tab = [self workspaceSidebarTabForSessionGUID:identifier];
         if (tab) {
             // Empty string clears the override so the live session name returns.
             tab.titleOverride = trimmed.length ? trimmed : nil;
         }
-    }
-    // Projects rails are global views — refresh every window.
-    for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
-        [terminal updateWorkspaceSidebarLists];
+        [self updateWorkspaceSidebarLists];
     }
 }
 
@@ -10784,7 +10809,7 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
     if (project) {
         [model setCollapsed:!project.collapsed forIdentifier:identifier];
     }
-    [self updateWorkspaceSidebarLists];
+    [self refreshWorkspaceSidebarListsForAllTerminals];
 }
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
@@ -10974,7 +10999,7 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
 - (void)workspaceSidebarSetNodesFilter:(NSMenuItem *)sender {
     if ([sender.representedObject isKindOfClass:NSString.class]) {
         [[NSUserDefaults standardUserDefaults] setObject:sender.representedObject forKey:kAurelianNodesFilterKey];
-        [self updateWorkspaceSidebarLists];
+        [self refreshWorkspaceSidebarListsForAllTerminals];
     }
 }
 
@@ -15671,6 +15696,7 @@ static BOOL iTermApproximatelyEqualRects(NSRect lhs, NSRect rhs, double epsilon)
             [_contentView.tabView selectTabViewItemAtIndex:safeIndex];
         }
         [self updateWorkspaceRail];
+        [self scheduleWorkspaceSidebarListsRefresh];
         if (self.windowInitialized && !_restoringWindow) {
             if (self.tabs.count == 1) {
                 // It's important to do this before makeKeyAndOrderFront because API clients need

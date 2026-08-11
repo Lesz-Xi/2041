@@ -2598,6 +2598,13 @@ static iTermKeyEventReplayer *gReplayer;
 }
 
 - (IBAction)newSession:(id)sender {
+    PseudoTerminal *term = [[iTermController sharedInstance] currentTerminal];
+    if ([term commitActiveSidebarRenameAndRequestNewSessionIfNeeded]) {
+        // AppKit consumes Command-T as a menu key equivalent before the rail's
+        // WKWebView sees keydown. The rail will commit its current draft and
+        // re-enter this canonical action after clearing the edit transaction.
+        return;
+    }
     [self newTabAtIndex:nil];
 }
 

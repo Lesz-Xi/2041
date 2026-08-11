@@ -99,6 +99,12 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
     didCommitSidebarRename:(NSString *)identifier
                  inSection:(NSString *)section
                   newTitle:(NSString *)title;
+// Rename ended by commit or cancel. The owner should return keyboard focus to
+// the active terminal session so subsequent shortcuts cannot stay in WKWebView.
+- (void)workspaceRailViewDidFinishSidebarRename:(iTermWorkspaceRailView *)railView;
+// Plain Command-T received while the inline rename field owns WebKit focus.
+// Routes to the app's canonical New Tab action after committing the draft.
+- (void)workspaceRailViewDidRequestNewSessionShortcut:(iTermWorkspaceRailView *)railView;
 // Node-kind filter chip tapped; present the filter menu anchored at screenRect.
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
     didRequestNodesFilterMenuAtScreenRect:(NSRect)screenRect;
@@ -156,11 +162,21 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 // Display name for the top Profile row; nil hides the monogram badge text.
 @property(nonatomic, copy, nullable) NSString *sidebarProfileName;
 
+// Replaces the complete dynamic sidebar model and performs one bridge push.
+// Prefer this over independent property assignment when all values are known.
+- (void)setSidebarProjectItems:(NSArray<NSDictionary *> *)projectItems
+                 unfiledItems:(NSArray<NSDictionary *> *)unfiledItems
+                  nodesFilter:(NSString *)nodesFilter
+                  profileName:(nullable NSString *)profileName;
 - (void)reloadData;
 - (void)showWorkspaceSettingsMenu;
 // After a native Rename menu action, hand keyboard focus to the WKWebView and
 // focus the inline rename field (menu dismissal otherwise steals first responder).
 - (void)focusSidebarRenameField;
+// AppKit resolves Command-T as a menu key equivalent before WKWebView emits a
+// DOM keydown. If a rename is active, defer New Tab until the current web draft
+// has committed through the normal sidebar bridge. Returns YES when deferred.
+- (BOOL)commitActiveSidebarRenameAndRequestNewSession;
 
 @end
 
