@@ -1831,6 +1831,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     iTermWorkspaceSidecarWeakScriptMessageHandler *_designLabScriptMessageHandler;
     NSURL *_designLabExtractionSourceURL;
     NSString *_designLabExtractionScript;
+    NSString *_designLabSerializeSourceScript;
     BOOL _designLabSidecarWebViewLoaded;
     // Phase 2 — remote-URL analysis (scroll-through capture) state.
     BOOL _designLabAnalyzingRemoteURL;
@@ -2390,9 +2391,15 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
         WKWebViewConfiguration *designLabExtractionConfiguration = [[WKWebViewConfiguration alloc] init];
         [self configureBrowserWebViewConfiguration:designLabExtractionConfiguration];
+        // Isolated from the user's browsing store: bot-challenge cookies set
+        // during a hidden analyze pass must not follow the user back to the
+        // same host in a real tab.
+        designLabExtractionConfiguration.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
+        designLabExtractionConfiguration.preferences.javaScriptCanOpenWindowsAutomatically = NO;
         _designLabExtractionWebView = [[WKWebView alloc] initWithFrame:NSMakeRect(-20000, -20000, 1440, 1600)
                                                           configuration:designLabExtractionConfiguration];
         _designLabExtractionWebView.navigationDelegate = self;
+        _designLabExtractionWebView.customUserAgent = [self browserCustomUserAgent];
         _designLabExtractionWebView.hidden = YES;
         if (@available(macOS 13.3, *)) {
             _designLabExtractionWebView.inspectable = YES;
@@ -3334,6 +3341,39 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     return _designLabExtractionScript ?: @"";
 }
 
+- (NSString *)designLabSerializeSourceScript {
+    if (_designLabSerializeSourceScript.length) {
+        return _designLabSerializeSourceScript;
+    }
+    NSString *path = [NSBundle.mainBundle pathForResource:@"design-lab-serialize-source" ofType:@"js"];
+    _designLabSerializeSourceScript = [[NSString alloc] initWithContentsOfFile:path ?: @""
+                                                                      encoding:NSUTF8StringEncoding
+                                                                         error:nil];
+    return _designLabSerializeSourceScript ?: @"";
+}
+
+/**
+ * Defense in depth for captured HTML: drop leftover script tags if the
+ * in-page serializer was unavailable. Does not touch stylesheets or images.
+ */
+- (NSString *)designLabHTMLByStrippingScriptLoads:(NSString *)html {
+    if (!html.length) {
+        return html;
+    }
+    NSError *error = nil;
+    NSRegularExpression *scripts = [NSRegularExpression regularExpressionWithPattern:
+                                    @"<script\\b[^>]*>[\\s\\S]*?</script\\s*>|<script\\b[^>]*/?>"
+                                                                            options:NSRegularExpressionCaseInsensitive
+                                                                              error:&error];
+    if (!scripts) {
+        return html;
+    }
+    return [scripts stringByReplacingMatchesInString:html
+                                             options:0
+                                               range:NSMakeRange(0, html.length)
+                                        withTemplate:@""];
+}
+
 - (void)deliverDesignLabNativeExtractionResult:(NSDictionary *)result sourceURL:(NSURL *)sourceURL {
     if (!result || !_designLabSidecarWebView) {
         return;
@@ -3846,21 +3886,33 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
             return;
         }
         NSDictionary *evidenceResult = (NSDictionary *)result;
-        // Capture the rendered HTML for the Preview iframe.
+        // Serialize a script-stripped clone. Tokens already came from the live
+        // DOM; this HTML is only reconstruction + export, and must not re-hit
+        // the origin for <script src> / modulepreload after the analyze pass.
+        NSString *serialize = [strongSelf designLabSerializeSourceScript];
+        NSString *htmlJS = serialize.length
+            ? serialize
+            : @"(function(){try{return document.documentElement.outerHTML;}catch(e){return '';}})();";
         [strongSelf->_designLabExtractionWebView
-            evaluateJavaScript:@"(function(){try{return document.documentElement.outerHTML;}catch(e){return '';}})();"
+            evaluateJavaScript:htmlJS
              completionHandler:^(id htmlResult, NSError *htmlError) {
             __strong __typeof(weakSelf) innerSelf = weakSelf;
             if (!innerSelf || ![innerSelf designLabAnalyzeGenerationIsLive:generation]) {
                 return;
             }
             NSString *rawHTML = [htmlResult isKindOfClass:NSString.class] ? htmlResult : @"";
-            // A <base> lets the sandboxed srcdoc iframe resolve the page's relative assets.
-            NSString *escapedBase = [(analyzeURL.absoluteString ?: @"")
-                                     stringByReplacingOccurrencesOfString:@"\"" withString:@"%22"];
-            NSString *html = escapedBase.length
-                ? [NSString stringWithFormat:@"<base href=\"%@\">%@", escapedBase, rawHTML]
-                : rawHTML;
+            rawHTML = [innerSelf designLabHTMLByStrippingScriptLoads:rawHTML];
+            NSString *html = rawHTML;
+            // Serializer injects <base>. Fallback only if the in-page script
+            // was missing — reconstruction still needs relative CSS/images.
+            BOOL hasBase = [rawHTML rangeOfString:@"<base" options:NSCaseInsensitiveSearch].location != NSNotFound;
+            if (!hasBase) {
+                NSString *escapedBase = [(analyzeURL.absoluteString ?: @"")
+                                         stringByReplacingOccurrencesOfString:@"\"" withString:@"%22"];
+                if (escapedBase.length) {
+                    html = [NSString stringWithFormat:@"<base href=\"%@\">%@", escapedBase, rawHTML];
+                }
+            }
             [innerSelf deliverRemoteAnalyzeResult:evidenceResult
                                              html:html
                                          sections:shots
@@ -4841,6 +4893,12 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
 createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
    forNavigationAction:(WKNavigationAction *)navigationAction
         windowFeatures:(WKWindowFeatures *)windowFeatures {
+    // Analyze / panel surfaces must not open real tabs. A target=_blank or
+    // window.open during extraction would otherwise load the destination in
+    // the user's browser with their cookies.
+    if (webView == _designLabExtractionWebView || webView == _designLabSidecarWebView) {
+        return nil;
+    }
     if ((navigationAction.targetFrame == nil || !navigationAction.targetFrame.isMainFrame) && navigationAction.request.URL) {
         return [self createBrowserTabWithURL:navigationAction.request.URL
                                configuration:configuration

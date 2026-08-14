@@ -3840,6 +3840,9 @@
 		A6D1ABCE2FA1000000000001 /* design-lab-extract-evidence.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABCD2FA1000000000001 /* design-lab-extract-evidence.js */; };
 		A6D1ABCF2FA1000000000001 /* design-lab-extract-evidence.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABCD2FA1000000000001 /* design-lab-extract-evidence.js */; };
 		A6D1ABD02FA1000000000001 /* design-lab-extract-evidence.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABCD2FA1000000000001 /* design-lab-extract-evidence.js */; };
+		A6D1AC112FA1000000000001 /* design-lab-serialize-source.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC102FA1000000000001 /* design-lab-serialize-source.js */; };
+		A6D1AC122FA1000000000001 /* design-lab-serialize-source.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC102FA1000000000001 /* design-lab-serialize-source.js */; };
+		A6D1AC132FA1000000000001 /* design-lab-serialize-source.js in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC102FA1000000000001 /* design-lab-serialize-source.js */; };
 		A6D1ABE22FA1000000000001 /* aurelian-design-lab.html in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */; };
 		A6D1ABE32FA1000000000001 /* aurelian-design-lab.html in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */; };
 		A6D1ABE42FA1000000000001 /* aurelian-design-lab.html in Resources */ = {isa = PBXBuildFile; fileRef = A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */; };
@@ -8621,6 +8624,7 @@
 		A6CBB8FA2E0A700400B2CCCB /* reader-mode-with-styles.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "reader-mode-with-styles.js"; sourceTree = "<group>"; };
 		A6CBB8FE2E0A754900B2CCCB /* extract-plain-text.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "extract-plain-text.js"; sourceTree = "<group>"; };
 		A6D1ABCD2FA1000000000001 /* design-lab-extract-evidence.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/DesignLab/design-lab-extract-evidence.js"; sourceTree = SOURCE_ROOT; };
+		A6D1AC102FA1000000000001 /* design-lab-serialize-source.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/DesignLab/design-lab-serialize-source.js"; sourceTree = SOURCE_ROOT; };
 		A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/DesignLab/aurelian-design-lab.html"; sourceTree = SOURCE_ROOT; };
 		A6D1ABFC2FA1000000000001 /* aurelian-design-lab.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/DesignLab/aurelian-design-lab.js"; sourceTree = SOURCE_ROOT; };
 		A6D1AC002FA1000000000001 /* aurelian-design-lab.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/DesignLab/aurelian-design-lab.css"; sourceTree = SOURCE_ROOT; };
@@ -15440,6 +15444,7 @@
 				A6D1ABFC2FA1000000000001 /* aurelian-design-lab.js */,
 				A6D1AC002FA1000000000001 /* aurelian-design-lab.css */,
 				A6D1ABCD2FA1000000000001 /* design-lab-extract-evidence.js */,
+				A6D1AC102FA1000000000001 /* design-lab-serialize-source.js */,
 			);
 			path = DesignLab;
 			sourceTree = "<group>";
@@ -17694,6 +17699,7 @@
 				A6F18B582AE2F39C006C08EE /* uniE0B4_right-half-circle-thick.pdf in Resources */,
 				A6CBB9002E0A754900B2CCCB /* extract-plain-text.js in Resources */,
 				A6D1ABCF2FA1000000000001 /* design-lab-extract-evidence.js in Resources */,
+				A6D1AC122FA1000000000001 /* design-lab-serialize-source.js in Resources */,
 				A6D1ABE32FA1000000000001 /* aurelian-design-lab.html in Resources */,
 				A6D1ABFD2FA1000000000001 /* aurelian-design-lab.js in Resources */,
 				A6D1AC012FA1000000000001 /* aurelian-design-lab.css in Resources */,
@@ -18192,6 +18198,7 @@
 				A67F61B1214395B70093940A /* graphic_php.png in Resources */,
 				A6CBB8FF2E0A754900B2CCCB /* extract-plain-text.js in Resources */,
 				A6D1ABCE2FA1000000000001 /* design-lab-extract-evidence.js in Resources */,
+				A6D1AC112FA1000000000001 /* design-lab-serialize-source.js in Resources */,
 				A6D1ABE22FA1000000000001 /* aurelian-design-lab.html in Resources */,
 				A6D1ABFE2FA1000000000001 /* aurelian-design-lab.js in Resources */,
 				A6D1AC022FA1000000000001 /* aurelian-design-lab.css in Resources */,
@@ -19234,6 +19241,7 @@
 				A6F31A2D295BC41700C1A51E /* uniE0CD_PowerlineExtraSymbols.pdf in Resources */,
 				A6CBB9012E0A754900B2CCCB /* extract-plain-text.js in Resources */,
 				A6D1ABD02FA1000000000001 /* design-lab-extract-evidence.js in Resources */,
+				A6D1AC132FA1000000000001 /* design-lab-serialize-source.js in Resources */,
 				A6D1ABE42FA1000000000001 /* aurelian-design-lab.html in Resources */,
 				A6D1ABFF2FA1000000000001 /* aurelian-design-lab.js in Resources */,
 				A6D1AC032FA1000000000001 /* aurelian-design-lab.css in Resources */,
