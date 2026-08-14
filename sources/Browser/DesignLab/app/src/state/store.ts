@@ -15,6 +15,7 @@ export interface ExtractionMeta {
 	regions: unknown[];
 	components: unknown[];
 	viewport?: Record<string, number>;
+	overlays?: { dismissed: boolean; vendors: string[] } | null;
 }
 
 export interface NativeStatus {

@@ -108,6 +108,10 @@ export interface DesignEvidenceV1 {
 	components?: unknown[];
 	interactions?: EvidenceInteraction[];
 	interactionCoverage?: EvidenceInteractionCoverage;
+	overlays?: {
+		dismissed: boolean;
+		vendors: string[];
+	};
 }
 
 export interface NativeExtractionPayload {

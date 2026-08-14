@@ -1832,6 +1832,10 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     NSURL *_designLabExtractionSourceURL;
     NSString *_designLabExtractionScript;
     NSString *_designLabSerializeSourceScript;
+    NSString *_designLabDismissOverlaysScript;
+    BOOL _designLabOverlaysDismissed;
+    NSMutableArray<NSString *> *_designLabOverlayVendors;
+    NSInteger _designLabOverlayDismissAttempts;
     BOOL _designLabSidecarWebViewLoaded;
     // Phase 2 — remote-URL analysis (scroll-through capture) state.
     BOOL _designLabAnalyzingRemoteURL;
@@ -3352,6 +3356,34 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     return _designLabSerializeSourceScript ?: @"";
 }
 
+- (NSString *)designLabDismissOverlaysScript {
+    if (_designLabDismissOverlaysScript.length) {
+        return _designLabDismissOverlaysScript;
+    }
+    NSString *path = [NSBundle.mainBundle pathForResource:@"design-lab-dismiss-overlays" ofType:@"js"];
+    _designLabDismissOverlaysScript = [[NSString alloc] initWithContentsOfFile:path ?: @""
+                                                                      encoding:NSUTF8StringEncoding
+                                                                         error:nil];
+    return _designLabDismissOverlaysScript ?: @"";
+}
+
+- (void)recordDesignLabOverlayVendors:(id)vendors {
+    if (![vendors isKindOfClass:NSArray.class]) {
+        return;
+    }
+    if (!_designLabOverlayVendors) {
+        _designLabOverlayVendors = [NSMutableArray array];
+    }
+    for (id item in (NSArray *)vendors) {
+        if (![item isKindOfClass:NSString.class] || ![item length]) {
+            continue;
+        }
+        if (![_designLabOverlayVendors containsObject:item]) {
+            [_designLabOverlayVendors addObject:item];
+        }
+    }
+}
+
 /**
  * Defense in depth for captured HTML: drop leftover script tags if the
  * in-page serializer was unavailable. Does not touch stylesheets or images.
@@ -3494,6 +3526,9 @@ static const double iTermDesignLabReadinessTolerance = 0.01;
 // margin on both sides. An unpainted page is exactly uniform, so it needs no slack.
 static const double iTermDesignLabReadinessBlankTolerance = 0.001;
 static const int iTermDesignLabReadinessBlankChannelSlack = 4;
+// Overlay dismiss is part of readiness, not a second pass. Cap attempts so a
+// sheet that refuses to die cannot consume the whole probe budget.
+static const NSInteger iTermDesignLabOverlayDismissMaxAttempts = 3;
 
 // Hard ceiling on a whole analyze run, measured from the moment Analyze is pressed.
 // Distinct from the readiness ceiling, which only bounds the wait before the first
@@ -3520,6 +3555,9 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
     _designLabAnalyzeURL = url;
     _designLabSectionShots = [NSMutableArray array];
     _designLabExtractionSourceURL = nil;
+    _designLabOverlaysDismissed = NO;
+    _designLabOverlayVendors = [NSMutableArray array];
+    _designLabOverlayDismissAttempts = 0;
     // Snapshots require the extraction webview to render; it stays offscreen (-20000).
     _designLabExtractionWebView.hidden = NO;
     [self deliverDesignLabNativeStatus:@"analyzing" detail:url.host ?: url.absoluteString];
@@ -3674,12 +3712,65 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
 }
 
 - (void)beginDesignLabRemoteCaptureForGeneration:(NSInteger)generation {
-    // Wait for the page to settle, not for the clock. See the readiness constants above.
-    [self designLabWaitForReadinessForGeneration:generation
-                                            probe:0
-                                           streak:0
-                                  lastFingerprint:nil
-                                        lastBlank:NO];
+    // Dismiss known legal chrome first. A stable cookie sheet is maximally
+    // stable, so the readiness gate would otherwise snapshot the overlay.
+    [self designLabDismissOverlaysThenWaitForGeneration:generation
+                                                  probe:0
+                                                 streak:0
+                                        lastFingerprint:nil
+                                              lastBlank:NO];
+}
+
+- (void)designLabDismissOverlaysThenWaitForGeneration:(NSInteger)generation
+                                                probe:(NSInteger)probe
+                                               streak:(NSInteger)streak
+                                      lastFingerprint:(NSData *)lastFingerprint
+                                            lastBlank:(BOOL)lastBlank {
+    if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    NSString *script = [self designLabDismissOverlaysScript];
+    const BOOL canAttempt = script.length > 0 &&
+        _designLabOverlayDismissAttempts < iTermDesignLabOverlayDismissMaxAttempts;
+    if (!canAttempt) {
+        [self designLabWaitForReadinessForGeneration:generation
+                                               probe:probe
+                                              streak:streak
+                                     lastFingerprint:lastFingerprint
+                                           lastBlank:lastBlank];
+        return;
+    }
+    _designLabOverlayDismissAttempts += 1;
+    __weak __typeof(self) weakSelf = self;
+    [_designLabExtractionWebView evaluateJavaScript:script
+                                  completionHandler:^(id result, NSError *error) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
+            return;
+        }
+        BOOL dismissed = NO;
+        if ([result isKindOfClass:NSDictionary.class]) {
+            NSDictionary *payload = (NSDictionary *)result;
+            dismissed = [payload[@"dismissed"] boolValue];
+            [strongSelf recordDesignLabOverlayVendors:payload[@"vendors"]];
+        }
+        if (dismissed) {
+            strongSelf->_designLabOverlaysDismissed = YES;
+            [strongSelf deliverDesignLabNativeStatus:@"analyzing"
+                                              detail:@"dismissing legal overlay"];
+            [strongSelf designLabWaitForReadinessForGeneration:generation
+                                                       probe:probe
+                                                      streak:0
+                                             lastFingerprint:nil
+                                                   lastBlank:NO];
+            return;
+        }
+        [strongSelf designLabWaitForReadinessForGeneration:generation
+                                                   probe:probe
+                                                  streak:streak
+                                         lastFingerprint:lastFingerprint
+                                               lastBlank:lastBlank];
+    }];
 }
 
 /**
@@ -3743,11 +3834,11 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
                 [innerSelf captureDesignLabSectionAtOffset:0 generation:generation];
                 return;
             }
-            [innerSelf designLabWaitForReadinessForGeneration:generation
-                                                       probe:probe + 1
-                                                      streak:nextStreak
-                                             lastFingerprint:fingerprint
-                                                   lastBlank:isBlank];
+            [innerSelf designLabDismissOverlaysThenWaitForGeneration:generation
+                                                              probe:probe + 1
+                                                             streak:nextStreak
+                                                    lastFingerprint:fingerprint
+                                                          lastBlank:isBlank];
         }];
     });
 }
@@ -3885,7 +3976,11 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
             [strongSelf teardownDesignLabRemoteAnalyzeWithError:error.localizedDescription ?: @"Extraction returned no evidence"];
             return;
         }
-        NSDictionary *evidenceResult = (NSDictionary *)result;
+        NSMutableDictionary *evidenceResult = [((NSDictionary *)result) mutableCopy];
+        evidenceResult[@"overlays"] = @{
+            @"dismissed": @(strongSelf->_designLabOverlaysDismissed),
+            @"vendors": [strongSelf->_designLabOverlayVendors copy] ?: @[]
+        };
         // Serialize a script-stripped clone. Tokens already came from the live
         // DOM; this HTML is only reconstruction + export, and must not re-hit
         // the origin for <script src> / modulepreload after the analyze pass.
@@ -3977,6 +4072,9 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
     _designLabAnalyzeURL = nil;
     _designLabSectionShots = nil;
     _designLabExtractionSourceURL = nil;
+    _designLabOverlaysDismissed = NO;
+    _designLabOverlayVendors = nil;
+    _designLabOverlayDismissAttempts = 0;
     _designLabExtractionWebView.hidden = YES;
     if (detail.length && wasAnalyzing) {
         [self deliverDesignLabNativeStatus:@"error" detail:detail];

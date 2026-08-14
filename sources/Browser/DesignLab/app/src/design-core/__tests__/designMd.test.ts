@@ -131,6 +131,7 @@ describe("Capture Coverage section", () => {
 		sections: 12,
 		interactions: { ran: true, states: 3, sheetsRead: 4, sheetsBlocked: 2 },
 		evidenceRows: 148,
+		overlays: null,
 		summary: "14 of 18 observed · 12 sections · 2 stylesheets unreadable",
 	};
 
@@ -152,6 +153,15 @@ describe("Capture Coverage section", () => {
 		// A ledger, not a scorecard — a percentage would be a judgment about the source.
 		expect(md).not.toMatch(/\d+\s?%/);
 		expect(md.toLowerCase()).not.toContain("score");
+	});
+
+	it("names a dismissed overlay in coverage when the report carries one", () => {
+		const md = designSystemToMarkdown(SYSTEM, {
+			...TRUST,
+			overlays: { dismissed: true, vendors: ["onetrust"] },
+			summary: "14 of 18 observed · 12 sections · legal overlay dismissed (onetrust)",
+		});
+		expect(md).toContain("| Overlays | legal overlay dismissed (onetrust) |");
 	});
 
 	it("omits the stylesheets row when nothing was blocked", () => {

@@ -40,8 +40,18 @@ export interface TrustReport {
 		sheetsBlocked: number;
 	};
 	evidenceRows: number;
+	/**
+	 * Present only on URL captures that ran overlay dismiss. `null` / omitted =
+	 * the pass did not dismiss anything (upload, or no known vendor).
+	 */
+	overlays: OverlayDismissal | null;
 	/** Deterministic one-line summary, safe to render directly. */
 	summary: string;
+}
+
+export interface OverlayDismissal {
+	dismissed: boolean;
+	vendors: string[];
 }
 
 /** Every provenance tag the system carries, in stable display order. */
@@ -82,6 +92,16 @@ export function trustSheetsFact(
 	return `${interactions.sheetsBlocked} stylesheet${interactions.sheetsBlocked === 1 ? "" : "s"} unreadable`;
 }
 
+/** Empty when no overlay was dismissed — callers render it only when non-empty. */
+export function trustOverlaysFact(
+	overlays: OverlayDismissal | null | undefined,
+): string {
+	if (!overlays?.dismissed) return "";
+	const names = overlays.vendors.filter(Boolean);
+	if (names.length === 0) return "legal overlay dismissed";
+	return `legal overlay dismissed (${names.join(", ")})`;
+}
+
 function buildSummary(report: Omit<TrustReport, "summary">): string {
 	const parts: string[] = [];
 	const { roles, interactions } = report;
@@ -95,13 +115,18 @@ function buildSummary(report: Omit<TrustReport, "summary">): string {
 	parts.push(trustInteractionFact(interactions));
 	const sheets = trustSheetsFact(interactions);
 	if (sheets) parts.push(sheets);
+	const overlays = trustOverlaysFact(report.overlays);
+	if (overlays) parts.push(overlays);
 
 	return parts.join(" · ");
 }
 
 export function computeTrustReport(
 	system: DesignSystem,
-	extraction: { observedEvidenceRows: number } | null,
+	extraction: {
+		observedEvidenceRows: number;
+		overlays?: OverlayDismissal | null;
+	} | null,
 	sections: number | null,
 ): TrustReport {
 	const counts: Record<Honesty, number> = {
@@ -124,6 +149,7 @@ export function computeTrustReport(
 			sheetsBlocked: system.interactions.coverage.sheetsBlocked,
 		},
 		evidenceRows: extraction?.observedEvidenceRows ?? 0,
+		overlays: extraction?.overlays?.dismissed ? extraction.overlays : null,
 	};
 
 	return { ...partial, summary: buildSummary(partial) };

@@ -80,7 +80,29 @@
     return 'element';
   }
 
-  const elements = Array.from(document.body ? document.body.querySelectorAll('*') : []);
+  /**
+   * Legal/compliance overlays are not the designed page. Skip them so a
+   * cookie sheet that survived dismiss cannot become display-lg / card tokens.
+   * Keep this list aligned with design-lab-dismiss-overlays.js.
+   */
+  const OVERLAY_ID_RE = /^(onetrust-|CybotCookiebot|qc-cmp2|didomi-|truste-consent|sp_message_container)/i;
+  const OVERLAY_TOKEN_RE = /onetrust|ot-sdk|cookiebot|qc-cmp2|didomi|truste-consent|sp_choice/i;
+
+  function isOverlayChrome(element) {
+    let node = element;
+    while (node && node.nodeType === Node.ELEMENT_NODE) {
+      const id = node.id || '';
+      const className = typeof node.className === 'string' ? node.className : '';
+      if (OVERLAY_ID_RE.test(id) || OVERLAY_TOKEN_RE.test(id + ' ' + className)) {
+        return true;
+      }
+      node = node.parentElement;
+    }
+    return false;
+  }
+
+  const elements = Array.from(document.body ? document.body.querySelectorAll('*') : [])
+    .filter((element) => !isOverlayChrome(element));
   const evidence = [];
   const colors = new Map();
   const typography = new Map();
@@ -316,6 +338,9 @@
 
   const regions = uniqueBySelector(Array.from(document.body ? document.body.querySelectorAll(semanticRegionSelectors) : [])
     .map((element, index) => {
+      if (isOverlayChrome(element)) {
+        return null;
+      }
       const rect = rectFor(element);
       if (!hasUsefulRect(rect)) {
         return null;
@@ -353,6 +378,9 @@
     ...evidence.filter(item => ['action', 'media', 'heading'].includes(item.role)),
     ...Array.from(document.body ? document.body.querySelectorAll(componentSelectors) : [])
       .map(element => {
+        if (isOverlayChrome(element)) {
+          return null;
+        }
         const rect = rectFor(element);
         if (!hasUsefulRect(rect)) {
           return null;
@@ -494,7 +522,7 @@
       }
       let matches = [];
       try {
-        matches = Array.from(document.querySelectorAll(base));
+        matches = Array.from(document.querySelectorAll(base)).filter((el) => !isOverlayChrome(el));
       } catch (e) {
         continue; // selector not valid on its own (`:is()` fragments, vendor syntax)
       }

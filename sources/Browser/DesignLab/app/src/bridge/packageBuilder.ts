@@ -56,6 +56,7 @@ export function buildNativePackage(state: DesignState): Record<string, unknown> 
 			honestyContract: [...HONESTY_CONTRACT],
 			modelState: "captured",
 			...(ex?.viewport ? { lastViewport: ex.viewport } : {}),
+			...(ex?.overlays ? { overlays: ex.overlays } : {}),
 		},
 	};
 }

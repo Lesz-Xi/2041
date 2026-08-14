@@ -30,6 +30,9 @@
   try {
     const root = document.documentElement.cloneNode(true);
     root.querySelectorAll("script").forEach((el) => el.remove());
+    root.querySelectorAll(
+      "#onetrust-consent-sdk, #onetrust-banner-sdk, #onetrust-pc-sdk, .onetrust-pc-dark-filter, #CybotCookiebotDialog, #qc-cmp2-container, #didomi-host, #didomi-popup, #truste-consent-track, [id^='sp_message_container']",
+    ).forEach((el) => el.remove());
     root.querySelectorAll("link").forEach((el) => {
       if (isScriptishLink(el)) {
         el.remove();

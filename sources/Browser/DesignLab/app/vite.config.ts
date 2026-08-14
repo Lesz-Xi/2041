@@ -13,9 +13,10 @@ import { defineConfig } from "vite";
  *   ES-module script tags are unreliable under file:// (unique-origin CORS on
  *   module fetches) and fail as a silent blank panel.
  * - No hashed filenames: pbxproj references the exact names above.
- * - emptyOutDir MUST stay false: design-lab-extract-evidence.js and
- *   design-lab-serialize-source.js (used by the native offscreen extraction
- *   webview) live in the same output directory.
+ * - emptyOutDir MUST stay false: design-lab-extract-evidence.js,
+ *   design-lab-serialize-source.js, and design-lab-dismiss-overlays.js
+ *   (used by the native offscreen extraction webview) live in the same
+ *   output directory.
  * - build.target safari15: app deployment floor is macOS 12.4.
  */
 

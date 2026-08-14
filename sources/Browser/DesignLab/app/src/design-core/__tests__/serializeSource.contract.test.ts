@@ -35,4 +35,9 @@ describe("design-lab-serialize-source contract", () => {
 		expect(src).toContain('createElement("base")');
 		expect(src).toContain("document.baseURI");
 	});
+
+	it("strips known consent overlay roots from the reconstruction", () => {
+		expect(src).toContain("#onetrust-consent-sdk");
+		expect(src).toContain("#CybotCookiebotDialog");
+	});
 });

@@ -15,6 +15,7 @@ import {
 	trustInteractionFact,
 	trustSectionFact,
 	trustSheetsFact,
+	trustOverlaysFact,
 } from "./trustReport.js";
 
 // ---- deterministic prose -----------------------------------------------------
@@ -178,6 +179,8 @@ function coverageLines(trust?: TrustReport): string[] {
 	// Empty when nothing was blocked — omit the row rather than print a blank cell.
 	const sheets = trustSheetsFact(trust.interactions);
 	if (sheets) rows.push(`| Stylesheets | ${sheets} |`);
+	const overlays = trustOverlaysFact(trust.overlays);
+	if (overlays) rows.push(`| Overlays | ${overlays} |`);
 	rows.push(`| Evidence rows | ${trust.evidenceRows} |`);
 	return [
 		"## Capture Coverage",

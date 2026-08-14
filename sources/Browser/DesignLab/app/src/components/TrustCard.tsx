@@ -4,6 +4,7 @@ import {
 	trustInteractionFact,
 	trustSectionFact,
 	trustSheetsFact,
+	trustOverlaysFact,
 	type DesignSystem,
 } from "@design-core";
 import type { ExtractionMeta } from "../state/store.js";
@@ -40,6 +41,7 @@ export function TrustCard({
 }) {
 	const report = computeTrustReport(system, extraction, sections);
 	const sheetsFact = trustSheetsFact(report.interactions);
+	const overlaysFact = trustOverlaysFact(report.overlays);
 
 	return (
 		<Card icon="receipt" label="Trust" sectionId="trust" summary={report.summary}>
@@ -64,6 +66,7 @@ export function TrustCard({
 				{trustInteractionFact(report.interactions)}
 			</p>
 			{sheetsFact ? <p className="trust-fact label">{sheetsFact}</p> : null}
+			{overlaysFact ? <p className="trust-fact label">{overlaysFact}</p> : null}
 		</Card>
 	);
 }

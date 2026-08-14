@@ -90,6 +90,7 @@ function applyNativeEvent(store: DesignStore, event: NativeEvent): void {
 				regions: Array.isArray(result.regions) ? result.regions : [],
 				components: Array.isArray(result.components) ? result.components : [],
 				...(result.viewport ? { viewport: result.viewport } : {}),
+				...(result.overlays ? { overlays: result.overlays } : {}),
 			};
 			// The DOWNLOADED DESIGN.md must carry the same receipts the bundle's copy does.
 			// `designSystemToMarkdown`'s trust argument is optional, so omitting it compiled

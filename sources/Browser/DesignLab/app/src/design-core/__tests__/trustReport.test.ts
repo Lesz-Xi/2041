@@ -84,6 +84,26 @@ describe("computeTrustReport", () => {
 		expect(report.summary).toContain("2 stylesheets unreadable");
 	});
 
+	it("surfaces a dismissed legal overlay without scoring the source", () => {
+		const report = computeTrustReport(
+			observedSystem(),
+			{
+				observedEvidenceRows: 12,
+				overlays: { dismissed: true, vendors: ["onetrust"] },
+			},
+			3,
+		);
+		expect(report.overlays?.dismissed).toBe(true);
+		expect(report.summary).toContain("legal overlay dismissed (onetrust)");
+		expect(report.summary.toLowerCase()).not.toContain("score");
+	});
+
+	it("omits overlay wording when nothing was dismissed", () => {
+		const report = computeTrustReport(observedSystem(), { observedEvidenceRows: 12 }, 3);
+		expect(report.overlays).toBeNull();
+		expect(report.summary).not.toContain("overlay");
+	});
+
 	it("is deterministic and never derives sections from adjacent state", () => {
 		const s = observedSystem();
 		const first = computeTrustReport(s, { observedEvidenceRows: 40 }, 7);
