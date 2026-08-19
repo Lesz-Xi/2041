@@ -81,9 +81,22 @@ export function Glyph({ name }: { name: string }) {
 				</svg>
 			);
 		case "expand":
+			// Phosphor "corners-out" (design_system_icon/corners-out-light.svg),
+			// rescaled 256→16: corner brackets at (3,3)/(13,13), arm length 2.5.
 			return (
 				<svg {...common} aria-hidden>
-					<path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3" />
+					<path d="M3 5.5V3h2.5M13 5.5V3h-2.5M3 10.5V13h2.5M13 10.5V13h-2.5" />
+				</svg>
+			);
+		case "reset":
+			// Phosphor "arrow-counter-clockwise" (light), rescaled 256→16 as
+			// stroke centerlines: arc with the gap at left, L-arrowhead at
+			// top-left pointing into the gap.
+			return (
+				<svg {...common} aria-hidden>
+					<path d="M4.48 11.73A5.125 5.125 0 1 0 4.38 4.38" />
+					<path d="M4.38 4.38L1.5 5.65" />
+					<path d="M1.5 3.5V6.5H4.5" />
 				</svg>
 			);
 		case "close":

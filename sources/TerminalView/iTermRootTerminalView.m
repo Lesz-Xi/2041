@@ -1898,6 +1898,11 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                                        alpha:(lightTheme ? 0.64 : 0.70)];
 }
 
+// ph--sidebar-simple-thin geometry (design_system_icon/ph--sidebar-simple-thin.svg),
+// scaled 256→14 with the narrow column on the RIGHT (the side the sidecar docks on) —
+// the same mark as the floating toggle, just at this chrome's 14px size. Thin weight,
+// no filled segment. State-independent: the button's meaning ("the sidecar") doesn't
+// change with expansion, so `expanded` is accepted but no longer alters the mark.
 - (NSImage *)sidecarPanelImageExpanded:(BOOL)expanded description:(NSString *)description {
     NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(14, 14)];
     image.template = NO;
@@ -1905,52 +1910,81 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [image lockFocus];
 
     NSColor *ink = [self sidecarPanelGlyphColor];
-    NSColor *fill = [ink colorWithAlphaComponent:0.16];
-    NSRect outlineRect = NSMakeRect(2.5, 2.5, 9, 9);
+    // Phosphor: rect (28,44)-(228,212) r=12, divider 28% in from the panel edge.
+    NSRect outlineRect = NSMakeRect(1.53125, 2.40625, 10.9375, 9.1875);
     NSBezierPath *outline = [NSBezierPath bezierPathWithRoundedRect:outlineRect
-                                                            xRadius:1.8
-                                                            yRadius:1.8];
-    outline.lineWidth = 1.15;
+                                                            xRadius:0.65
+                                                            yRadius:0.65];
+    outline.lineWidth = 0.75;
     [ink setStroke];
     [outline stroke];
 
-    const CGFloat dividerX = expanded ? 5.5 : 8.5;
+    const CGFloat dividerX = NSMaxX(outlineRect) - 3.0625;
     NSBezierPath *divider = [NSBezierPath bezierPath];
-    [divider moveToPoint:NSMakePoint(dividerX, 3.4)];
-    [divider lineToPoint:NSMakePoint(dividerX, 10.6)];
-    divider.lineWidth = 1.05;
+    [divider moveToPoint:NSMakePoint(dividerX, NSMinY(outlineRect))];
+    [divider lineToPoint:NSMakePoint(dividerX, NSMaxY(outlineRect))];
+    divider.lineWidth = 0.75;
     [divider stroke];
-
-    NSRect panelRect = expanded ? NSMakeRect(5.9, 3.7, 4.2, 6.6) : NSMakeRect(8.9, 3.7, 1.2, 6.6);
-    [fill setFill];
-    NSRectFillUsingOperation(panelRect, NSCompositingOperationSourceOver);
 
     [image unlockFocus];
     return image;
 }
 
-- (NSImage *)sidecarPanelArrowImageExpanded:(BOOL)expanded description:(NSString *)description {
-    NSString *symbolName = expanded ? @"arrow.down.right.and.arrow.up.left" : @"arrow.up.left.and.arrow.down.right";
-    NSImage *image = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
-    if (!image) {
-        return nil;
+// Phosphor corners (design_system_icon/corners-out-light.svg, and its corners-in
+// counterpart), scaled 256→14 as stroke centerlines: "corners out" offers Expand,
+// "corners in" offers Restore — the same mark family as the Design Lab panel's own
+// fullscreen trigger.
+- (NSImage *)sidecarPanelCornersImageExpanded:(BOOL)expanded description:(NSString *)description {
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(14, 14)];
+    image.template = NO;
+    image.accessibilityDescription = description;
+    [image lockFocus];
+
+    [[self sidecarPanelGlyphColor] setStroke];
+
+    // 256-grid rescaled (×14/256): 48→2.625, 88→4.8125, 96→5.25, 160→8.75,
+    // 168→9.1875, 208→11.375.
+    NSBezierPath *path = [NSBezierPath bezierPath];
+    if (expanded) {
+        // corners-in: elbows toward the center, arms pointing at the corners.
+        [path moveToPoint:NSMakePoint(5.25, 2.625)];
+        [path lineToPoint:NSMakePoint(5.25, 5.25)];
+        [path lineToPoint:NSMakePoint(2.625, 5.25)];
+        [path moveToPoint:NSMakePoint(8.75, 2.625)];
+        [path lineToPoint:NSMakePoint(8.75, 5.25)];
+        [path lineToPoint:NSMakePoint(11.375, 5.25)];
+        [path moveToPoint:NSMakePoint(5.25, 11.375)];
+        [path lineToPoint:NSMakePoint(5.25, 8.75)];
+        [path lineToPoint:NSMakePoint(2.625, 8.75)];
+        [path moveToPoint:NSMakePoint(8.75, 11.375)];
+        [path lineToPoint:NSMakePoint(8.75, 8.75)];
+        [path lineToPoint:NSMakePoint(11.375, 8.75)];
+    } else {
+        // corners-out: elbows at the corners, arms opening inward.
+        [path moveToPoint:NSMakePoint(2.625, 4.8125)];
+        [path lineToPoint:NSMakePoint(2.625, 2.625)];
+        [path lineToPoint:NSMakePoint(4.8125, 2.625)];
+        [path moveToPoint:NSMakePoint(11.375, 4.8125)];
+        [path lineToPoint:NSMakePoint(11.375, 2.625)];
+        [path lineToPoint:NSMakePoint(9.1875, 2.625)];
+        [path moveToPoint:NSMakePoint(2.625, 9.1875)];
+        [path lineToPoint:NSMakePoint(2.625, 11.375)];
+        [path lineToPoint:NSMakePoint(4.8125, 11.375)];
+        [path moveToPoint:NSMakePoint(11.375, 9.1875)];
+        [path lineToPoint:NSMakePoint(11.375, 11.375)];
+        [path lineToPoint:NSMakePoint(9.1875, 11.375)];
     }
-    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:13
-                                                                                                weight:NSFontWeightRegular
-                                                                                                 scale:NSImageSymbolScaleSmall];
-    image = [image imageWithSymbolConfiguration:configuration] ?: image;
-    iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
-    NSImage *result = [tintedImage imageTintedWithColor:[self sidecarPanelGlyphColor]
-                                                   size:NSMakeSize(14, 14)];
-    result.template = NO;
-    result.accessibilityDescription = description;
-    return result;
+    path.lineWidth = 0.75;
+    [path stroke];
+
+    [image unlockFocus];
+    return image;
 }
 
 - (void)updateExpandButton {
     NSString *description = self.panelExpanded ? @"Restore panel width" : @"Expand panel";
     _expandButton.toolTip = description;
-    NSImage *image = [self sidecarPanelArrowImageExpanded:self.panelExpanded description:description];
+    NSImage *image = [self sidecarPanelCornersImageExpanded:self.panelExpanded description:description];
     if (image) {
         _expandButton.image = image;
         _expandButton.imagePosition = NSImageOnly;
@@ -8343,6 +8377,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                        alpha:(lightMainView ? 0.78 : 0.88)];
 }
 
+// ph--sidebar-simple-thin geometry (design_system_icon/ph--sidebar-simple-thin.svg),
+// scaled 256→12 and mirrored horizontally so the narrow column sits on the RIGHT —
+// the side the workspace sidecar actually docks on. Thin weight, no filled segment
+// (unlike the rail reveal glyph, which keeps its own filled-left mark).
 - (NSImage *)workspaceFloatingSidecarToggleImageWithDescription:(NSString *)description {
     NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(12, 12)];
     image.template = NO;
@@ -8350,18 +8388,20 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [image lockFocus];
 
     NSColor *ink = [self workspaceFloatingSidecarToggleGlyphColor];
-    NSRect outlineRect = NSMakeRect(2.25, 2.0, 7.5, 8.0);
+    // Phosphor: rect (28,44)-(228,212) r=12, divider 28% in from the panel edge.
+    NSRect outlineRect = NSMakeRect(1.3125, 2.0625, 9.375, 7.875);
     NSBezierPath *outline = [NSBezierPath bezierPathWithRoundedRect:outlineRect
-                                                            xRadius:1.6
-                                                            yRadius:1.6];
-    outline.lineWidth = 1.0;
+                                                            xRadius:0.6
+                                                            yRadius:0.6];
+    outline.lineWidth = 0.7;
     [ink setStroke];
     [outline stroke];
 
+    const CGFloat dividerX = NSMaxX(outlineRect) - 2.625;
     NSBezierPath *divider = [NSBezierPath bezierPath];
-    [divider moveToPoint:NSMakePoint(7.0, 2.9)];
-    [divider lineToPoint:NSMakePoint(7.0, 9.1)];
-    divider.lineWidth = 0.9;
+    [divider moveToPoint:NSMakePoint(dividerX, NSMinY(outlineRect))];
+    [divider lineToPoint:NSMakePoint(dividerX, NSMaxY(outlineRect))];
+    divider.lineWidth = 0.7;
     [divider stroke];
 
     [image unlockFocus];

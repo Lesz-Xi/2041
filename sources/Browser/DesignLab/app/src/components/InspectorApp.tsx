@@ -52,6 +52,16 @@ export function InspectorApp() {
 		postNative({ action: "cancelAnalyze" });
 	};
 
+	// Reset drops the loaded reference entirely (store "reset" restores the
+	// pre-import defaults). If a run is in flight, cancel it natively first so
+	// its late import/extraction events can't repopulate the panel we just
+	// cleared. Native's retained capture needs no message: the next import
+	// replaces it, and export is unreachable with captureId null.
+	const resetReference = () => {
+		if (store.getSnapshot().analyzing) postNative({ action: "cancelAnalyze" });
+		store.dispatch({ type: "reset" });
+	};
+
 	const download = () => {
 		const md = store.getSnapshot().designMd;
 		if (!md) return;
@@ -74,8 +84,10 @@ export function InspectorApp() {
 			<div className="scroll">
 				<InputBar
 					analyzing={analyzing}
+					canReset={captured || analyzing}
 					onAnalyze={analyzeUrl}
 					onCancel={cancelAnalyze}
+					onReset={resetReference}
 					statusDetail={status?.status === "analyzing" ? status.detail : undefined}
 				/>
 

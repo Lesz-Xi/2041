@@ -145,6 +145,7 @@ body {
 .strip-item-trigger:focus-visible,
 .strip-item-save:focus-visible,
 .input-mode:focus-visible,
+.input-reset:focus-visible,
 .preview-tab:focus-visible,
 .input-primary:focus-visible,
 .input-submit:focus-visible,
@@ -164,14 +165,40 @@ body {
 .input {
 	margin-bottom: 12px;
 }
+/* Modes row = segmented control + (when a reference is loaded) the reset
+   trigger. The button sits OUTSIDE the tablist — a tablist may only contain
+   tabs. */
+.input-top {
+	display: flex;
+	align-items: stretch;
+	gap: 6px;
+	margin-bottom: 8px;
+}
 .input-modes {
+	flex: 1;
 	display: flex;
 	gap: 2px;
 	padding: 2px;
 	border: 1px solid var(--hairline);
 	border-radius: 5px;
-	margin-bottom: 8px;
 	height: 26px;
+}
+.input-reset {
+	flex: none;
+	width: 26px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: transparent;
+	border: 1px solid var(--hairline);
+	border-radius: 5px;
+	color: var(--text-dim);
+	cursor: pointer;
+	transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.input-reset:hover {
+	color: var(--text);
+	border-color: var(--hairline-strong);
 }
 .input-mode {
 	flex: 1;

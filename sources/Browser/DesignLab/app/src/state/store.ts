@@ -102,7 +102,8 @@ export type DesignAction =
 	| { type: "setHistory"; rows: PackageHistoryRow[]; modelsPath: string }
 	| { type: "setTheme"; payload: NativeThemePayload }
 	| { type: "setAnalyzing"; analyzing: boolean }
-	| { type: "toggleSection"; sectionId: SectionId };
+	| { type: "toggleSection"; sectionId: SectionId }
+	| { type: "reset" };
 
 export interface DesignStore {
 	getSnapshot(): DesignState;
@@ -148,6 +149,28 @@ function reduce(state: DesignState, action: DesignAction): DesignState {
 					...state.openSections,
 					[action.sectionId]: !state.openSections[action.sectionId],
 				},
+			};
+		case "reset":
+			// Drop the loaded reference entirely, back to the pre-import default.
+			// Deliberately preserved: `status` (native-owned — its last report is
+			// still a true fact), `history`/`modelsPath` (native package data,
+			// reference-independent), `themeMode`, and `openSections` (the rack
+			// layout is the operator's, not the reference's — same argument as
+			// "captured" not touching it). Export can't fire after this: with
+			// `captured` false and `captureId` null, `buildExportBundle` returns
+			// null, and native would refuse a stale captureId anyway.
+			return {
+				...state,
+				system: EMPTY_SYSTEM,
+				captured: false,
+				importHtml: null,
+				capturedSections: [],
+				sourceName: null,
+				sourceKind: null,
+				captureId: null,
+				designMd: "",
+				lastExtraction: null,
+				analyzing: false,
 			};
 	}
 }
