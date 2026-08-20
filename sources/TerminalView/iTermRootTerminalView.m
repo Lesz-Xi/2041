@@ -43,6 +43,7 @@
 #import "iTermWorkspaceRailView.h"
 
 #import <QuartzCore/QuartzCore.h>
+#import <Vision/Vision.h>
 #import <WebKit/WebKit.h>
 
 static const CGFloat iTermWindowBorderRadius = 12;
@@ -1848,10 +1849,22 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     // Generation whose capture loop has already been started, so a site that fires several
     // didFinish callbacks (client-side redirects, SPA route settles) starts exactly one loop.
     NSInteger _designLabCaptureStartedGeneration;
+    // Monotonic sequence for minting capture ids. Minting must never touch
+    // `_designLabAnalyzeGeneration` — that counter is bumped only where a run starts
+    // or ends, or every async hop's liveness check is invalidated mid-run.
+    NSInteger _designLabCaptureIdSequence;
+    // Scroll-through state (reset at every run start): virtual-scroll fallback mode,
+    // inter-section duplicate detection, and the latest merged extraction evidence
+    // from the per-section passes.
+    BOOL _designLabVirtualScrollMode;
+    NSInteger _designLabVirtualScrollSteps;
+    NSData *_designLabLastSectionFingerprint;
+    NSInteger _designLabDuplicateSectionStreak;
+    NSDictionary *_designLabLatestExtractionEvidence;
     // The retained capture — native produced these and now keeps them so export never asks
     // the web to hand back a re-encoded copy of bytes we already hold. `_designLabCaptureId`
-    // is minted from _designLabAnalyzeGeneration (one ordering authority, two
-    // representations) and must match the id an export payload carries.
+    // is minted from a timestamp plus `_designLabCaptureIdSequence` (unique without
+    // disturbing the run generation) and must match the id an export payload carries.
     NSString *_designLabCaptureId;
     NSArray<NSString *> *_designLabRetainedSections;
     NSString *_designLabRetainedSourceHTML;
@@ -2436,6 +2449,13 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         designLabExtractionConfiguration.preferences.javaScriptCanOpenWindowsAutomatically = NO;
         _designLabExtractionWebView = [[WKWebView alloc] initWithFrame:NSMakeRect(-20000, -20000, 1440, 1600)
                                                           configuration:designLabExtractionConfiguration];
+        // LIMITATION: this view lives offscreen, so WebKit treats it as occluded and
+        // throttles requestAnimationFrame — virtual-scroll sites that move content from
+        // rAF (Lenis/GSAP) can stall mid-capture. There is no documented opt-out; moving
+        // the view onscreen (even at alpha 0.01) risks hit-testing and layout side
+        // effects in the workspace chrome, and the occlusion SPI is private. The capture
+        // pipeline mitigates instead: synthesized WheelEvents plus fingerprint-based
+        // termination, so a stalled page ends the run rather than hanging it.
         _designLabExtractionWebView.navigationDelegate = self;
         _designLabExtractionWebView.customUserAgent = [self browserCustomUserAgent];
         _designLabExtractionWebView.hidden = YES;
@@ -3440,13 +3460,13 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                                         withTemplate:@""];
 }
 
-- (void)deliverDesignLabNativeExtractionResult:(NSDictionary *)result sourceURL:(NSURL *)sourceURL {
+- (void)deliverDesignLabNativeExtractionResult:(NSDictionary *)result captureId:(NSString *)captureId {
     if (!result || !_designLabSidecarWebView) {
         return;
     }
     NSDictionary *payload = @{
-        @"sourcePath": sourceURL.path ?: @"",
-        @"result": result
+        @"captureId": captureId ?: @"",
+        @"evidence": result
     };
     NSError *error = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:payload options:0 error:&error];
@@ -3470,8 +3490,18 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [self deliverDesignLabNativeStatus:@"error" detail:@"Design Lab extraction script unavailable"];
         return;
     }
+    // Liveness guard: this webview is shared with remote URL analysis. If an analyze run
+    // starts (bumping the generation) or a different source is loaded while this
+    // evaluation is in flight, the pending result describes a page the webview no longer
+    // shows — it must not deliver mid-analyze.
+    const NSInteger generation = _designLabAnalyzeGeneration;
     [_designLabExtractionWebView evaluateJavaScript:script
                                   completionHandler:^(id result, NSError *error) {
+        if (self->_designLabAnalyzingRemoteURL ||
+            generation != self->_designLabAnalyzeGeneration ||
+            ![self->_designLabExtractionSourceURL isEqual:sourceURL]) {
+            return;
+        }
         if (error) {
             NSLog(@"Design Lab extraction failed: %@", error.localizedDescription ?: @"WebKit error");
             [self deliverDesignLabNativeStatus:@"error" detail:error.localizedDescription ?: @"extraction failed"];
@@ -3481,7 +3511,8 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
             [self deliverDesignLabNativeStatus:@"error" detail:@"Extraction returned no evidence"];
             return;
         }
-        [self deliverDesignLabNativeExtractionResult:(NSDictionary *)result sourceURL:sourceURL];
+        [self deliverDesignLabNativeExtractionResult:(NSDictionary *)result
+                                           captureId:self->_designLabCaptureId ?: @""];
         NSArray *evidence = [result[@"evidence"] isKindOfClass:NSArray.class] ? result[@"evidence"] : @[];
         [self deliverDesignLabNativeStatus:@"extracted" detail:[NSString stringWithFormat:@"%@ observed evidence rows", @(evidence.count)]];
     }];
@@ -3498,22 +3529,26 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 #pragma mark - Design Lab capture identity + retention
 
 /**
- * Mint the identity of the capture native is about to retain. Derived from
- * `_designLabAnalyzeGeneration` — the counter that already answers "which capture is
- * current" for the async chain — rather than a second independent counter, so there is one
- * ordering authority with two representations.
+ * Mint the identity of the capture native is about to retain.
+ *
+ * Minting must never mutate `_designLabAnalyzeGeneration`: minting happens mid-delivery
+ * (deliverRemoteAnalyzeResult), and bumping the run counter there retires the live run
+ * out from under its own continuations. Uniqueness comes from a timestamp plus a
+ * monotonic per-view sequence instead; the generation counter is bumped exactly where a
+ * run starts (handleDesignLabAnalyzeUrl:) and where it ends
+ * (teardownDesignLabRemoteAnalyzeWithError:).
  *
  * Both paths mint: uploads are Phase 1, not an exotic case, and an upload with no id would
  * either fail export validation or skip the identity check entirely.
  */
 - (NSString *)mintDesignLabCaptureIdWithSlug:(NSString *)slug {
-    _designLabAnalyzeGeneration += 1;
+    _designLabCaptureIdSequence += 1;
     NSString *safeSlug = [self designLabSlugForPackage:@{ @"name": slug ?: @"capture" }
                                               fallback:@"capture"];
     return [NSString stringWithFormat:@"%@-%lld-%ld",
             safeSlug,
             (long long)NSDate.date.timeIntervalSince1970,
-            (long)_designLabAnalyzeGeneration];
+            (long)_designLabCaptureIdSequence];
 }
 
 /** Take ownership of what this capture produced. Survives analyze teardown by design. */
@@ -3569,7 +3604,20 @@ static const NSInteger iTermDesignLabOverlayDismissMaxAttempts = 3;
 // snapshot: this bounds everything, including a navigation that never completes.
 // over-stimulated.com needed ~76s just to reach `load` (Coms D-3/41 §2), so this is
 // deliberately generous — it exists to end hangs, not to enforce a performance budget.
-static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
+// 240s because per-section extraction passes now run inside the loop: 12 sections x
+// (settle + snapshot + extraction) plus serialization can exceed two minutes on a
+// heavy page.
+static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 240.0;
+
+// Virtual-scroll fallback: settle time after a synthesized WheelEvent before snapshotting,
+// and the "scroll did not advance" slack in pixels.
+static const NSTimeInterval iTermDesignLabVirtualScrollSettleInterval = 0.6;
+static const CGFloat iTermDesignLabVirtualScrollSlack = 2;
+// Consecutive near-identical section fingerprints that mean "end of page" (both modes).
+static const NSInteger iTermDesignLabMaxDuplicateSections = 2;
+// Cap on a stored section PNG data URI (~3MB of PNG, base64-inflated) — oversized frames
+// are skipped rather than retained (12 sections x unbounded PNG would exhaust the bridge).
+static const NSUInteger iTermDesignLabMaxSectionDataURILength = 4 * 1024 * 1024;
 
 - (void)handleDesignLabAnalyzeUrl:(NSString *)urlString {
     NSString *trimmed = [urlString stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -3585,6 +3633,9 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
     }
     // Retire anything still in flight from a previous run before starting this one.
     _designLabAnalyzeGeneration += 1;
+    // No capture loop belongs to this run yet — a fresh run must not inherit the
+    // previous run's started-generation, or didFinish would never start its loop.
+    _designLabCaptureStartedGeneration = 0;
     _designLabAnalyzingRemoteURL = YES;
     _designLabAnalyzeURL = url;
     _designLabSectionShots = [NSMutableArray array];
@@ -3592,6 +3643,11 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
     _designLabOverlaysDismissed = NO;
     _designLabOverlayVendors = [NSMutableArray array];
     _designLabOverlayDismissAttempts = 0;
+    _designLabVirtualScrollMode = NO;
+    _designLabVirtualScrollSteps = 0;
+    _designLabLastSectionFingerprint = nil;
+    _designLabDuplicateSectionStreak = 0;
+    _designLabLatestExtractionEvidence = nil;
     // Snapshots require the extraction webview to render; it stays offscreen (-20000).
     _designLabExtractionWebView.hidden = NO;
     [self deliverDesignLabNativeStatus:@"analyzing" detail:url.host ?: url.absoluteString];
@@ -3615,9 +3671,15 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
         if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
             return;
         }
+        // Distinguish "never got in" from "died mid-run" — the remedies differ, and the
+        // user should not be told the page failed to load when we were already capturing.
+        const BOOL captureStarted = (strongSelf->_designLabCaptureStartedGeneration == generation);
         [strongSelf teardownDesignLabRemoteAnalyzeWithError:
-            [NSString stringWithFormat:@"Analysis timed out after %.0fs — the page never finished loading",
-             iTermDesignLabAnalyzeRunTimeout]];
+            captureStarted
+                ? [NSString stringWithFormat:@"Capture timed out after %.0fs mid-run",
+                                             iTermDesignLabAnalyzeRunTimeout]
+                : [NSString stringWithFormat:@"Analysis timed out after %.0fs — the page never finished loading",
+                                             iTermDesignLabAnalyzeRunTimeout]];
     });
 }
 
@@ -3882,10 +3944,12 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
         return;
     }
     __weak __typeof(self) weakSelf = self;
+    // behavior:'instant' — the default 'auto' honors CSS scroll-behavior:smooth, which
+    // would leave scrollY short of the target when read back synchronously.
     NSString *scrollJS = [NSString stringWithFormat:
-        @"(function(){window.scrollTo(0,%f);var d=document.documentElement,b=document.body||d;"
+        @"(function(){window.scrollTo({top:%f,left:0,behavior:'instant'});var d=document.documentElement,b=document.body||d;"
         @"return {y:window.scrollY||0,h:Math.max(d.scrollHeight||0,b.scrollHeight||0),"
-        @"vh:window.innerHeight||d.clientHeight||0};})();", offset];
+        @"vh:window.innerHeight||d.clientHeight||0,vw:window.innerWidth||d.clientWidth||0};})();", offset];
     [_designLabExtractionWebView evaluateJavaScript:scrollJS completionHandler:^(id result, NSError *error) {
         __strong __typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
@@ -3896,17 +3960,90 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
             return;
         }
         NSDictionary *metrics = (NSDictionary *)result;
+        const CGFloat scrolledY = [metrics[@"y"] doubleValue];
         CGFloat pageHeight = [metrics[@"h"] doubleValue];
         CGFloat viewportHeight = [metrics[@"vh"] doubleValue];
-        [strongSelf deliverDesignLabNativeStatus:@"analyzing"
-                                          detail:[NSString stringWithFormat:@"capturing section %@",
-                                                  @(strongSelf->_designLabSectionShots.count + 1)]];
+        const CGFloat viewportWidth = [metrics[@"vw"] doubleValue];
+        // Virtual-scroll detection: a scroll-hijacked page (Lenis/GSAP-style) ignores
+        // scrollTo, so scrollY does not advance past where the previous section left it.
+        // The previousOffset comparison matters — a normal page's last partial section
+        // also lands short of target (clamped at max scroll) and must not trip this.
+        const CGFloat step = viewportHeight > 0 ? viewportHeight : 800;
+        const CGFloat previousOffset = offset - step;
+        const BOOL scrollDidNotAdvance = offset > 0 &&
+            scrolledY < offset - iTermDesignLabVirtualScrollSlack &&
+            scrolledY <= previousOffset + iTermDesignLabVirtualScrollSlack;
+        if (scrollDidNotAdvance && !strongSelf->_designLabVirtualScrollMode) {
+            [strongSelf enterDesignLabVirtualScrollModeWithViewportHeight:viewportHeight
+                                                            viewportWidth:viewportWidth
+                                                               generation:generation];
+            return;
+        }
         // Let lazy-load / scroll-reveal settle, then snapshot this section.
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             [strongSelf snapshotDesignLabSectionFromOffset:offset
                                                 pageHeight:pageHeight
                                             viewportHeight:viewportHeight
+                                             viewportWidth:viewportWidth
+                                                generation:generation];
+        });
+    }];
+}
+
+/**
+ * Lenis/GSAP-style virtual scroll pins the document to one viewport (scrollHeight ==
+ * innerHeight) and moves content by transform in response to wheel input. scrollTo is a
+ * no-op there, so the run switches to synthesized WheelEvents — dispatched on both
+ * window and the element under the viewport centre, because implementations listen at
+ * either level.
+ */
+- (void)enterDesignLabVirtualScrollModeWithViewportHeight:(CGFloat)viewportHeight
+                                            viewportWidth:(CGFloat)viewportWidth
+                                               generation:(NSInteger)generation {
+    _designLabVirtualScrollMode = YES;
+    _designLabVirtualScrollSteps = 0;
+    [self deliverDesignLabNativeStatus:@"analyzing"
+                                detail:@"virtual scroll detected — synthesizing scroll input"];
+    [self captureDesignLabVirtualSectionWithViewportHeight:viewportHeight
+                                             viewportWidth:viewportWidth
+                                                generation:generation];
+}
+
+- (void)captureDesignLabVirtualSectionWithViewportHeight:(CGFloat)viewportHeight
+                                           viewportWidth:(CGFloat)viewportWidth
+                                              generation:(NSInteger)generation {
+    if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    if (_designLabVirtualScrollSteps >= iTermDesignLabMaxSections) {
+        [self finishDesignLabRemoteCaptureForGeneration:generation];
+        return;
+    }
+    _designLabVirtualScrollSteps += 1;
+    __weak __typeof(self) weakSelf = self;
+    const CGFloat wheelDelta = viewportHeight > 0 ? viewportHeight : 800;
+    const CGFloat centerX = viewportWidth > 0 ? viewportWidth / 2 : 720;
+    const CGFloat centerY = wheelDelta / 2;
+    NSString *wheelJS = [NSString stringWithFormat:
+        @"(function(){var o={bubbles:true,cancelable:true,deltaY:%f,deltaMode:0};"
+        @"window.dispatchEvent(new WheelEvent('wheel',o));"
+        @"var el=document.elementFromPoint(%f,%f);"
+        @"if(el){el.dispatchEvent(new WheelEvent('wheel',o));}return true;})();",
+        wheelDelta, centerX, centerY];
+    [_designLabExtractionWebView evaluateJavaScript:wheelJS completionHandler:^(id result, NSError *error) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
+            return;
+        }
+        // Give the page's wheel/rAF handlers time to move content, then snapshot.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                     (int64_t)(iTermDesignLabVirtualScrollSettleInterval * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            [strongSelf snapshotDesignLabSectionFromOffset:0
+                                                pageHeight:0
+                                            viewportHeight:viewportHeight
+                                             viewportWidth:viewportWidth
                                                 generation:generation];
         });
     }];
@@ -3915,6 +4052,7 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
 - (void)snapshotDesignLabSectionFromOffset:(CGFloat)offset
                                 pageHeight:(CGFloat)pageHeight
                             viewportHeight:(CGFloat)viewportHeight
+                             viewportWidth:(CGFloat)viewportWidth
                                 generation:(NSInteger)generation {
     if (![self designLabAnalyzeGenerationIsLive:generation]) {
         return;
@@ -3928,32 +4066,147 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
         if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
             return;
         }
-        NSString *dataURI = [strongSelf designLabPNGDataURIFromImage:image];
-        if (dataURI.length) {
-            [strongSelf->_designLabSectionShots addObject:dataURI];
-        }
-        CGFloat step = viewportHeight > 0 ? viewportHeight : 800;
-        CGFloat nextOffset = offset + step;
-        BOOL more = viewportHeight > 0 &&
-                    nextOffset < pageHeight - 1 &&
-                    strongSelf->_designLabSectionShots.count < iTermDesignLabMaxSections;
-        if (more) {
-            [strongSelf captureDesignLabSectionAtOffset:nextOffset generation:generation];
-        } else {
-            // Say why a one-section capture is one section. A scroll-hijacked page
-            // (body pinned to viewport height, content moved sideways or by transform)
-            // reports exactly one viewport of scrollable document, so the scroll-through
-            // is reading it correctly — but silently yielding a single section is
-            // indistinguishable from a broken capture (Coms D-3/41 §1).
-            if (strongSelf->_designLabSectionShots.count == 1 &&
-                viewportHeight > 0 &&
-                pageHeight <= viewportHeight + 1) {
-                [strongSelf deliverDesignLabNativeStatus:@"analyzing"
-                                                  detail:@"page reports one viewport tall — captured 1 section"];
-            }
-            [strongSelf finishDesignLabRemoteCaptureForGeneration:generation];
-        }
+        [strongSelf processDesignLabSectionSnapshot:image
+                                             offset:offset
+                                         pageHeight:pageHeight
+                                     viewportHeight:viewportHeight
+                                      viewportWidth:viewportWidth
+                                         generation:generation];
     }];
+}
+
+/**
+ * Dedup + bookkeeping for one section snapshot, shared by both capture modes. A frame
+ * near-identical to the previous section (readiness fingerprint + tolerance) is not
+ * appended and not counted; two consecutive duplicates mean the page stopped moving —
+ * end of page in normal mode, end of virtual content in virtual mode.
+ */
+- (void)processDesignLabSectionSnapshot:(NSImage *)image
+                                 offset:(CGFloat)offset
+                             pageHeight:(CGFloat)pageHeight
+                         viewportHeight:(CGFloat)viewportHeight
+                          viewportWidth:(CGFloat)viewportWidth
+                             generation:(NSInteger)generation {
+    if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    NSData *fingerprint = [self designLabReadinessFingerprintForImage:image isBlank:NULL];
+    if (fingerprint &&
+        [self designLabReadinessFingerprint:fingerprint
+                         matchesFingerprint:_designLabLastSectionFingerprint]) {
+        _designLabDuplicateSectionStreak += 1;
+        if (_designLabDuplicateSectionStreak >= iTermDesignLabMaxDuplicateSections) {
+            [self finishDesignLabRemoteCaptureForGeneration:generation];
+            return;
+        }
+        [self advanceDesignLabCaptureFromOffset:offset
+                                     pageHeight:pageHeight
+                                 viewportHeight:viewportHeight
+                                  viewportWidth:viewportWidth
+                                     generation:generation];
+        return;
+    }
+    _designLabDuplicateSectionStreak = 0;
+    if (fingerprint) {
+        _designLabLastSectionFingerprint = fingerprint;
+    }
+    NSString *dataURI = [self designLabPNGDataURIFromImage:image];
+    if (dataURI.length > iTermDesignLabMaxSectionDataURILength) {
+        // Skip storing oversized frames rather than blowing up the bridge payload.
+        NSLog(@"Design Lab section snapshot too large (%@ chars) — skipped", @(dataURI.length));
+        dataURI = nil;
+    }
+    if (!dataURI.length) {
+        [self advanceDesignLabCaptureFromOffset:offset
+                                     pageHeight:pageHeight
+                                 viewportHeight:viewportHeight
+                                  viewportWidth:viewportWidth
+                                     generation:generation];
+        return;
+    }
+    [_designLabSectionShots addObject:dataURI];
+    // Report what was actually appended — not a pre-counted guess.
+    [self deliverDesignLabNativeStatus:@"analyzing"
+                                detail:[NSString stringWithFormat:@"capturing section %@",
+                                        @(_designLabSectionShots.count)]];
+    // Per-section extraction: the script accumulates merged evidence in
+    // window.__aurelianEvidenceV2 across evaluations, so the latest pass is always the
+    // most complete. Virtual-scroll DOM in particular is only observable while mounted
+    // at this scroll position.
+    __weak __typeof(self) weakSelf = self;
+    [self runDesignLabExtractionPassForGeneration:generation completion:^{
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) {
+            return;
+        }
+        [strongSelf advanceDesignLabCaptureFromOffset:offset
+                                           pageHeight:pageHeight
+                                       viewportHeight:viewportHeight
+                                        viewportWidth:viewportWidth
+                                           generation:generation];
+    }];
+}
+
+/** One extraction pass mid-capture. Keeps only the latest merged result. */
+- (void)runDesignLabExtractionPassForGeneration:(NSInteger)generation
+                                     completion:(void (^)(void))completion {
+    NSString *script = [self designLabSidecarExtractionScript];
+    if (!script.length) {
+        completion();
+        return;
+    }
+    __weak __typeof(self) weakSelf = self;
+    [_designLabExtractionWebView evaluateJavaScript:script completionHandler:^(id result, NSError *error) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
+            // Retired mid-pass: no completion — the run's continuations are dead anyway.
+            return;
+        }
+        if (!error && [result isKindOfClass:NSDictionary.class]) {
+            strongSelf->_designLabLatestExtractionEvidence = (NSDictionary *)result;
+        }
+        completion();
+    }];
+}
+
+- (void)advanceDesignLabCaptureFromOffset:(CGFloat)offset
+                               pageHeight:(CGFloat)pageHeight
+                           viewportHeight:(CGFloat)viewportHeight
+                            viewportWidth:(CGFloat)viewportWidth
+                               generation:(NSInteger)generation {
+    if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    if (_designLabVirtualScrollMode) {
+        if (_designLabVirtualScrollSteps >= iTermDesignLabMaxSections ||
+            _designLabSectionShots.count >= iTermDesignLabMaxSections) {
+            [self finishDesignLabRemoteCaptureForGeneration:generation];
+            return;
+        }
+        [self captureDesignLabVirtualSectionWithViewportHeight:viewportHeight
+                                                 viewportWidth:viewportWidth
+                                                    generation:generation];
+        return;
+    }
+    CGFloat step = viewportHeight > 0 ? viewportHeight : 800;
+    CGFloat nextOffset = offset + step;
+    BOOL more = viewportHeight > 0 &&
+                nextOffset < pageHeight - 1 &&
+                _designLabSectionShots.count < iTermDesignLabMaxSections;
+    if (more) {
+        [self captureDesignLabSectionAtOffset:nextOffset generation:generation];
+        return;
+    }
+    // A document that reports exactly one viewport of scrollable height may still be a
+    // virtual-scroll page whose content never enters document flow (scrollHeight ==
+    // innerHeight). Try wheel input before settling for a single section.
+    if (viewportHeight > 0 && pageHeight <= viewportHeight + 1) {
+        [self enterDesignLabVirtualScrollModeWithViewportHeight:viewportHeight
+                                                  viewportWidth:viewportWidth
+                                                     generation:generation];
+        return;
+    }
+    [self finishDesignLabRemoteCaptureForGeneration:generation];
 }
 
 - (NSString *)designLabPNGDataURIFromImage:(NSImage *)image {
@@ -3976,7 +4229,19 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
     if (![self designLabAnalyzeGenerationIsLive:generation]) {
         return;
     }
-    // Return to the top so the final full-DOM extraction sees natural layout.
+    if (_designLabSectionShots.count == 0) {
+        // Zero sections is a failed capture, not an empty success.
+        [self teardownDesignLabRemoteAnalyzeWithError:@"capture produced no usable sections"];
+        return;
+    }
+    if (_designLabVirtualScrollMode) {
+        [self deliverDesignLabNativeStatus:@"analyzing"
+                                    detail:[NSString stringWithFormat:@"virtual scroll detected — captured %@ sections",
+                                            @(_designLabSectionShots.count)]];
+    }
+    // Return to the top (best-effort) so the page is left in a natural state. The
+    // evidence delivered next is the accumulated per-section result, so this scroll no
+    // longer gates extraction.
     __weak __typeof(self) weakSelf = self;
     [_designLabExtractionWebView evaluateJavaScript:@"window.scrollTo(0,0);"
                                   completionHandler:^(id result, NSError *error) {
@@ -3984,12 +4249,21 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
         if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
             return;
         }
-        [strongSelf extractRemoteDesignLabEvidenceAndDeliverForGeneration:generation];
+        [strongSelf deliverDesignLabEvidenceAndFinishForGeneration:generation];
     }];
 }
 
-- (void)extractRemoteDesignLabEvidenceAndDeliverForGeneration:(NSInteger)generation {
+/**
+ * Deliver the evidence accumulated by the per-section passes. Guarantees at least one
+ * evaluation even when the scroll-through appended no fresh section before finishing
+ * (a capture whose only snapshots were duplicates reaches here with nothing).
+ */
+- (void)deliverDesignLabEvidenceAndFinishForGeneration:(NSInteger)generation {
     if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    if (_designLabLatestExtractionEvidence) {
+        [self serializeDesignLabSourceAndDeliverForGeneration:generation];
         return;
     }
     NSString *script = [self designLabSidecarExtractionScript];
@@ -3997,12 +4271,9 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
         [self teardownDesignLabRemoteAnalyzeWithError:@"Design Lab extraction script unavailable"];
         return;
     }
-    NSURL *analyzeURL = _designLabAnalyzeURL;
-    NSArray<NSString *> *shots = [_designLabSectionShots copy] ?: @[];
     __weak __typeof(self) weakSelf = self;
     [_designLabExtractionWebView evaluateJavaScript:script completionHandler:^(id result, NSError *error) {
         __strong __typeof(weakSelf) strongSelf = weakSelf;
-        // A superseded run must never deliver: its evidence belongs to the previous page.
         if (!strongSelf || ![strongSelf designLabAnalyzeGenerationIsLive:generation]) {
             return;
         }
@@ -4010,44 +4281,60 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
             [strongSelf teardownDesignLabRemoteAnalyzeWithError:error.localizedDescription ?: @"Extraction returned no evidence"];
             return;
         }
-        NSMutableDictionary *evidenceResult = [((NSDictionary *)result) mutableCopy];
-        evidenceResult[@"overlays"] = @{
-            @"dismissed": @(strongSelf->_designLabOverlaysDismissed),
-            @"vendors": [strongSelf->_designLabOverlayVendors copy] ?: @[]
-        };
-        // Serialize a script-stripped clone. Tokens already came from the live
-        // DOM; this HTML is only reconstruction + export, and must not re-hit
-        // the origin for <script src> / modulepreload after the analyze pass.
-        NSString *serialize = [strongSelf designLabSerializeSourceScript];
-        NSString *htmlJS = serialize.length
-            ? serialize
-            : @"(function(){try{return document.documentElement.outerHTML;}catch(e){return '';}})();";
-        [strongSelf->_designLabExtractionWebView
-            evaluateJavaScript:htmlJS
-             completionHandler:^(id htmlResult, NSError *htmlError) {
-            __strong __typeof(weakSelf) innerSelf = weakSelf;
-            if (!innerSelf || ![innerSelf designLabAnalyzeGenerationIsLive:generation]) {
-                return;
+        strongSelf->_designLabLatestExtractionEvidence = (NSDictionary *)result;
+        [strongSelf serializeDesignLabSourceAndDeliverForGeneration:generation];
+    }];
+}
+
+- (void)serializeDesignLabSourceAndDeliverForGeneration:(NSInteger)generation {
+    if (![self designLabAnalyzeGenerationIsLive:generation]) {
+        return;
+    }
+    NSDictionary *evidence = _designLabLatestExtractionEvidence;
+    if (!evidence) {
+        [self teardownDesignLabRemoteAnalyzeWithError:@"Extraction returned no evidence"];
+        return;
+    }
+    NSURL *analyzeURL = _designLabAnalyzeURL;
+    NSArray<NSString *> *shots = [_designLabSectionShots copy] ?: @[];
+    NSMutableDictionary *evidenceResult = [evidence mutableCopy];
+    evidenceResult[@"overlays"] = @{
+        @"dismissed": @(_designLabOverlaysDismissed),
+        @"vendors": [_designLabOverlayVendors copy] ?: @[]
+    };
+    // Serialize a script-stripped clone. Tokens already came from the live
+    // DOM; this HTML is only reconstruction + export, and must not re-hit
+    // the origin for <script src> / modulepreload after the analyze pass.
+    NSString *serialize = [self designLabSerializeSourceScript];
+    NSString *htmlJS = serialize.length
+        ? serialize
+        : @"(function(){try{return document.documentElement.outerHTML;}catch(e){return '';}})();";
+    __weak __typeof(self) weakSelf = self;
+    [_designLabExtractionWebView
+        evaluateJavaScript:htmlJS
+         completionHandler:^(id htmlResult, NSError *htmlError) {
+        __strong __typeof(weakSelf) innerSelf = weakSelf;
+        if (!innerSelf || ![innerSelf designLabAnalyzeGenerationIsLive:generation]) {
+            return;
+        }
+        NSString *rawHTML = [htmlResult isKindOfClass:NSString.class] ? htmlResult : @"";
+        rawHTML = [innerSelf designLabHTMLByStrippingScriptLoads:rawHTML];
+        NSString *html = rawHTML;
+        // Serializer injects <base>. Fallback only if the in-page script
+        // was missing — reconstruction still needs relative CSS/images.
+        BOOL hasBase = [rawHTML rangeOfString:@"<base" options:NSCaseInsensitiveSearch].location != NSNotFound;
+        if (!hasBase) {
+            NSString *escapedBase = [(analyzeURL.absoluteString ?: @"")
+                                     stringByReplacingOccurrencesOfString:@"\"" withString:@"%22"];
+            if (escapedBase.length) {
+                html = [NSString stringWithFormat:@"<base href=\"%@\">%@", escapedBase, rawHTML];
             }
-            NSString *rawHTML = [htmlResult isKindOfClass:NSString.class] ? htmlResult : @"";
-            rawHTML = [innerSelf designLabHTMLByStrippingScriptLoads:rawHTML];
-            NSString *html = rawHTML;
-            // Serializer injects <base>. Fallback only if the in-page script
-            // was missing — reconstruction still needs relative CSS/images.
-            BOOL hasBase = [rawHTML rangeOfString:@"<base" options:NSCaseInsensitiveSearch].location != NSNotFound;
-            if (!hasBase) {
-                NSString *escapedBase = [(analyzeURL.absoluteString ?: @"")
-                                         stringByReplacingOccurrencesOfString:@"\"" withString:@"%22"];
-                if (escapedBase.length) {
-                    html = [NSString stringWithFormat:@"<base href=\"%@\">%@", escapedBase, rawHTML];
-                }
-            }
-            [innerSelf deliverRemoteAnalyzeResult:evidenceResult
-                                             html:html
-                                         sections:shots
-                                       analyzeURL:analyzeURL];
-            [innerSelf teardownDesignLabRemoteAnalyzeWithError:nil];
-        }];
+        }
+        [innerSelf deliverRemoteAnalyzeResult:evidenceResult
+                                         html:html
+                                     sections:shots
+                                   analyzeURL:analyzeURL];
+        [innerSelf teardownDesignLabRemoteAnalyzeWithError:nil];
     }];
 }
 
@@ -4072,21 +4359,33 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
         @"captureId": captureId
     }];
     // 2) Scroll-through section screenshots (the recording).
-    [self deliverDesignLabNativeSections:sections];
+    [self deliverDesignLabNativeSections:sections captureId:captureId];
     // 3) Evidence → classify → captured.
-    [self deliverDesignLabNativeExtractionResult:result sourceURL:analyzeURL];
+    [self deliverDesignLabNativeExtractionResult:result captureId:captureId];
+    // 4) Gated fallback: when DOM extraction came back thin but we hold section stills,
+    //    mine the screenshots for palette + measured text and deliver that after the
+    //    extraction event, under the same capture id.
+    NSDictionary *tokens = [result[@"tokens"] isKindOfClass:NSDictionary.class] ? result[@"tokens"] : nil;
+    NSArray *colors = [tokens[@"colors"] isKindOfClass:NSArray.class] ? tokens[@"colors"] : @[];
+    NSArray *typography = [tokens[@"typography"] isKindOfClass:NSArray.class] ? tokens[@"typography"] : @[];
+    if ((colors.count < 3 || typography.count < 2) && sections.count > 0) {
+        [self mineDesignLabScreenshotEvidenceWithCaptureId:captureId sections:sections];
+    }
     NSArray *evidence = [result[@"evidence"] isKindOfClass:NSArray.class] ? result[@"evidence"] : @[];
     [self deliverDesignLabNativeStatus:@"extracted"
                                 detail:[NSString stringWithFormat:@"%@ sections · %@ evidence rows",
                                         @(sections.count), @(evidence.count)]];
 }
 
-- (void)deliverDesignLabNativeSections:(NSArray<NSString *> *)sections {
+- (void)deliverDesignLabNativeSections:(NSArray<NSString *> *)sections captureId:(NSString *)captureId {
     if (!_designLabSidecarWebView) {
         return;
     }
     NSError *error = nil;
-    NSData *data = [NSJSONSerialization dataWithJSONObject:@{ @"sections": sections ?: @[] }
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@{
+        @"captureId": captureId ?: @"",
+        @"sections": sections ?: @[]
+    }
                                                   options:0 error:&error];
     if (!data.length) {
         NSLog(@"Design Lab sections callback failed: %@", error.localizedDescription ?: @"could not serialize sections");
@@ -4095,6 +4394,246 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
     NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"{}";
     NSString *script = [NSString stringWithFormat:@"window.aurelianDesignLabReceiveNativeSections && window.aurelianDesignLabReceiveNativeSections(%@);", json];
     [_designLabSidecarWebView evaluateJavaScript:script completionHandler:nil];
+}
+
+#pragma mark - Design Lab screenshot evidence mining (gated fallback)
+
+// Mining runs only when DOM extraction came back thin AND section stills are held.
+static const NSInteger iTermDesignLabMineMaxPaletteSections = 8;
+static const NSInteger iTermDesignLabMineMaxTextSections = 6;
+static const NSInteger iTermDesignLabMinePaletteSampleWidth = 150;
+static const NSInteger iTermDesignLabMinePaletteMaxColors = 8;
+static const NSInteger iTermDesignLabMineMaxTextRuns = 40;
+static const CGFloat iTermDesignLabMineMinTextPixelHeight = 8;
+static const CGFloat iTermDesignLabMineMaxTextPixelHeight = 400;
+
+/**
+ * Mine the retained section stills for evidence the DOM extraction missed. Runs off the
+ * main thread; any failure (bad PNG, Vision error, exception) just skips the event —
+ * mining is a fallback and must never fail the run.
+ */
+- (void)mineDesignLabScreenshotEvidenceWithCaptureId:(NSString *)captureId
+                                            sections:(NSArray<NSString *> *)sections {
+    if (!captureId.length || !sections.count) {
+        return;
+    }
+    NSArray<NSString *> *sectionsCopy = [sections copy];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSDictionary *mined = nil;
+        @try {
+            mined = [self designLabMinedScreenshotEvidenceFromSections:sectionsCopy];
+        } @catch (NSException *exception) {
+            NSLog(@"Design Lab screenshot mining failed: %@", exception);
+            mined = nil;
+        }
+        if (!mined) {
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self deliverDesignLabNativeScreenshotEvidence:mined captureId:captureId];
+        });
+    });
+}
+
+- (NSDictionary *)designLabMinedScreenshotEvidenceFromSections:(NSArray<NSString *> *)sections {
+    NSArray<NSDictionary *> *palette = [self designLabMinedPaletteFromSections:sections];
+    NSArray<NSDictionary *> *text = [self designLabMinedTextRunsFromSections:sections];
+    if (!palette.count && !text.count) {
+        return nil;
+    }
+    return @{ @"palette": palette ?: @[], @"text": text ?: @[] };
+}
+
+/**
+ * Palette from the section stills: downscale to a fixed-width rep, sample every 4th
+ * pixel, quantize to 4 bits/channel, take the top 8 bins, then merge bins whose
+ * quantized colours sit close together. Deliberately simple and deterministic — this is
+ * a fallback approximation, not a colour pipeline.
+ */
+- (NSArray<NSDictionary *> *)designLabMinedPaletteFromSections:(NSArray<NSString *> *)sections {
+    NSUInteger histogram[4096] = {0};
+    NSUInteger totalSamples = 0;
+    const NSInteger limit = MIN((NSInteger)sections.count, iTermDesignLabMineMaxPaletteSections);
+    for (NSInteger i = 0; i < limit; i++) {
+        NSData *png = [self designLabDataFromDataURI:sections[i]];
+        NSBitmapImageRep *rep = png ? [NSBitmapImageRep imageRepWithData:png] : nil;
+        if (!rep || rep.pixelsWide <= 0 || rep.pixelsHigh <= 0) {
+            continue;
+        }
+        const NSInteger sampleWidth = MIN((NSInteger)rep.pixelsWide, iTermDesignLabMinePaletteSampleWidth);
+        const NSInteger sampleHeight = MAX(1, (NSInteger)(rep.pixelsHigh * sampleWidth / rep.pixelsWide));
+        NSBitmapImageRep *small = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+                                                                          pixelsWide:sampleWidth
+                                                                          pixelsHigh:sampleHeight
+                                                                       bitsPerSample:8
+                                                                     samplesPerPixel:4
+                                                                            hasAlpha:YES
+                                                                            isPlanar:NO
+                                                                      colorSpaceName:NSDeviceRGBColorSpace
+                                                                         bytesPerRow:0
+                                                                        bitsPerPixel:0];
+        if (!small.bitmapData) {
+            continue;
+        }
+        [NSGraphicsContext saveGraphicsState];
+        [NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithBitmapImageRep:small]];
+        [rep drawInRect:NSMakeRect(0, 0, sampleWidth, sampleHeight)];
+        [NSGraphicsContext restoreGraphicsState];
+        const unsigned char *bytes = small.bitmapData;
+        const NSInteger bytesPerRow = small.bytesPerRow;
+        const NSInteger bytesPerPixel = small.bitsPerPixel / 8;
+        if (bytesPerPixel < 3) {
+            continue;
+        }
+        for (NSInteger y = 0; y < sampleHeight; y += 4) {
+            const unsigned char *row = bytes + (y * bytesPerRow);
+            for (NSInteger x = 0; x < sampleWidth; x += 4) {
+                const unsigned char *pixel = row + (x * bytesPerPixel);
+                const NSUInteger bin = ((NSUInteger)(pixel[0] >> 4) << 8) |
+                                       ((NSUInteger)(pixel[1] >> 4) << 4) |
+                                       (NSUInteger)(pixel[2] >> 4);
+                histogram[bin] += 1;
+                totalSamples += 1;
+            }
+        }
+    }
+    if (totalSamples == 0) {
+        return @[];
+    }
+    NSMutableArray<NSDictionary *> *bins = [NSMutableArray array];
+    for (NSUInteger bin = 0; bin < 4096; bin++) {
+        if (histogram[bin] > 0) {
+            [bins addObject:@{ @"bin": @(bin), @"count": @(histogram[bin]) }];
+        }
+    }
+    [bins sortUsingDescriptors:@[[NSSortDescriptor sortDescriptorWithKey:@"count" ascending:NO]]];
+    // Top bins, merged pairwise when their bin-centre colours are near each other.
+    NSMutableArray<NSMutableDictionary *> *merged = [NSMutableArray array];
+    for (NSDictionary *entry in bins) {
+        if (merged.count >= iTermDesignLabMinePaletteMaxColors) {
+            break;
+        }
+        const NSUInteger bin = [entry[@"bin"] unsignedIntegerValue];
+        const NSUInteger count = [entry[@"count"] unsignedIntegerValue];
+        const NSInteger r = (NSInteger)((bin >> 8) & 0xF) * 16 + 8;
+        const NSInteger g = (NSInteger)((bin >> 4) & 0xF) * 16 + 8;
+        const NSInteger b = (NSInteger)(bin & 0xF) * 16 + 8;
+        NSMutableDictionary *match = nil;
+        for (NSMutableDictionary *kept in merged) {
+            const NSInteger dr = r - [kept[@"r"] integerValue];
+            const NSInteger dg = g - [kept[@"g"] integerValue];
+            const NSInteger db = b - [kept[@"b"] integerValue];
+            if (dr * dr + dg * dg + db * db < 48 * 48) {
+                match = kept;
+                break;
+            }
+        }
+        if (match) {
+            match[@"count"] = @([match[@"count"] unsignedIntegerValue] + count);
+        } else {
+            [merged addObject:[@{
+                @"r": @(r), @"g": @(g), @"b": @(b), @"count": @(count)
+            } mutableCopy]];
+        }
+    }
+    // Near-white / near-black families dominate most pages; cap each family at 3 so the
+    // palette keeps the actual brand colours.
+    for (NSInteger family = 0; family < 2; family++) {
+        NSMutableArray<NSMutableDictionary *> *familyBins = [NSMutableArray array];
+        for (NSMutableDictionary *kept in merged) {
+            const NSInteger r = [kept[@"r"] integerValue];
+            const NSInteger g = [kept[@"g"] integerValue];
+            const NSInteger b = [kept[@"b"] integerValue];
+            const BOOL nearWhite = r >= 232 && g >= 232 && b >= 232;
+            const BOOL nearBlack = r <= 24 && g <= 24 && b <= 24;
+            if ((family == 0 && nearWhite) || (family == 1 && nearBlack)) {
+                [familyBins addObject:kept];
+            }
+        }
+        if (familyBins.count > 3) {
+            [familyBins sortUsingDescriptors:@[[NSSortDescriptor sortDescriptorWithKey:@"count" ascending:NO]]];
+            for (NSInteger i = 3; i < (NSInteger)familyBins.count; i++) {
+                [merged removeObject:familyBins[i]];
+            }
+        }
+    }
+    NSMutableArray<NSDictionary *> *palette = [NSMutableArray array];
+    for (NSMutableDictionary *kept in merged) {
+        NSString *hex = [NSString stringWithFormat:@"#%02x%02x%02x",
+                         (int)[kept[@"r"] integerValue],
+                         (int)[kept[@"g"] integerValue],
+                         (int)[kept[@"b"] integerValue]];
+        const double coverage = (double)[kept[@"count"] unsignedIntegerValue] / (double)totalSamples;
+        [palette addObject:@{ @"hex": hex, @"coverage": @(coverage) }];
+    }
+    return palette;
+}
+
+/**
+ * Measured text from the section stills via Vision: one best candidate per observation,
+ * with its bounding-box height mapped back to image pixels. Runs outside 8–400px are
+ * noise (icons, full-bleed imagery) rather than type evidence.
+ */
+- (NSArray<NSDictionary *> *)designLabMinedTextRunsFromSections:(NSArray<NSString *> *)sections {
+    NSMutableArray<NSDictionary *> *runs = [NSMutableArray array];
+    const NSInteger limit = MIN((NSInteger)sections.count, iTermDesignLabMineMaxTextSections);
+    for (NSInteger i = 0; i < limit && runs.count < iTermDesignLabMineMaxTextRuns; i++) {
+        NSData *png = [self designLabDataFromDataURI:sections[i]];
+        NSBitmapImageRep *rep = png ? [NSBitmapImageRep imageRepWithData:png] : nil;
+        CGImageRef cgImage = rep.CGImage;
+        if (!cgImage) {
+            continue;
+        }
+        VNRecognizeTextRequest *request = [[VNRecognizeTextRequest alloc] init];
+        request.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
+        VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:cgImage
+                                                                                options:@{}];
+        NSError *error = nil;
+        if (![handler performRequests:@[request] error:&error]) {
+            NSLog(@"Design Lab text mining failed on section %ld: %@",
+                  (long)i, error.localizedDescription ?: @"Vision error");
+            continue;
+        }
+        const CGFloat imageHeight = (CGFloat)CGImageGetHeight(cgImage);
+        for (VNRecognizedTextObservation *observation in request.results) {
+            NSString *string = [observation topCandidates:1].firstObject.string;
+            const CGFloat pixelHeight = observation.boundingBox.size.height * imageHeight;
+            if (!string.length ||
+                pixelHeight < iTermDesignLabMineMinTextPixelHeight ||
+                pixelHeight > iTermDesignLabMineMaxTextPixelHeight) {
+                continue;
+            }
+            [runs addObject:@{ @"content": string, @"pixelHeight": @(pixelHeight) }];
+            if (runs.count >= iTermDesignLabMineMaxTextRuns) {
+                break;
+            }
+        }
+    }
+    return runs;
+}
+
+- (void)deliverDesignLabNativeScreenshotEvidence:(NSDictionary *)mined captureId:(NSString *)captureId {
+    if (!mined || !captureId.length || !_designLabSidecarWebView) {
+        return;
+    }
+    NSDictionary *payload = @{
+        @"captureId": captureId,
+        @"palette": mined[@"palette"] ?: @[],
+        @"text": mined[@"text"] ?: @[]
+    };
+    NSError *error = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:payload options:0 error:&error];
+    if (!data.length) {
+        NSLog(@"Design Lab screenshot evidence callback failed: %@", error.localizedDescription ?: @"could not serialize payload");
+        return;
+    }
+    NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"{}";
+    NSString *script = [NSString stringWithFormat:@"window.aurelianDesignLabReceiveNativeScreenshotEvidence && window.aurelianDesignLabReceiveNativeScreenshotEvidence(%@);", json];
+    [_designLabSidecarWebView evaluateJavaScript:script completionHandler:^(id callbackResult, NSError *callbackError) {
+        if (callbackError) {
+            NSLog(@"Design Lab screenshot evidence callback failed: %@", callbackError.localizedDescription ?: @"WebKit error");
+        }
+    }];
 }
 
 - (void)teardownDesignLabRemoteAnalyzeWithError:(NSString *)detail {
@@ -4109,6 +4648,14 @@ static const NSTimeInterval iTermDesignLabAnalyzeRunTimeout = 120.0;
     _designLabOverlaysDismissed = NO;
     _designLabOverlayVendors = nil;
     _designLabOverlayDismissAttempts = 0;
+    _designLabVirtualScrollMode = NO;
+    _designLabVirtualScrollSteps = 0;
+    _designLabLastSectionFingerprint = nil;
+    _designLabDuplicateSectionStreak = 0;
+    _designLabLatestExtractionEvidence = nil;
+    // The retained capture (_designLabRetainedSections/_designLabRetainedSourceHTML)
+    // deliberately survives: export reads it after the run has ended. It is released by
+    // replacement when the next capture is retained, not here.
     _designLabExtractionWebView.hidden = YES;
     if (detail.length && wasAnalyzing) {
         [self deliverDesignLabNativeStatus:@"error" detail:detail];

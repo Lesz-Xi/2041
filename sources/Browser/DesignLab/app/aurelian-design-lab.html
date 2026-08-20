@@ -3,6 +3,14 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<!--
+			No CSP meta tag, deliberately: the panel loads via loadFileURL: in a
+			WKWebView, where a file:// origin combined with CSP 'self' is unreliable
+			and can blank the panel — and that failure is unverifiable without
+			launching the app. The panel loads no remote resources, and untrusted
+			captured HTML never renders here directly: it is confined to a scriptless
+			sandboxed iframe (sandbox="") whose own CSP is injected natively.
+		-->
 		<title>Aurelian Design</title>
 	</head>
 	<body>

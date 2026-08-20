@@ -131,6 +131,8 @@ describe("Capture Coverage section", () => {
 		sections: 12,
 		interactions: { ran: true, states: 3, sheetsRead: 4, sheetsBlocked: 2 },
 		evidenceRows: 148,
+		coverage: null,
+		lowConfidence: false,
 		overlays: null,
 		summary: "14 of 18 observed · 12 sections · 2 stylesheets unreadable",
 	};

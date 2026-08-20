@@ -76,6 +76,66 @@ const CANNED_EVIDENCE: DesignEvidenceV1 = {
 	},
 	regions: [{ selector: "header", role: "banner" }],
 	components: [{ id: "inferred-component-1", role: "action", tag: "a" }],
+	coverage: {
+		elementsScanned: 6,
+		shadowRoots: 0,
+		iframesSameOrigin: 0,
+		iframesCrossOrigin: 1,
+		canvasElements: 0,
+		webglCanvases: 0,
+		sheetsRead: 3,
+		sheetsBlocked: 1,
+		adoptedSheetsRead: 0,
+		extractionPasses: 3,
+	},
+	cssVariables: [
+		{ name: "--brand-accent", value: "oklch(0.72 0.12 145)" },
+		{ name: "--space-card", value: "24px" },
+		{ name: "--font-display", value: "Gloock, serif" },
+	],
+};
+
+/**
+ * Stand-in screenshot evidence (palette clustered from stills, text runs in
+ * pixels). Native sends it only when DOM evidence was thin; the mock sends it
+ * after every capture so DEV exercises both paths — against the rich canned
+ * evidence the merge must be a no-op (availability note only), while
+ * `window.__mockThinAnalyze(url)` runs the same flow with thin DOM evidence so
+ * the blend actually lands.
+ */
+const MOCK_SCREENSHOT_EVIDENCE = {
+	palette: [
+		{ hex: "#8fb585", coverage: 0.12 },
+		{ hex: "#f4f0e6", coverage: 0.3 },
+	],
+	text: [
+		{ content: "Quiet elegance, captured faithfully.", pixelHeight: 64 },
+		{ content: "A reference page whose design system Aurelian reads back.", pixelHeight: 16 },
+		{ content: "Get started", pixelHeight: 14 },
+	],
+};
+
+/** Thin DOM evidence — the case screenshot evidence exists for. */
+const THIN_EVIDENCE: DesignEvidenceV1 = {
+	schemaVersion: "aurelian.design-evidence.v1",
+	extractedAt: 1783600000,
+	url: "file:///mock/thin.html",
+	title: "Thin Canvas App",
+	evidence: [
+		el("section", "body", 1440 * 900, { backgroundColor: "rgb(11, 13, 16)" }),
+	],
+	coverage: {
+		elementsScanned: 3,
+		shadowRoots: 2,
+		iframesSameOrigin: 0,
+		iframesCrossOrigin: 0,
+		canvasElements: 1,
+		webglCanvases: 1,
+		sheetsRead: 1,
+		sheetsBlocked: 4,
+		adoptedSheetsRead: 0,
+		extractionPasses: 2,
+	},
 };
 
 const DARK_THEME: NativeThemePayload = {
@@ -110,6 +170,7 @@ export function installMockNativeHost(): void {
 	const w = window as unknown as {
 		webkit?: { messageHandlers?: Record<string, { postMessage(b: unknown): void }> };
 		__mockTheme?: (mode: "light" | "dark") => void;
+		__mockThinAnalyze?: (url: string) => void;
 	};
 	if (w.webkit?.messageHandlers?.aurelianDesignLab) return;
 
@@ -118,6 +179,15 @@ export function installMockNativeHost(): void {
 			mode === "light" ? LIGHT_THEME : DARK_THEME,
 		);
 	setTimeout(() => window.aurelianDesignLabReceiveNativeTheme?.(DARK_THEME), 30);
+
+	// Thin-DOM variant: routes through the real analyze flow with THIN_EVIDENCE
+	// so the screenshot blend, coverage warnings, and low-confidence note fire.
+	w.__mockThinAnalyze = (url) =>
+		w.webkit?.messageHandlers?.aurelianDesignLab?.postMessage({
+			action: "requestAnalyzeUrl",
+			url,
+			thin: true,
+		});
 
 	let n = 0;
 	// Mirrors native's generation counter in spirit: cancel just has to stop the
@@ -131,24 +201,26 @@ export function installMockNativeHost(): void {
 					case "requestImport": {
 						n += 1;
 						const sourcePath = `/mock/.aurelian/canvas/sources/mock-${n}/source.html`;
+						const captureId = `mock-upload-${n}`;
 						window.aurelianDesignLabReceiveNativeImport?.({
 							name: "Aura-Studio.html",
 							html: PREVIEW_HTML,
 							sourcePath,
 							assetRoot: `/mock/.aurelian/canvas/sources/mock-${n}`,
 							sourceKind: "upload",
-							captureId: `mock-upload-${n}`,
+							captureId,
 						});
 						window.aurelianDesignLabReceiveNativeStatus?.({ status: "extracting", detail: "rendering source" });
 						setTimeout(() => {
-							window.aurelianDesignLabReceiveNativeExtraction?.({ sourcePath, result: CANNED_EVIDENCE });
+							window.aurelianDesignLabReceiveNativeExtraction?.({ captureId, evidence: CANNED_EVIDENCE });
 							window.aurelianDesignLabReceiveNativeStatus?.({ status: "extracted", detail: "6 observed evidence rows" });
 						}, 300);
 						break;
 					}
 					case "requestAnalyzeUrl": {
-						// Mimic the native flow: analyzing status → section stills → import
-						// (Preview) → extraction (classify → captured) → extracted.
+						// Mimic the native flow: analyzing status → import (Preview) →
+						// section stills → extraction (classify → captured) → extracted →
+						// screenshot evidence (post-extraction, thin-DOM fallback).
 						const host =
 							(() => {
 								try {
@@ -157,6 +229,10 @@ export function installMockNativeHost(): void {
 									return "captured";
 								}
 							})() || "captured";
+						const captureId = `mock-${host}-${Date.now()}`;
+						const evidence = (body as { thin?: boolean }).thin
+							? THIN_EVIDENCE
+							: CANNED_EVIDENCE;
 						window.aurelianDesignLabReceiveNativeStatus?.({ status: "analyzing", detail: host });
 						pendingAnalyze = setTimeout(() => {
 							pendingAnalyze = null;
@@ -167,11 +243,17 @@ export function installMockNativeHost(): void {
 								sourcePath: (body as { url?: string }).url ?? "",
 								assetRoot: "",
 								sourceKind: "url",
-								captureId: `mock-${host}-${Date.now()}`,
+								captureId,
 							});
-							window.aurelianDesignLabReceiveNativeSections?.({ sections: MOCK_SECTIONS });
-							window.aurelianDesignLabReceiveNativeExtraction?.({ sourcePath: (body as { url?: string }).url ?? "", result: CANNED_EVIDENCE });
+							window.aurelianDesignLabReceiveNativeSections?.({ captureId, sections: MOCK_SECTIONS });
+							window.aurelianDesignLabReceiveNativeExtraction?.({ captureId, evidence });
 							window.aurelianDesignLabReceiveNativeStatus?.({ status: "extracted", detail: "3 sections · 6 evidence rows" });
+							setTimeout(() => {
+								window.aurelianDesignLabReceiveNativeScreenshotEvidence?.({
+									captureId,
+									...MOCK_SCREENSHOT_EVIDENCE,
+								});
+							}, 200);
 						}, 700);
 						break;
 					}

@@ -5,11 +5,14 @@
  * Signals, in priority order: per-element `evidence[]` (has area + separate
  * text/background colors) is richer than the frequency-ranked `tokens.*` maps, so
  * we weight backgrounds by painted area and text by occurrence, and fall back to
- * `tokens` when `evidence[]` is thin. Everything the classifier could observe is
- * tagged `observed`; anything it had to reason to is tagged `inferred`.
+ * `tokens` when `evidence[]` is thin. Below those sit two enrichment-only signals
+ * — mined `cssVariables` and the optional screenshot palette/text runs — merged
+ * strictly under a thinness gate so a declaration or a pixel can never outrank
+ * painted DOM evidence. Everything the classifier could observe is tagged
+ * `observed`; anything it had to reason to is tagged `inferred`.
  */
 
-import { getLuminance, mixColors } from "./color.js";
+import { getLuminance, mixColors, parseColor, type Rgba } from "./color.js";
 import type { DesignEvidenceV1 } from "../bridge/native.js";
 import {
 	type ColorRole,
@@ -21,13 +24,6 @@ import {
 	type ScaleValue,
 	type TypeRole,
 } from "./system.js";
-
-interface Rgba {
-	r: number;
-	g: number;
-	b: number;
-	a: number;
-}
 
 interface EvidenceStyle {
 	color?: string;
@@ -49,32 +45,18 @@ interface EvidenceElement {
 	style?: EvidenceStyle;
 }
 
-// ---- color parsing -----------------------------------------------------------
-
-/** Parse rgb()/rgba()/#rrggbb → normalized rgba. Returns undefined if unparseable. */
-export function parseCss(color: string): Rgba | undefined {
-	const s = color.trim();
-	const hex = s.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
-	if (hex?.[1] && hex[2] && hex[3]) {
-		return {
-			r: parseInt(hex[1], 16),
-			g: parseInt(hex[2], 16),
-			b: parseInt(hex[3], 16),
-			a: 1,
-		};
-	}
-	const m = s.match(
-		/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([0-9.]+)\s*)?\)$/i,
-	);
-	if (!m?.[1] || !m[2] || !m[3]) return undefined;
-	const a = m[4] === undefined ? 1 : Number.parseFloat(m[4]);
-	return {
-		r: +m[1],
-		g: +m[2],
-		b: +m[3],
-		a: Number.isFinite(a) ? a : 1,
-	};
+/**
+ * Screenshot-derived evidence (palette from stills, text runs measured in
+ * pixels). Fields are `unknown` because it arrives over the bridge untrusted;
+ * the merge sites value-guard each entry. Structural superset of the bridge
+ * payload (`NativeScreenshotEvidencePayload` minus `captureId`).
+ */
+export interface ScreenshotEvidenceLike {
+	palette?: Array<{ hex?: unknown; coverage?: unknown }>;
+	text?: Array<{ content?: unknown; pixelHeight?: unknown }>;
 }
+
+// ---- color tallying ----------------------------------------------------------
 
 const hex = (c: Rgba): string => {
 	const h = (n: number) =>
@@ -106,8 +88,8 @@ function topTallies(map: Map<string, Tally>): Tally[] {
 }
 
 function add(map: Map<string, Tally>, color: string | undefined, weight: number) {
-	if (!color) return;
-	const rgba = parseCss(color);
+	if (typeof color !== "string" || !color) return;
+	const rgba = parseColor(color);
 	if (!rgba || rgba.a < 0.6) return; // ignore transparent / near-transparent
 	const key = hex(rgba);
 	const existing = map.get(key);
@@ -117,6 +99,31 @@ function add(map: Map<string, Tally>, color: string | undefined, weight: number)
 
 const asElements = (raw: unknown): EvidenceElement[] =>
 	Array.isArray(raw) ? (raw as EvidenceElement[]) : [];
+
+/** Runtime-guarded cssVariables entries (evidence arrives over the bridge untrusted). */
+const asCssVariables = (
+	raw: DesignEvidenceV1["cssVariables"],
+): Array<{ name: string; value: string }> => {
+	if (!Array.isArray(raw)) return [];
+	return raw.filter(
+		(v): v is { name: string; value: string } =>
+			typeof v === "object" &&
+			v !== null &&
+			typeof v.name === "string" &&
+			typeof v.value === "string",
+	);
+};
+
+/** Synthetic weight for a mined CSS variable — present, but never outweighs paint. */
+const CSS_VAR_WEIGHT = 2;
+/** Below this many distinct observed colors, variables/screenshot may enrich. */
+const THIN_COLOR_GROUPS = 4;
+/** Below this many distinct observed colors, the screenshot palette may blend. */
+const THIN_SCREENSHOT_COLORS = 3;
+/** Below this many observed spacing values, spacing variables may enrich. */
+const THIN_SPACING_VALUES = 4;
+/** Below this many observed typography groups, variables/screenshot may enrich. */
+const THIN_TYPE_GROUPS = 2;
 
 /** A plane this saturated is a hero/panel, not a page canvas. */
 const VIVID_CHROMA = 60;
@@ -145,9 +152,10 @@ function pickBackground(
 	for (const el of els) {
 		const tag = el.tag?.toLowerCase();
 		if (tag !== "body" && tag !== "html") continue;
-		const rgba = el.style?.backgroundColor
-			? parseCss(el.style.backgroundColor)
-			: undefined;
+		const rgba =
+			typeof el.style?.backgroundColor === "string"
+				? parseColor(el.style.backgroundColor)
+				: undefined;
 		if (rgba && rgba.a >= 0.6) {
 			const key = hex(rgba);
 			return bgByArea.get(key) ?? { rgba, hex: key, weight: el.area ?? 1 };
@@ -168,7 +176,10 @@ function pickBackground(
 
 // ---- color classification ----------------------------------------------------
 
-function classifyColors(result: DesignEvidenceV1): {
+function classifyColors(
+	result: DesignEvidenceV1,
+	screenshot?: ScreenshotEvidenceLike,
+): {
 	colors: DesignSystem["colors"];
 	appearance: "light" | "dark";
 } {
@@ -195,9 +206,36 @@ function classifyColors(result: DesignEvidenceV1): {
 		}
 	}
 
+	// Everything tallied so far came off the page (paint or ranked tokens).
+	// Anything merged below this line is enrichment, tagged `inferred` via `mk`.
 	const observed = anyColor.size > 0;
+	const observedKeys = new Set(anyColor.keys());
+
+	// CSS custom properties: mined as enrichment only, never above the observed
+	// tally — a declaration the page never painted must not become its palette.
+	if (anyColor.size < THIN_COLOR_GROUPS) {
+		for (const v of asCssVariables(result.cssVariables)) {
+			add(anyColor, v.value, CSS_VAR_WEIGHT);
+		}
+	}
+
+	// Screenshot palette: same treatment — low-weight inferred candidates, blended
+	// only when the DOM evidence went thin (native sends it only in that case).
+	if (screenshot && anyColor.size < THIN_SCREENSHOT_COLORS) {
+		const palette = Array.isArray(screenshot.palette) ? screenshot.palette : [];
+		for (const p of palette) {
+			if (typeof p !== "object" || p === null) continue;
+			if (typeof p.hex !== "string") continue;
+			const coverage =
+				typeof p.coverage === "number" && p.coverage > 0 ? p.coverage : 0.5;
+			add(anyColor, p.hex, coverage);
+		}
+	}
+
 	const bg = pickBackground(bgByArea, els);
-	const background = bg?.rgba ?? parseCss(EMPTY_SYSTEM.colors.background.value)!;
+	const background =
+		bg?.rgba ??
+		parseColor(EMPTY_SYSTEM.colors.background.value) ?? { r: 15, g: 17, b: 21, a: 1 };
 	const appearance: "light" | "dark" = lum(background) > 0.5 ? "light" : "dark";
 	const backgroundHex = hex(background);
 	// Direction to push a derived plane/ink so it stays inside the source's own scheme.
@@ -232,7 +270,12 @@ function classifyColors(result: DesignEvidenceV1): {
 
 	const mk = (t: Tally | undefined, fallback: string): ColorRole =>
 		t
-			? { value: t.hex, provenance: "observed" }
+			? // A tally key that only variables/screenshot contributed is enrichment,
+				// not observation — it must not wear the `observed` tag.
+				{
+					value: t.hex,
+					provenance: observedKeys.has(t.hex) ? "observed" : "inferred",
+				}
 			: { value: fallback, provenance: "inferred" };
 	/** A value we reasoned to rather than read — always tagged as such. */
 	const derived = (value: string): ColorRole => ({
@@ -274,19 +317,108 @@ function classifyColors(result: DesignEvidenceV1): {
 // ---- typography classification -----------------------------------------------
 
 const cleanFamily = (raw?: string): string | undefined => {
-	if (!raw) return undefined;
+	if (typeof raw !== "string" || !raw) return undefined;
 	const v = raw.replace(/["']/g, "").split("!")[0]?.replace(/\s+/g, " ").trim();
 	return v && /[a-z]/i.test(v) ? v : undefined;
 };
 
-const sizePx = (s?: string): number => (s ? Number.parseFloat(s) || 0 : 0);
+const sizePx = (s?: string): number =>
+	typeof s === "string" && s ? Number.parseFloat(s) || 0 : 0;
 
-function classifyTypography(result: DesignEvidenceV1): DesignSystem["typography"] {
-	const groups = Object.values(result.tokens?.typography ?? {}).filter(
+/** Variable names that read as font declarations: `--font-body`, `--type-display`. */
+const FONT_VAR_NAME = /font|type|family/i;
+
+/**
+ * Cluster text-run pixel heights into up to 3 size ranks (descending). Runs
+ * within 25% of a cluster's mean join it — OCR-ish heights are never exact.
+ */
+interface SizeCluster {
+	mean: number;
+	n: number;
+}
+
+function clusterHeights(heights: number[]): SizeCluster[] {
+	const sorted = heights
+		.filter((h) => Number.isFinite(h) && h > 0)
+		.sort((a, b) => b - a);
+	const clusters: SizeCluster[] = [];
+	for (const h of sorted) {
+		const c = clusters.find((cl) => Math.abs(cl.mean - h) / cl.mean <= 0.25);
+		if (c) {
+			c.mean = (c.mean * c.n + h) / (c.n + 1);
+			c.n += 1;
+		} else {
+			clusters.push({ mean: h, n: 1 });
+		}
+	}
+	return clusters.slice(0, 3);
+}
+
+/**
+ * Fill roles still carrying `canonical` (i.e. stock) provenance with a size
+ * scale measured off the screenshot stills. Observed and variable-mined roles
+ * are never displaced — stills fill gaps, they don't outrank the DOM.
+ */
+function fillTypeRolesFromScreenshot(
+	text: ScreenshotEvidenceLike["text"],
+	base: DesignSystem["typography"],
+): DesignSystem["typography"] {
+	const runs = Array.isArray(text) ? text : [];
+	const heights: number[] = [];
+	for (const run of runs) {
+		if (typeof run !== "object" || run === null) continue;
+		if (typeof run.pixelHeight === "number") heights.push(run.pixelHeight);
+	}
+	const clusters = clusterHeights(heights);
+	if (clusters.length === 0) return base;
+
+	const display = clusters[0]?.mean;
+	const body = [...clusters].sort((a, b) => b.n - a.n)[0]?.mean;
+	const label = clusters[clusters.length - 1]?.mean;
+
+	const fill = (role: TypeRole, px: number | undefined): TypeRole =>
+		px !== undefined && role.provenance === "canonical"
+			? { ...role, fontSize: `${Math.round(px)}px`, provenance: "inferred" }
+			: role;
+
+	return {
+		displayLg: fill(base.displayLg, clusters.length >= 2 ? display : undefined),
+		bodyMd: fill(base.bodyMd, body),
+		labelMd: fill(base.labelMd, clusters.length >= 3 ? label : undefined),
+	};
+}
+
+function classifyTypography(
+	result: DesignEvidenceV1,
+	screenshot?: ScreenshotEvidenceLike,
+): DesignSystem["typography"] {
+	const observedGroups = Object.values(result.tokens?.typography ?? {}).filter(
 		(t) => cleanFamily(t.fontFamily),
 	);
+	const groups = [...observedGroups];
+	// Font variables enrich a thin group list as family-only candidates; they
+	// carry no size, so they can never displace an observed display/body rank.
+	if (observedGroups.length < THIN_TYPE_GROUPS) {
+		for (const v of asCssVariables(result.cssVariables)) {
+			if (!FONT_VAR_NAME.test(v.name)) continue;
+			if (!cleanFamily(v.value)) continue;
+			groups.push({
+				fontFamily: v.value,
+				fontSize: "",
+				fontWeight: "",
+				lineHeight: "",
+				letterSpacing: "",
+				count: CSS_VAR_WEIGHT,
+				provenance: "inferred",
+			});
+		}
+	}
 	const fallback = EMPTY_SYSTEM.typography;
-	if (groups.length === 0) return fallback;
+	if (groups.length === 0) {
+		return observedGroups.length < THIN_TYPE_GROUPS
+			? fillTypeRolesFromScreenshot(screenshot?.text, fallback)
+			: fallback;
+	}
 
 	const byCount = [...groups].sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
 	const bySize = [...groups].sort(
@@ -304,7 +436,8 @@ function classifyTypography(result: DesignEvidenceV1): DesignSystem["typography"
 					fontWeight: t.fontWeight || fb.fontWeight,
 					...(t.lineHeight ? { lineHeight: t.lineHeight } : {}),
 					...(t.letterSpacing ? { letterSpacing: t.letterSpacing } : {}),
-					provenance: "observed",
+					// A group mined from a CSS variable is enrichment, not observation.
+					provenance: t.provenance === "observed" ? "observed" : "inferred",
 				}
 			: fb;
 
@@ -315,11 +448,14 @@ function classifyTypography(result: DesignEvidenceV1): DesignSystem["typography"
 		[...bySize].reverse().find((t) => t !== display && t !== body) ??
 		[...bySize].reverse()[0];
 
-	return {
+	const typography = {
 		displayLg: toRole(display, fallback.displayLg),
 		bodyMd: toRole(body, fallback.bodyMd),
 		labelMd: toRole(label, fallback.labelMd),
 	};
+	return observedGroups.length < THIN_TYPE_GROUPS
+		? fillTypeRolesFromScreenshot(screenshot?.text, typography)
+		: typography;
 }
 
 // ---- spacing / radius classification -----------------------------------------
@@ -329,11 +465,28 @@ function pxValues(els: EvidenceElement[], pick: (s: EvidenceStyle) => string | u
 	const set = new Set<number>();
 	for (const el of els) {
 		const raw = el.style ? pick(el.style) : undefined;
-		if (!raw) continue;
+		if (typeof raw !== "string" || !raw) continue;
 		for (const part of raw.split(/\s+/)) {
 			const n = Number.parseFloat(part);
 			if (Number.isFinite(n) && n > 0) set.add(Math.round(n));
 		}
+	}
+	return [...set].sort((a, b) => a - b);
+}
+
+/** Variable names that read as spacing declarations: `--gap`, `--card-pad`. */
+const SPACING_VAR_NAME = /gap|space|pad|margin|inset/i;
+
+/** px values mined from spacing-named CSS variables (rem resolved at 16px). */
+function spacingVarPx(vars: Array<{ name: string; value: string }>): number[] {
+	const set = new Set<number>();
+	for (const v of vars) {
+		if (!SPACING_VAR_NAME.test(v.name)) continue;
+		const m = v.value.trim().match(/^(\d+(?:\.\d+)?)(px|rem)$/);
+		if (!m?.[1]) continue;
+		const n = Number.parseFloat(m[1]);
+		const px = m[2] === "rem" ? n * 16 : n;
+		if (Number.isFinite(px) && px > 0) set.add(Math.round(px));
 	}
 	return [...set].sort((a, b) => a - b);
 }
@@ -344,6 +497,12 @@ const observedScale = (px: number): ScaleValue => ({
 	provenance: "observed",
 });
 
+/** Mined from a CSS variable declaration — enrichment, not a measurement. */
+const inferredScale = (px: number): ScaleValue => ({
+	value: `${px}px`,
+	provenance: "inferred",
+});
+
 /**
  * Provenance is assigned here, in the classifier — the last place that knows whether a
  * value came off the page or is a stock stand-in. Downstream serializers must read it
@@ -351,19 +510,29 @@ const observedScale = (px: number): ScaleValue => ({
  */
 function classifySpacing(result: DesignEvidenceV1): DesignSystem["spacing"] {
 	const els = asElements(result.evidence);
-	const vals = pxValues(els, (s) => s.padding);
+	const observed = pxValues(els, (s) => s.padding);
 	const fb = EMPTY_SYSTEM.spacing;
-	if (vals.length === 0) return fb; // every value canonical — nothing was measured
-	const n = vals.length;
-	const pick = (i: number, fallback: ScaleValue): ScaleValue => {
-		const px = vals[i];
-		return px !== undefined ? observedScale(px) : fallback;
-	};
+	// CSS variables enrich a thin observed scale (fallback only — they never
+	// outrank painted padding); a page with a full observed scale ignores them.
+	const varPx =
+		observed.length < THIN_SPACING_VALUES
+			? spacingVarPx(asCssVariables(result.cssVariables)).filter(
+					(px) => !observed.includes(px),
+				)
+			: [];
+	const entries: ScaleValue[] = [
+		...observed.map(observedScale),
+		...varPx.map(inferredScale),
+	].sort((a, b) => Number.parseFloat(a.value) - Number.parseFloat(b.value));
+	if (entries.length === 0) return fb; // every value canonical — nothing was measured
+	const n = entries.length;
+	const pick = (i: number, fallback: ScaleValue): ScaleValue =>
+		entries[i] ?? fallback;
 	return {
-		base: observedScale(vals[0] as number),
+		base: pick(0, fb.base),
 		gap: pick(Math.min(1, n - 1), fb.gap),
 		cardPadding: pick(Math.floor(n / 2), fb.cardPadding),
-		sectionPadding: observedScale(vals[n - 1] as number),
+		sectionPadding: pick(n - 1, fb.sectionPadding),
 	};
 }
 
@@ -402,11 +571,12 @@ function classifyComponents(
 			e.role !== "action",
 	);
 
+	const buttonRgba =
+		typeof buttonEl?.style?.backgroundColor === "string"
+			? parseColor(buttonEl.style.backgroundColor)
+			: undefined;
 	const buttonBg =
-		buttonEl?.style?.backgroundColor &&
-		parseCss(buttonEl.style.backgroundColor)?.a
-			? hex(parseCss(buttonEl.style.backgroundColor)!)
-			: colors.accent.value;
+		buttonRgba && buttonRgba.a > 0 ? hex(buttonRgba) : colors.accent.value;
 
 	const card: ComponentDescriptor = {
 		background: colors.surface.value,
@@ -453,9 +623,10 @@ function classifyInteractions(result: DesignEvidenceV1): DesignInteractions {
 export function classifyDesignSystem(
 	result: DesignEvidenceV1,
 	meta?: Partial<DesignSystem["meta"]>,
+	screenshot?: ScreenshotEvidenceLike,
 ): DesignSystem {
-	const { colors, appearance } = classifyColors(result);
-	const typography = classifyTypography(result);
+	const { colors, appearance } = classifyColors(result, screenshot);
+	const typography = classifyTypography(result, screenshot);
 	const spacing = classifySpacing(result);
 	const rounded = classifyRounded(result);
 	const components = classifyComponents(result, colors, rounded, spacing);

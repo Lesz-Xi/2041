@@ -100,6 +100,11 @@ body {
 	color: var(--accent);
 	border-color: var(--accent);
 }
+.chip--analyzing,
+.chip--capturing {
+	color: var(--accent);
+	border-color: var(--accent);
+}
 .chip--error {
 	color: #d98c6f;
 	border-color: #8a5a48;
@@ -649,6 +654,9 @@ body {
 .trust-fact {
 	margin: 0 0 4px;
 	line-height: 1.5;
+}
+.trust-fact--warn {
+	color: #d98c6f;
 }
 
 /* interactions */

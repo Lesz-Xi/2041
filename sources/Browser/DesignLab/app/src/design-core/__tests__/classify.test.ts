@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DesignEvidenceV1 } from "../../bridge/native.js";
-import { classifyDesignSystem, parseCss } from "../classify.js";
+import { classifyDesignSystem } from "../classify.js";
 
 /** A realistic dark editorial page: near-black bg, off-white text, orange accent. */
 const DARK: DesignEvidenceV1 = {
@@ -32,15 +32,6 @@ const DARK: DesignEvidenceV1 = {
 		},
 	},
 };
-
-describe("parseCss", () => {
-	it("parses rgb/rgba/hex, drops translucent", () => {
-		expect(parseCss("rgb(1,2,3)")).toEqual({ r: 1, g: 2, b: 3, a: 1 });
-		expect(parseCss("rgba(1,2,3,0.5)")?.a).toBe(0.5);
-		expect(parseCss("#f97316")).toEqual({ r: 249, g: 115, b: 22, a: 1 });
-		expect(parseCss("nope")).toBeUndefined();
-	});
-});
 
 describe("classifyDesignSystem — dark editorial", () => {
 	const s = classifyDesignSystem(DARK);
@@ -203,5 +194,118 @@ describe("scale provenance — observed vs canonical", () => {
 		expect(s.rounded.control.provenance).toBe("observed");
 		// No 9999px anywhere in the source → the pill is a stock value, and says so.
 		expect(s.rounded.pill.provenance).toBe("canonical");
+	});
+});
+
+/** One dark plane and nothing else — the thinnest evidence that still classifies. */
+const THIN: DesignEvidenceV1 = {
+	schemaVersion: "aurelian.design-evidence.v1",
+	extractedAt: 1789000000,
+	url: "https://thin.test",
+	title: "Thin",
+	evidence: [
+		{ role: "section", tag: "body", area: 1440 * 900, style: { backgroundColor: "rgb(10, 10, 12)" } },
+	],
+};
+
+describe("cssVariables — enrichment only", () => {
+	it("mines variable colors as inferred candidates when DOM colors are thin", () => {
+		const s = classifyDesignSystem({
+			...THIN,
+			cssVariables: [
+				{ name: "--brand", value: "#ff5500" },
+				{ name: "--accent-2", value: "oklch(0.7 0.15 250)" },
+			],
+		});
+		// One observed color (< 4) → variables blend in, tagged inferred.
+		expect(s.colors.accent.value).toBe("#ff5500");
+		expect(s.colors.accent.provenance).toBe("inferred");
+		// The one painted plane stays observed and stays the canvas.
+		expect(s.colors.background.value).toBe("#0a0a0c");
+		expect(s.colors.background.provenance).toBe("observed");
+	});
+
+	it("never lets variables outrank a full observed palette", () => {
+		const s = classifyDesignSystem({
+			...DARK,
+			cssVariables: [{ name: "--brand", value: "#00ff00" }],
+		});
+		expect(s.colors.accent.value).toBe("#f97316");
+		expect(s.colors.accent.provenance).toBe("observed");
+	});
+
+	it("mines spacing variables (px and rem) when the observed scale is thin", () => {
+		const s = classifyDesignSystem({
+			...THIN,
+			cssVariables: [
+				{ name: "--gap", value: "8px" },
+				{ name: "--card-pad", value: "24px" },
+				{ name: "--space-section", value: "2rem" },
+			],
+		});
+		expect(s.spacing.base.value).toBe("8px");
+		expect(s.spacing.base.provenance).toBe("inferred");
+		expect(s.spacing.cardPadding.value).toBe("24px");
+		expect(s.spacing.sectionPadding.value).toBe("32px");
+	});
+
+	it("ignores spacing variables when the observed scale is full", () => {
+		const s = classifyDesignSystem({
+			...DARK, // observed paddings: 10, 16, 20, 24, 80
+			cssVariables: [{ name: "--gap", value: "4px" }],
+		});
+		expect(s.spacing.base.value).toBe("10px");
+		expect(s.spacing.base.provenance).toBe("observed");
+	});
+
+	it("mines font-family variables as inferred candidates when groups are thin", () => {
+		const s = classifyDesignSystem({
+			...THIN,
+			cssVariables: [{ name: "--font-body", value: "Inter, sans-serif" }],
+		});
+		expect(s.typography.bodyMd.fontFamily).toContain("Inter");
+		expect(s.typography.bodyMd.provenance).toBe("inferred");
+	});
+});
+
+describe("screenshot evidence — thin-DOM blend, gated", () => {
+	const SHOT = {
+		palette: [
+			{ hex: "#ff5500", coverage: 0.4 },
+			{ hex: "#2266ff", coverage: 0.2 },
+		],
+		text: [
+			{ content: "Title", pixelHeight: 48 },
+			{ content: "paragraph one", pixelHeight: 16 },
+			{ content: "paragraph two", pixelHeight: 16 },
+			{ content: "caption", pixelHeight: 10 },
+		],
+	};
+
+	it("blends palette colors and derives a type scale when the DOM went thin", () => {
+		const s = classifyDesignSystem(THIN, undefined, SHOT);
+		expect(s.colors.accent.value).toBe("#ff5500");
+		expect(s.colors.accent.provenance).toBe("inferred");
+		// The observed canvas is untouched by the blend.
+		expect(s.colors.background.value).toBe("#0a0a0c");
+		expect(s.colors.background.provenance).toBe("observed");
+		// Type scale clustered from pixel heights: 3 ranks, all inferred.
+		expect(s.typography.displayLg.fontSize).toBe("48px");
+		expect(s.typography.bodyMd.fontSize).toBe("16px");
+		expect(s.typography.labelMd.fontSize).toBe("10px");
+		expect(s.typography.displayLg.provenance).toBe("inferred");
+		expect(s.typography.labelMd.provenance).toBe("inferred");
+	});
+
+	it("does not alter classification when the DOM evidence was rich", () => {
+		const withShot = classifyDesignSystem(DARK, undefined, SHOT);
+		const without = classifyDesignSystem(DARK);
+		expect(withShot.colors).toEqual(without.colors);
+		expect(withShot.typography).toEqual(without.typography);
+	});
+
+	it("tolerates a missing screenshot entirely", () => {
+		const s = classifyDesignSystem(THIN);
+		expect(s.colors.background.value).toBe("#0a0a0c");
 	});
 });

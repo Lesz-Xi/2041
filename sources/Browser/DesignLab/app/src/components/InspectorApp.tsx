@@ -1,3 +1,4 @@
+import { resolveSectionCount } from "@design-core";
 import { postNative } from "../bridge/native.js";
 import { buildExportBundle } from "../bridge/packageBuilder.js";
 import { useDesignPanel } from "../state/DesignPanelContext.js";
@@ -26,6 +27,11 @@ export function InspectorApp() {
 	const captureId = useStoreSelector(store, (s) => s.captureId);
 	const lastExtraction = useStoreSelector(store, (s) => s.lastExtraction);
 	const status = useStoreSelector(store, (s) => s.status);
+	const screenshotAvailable = useStoreSelector(
+		store,
+		(s) => s.screenshotEvidence !== null,
+	);
+	const screenshotMerged = useStoreSelector(store, (s) => s.screenshotMerged);
 
 	const reveal = () => {
 		if (status?.status === "exported" && status.detail) {
@@ -33,10 +39,10 @@ export function InspectorApp() {
 		}
 	};
 
-	// `computeTrustReport` never derives this itself — callers resolve it, from
-	// `sourceKind` (Coms D-3/05 §1), never from `importHtml` presence, which a
-	// URL capture also sets (that inference is the defect §1 fixed).
-	const trustSections = sourceKind === "url" ? sections.length : null;
+	// `computeTrustReport` never derives this itself — callers resolve it through
+	// the one shared resolver, from `sourceKind` (Coms D-3/05 §1), never from
+	// `importHtml` presence, which a URL capture also sets.
+	const trustSections = resolveSectionCount(sourceKind, sections);
 
 	// Optimistic: flip the input into its analyzing state immediately, before the
 	// first native "analyzing" status lands (native then owns the lifecycle).
@@ -97,6 +103,8 @@ export function InspectorApp() {
 							system={system}
 							extraction={lastExtraction}
 							sections={trustSections}
+							screenshotAvailable={screenshotAvailable}
+							screenshotMerged={screenshotMerged}
 						/>
 						<ColorsCard system={system} />
 						<TypographyCard system={system} />
@@ -104,7 +112,12 @@ export function InspectorApp() {
 						<ComponentsCard system={system} />
 						<InteractionsCard system={system} />
 						<SectionsCard sections={sections} captureId={captureId} />
-						<PreviewCard html={importHtml} name={sourceName} sections={sections} />
+						<PreviewCard
+							html={importHtml}
+							name={sourceName}
+							sections={sections}
+							captureId={captureId}
+						/>
 						<DesignMdView system={system} />
 					</div>
 				) : (

@@ -1,5 +1,10 @@
 import { type DesignSystem, EMPTY_SYSTEM } from "@design-core";
-import type { NativeThemePayload } from "../bridge/native.js";
+import type {
+	DesignEvidenceV1,
+	EvidenceCoverage,
+	NativeScreenshotEvidencePayload,
+	NativeThemePayload,
+} from "../bridge/native.js";
 
 /**
  * Tier A — committed application state as a tiny vanilla observable store, read
@@ -16,6 +21,14 @@ export interface ExtractionMeta {
 	components: unknown[];
 	viewport?: Record<string, number>;
 	overlays?: { dismissed: boolean; vendors: string[] } | null;
+	/**
+	 * The capture this extraction belongs to. Export is gated on it matching the
+	 * state's current `captureId`, so a superseded capture's extraction can never
+	 * ship against a newer one.
+	 */
+	captureId?: string;
+	/** Structural extraction coverage (absent on older/mock evidence). */
+	coverage?: EvidenceCoverage | null;
 }
 
 export interface NativeStatus {
@@ -69,6 +82,19 @@ export interface DesignState {
 	captureId: string | null;
 	/** Generated DESIGN.md markdown for the current system. */
 	designMd: string;
+	/**
+	 * Raw evidence of the current extraction, retained so a late screenshot-
+	 * evidence event can re-run the classifier against it (screenshots always
+	 * arrive AFTER extraction). Cleared on the next import.
+	 */
+	lastEvidence: DesignEvidenceV1 | null;
+	/**
+	 * Screenshot-derived evidence for the current capture; `null` when native
+	 * never sent it (the common case — it only ships when DOM evidence was thin).
+	 */
+	screenshotEvidence: NativeScreenshotEvidencePayload | null;
+	/** True when the screenshot evidence actually changed the classification. */
+	screenshotMerged: boolean;
 	status: NativeStatus | null;
 	history: PackageHistoryRow[];
 	modelsPath: string | null;
@@ -96,9 +122,15 @@ export type DesignAction =
 			system: DesignSystem;
 			designMd: string;
 			extraction: ExtractionMeta;
+			evidence: DesignEvidenceV1;
 	  }
 	| { type: "setStatus"; status: NativeStatus }
 	| { type: "setSections"; sections: string[] }
+	| {
+			type: "setScreenshotEvidence";
+			evidence: NativeScreenshotEvidencePayload;
+			merged: boolean;
+	  }
 	| { type: "setHistory"; rows: PackageHistoryRow[]; modelsPath: string }
 	| { type: "setTheme"; payload: NativeThemePayload }
 	| { type: "setAnalyzing"; analyzing: boolean }
@@ -114,17 +146,34 @@ export interface DesignStore {
 function reduce(state: DesignState, action: DesignAction): DesignState {
 	switch (action.type) {
 		case "beginImport":
-			// A fresh reference: drop any prior URL-analyze section stills.
+			// A fresh reference: clear EVERYTHING derived from the prior capture —
+			// system, markdown, sections, extraction, screenshot evidence. Until the
+			// new extraction lands the panel shows a capturing state and export is
+			// unreachable (`captured: false` disables it, and `buildExportBundle`
+			// also refuses without an extraction matching the new captureId).
 			return {
 				...state,
 				importHtml: action.importHtml,
 				sourceName: action.name,
 				sourceKind: action.sourceKind,
 				captureId: action.captureId,
+				system: EMPTY_SYSTEM,
+				captured: false,
+				designMd: "",
 				capturedSections: [],
+				lastExtraction: null,
+				lastEvidence: null,
+				screenshotEvidence: null,
+				screenshotMerged: false,
 			};
 		case "setSections":
 			return { ...state, capturedSections: action.sections };
+		case "setScreenshotEvidence":
+			return {
+				...state,
+				screenshotEvidence: action.evidence,
+				screenshotMerged: action.merged,
+			};
 		case "captured":
 			return {
 				...state,
@@ -132,6 +181,7 @@ function reduce(state: DesignState, action: DesignAction): DesignState {
 				designMd: action.designMd,
 				captured: true,
 				lastExtraction: action.extraction,
+				lastEvidence: action.evidence,
 				analyzing: false,
 			};
 		case "setStatus":
@@ -170,6 +220,9 @@ function reduce(state: DesignState, action: DesignAction): DesignState {
 				captureId: null,
 				designMd: "",
 				lastExtraction: null,
+				lastEvidence: null,
+				screenshotEvidence: null,
+				screenshotMerged: false,
 				analyzing: false,
 			};
 	}
@@ -190,6 +243,9 @@ export function createDesignStore(initial?: Partial<DesignState>): DesignStore {
 		modelsPath: null,
 		themeMode: "dark",
 		lastExtraction: null,
+		lastEvidence: null,
+		screenshotEvidence: null,
+		screenshotMerged: false,
 		analyzing: false,
 		// Colors + Preview stay the two-second pair (Coms D-2/02 §2): both need
 		// their BODY open to answer their question — swatches to glance at, a

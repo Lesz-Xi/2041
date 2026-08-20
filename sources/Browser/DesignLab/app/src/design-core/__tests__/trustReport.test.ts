@@ -112,4 +112,75 @@ describe("computeTrustReport", () => {
 		expect(first.sections).toBe(7);
 		expect(first.evidenceRows).toBe(40);
 	});
+
+	it("explains thin evidence with honest coverage facts", () => {
+		const report = computeTrustReport(
+			clone(EMPTY_SYSTEM),
+			{
+				observedEvidenceRows: 5,
+				coverage: {
+					elementsScanned: 10,
+					shadowRoots: 12,
+					iframesSameOrigin: 0,
+					iframesCrossOrigin: 2,
+					canvasElements: 1,
+					webglCanvases: 0,
+					sheetsRead: 1,
+					sheetsBlocked: 4,
+					adoptedSheetsRead: 0,
+					extractionPasses: 3,
+				},
+			},
+			2,
+		);
+		expect(report.summary).toContain("12 shadow roots not traversed");
+		expect(report.summary).toContain("4 cross-origin stylesheets unreadable");
+		expect(report.summary).toContain(
+			"canvas/WebGL content detected — DOM evidence partial",
+		);
+		expect(report.summary).toContain("evidence merged from 3 scroll passes");
+		expect(report.lowConfidence).toBe(true);
+		expect(report.summary).toContain("low confidence");
+	});
+
+	it("marks low confidence when blocked sheets outnumber read ones", () => {
+		const coverage = {
+			elementsScanned: 40,
+			shadowRoots: 0,
+			iframesSameOrigin: 0,
+			iframesCrossOrigin: 0,
+			canvasElements: 0,
+			webglCanvases: 0,
+			sheetsRead: 1,
+			sheetsBlocked: 3,
+			adoptedSheetsRead: 0,
+			extractionPasses: 1,
+		};
+		expect(
+			computeTrustReport(clone(EMPTY_SYSTEM), { observedEvidenceRows: 5, coverage }, 2)
+				.lowConfidence,
+		).toBe(true);
+		expect(
+			computeTrustReport(
+				clone(EMPTY_SYSTEM),
+				{
+					observedEvidenceRows: 5,
+					coverage: { ...coverage, sheetsRead: 4, sheetsBlocked: 1 },
+				},
+				2,
+			).lowConfidence,
+		).toBe(false);
+	});
+
+	it("omits coverage facts when the evidence predates the coverage ledger", () => {
+		const report = computeTrustReport(
+			clone(EMPTY_SYSTEM),
+			{ observedEvidenceRows: 5 },
+			2,
+		);
+		expect(report.coverage).toBeNull();
+		expect(report.lowConfidence).toBe(false);
+		expect(report.summary).not.toContain("shadow");
+		expect(report.summary).not.toContain("low confidence");
+	});
 });

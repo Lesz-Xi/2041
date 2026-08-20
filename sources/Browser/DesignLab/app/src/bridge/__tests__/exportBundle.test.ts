@@ -8,9 +8,13 @@ function stateWith(overrides: Partial<DesignState>): DesignState {
 }
 
 function capturedUrlState(overrides: Partial<DesignState> = {}): DesignState {
+	const captureId =
+		overrides.captureId === undefined
+			? "letta.com-1753112520-3"
+			: overrides.captureId;
 	return stateWith({
 		captured: true,
-		captureId: "letta.com-1753112520-3",
+		captureId,
 		sourceKind: "url",
 		sourceName: "letta.com",
 		importHtml: "<html><body>extracted dom</body></html>",
@@ -20,6 +24,7 @@ function capturedUrlState(overrides: Partial<DesignState> = {}): DesignState {
 			observedEvidenceRows: 40,
 			regions: [],
 			components: [],
+			...(captureId ? { captureId } : {}),
 		},
 		...overrides,
 	});
@@ -97,5 +102,27 @@ describe("buildExportBundle", () => {
 	it("carries the captureId it was given, unaltered", () => {
 		const bundle = buildExportBundle(capturedUrlState());
 		expect(bundle!.captureId).toBe("letta.com-1753112520-3");
+	});
+
+	it("refuses when the extraction belongs to a different capture (export race)", () => {
+		// Between a new import and its extraction, beginImport cleared
+		// lastExtraction entirely — and a superseded capture's extraction must
+		// never ship against the new captureId either.
+		expect(
+			buildExportBundle(capturedUrlState({ lastExtraction: null })),
+		).toBeNull();
+		expect(
+			buildExportBundle(
+				capturedUrlState({
+					lastExtraction: {
+						extractedAt: 1753112520,
+						observedEvidenceRows: 40,
+						regions: [],
+						components: [],
+						captureId: "letta.com-1753112520-2", // prior capture
+					},
+				}),
+			),
+		).toBeNull();
 	});
 });

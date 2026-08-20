@@ -1,6 +1,7 @@
 import {
 	computeTrustReport,
 	HONESTY_CONTRACT,
+	trustCoverageFacts,
 	trustInteractionFact,
 	trustSectionFact,
 	trustSheetsFact,
@@ -34,14 +35,21 @@ export function TrustCard({
 	system,
 	extraction,
 	sections,
+	screenshotAvailable,
+	screenshotMerged,
 }: {
 	system: DesignSystem;
 	extraction: ExtractionMeta | null;
 	sections: number | null;
+	/** Screenshot evidence arrived for this capture (post-extraction, thin-DOM fallback). */
+	screenshotAvailable: boolean;
+	/** The screenshot evidence actually changed the classification. */
+	screenshotMerged: boolean;
 }) {
 	const report = computeTrustReport(system, extraction, sections);
 	const sheetsFact = trustSheetsFact(report.interactions);
 	const overlaysFact = trustOverlaysFact(report.overlays);
+	const coverageFacts = trustCoverageFacts(report.coverage);
 
 	return (
 		<Card icon="receipt" label="Trust" sectionId="trust" summary={report.summary}>
@@ -67,6 +75,25 @@ export function TrustCard({
 			</p>
 			{sheetsFact ? <p className="trust-fact label">{sheetsFact}</p> : null}
 			{overlaysFact ? <p className="trust-fact label">{overlaysFact}</p> : null}
+			{coverageFacts.map((fact) => (
+				<p key={fact} className="trust-fact label">
+					{fact}
+				</p>
+			))}
+			{report.lowConfidence ? (
+				<p className="trust-fact trust-fact--warn label">
+					low confidence — unreadable content dominates this capture
+				</p>
+			) : null}
+			{screenshotMerged ? (
+				<p className="trust-fact label">
+					palette/type supplemented from screenshot stills (inferred)
+				</p>
+			) : screenshotAvailable ? (
+				<p className="trust-fact label">
+					screenshot evidence available — not needed, DOM evidence was rich
+				</p>
+			) : null}
 		</Card>
 	);
 }

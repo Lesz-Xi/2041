@@ -5,6 +5,7 @@ import {
 	designSystemToPackageTokens,
 	designSystemToTailwindTheme,
 	HONESTY_CONTRACT,
+	resolveSectionCount,
 } from "@design-core";
 import type { DesignState } from "../state/store.js";
 import type { ExportBundle } from "./native.js";
@@ -41,8 +42,10 @@ export function buildNativePackage(state: DesignState): Record<string, unknown> 
 			// used to key off `importHtml`, which is NOT an upload discriminator — a URL
 			// capture also delivers an import event — so the ran-and-found-none edge
 			// reported `null` and the three-way distinction collapsed (D-3/05 §1).
-			sectionCount:
-				state.sourceKind === "url" ? state.capturedSections.length : null,
+			sectionCount: resolveSectionCount(
+				state.sourceKind,
+				state.capturedSections,
+			),
 		},
 		// The whole interaction block was previously absent from the package, so
 		// `coverage.sheetsBlocked` — a primary trust-report input — was unrecoverable.
@@ -93,13 +96,17 @@ function exportFolderName(slug: string): string {
  */
 export function buildExportBundle(state: DesignState): ExportBundle | null {
 	if (!state.captured || !state.captureId) return null;
+	// The extraction must belong to THIS capture: between a new import and its
+	// extraction the store carries no extraction at all (beginImport clears it),
+	// and a stale one from a superseded capture must never ship either.
+	if (state.lastExtraction?.captureId !== state.captureId) return null;
 
 	const sectionCount =
 		state.sourceKind === "url" ? state.capturedSections.length : 0;
 	const trust = computeTrustReport(
 		state.system,
 		state.lastExtraction,
-		state.sourceKind === "url" ? state.capturedSections.length : null,
+		resolveSectionCount(state.sourceKind, state.capturedSections),
 	);
 
 	return {

@@ -88,6 +88,31 @@ export interface EvidenceInteractionCoverage {
 	targetsMatched: number;
 }
 
+/**
+ * What the extraction pass could and could not see, structurally — distinct from
+ * `EvidenceInteractionCoverage` (which scopes the interaction stylesheet pass).
+ * Always present from the current extraction script; older/mock evidence may
+ * lack it, so every consumer must tolerate absence.
+ */
+export interface EvidenceCoverage {
+	elementsScanned: number;
+	shadowRoots: number;
+	iframesSameOrigin: number;
+	iframesCrossOrigin: number;
+	canvasElements: number;
+	webglCanvases: number;
+	sheetsRead: number;
+	sheetsBlocked: number;
+	adoptedSheetsRead: number;
+	extractionPasses: number;
+}
+
+/** One mined CSS custom property (`--name`: computed value). */
+export interface EvidenceCssVariable {
+	name: string;
+	value: string;
+}
+
 export interface DesignEvidenceV1 {
 	schemaVersion: string; // "aurelian.design-evidence.v1"
 	extractedAt: number; // unix seconds
@@ -108,6 +133,10 @@ export interface DesignEvidenceV1 {
 	components?: unknown[];
 	interactions?: EvidenceInteraction[];
 	interactionCoverage?: EvidenceInteractionCoverage;
+	/** Structural coverage of the extraction pass itself (absent on older captures). */
+	coverage?: EvidenceCoverage;
+	/** Mined CSS custom properties (absent on older captures). */
+	cssVariables?: EvidenceCssVariable[];
 	overlays?: {
 		dismissed: boolean;
 		vendors: string[];
@@ -115,13 +144,25 @@ export interface DesignEvidenceV1 {
 }
 
 export interface NativeExtractionPayload {
-	sourcePath: string;
-	result: DesignEvidenceV1;
+	captureId: string;
+	evidence: DesignEvidenceV1;
 }
 
 /** Scroll-through section screenshots (PNG data URIs) from a URL analyze pass. */
 export interface NativeSectionsPayload {
+	captureId: string;
 	sections: string[];
+}
+
+/**
+ * Screenshot-derived evidence, sent AFTER extraction and only when the DOM
+ * evidence was thin: palette clustered from the stills, text runs measured in
+ * pixels. May never arrive for a capture — the panel must work without it.
+ */
+export interface NativeScreenshotEvidencePayload {
+	captureId: string;
+	palette: Array<{ hex: string; coverage: number }>;
+	text: Array<{ content: string; pixelHeight: number }>;
 }
 
 export interface NativePackageRow {
@@ -161,6 +202,7 @@ export type NativeEvent =
 	| { kind: "packages"; payload: NativePackagesPayload }
 	| { kind: "extraction"; payload: NativeExtractionPayload }
 	| { kind: "sections"; payload: NativeSectionsPayload }
+	| { kind: "screenshotEvidence"; payload: NativeScreenshotEvidencePayload }
 	| { kind: "theme"; payload: NativeThemePayload };
 
 /**
@@ -249,6 +291,9 @@ declare global {
 		aurelianDesignLabReceiveNativeSections?: (
 			p: NativeSectionsPayload,
 		) => void;
+		aurelianDesignLabReceiveNativeScreenshotEvidence?: (
+			p: NativeScreenshotEvidencePayload,
+		) => void;
 		aurelianDesignLabReceiveNativeTheme?: (p: NativeThemePayload) => void;
 		/** Native may set this synchronously before the bundle evaluates. */
 		__aurelianInitialTheme?: NativeThemePayload;
@@ -267,6 +312,8 @@ export function installNativeReceivers(): void {
 		deliver({ kind: "extraction", payload });
 	window.aurelianDesignLabReceiveNativeSections = (payload) =>
 		deliver({ kind: "sections", payload });
+	window.aurelianDesignLabReceiveNativeScreenshotEvidence = (payload) =>
+		deliver({ kind: "screenshotEvidence", payload });
 	window.aurelianDesignLabReceiveNativeTheme = (payload) =>
 		deliver({ kind: "theme", payload });
 	// A theme set before the bundle evaluated (WKUserScript) is replayed now.

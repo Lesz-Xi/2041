@@ -19,6 +19,7 @@ import {
 	TYPE_ROLE_ORDER,
 } from "./system.js";
 import type { Honesty } from "./packageSchema.js";
+import type { EvidenceCoverage } from "../bridge/native.js";
 
 export const TRUST_REPORT_SCHEMA = "aurelian.trust-report.v1";
 
@@ -40,6 +41,17 @@ export interface TrustReport {
 		sheetsBlocked: number;
 	};
 	evidenceRows: number;
+	/**
+	 * Structural extraction coverage (shadow roots, canvases, blocked sheets,
+	 * scroll passes). `null` when the evidence predates the coverage ledger.
+	 */
+	coverage: EvidenceCoverage | null;
+	/**
+	 * True when coverage shows the DOM evidence is structurally dominated by
+	 * content the extractor could not read (canvas/WebGL, mostly-blocked sheets).
+	 * Thin evidence must be EXPLAINED, not presented at face value.
+	 */
+	lowConfidence: boolean;
 	/**
 	 * Present only on URL captures that ran overlay dismiss. `null` / omitted =
 	 * the pass did not dismiss anything (upload, or no known vendor).
@@ -102,6 +114,68 @@ export function trustOverlaysFact(
 	return `legal overlay dismissed (${names.join(", ")})`;
 }
 
+/**
+ * The ONE resolver for the three-way section fact (`null` = no scroll capture
+ * ran). Every caller — rack, extraction handler, export bundle — resolves it
+ * here from the native-stated source kind; the triplicated inline conditional
+ * this replaces had already drifted once (Coms D-3/05 §1).
+ */
+export function resolveSectionCount(
+	sourceKind: "upload" | "url" | null,
+	sections: readonly string[],
+): number | null {
+	return sourceKind === "url" ? sections.length : null;
+}
+
+/** Numeric coercion for the untrusted coverage ledger. */
+const cov = (n: number): number =>
+	typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+
+/**
+ * Honest coverage facts about what the extraction pass could NOT see. Empty
+ * array when coverage is absent (older capture) or nothing was blocked —
+ * callers render each entry; they never invent their own phrasing (D-3/09).
+ */
+export function trustCoverageFacts(
+	coverage: EvidenceCoverage | null | undefined,
+): string[] {
+	if (!coverage) return [];
+	const facts: string[] = [];
+	const shadow = cov(coverage.shadowRoots);
+	if (shadow > 0) {
+		facts.push(`${shadow} shadow root${shadow === 1 ? "" : "s"} not traversed`);
+	}
+	const sheets = cov(coverage.sheetsBlocked);
+	if (sheets > 0) {
+		facts.push(
+			`${sheets} cross-origin stylesheet${sheets === 1 ? "" : "s"} unreadable`,
+		);
+	}
+	if (cov(coverage.canvasElements) > 0 || cov(coverage.webglCanvases) > 0) {
+		facts.push("canvas/WebGL content detected — DOM evidence partial");
+	}
+	const passes = cov(coverage.extractionPasses);
+	if (passes > 1) {
+		facts.push(`evidence merged from ${passes} scroll passes`);
+	}
+	return facts;
+}
+
+/**
+ * Low confidence = the unreadable share dominates: canvas/WebGL content the DOM
+ * pass is blind to, or more stylesheets blocked than read. Shadow roots alone
+ * (routine on web-component pages) do not trip it.
+ */
+export function trustLowConfidence(
+	coverage: EvidenceCoverage | null | undefined,
+): boolean {
+	if (!coverage) return false;
+	if (cov(coverage.canvasElements) > 0 || cov(coverage.webglCanvases) > 0) {
+		return true;
+	}
+	return cov(coverage.sheetsBlocked) > cov(coverage.sheetsRead);
+}
+
 function buildSummary(report: Omit<TrustReport, "summary">): string {
 	const parts: string[] = [];
 	const { roles, interactions } = report;
@@ -117,6 +191,8 @@ function buildSummary(report: Omit<TrustReport, "summary">): string {
 	if (sheets) parts.push(sheets);
 	const overlays = trustOverlaysFact(report.overlays);
 	if (overlays) parts.push(overlays);
+	for (const fact of trustCoverageFacts(report.coverage)) parts.push(fact);
+	if (report.lowConfidence) parts.push("low confidence");
 
 	return parts.join(" · ");
 }
@@ -126,6 +202,7 @@ export function computeTrustReport(
 	extraction: {
 		observedEvidenceRows: number;
 		overlays?: OverlayDismissal | null;
+		coverage?: EvidenceCoverage | null;
 	} | null,
 	sections: number | null,
 ): TrustReport {
@@ -138,6 +215,7 @@ export function computeTrustReport(
 	const tags = collectProvenances(system);
 	for (const tag of tags) counts[tag] += 1;
 
+	const coverage = extraction?.coverage ?? null;
 	const partial: Omit<TrustReport, "summary"> = {
 		schemaVersion: TRUST_REPORT_SCHEMA,
 		roles: { ...counts, total: tags.length },
@@ -149,6 +227,8 @@ export function computeTrustReport(
 			sheetsBlocked: system.interactions.coverage.sheetsBlocked,
 		},
 		evidenceRows: extraction?.observedEvidenceRows ?? 0,
+		coverage,
+		lowConfidence: trustLowConfidence(coverage),
 		overlays: extraction?.overlays?.dismissed ? extraction.overlays : null,
 	};
 

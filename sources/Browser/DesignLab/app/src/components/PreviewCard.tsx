@@ -1,5 +1,5 @@
 import { RECONSTRUCTION_LABEL } from "@design-core";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, Glyph } from "./Card.js";
 import { FullscreenOverlay } from "./FullscreenOverlay.js";
 
@@ -45,15 +45,24 @@ export function PreviewCard({
 	html,
 	name,
 	sections,
+	captureId,
 }: {
 	html: string | null;
 	name: string | null;
 	sections: string[];
+	captureId: string | null;
 }) {
 	const hasStill = sections.length > 0;
 	const [view, setView] = useState<"captured" | "reconstruction">(
 		hasStill ? "captured" : "reconstruction",
 	);
+	// `useState` seeds once, at mount — but stills land AFTER the card mounts
+	// (sections arrive between import and extraction), and a new capture must
+	// not inherit the previous one's tab. Re-derive the leading tab whenever the
+	// capture changes or stills first appear: when stills exist, captured leads.
+	useEffect(() => {
+		setView(hasStill ? "captured" : "reconstruction");
+	}, [captureId, hasStill]);
 	const [fullscreen, setFullscreen] = useState(false);
 	const summary = html ? (name ? `${name}.html` : "source.html") : "no reference loaded";
 	// Restoring focus here (not via a body-refocus fallback) is what keeps a
@@ -144,6 +153,11 @@ export function PreviewCard({
 								) : null}
 							</>
 						) : html ? (
+							// The srcdoc keeps the native-injected <base href>, so relative
+							// asset URLs re-resolve against the capture origin — a deliberate
+							// privacy tradeoff (the origin sees image/font fetches), KEPT
+							// because stripping it renders most reconstructions broken, and
+							// scripts stay blocked by sandbox="" either way.
 							<iframe
 								className="preview-frame"
 								title="reconstructed source"
