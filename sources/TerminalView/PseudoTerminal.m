@@ -11179,11 +11179,27 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
     }];
 }
 
+- (Profile *)workspaceRailAgentProfileByEnablingMouseReporting:(Profile *)profile {
+    if (!profile) {
+        return profile;
+    }
+    NSMutableDictionary *overlaid = [[profile mutableCopy] autorelease];
+    overlaid[KEY_XTERM_MOUSE_REPORTING] = @YES;
+    overlaid[KEY_XTERM_MOUSE_REPORTING_ALLOW_MOUSE_WHEEL] = @YES;
+    overlaid[KEY_XTERM_MOUSE_REPORTING_ALLOW_CLICKS_AND_DRAGS] = @YES;
+    overlaid[KEY_RESTRICT_MOUSE_REPORTING_TO_ALTERNATE_SCREEN_MODE] = @NO;
+    overlaid[kAurelianAgentSessionProfileKey] = @YES;
+    return overlaid;
+}
+
 - (void)workspaceRailLaunchInDirectory:(NSString *)directory command:(NSString *)command {
     Profile *profile = [[ProfileModel sharedInstance] defaultBookmark];
     if (!profile) {
         DLog(@"Workspace rail: no default profile; ignoring launch.");
         return;
+    }
+    if (command.length) {
+        profile = [self workspaceRailAgentProfileByEnablingMouseReporting:profile];
     }
     NSString *shell = [NSProcessInfo processInfo].environment[@"SHELL"] ?: @"/bin/zsh";
     NSString *dir = directory.length ? directory : (self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory());

@@ -24,6 +24,34 @@
 
 static const CGFloat kMaxDimension = 10000;
 
+// Identity cache for identical compressed payloads (TUI mascot / tool images
+// re-emitted on full paints). Decode is a synchronous XPC wait that stalls
+// NSEvent when it runs on the mutation/main path.
+static NSCache *iTermCompressedImageCache(void) {
+    static NSCache *cache;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        cache = [[NSCache alloc] init];
+        cache.countLimit = 48;
+        cache.totalCostLimit = 48 * 1024 * 1024;
+    });
+    return cache;
+}
+
+static iTermImage *iTermCachedImageForCompressedData(NSData *data) {
+    if (data.length == 0) {
+        return nil;
+    }
+    return [iTermCompressedImageCache() objectForKey:data];
+}
+
+static void iTermStoreCachedImageForCompressedData(NSData *data, iTermImage *image) {
+    if (!image || data.length == 0) {
+        return;
+    }
+    [iTermCompressedImageCache() setObject:image forKey:[data copy] cost:data.length];
+}
+
 @interface iTermImage()
 @property(nonatomic, strong) NSMutableArray<NSNumber *> *delays;
 @property(nonatomic, strong) NSMutableArray<NSImage *> *images;
@@ -46,16 +74,28 @@ static const CGFloat kMaxDimension = 10000;
         bytes[1] == 'P') {
         return [self imageWithSixelData:compressedData];
     }
+    iTermImage *cached = iTermCachedImageForCompressedData(compressedData);
+    if (cached) {
+        return cached;
+    }
 #if DECODE_IMAGES_IN_PROCESS
     NSLog(@"** WARNING: Decompressing image in-process **");
-    return [[iTermImage alloc] initWithData:compressedData];
+    iTermImage *image = [[iTermImage alloc] initWithData:compressedData];
 #else
-    return [iTermSandboxedWorkerClient imageFromData:compressedData];
+    iTermImage *image = [iTermSandboxedWorkerClient imageFromData:compressedData];
 #endif
+    iTermStoreCachedImageForCompressedData(compressedData, image);
+    return image;
 }
 
 + (instancetype)imageWithSixelData:(NSData *)sixelData {
-    return [iTermSandboxedWorkerClient imageFromSixelData:sixelData];
+    iTermImage *cached = iTermCachedImageForCompressedData(sixelData);
+    if (cached) {
+        return cached;
+    }
+    iTermImage *image = [iTermSandboxedWorkerClient imageFromSixelData:sixelData];
+    iTermStoreCachedImageForCompressedData(sixelData, image);
+    return image;
 }
 
 - (instancetype)init {

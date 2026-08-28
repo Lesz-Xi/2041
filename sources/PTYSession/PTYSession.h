@@ -58,6 +58,11 @@ extern NSString *const PTYSessionArrangementOptionsUnlimitedHistory;
 extern NSString *const PTYSessionArrangementOptionsArchive;
 extern NSString *const PTYSessionArrangementOptionsLargeContentProvider;
 
+// Session-local profile flag. Set on Agent-tab launches so mouse reporting
+// stays on and the stuck-mouse turd detector does not disable it. Not a
+// bookmark preference — never written back to ProfileModel.
+extern NSString *const kAurelianAgentSessionProfileKey;
+
 @class CapturedOutput;
 @protocol ExternalSearchResultsController;
 @class FakeWindow;
@@ -467,6 +472,9 @@ backgroundColor:(nullable NSColor *)backgroundColor;
 // True if the mouse wheel movements are sent to the host.
 @property(nonatomic, assign) BOOL xtermMouseReportingAllowMouseWheel;
 @property(nonatomic, assign) BOOL xtermMouseReportingAllowClicksAndDrags;
+
+// True when this session was launched as an Aurelian Agent tab (TUI owns clicks).
+@property(nonatomic, readonly) BOOL aurelianAgentSession;
 
 // Profile for this session. Nil between -initSynthetic: and the first
 // -setProfile: (e.g., during arrangement restore where -setView: lands

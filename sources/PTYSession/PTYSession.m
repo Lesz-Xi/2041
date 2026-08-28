@@ -218,6 +218,7 @@ NSString *const PTYSessionRevivedNotification = @"PTYSessionRevivedNotification"
 NSString *const iTermSessionWillTerminateNotification = @"iTermSessionDidTerminate";
 NSString *const PTYSessionDidResizeNotification = @"PTYSessionDidResizeNotification";
 NSString *const PTYSessionDidDealloc = @"PTYSessionDidDealloc";
+NSString *const kAurelianAgentSessionProfileKey = @"NoSyncAurelianAgentSession";
 NSNotificationName const PTYCommandDidExitNotification = @"PTYCommandDidExitNotification";
 
 
@@ -12725,8 +12726,15 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     return NO;
 }
 
+- (BOOL)aurelianAgentSession {
+    return [self.justProfile[kAurelianAgentSessionProfileKey] boolValue];
+}
+
 - (void)writeMouseReport:(NSData *)data {
-    if ([iTermAdvancedSettingsModel autodetectMouseReportingStuck] &&
+    // Agent TUIs own SGR mouse. A slow frame that echoes a split sequence is
+    // not a forgotten `?1000h` in a shell — do not auto-disable reporting.
+    if (!self.aurelianAgentSession &&
+        [iTermAdvancedSettingsModel autodetectMouseReportingStuck] &&
         ![iTermAdvancedSettingsModel noSyncNeverAskAboutMouseReportingFrustration] &&
         ![self hasAnnouncementWithIdentifier:kTurnOffMouseReportingOnAutodetectAnnouncementIdentifier]) {
         [self detectTurdsForReportData:data type:PTYSessionTurdTypeMouseReporting];
@@ -12803,6 +12811,10 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     switch (turdType) {
         case PTYSessionTurdTypeMouseReporting:
             DLog(@"begin");
+            if (self.aurelianAgentSession) {
+                DLog(@"Agent session owns mouse reporting; ignore turd");
+                return;
+            }
             if ([iTermAdvancedSettingsModel noSyncNeverAskAboutMouseReportingFrustration]) {
                 return;
             }
@@ -16198,6 +16210,10 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 
 - (void)turnOffMouseReportingOrOffer:(VT100Terminal *)terminal {
     DLog(@"begin");
+    if (self.aurelianAgentSession) {
+        DLog(@"Agent session owns mouse reporting; leave mouseMode alone");
+        return;
+    }
     NSNumber *number = [[iTermUserDefaults userDefaults] objectForKey:kTurnOffMouseReportingOnHostChangeUserDefaultsKey];
     if ([number boolValue]) {
         DLog(@"Turn off mouse reporting automatically");
