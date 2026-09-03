@@ -102,6 +102,7 @@
 #import "iTermNotificationController.h"
 #import "iTermObject.h"
 #import "iTermOpenQuicklyWindow.h"
+#import "iTermOpenQuicklyWindowController.h"
 #import "iTermOrderEnforcer.h"
 #import "iTermPasswordManagerWindowController.h"
 #import "iTermPreferences.h"
@@ -10217,10 +10218,13 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
             // Prefer this session's tab color (not only activeSession) so every
             // pane in a split keeps its own marker color in the rail.
             NSColor *sessionTabColor = session.tabColor ?: tab.activeSession.tabColor;
+            NSString *engine = [self workspaceSidebarEngineIDForTab:tab session:session];
             NSMutableDictionary *row = [@{
                 @"id": guid,
                 @"title": tab.titleOverride.length ? tab.titleOverride : (session.name ?: @"Session"),
                 @"subtitle": cwd.length ? [cwd stringByAbbreviatingWithTildeInPath] : @"",
+                @"kind": kind ?: @"shell",
+                @"engine": engine ?: @"shell",
                 @"live": @YES,
                 @"attention": @([self workspaceSidebarSessionHasAttention:guid live:YES]),
                 @"active": @([guid isEqualToString:currentGUID]),
@@ -10257,10 +10261,14 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
         [projects addObject:row];
     }
 
+    NSString *workspaceName = _workspaceController.currentWorkspace.name.length
+        ? _workspaceController.currentWorkspace.name
+        : @"Aurelian";
+    rail.sidebarWorkspaceName = workspaceName;
     [rail setSidebarProjectItems:projects
                    unfiledItems:unfiled
                     nodesFilter:filter
-                    profileName:NSFullUserName().length ? NSFullUserName() : NSUserName()];
+                    profileName:workspaceName];
 }
 
 // Attention = live session whose tab has unseen new output. The new-output bit
@@ -10296,6 +10304,108 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
 - (void)workspaceRailViewDidRequestProfileClick:(iTermWorkspaceRailView *)railView {
     iTermApplicationDelegate *itad = [iTermApplication.sharedApplication delegate];
     [itad showPrefWindow:self];
+}
+
+- (void)workspaceRailViewDidRequestIdentityClick:(iTermWorkspaceRailView *)railView {
+    NSArray<iTermWorkspace *> *workspaces = _workspaceController.workspaces;
+    if (workspaces.count < 2) {
+        return;
+    }
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Workspaces"];
+    NSString *currentID = _workspaceController.currentWorkspaceIdentifier;
+    for (iTermWorkspace *workspace in workspaces) {
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:workspace.name.length ? workspace.name : @"Workspace"
+                                                      action:@selector(workspaceSidebarIdentityDidSelectWorkspace:)
+                                               keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = workspace.identifier;
+        item.state = [workspace.identifier isEqualToString:currentID] ? NSControlStateValueOn : NSControlStateValueOff;
+        [menu addItem:item];
+    }
+    NSPoint loc = [self.window mouseLocationOutsideOfEventStream];
+    [menu popUpMenuPositioningItem:nil atLocation:loc inView:self.window.contentView];
+}
+
+- (void)workspaceSidebarIdentityDidSelectWorkspace:(NSMenuItem *)sender {
+    NSString *identifier = [sender.representedObject isKindOfClass:NSString.class] ? sender.representedObject : nil;
+    if (!identifier.length) {
+        return;
+    }
+    [_workspaceController selectWorkspaceWithIdentifier:identifier];
+    [self updateWorkspaceSidebarLists];
+}
+
+- (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView {
+    [[iTermOpenQuicklyWindowController sharedInstance] presentWindow];
+}
+
+- (NSString *)workspaceSidebarEngineIDForTab:(PTYTab *)tab session:(PTYSession *)session {
+    if (tab.aurelianAgentID.length) {
+        return tab.aurelianAgentID;
+    }
+    NSString *kind = tab.aurelianLaunchKind;
+    if (!kind.length || [kind isEqualToString:@"shell"]) {
+        return @"shell";
+    }
+    NSString *blob = [[NSString stringWithFormat:@"%@ %@",
+                       tab.titleOverride ?: @"",
+                       session.name ?: @""] lowercaseString];
+    if ([blob containsString:@"grok"]) {
+        return @"grok";
+    }
+    if ([blob containsString:@"codex"]) {
+        return @"codex";
+    }
+    if ([blob containsString:@"claude"]) {
+        return @"claude";
+    }
+    if ([blob containsString:@"tws"] || [blob containsString:@"twin-sparrow"]) {
+        return @"tws";
+    }
+    return @"agent";
+}
+
+- (BOOL)workspaceSidebarRevealSessionWithGUID:(NSString *)guid {
+    if (!guid.length) {
+        return NO;
+    }
+    PTYSession *session = [[iTermController sharedInstance] sessionWithGUID:guid];
+    PTYTab *tab = session ? [self tabForSession:session] : nil;
+    if (!session || !tab) {
+        return NO;
+    }
+    [_workspaceController noteTabSelected:tab];
+    [self selectTabWithGUID:tab.stringUniqueIdentifier];
+    return YES;
+}
+
+- (NSString *)workspaceSidebarSessionGUIDForEngine:(NSString *)engineID {
+    for (PTYTab *tab in [self workspaceAllTabs]) {
+        for (PTYSession *session in tab.sessions) {
+            NSString *engine = [self workspaceSidebarEngineIDForTab:tab session:session];
+            if ([engine isEqualToString:engineID] && session.guid.length) {
+                return session.guid;
+            }
+        }
+    }
+    return nil;
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+didRequestEngineWithIdentifier:(NSString *)identifier {
+    if (!identifier.length) {
+        return;
+    }
+    NSString *liveGUID = [self workspaceSidebarSessionGUIDForEngine:identifier];
+    if (liveGUID.length && [self workspaceSidebarRevealSessionWithGUID:liveGUID]) {
+        return;
+    }
+    NSString *dir = self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory();
+    if ([identifier isEqualToString:@"shell"]) {
+        [self workspaceRailView:railView didRequestNewShellInDirectory:dir];
+        return;
+    }
+    [self workspaceRailView:railView didRequestNewAgentWithIdentifier:identifier inDirectory:dir];
 }
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
@@ -11240,6 +11350,12 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
         if (ok && newSession.guid.length) {
             PTYTab *newTab = [strongSelf tabForSession:newSession];
             newTab.aurelianLaunchKind = command.length ? @"agent" : @"shell";
+            if (command.length) {
+                NSString *agentID = [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
+                if (agentID.length) {
+                    newTab.aurelianAgentID = agentID;
+                }
+            }
             if (strongSelf.pendingNewTabProjectIdentifier.length) {
                 newTab.projectIdentifier = strongSelf.pendingNewTabProjectIdentifier;
                 strongSelf.pendingNewTabProjectIdentifier = nil;

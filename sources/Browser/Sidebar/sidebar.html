@@ -13,16 +13,47 @@
     <div id="root">
       <div class="topbar">
         <div id="collapse" class="iconbtn" title="Hide Sidebar"></div>
-      </div>
-      <div id="toprail">
-        <div id="profile" class="profile"></div>
-        <div id="createRow"></div>
-        <div class="search">
-          <span id="searchIcon"></span>
-          <input id="search" type="text" placeholder="Search" spellcheck="false" />
+        <div class="topbar-right">
+          <div id="newFolder" class="iconbtn" title="New folder" hidden></div>
+          <div id="searchTrigger" class="iconbtn" title="Search"></div>
         </div>
       </div>
-      <div id="scroll" class="scroll"></div>
+      <div id="toprail">
+        <nav class="facets" id="facets" role="tablist" aria-label="Index">
+          <button
+            type="button"
+            class="facet"
+            role="tab"
+            data-facet="workspace"
+            aria-selected="true"
+          >
+            <span class="glyph" data-glyph="workspace"></span>
+            <span>Workspace</span>
+          </button>
+          <button
+            type="button"
+            class="facet"
+            role="tab"
+            data-facet="operator"
+            aria-selected="false"
+          >
+            <span class="glyph" data-glyph="operator"></span>
+            <span>Operator</span>
+          </button>
+          <button
+            type="button"
+            class="facet"
+            role="tab"
+            data-facet="engine"
+            aria-selected="false"
+          >
+            <span class="glyph" data-glyph="engine"></span>
+            <span>Engine</span>
+          </button>
+        </nav>
+      </div>
+      <div class="rail-rule" aria-hidden="true"></div>
+      <div id="scroll" class="scroll" role="tabpanel"></div>
     </div>
     <script src="sidebar.js"></script>
   </body>

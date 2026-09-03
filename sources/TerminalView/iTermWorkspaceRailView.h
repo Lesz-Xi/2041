@@ -79,10 +79,14 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
                     path:(NSString *)path
              isDirectory:(BOOL)isDirectory;
 
-// ── Projects sidebar (Profile / Create / Search, Projects, Unfiled) ──
+// ── Projects sidebar (identity + Workspace / Operator / Engine) ──
 // Collapse toggle in the sidebar top bar (mirrors ⌘B).
 - (void)workspaceRailViewDidRequestCollapse:(iTermWorkspaceRailView *)railView;
-// The Profile row was clicked (opens Preferences).
+// The identity row was clicked (workspace switcher).
+- (void)workspaceRailViewDidRequestIdentityClick:(iTermWorkspaceRailView *)railView;
+// Search trigger — present Open Quickly.
+- (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView;
+// Legacy Profile click (opens Preferences). Kept so older call sites compile.
 - (void)workspaceRailViewDidRequestProfileClick:(iTermWorkspaceRailView *)railView;
 // A Project or Terminal-node row was clicked. section is @"project" | @"node".
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
@@ -111,6 +115,9 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
 // Add Project ("+") tapped in the Projects header; present Open/GitHub/Quickstart.
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
     didRequestAddProjectMenuAtScreenRect:(NSRect)screenRect;
+// Engine facet row: jump to a live session of this runtime, or launch it.
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didRequestEngineWithIdentifier:(NSString *)identifier;
 
 // ── Projects (named containers of terminal nodes, folded in from Groups) ──
 // A project header's "+" was clicked. Called synchronously BEFORE the rail
@@ -159,8 +166,9 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 @property(nonatomic, copy, nullable) NSString *sidebarEditingProjectIdentifier;
 // Set to a node id to render its row as an inline rename field on next push.
 @property(nonatomic, copy, nullable) NSString *sidebarEditingNodeIdentifier;
-// Display name for the top Profile row; nil hides the monogram badge text.
+// Display name for the identity row (current workspace). Legacy name kept.
 @property(nonatomic, copy, nullable) NSString *sidebarProfileName;
+@property(nonatomic, copy, nullable) NSString *sidebarWorkspaceName;
 
 // Replaces the complete dynamic sidebar model and performs one bridge push.
 // Prefer this over independent property assignment when all values are known.

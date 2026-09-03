@@ -101,6 +101,9 @@ extern NSString *const PTYTabArrangementOptionsPendingJumps;
 // state, so a tab restored after quit/relaunch reads as unclassified (nil,
 // treated as "shell") rather than carrying a stale guess forward.
 @property(nonatomic, copy, nullable) NSString *aurelianLaunchKind;
+// Agent catalog id ("grok" | "tws" | "codex" | "claude") when launch kind is agent.
+// In-memory only, same restoration policy as aurelianLaunchKind.
+@property(nonatomic, copy, nullable) NSString *aurelianAgentID;
 @property(nonatomic, readonly) NSString *title;  // the effective title
 @property (nonatomic, readonly) iTermVariableScope<iTermTabScope> *variablesScope;
 @property(nonatomic, readonly) iTermMetalUnavailableReason metalUnavailableReason;

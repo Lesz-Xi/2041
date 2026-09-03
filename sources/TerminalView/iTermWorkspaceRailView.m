@@ -18,7 +18,7 @@
 
 NSString * const iTermWorkspaceRailChooseFolderPath = @"__aurelian_choose_folder__";
 
-static const CGFloat iTermWorkspaceRailPreferredWidth = 220;
+static const CGFloat iTermWorkspaceRailPreferredWidth = 240;
 static const CGFloat iTermWorkspaceRailHeaderHeight = 36;
 static const CGFloat iTermWorkspaceRailHorizontalPadding = 12;
 static const CGFloat iTermWorkspaceRailSettingsButtonHeight = 28;
@@ -60,6 +60,17 @@ static NSString *const kFilesRailSectionProject = @"project";
 static NSString *const kFilesRailOpenEditorsExpandedKey = @"NoSyncFilesRailOpenEditorsExpanded";
 static NSString *const kFilesRailChangesExpandedKey = @"NoSyncFilesRailChangesExpanded";
 static NSString *const kFilesRailProjectExpandedKey = @"NoSyncFilesRailProjectExpanded";
+static NSString *const kAurelianRailFacetKey = @"NoSyncAurelianRailFacet";
+
+static NSString *iTermSidebarCurrentFacet(void) {
+    NSString *facet = [NSUserDefaults.standardUserDefaults stringForKey:kAurelianRailFacetKey];
+    if ([facet isEqualToString:@"operator"] ||
+        [facet isEqualToString:@"engine"] ||
+        [facet isEqualToString:@"workspace"]) {
+        return facet;
+    }
+    return @"workspace";
+}
 
 static BOOL iTermFilesRailSectionExpanded(NSString *defaultsKey) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
@@ -246,6 +257,26 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
 @property(nonatomic, copy) void (^onRequestResize)(NSSize size);
 @end
 
+static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
+    if (!name.length) {
+        return nil;
+    }
+    static NSDictionary<NSString *, NSImage *> *icons;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSMutableDictionary<NSString *, NSImage *> *loaded = [NSMutableDictionary dictionary];
+        for (NSString *resourceName in @[ @"grok", @"codex", @"clude", @"cherries-light" ]) {
+            NSURL *URL = [NSBundle.mainBundle URLForResource:resourceName withExtension:@"svg"];
+            NSImage *image = URL ? [[NSImage alloc] initWithContentsOfURL:URL] : nil;
+            if (image) {
+                loaded[resourceName] = image;
+            }
+        }
+        icons = [loaded copy];
+    });
+    return icons[name];
+}
+
 @implementation iTermWorkspaceNewMenuView {
     BOOL _lightTheme;
     NSInteger _hoverIndex;
@@ -280,10 +311,10 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     // Last-used agent pinned to top when present.
     NSString *last = [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
     NSArray<NSDictionary *> *base = @[
-        @{ @"id": @"grok",   @"label": @"Grok CLI", @"symbol": @"sparkles" },
-        @{ @"id": @"tws",    @"label": @"tws",      @"symbol": @"chevron.left.forwardslash.chevron.right" },
-        @{ @"id": @"codex",  @"label": @"Codex",    @"symbol": @"cube" },
-        @{ @"id": @"claude", @"label": @"Claude",   @"symbol": @"hexagon" },
+        @{ @"id": @"grok",   @"label": @"Grok CLI",     @"iconResource": @"grok",           @"symbol": @"sparkles" },
+        @{ @"id": @"tws",    @"label": @"Twin-Sparrow", @"iconResource": @"cherries-light", @"symbol": @"chevron.left.forwardslash.chevron.right" },
+        @{ @"id": @"codex",  @"label": @"Codex",        @"iconResource": @"codex",          @"symbol": @"cube" },
+        @{ @"id": @"claude", @"label": @"Claude",   @"iconResource": @"clude", @"symbol": @"hexagon" },
     ];
     if (!last.length) {
         return base;
@@ -331,12 +362,16 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         case iTermWorkspaceNewMenuPanelAgentPick: {
             NSMutableArray *rows = [NSMutableArray array];
             for (NSDictionary *agent in [self agentCatalog]) {
-                [rows addObject:@{
+                NSMutableDictionary *row = [@{
                     @"symbol": agent[@"symbol"] ?: @"hexagon",
                     @"label": agent[@"label"] ?: agent[@"id"],
                     @"agentID": agent[@"id"],
                     @"chevron": @YES,
-                }];
+                } mutableCopy];
+                if ([agent[@"iconResource"] isKindOfClass:NSString.class]) {
+                    row[@"iconResource"] = agent[@"iconResource"];
+                }
+                [rows addObject:row];
             }
             _rows = rows;
             break;
@@ -439,11 +474,14 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
             [[NSBezierPath bezierPathWithRoundedRect:rowFrame xRadius:4 yRadius:4] fill];
         }
         NSDictionary *item = _rows[i];
-        NSImage *glyph = [NSImage imageWithSystemSymbolName:item[@"symbol"] accessibilityDescription:nil];
-        NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:11
-                                                                                                    weight:NSFontWeightRegular
-                                                                                                     scale:NSImageSymbolScaleSmall];
-        glyph = [glyph imageWithSymbolConfiguration:configuration] ?: glyph;
+        NSImage *glyph = iTermWorkspaceAgentMenuIconNamed(item[@"iconResource"]);
+        if (!glyph) {
+            glyph = [NSImage imageWithSystemSymbolName:item[@"symbol"] accessibilityDescription:nil];
+            NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:11
+                                                                                                        weight:NSFontWeightRegular
+                                                                                                         scale:NSImageSymbolScaleSmall];
+            glyph = [glyph imageWithSymbolConfiguration:configuration] ?: glyph;
+        }
         NSRect glyphFrame = NSMakeRect(NSMinX(rowFrame) + 9, NSMidY(rowFrame) - 7, 14, 14);
         if (glyph) {
             iTermTintedImage *tinted = [[iTermTintedImage alloc] initWithImage:glyph];
@@ -1098,6 +1136,85 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     return out;
 }
 
+- (NSArray<NSDictionary *> *)sidebarAllNodeRows {
+    NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
+    void (^collect)(NSArray *) = ^(NSArray *items) {
+        if (![items isKindOfClass:NSArray.class]) {
+            return;
+        }
+        for (NSDictionary *item in items) {
+            if ([item isKindOfClass:NSDictionary.class]) {
+                [out addObject:item];
+            }
+        }
+    };
+    for (NSDictionary *project in self.sidebarProjectItems) {
+        if ([project isKindOfClass:NSDictionary.class]) {
+            collect(project[@"items"]);
+        }
+    }
+    collect(self.sidebarUnfiledItems);
+    return out;
+}
+
+- (NSArray<NSDictionary *> *)sidebarDerivedOperators {
+    NSArray<NSDictionary *> *rows = [self sidebarAllNodeRows];
+    NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
+    NSDictionary *active = nil;
+    for (NSDictionary *item in rows) {
+        if ([item[@"active"] boolValue]) {
+            active = item;
+            break;
+        }
+    }
+    if (active) {
+        NSMutableDictionary *you = [active mutableCopy];
+        you[@"title"] = @"You";
+        you[@"kind"] = @"you";
+        [out addObject:you];
+    }
+    for (NSDictionary *item in rows) {
+        if (![item[@"kind"] isEqualToString:@"agent"]) {
+            continue;
+        }
+        if (active && [item[@"id"] isEqual:active[@"id"]]) {
+            continue;
+        }
+        [out addObject:item];
+    }
+    return out;
+}
+
+- (BOOL)sidebarHasLiveEngine:(NSString *)engineID {
+    if ([engineID isEqualToString:@"shell"]) {
+        return YES;
+    }
+    for (NSDictionary *item in [self sidebarAllNodeRows]) {
+        NSString *engine = [item[@"engine"] isKindOfClass:NSString.class] ? item[@"engine"] : nil;
+        if ([engine isEqualToString:engineID]) {
+            return YES;
+        }
+        if ([item[@"kind"] isEqualToString:@"agent"] && [item[@"agent"] isEqualToString:engineID]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+- (NSArray<NSDictionary *> *)sidebarDerivedEngines {
+    BOOL grok = [self sidebarHasLiveEngine:@"grok"];
+    BOOL tws = [self sidebarHasLiveEngine:@"tws"];
+    BOOL codex = [self sidebarHasLiveEngine:@"codex"];
+    BOOL claude = [self sidebarHasLiveEngine:@"claude"];
+    return @[
+        @{ @"id": @"shell", @"title": @"Shell", @"subtitle": @"terminal engine", @"connected": @YES },
+        @{ @"id": @"grok", @"title": @"Grok", @"subtitle": grok ? @"live" : @"idle", @"connected": @(grok) },
+        @{ @"id": @"tws", @"title": @"Twin-Sparrow", @"subtitle": tws ? @"live" : @"idle", @"connected": @(tws) },
+        @{ @"id": @"codex", @"title": @"Codex", @"subtitle": codex ? @"live" : @"idle", @"connected": @(codex) },
+        @{ @"id": @"claude", @"title": @"Claude", @"subtitle": claude ? @"live" : @"idle", @"connected": @(claude) },
+    ];
+}
+
 - (void)pushSidebarState {
     if (!self.filesRailReady || !self.filesWebView) {
         return;
@@ -1116,15 +1233,18 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         }
         [projects addObject:project];
     }
+    NSString *workspaceName = self.sidebarWorkspaceName.length ? self.sidebarWorkspaceName
+        : (self.sidebarProfileName.length ? self.sidebarProfileName : @"Aurelian");
     NSDictionary *state = @{
         @"revision": @(revision),
         @"theme": [self filesRailThemeToken],
-        @"profileName": self.sidebarProfileName ?: @"",
-        @"primaryActions": @[
-            @{ @"id": @"newSession", @"label": @"Create", @"glyph": @"plus" },
-        ],
+        @"workspaceName": workspaceName,
+        @"profileName": workspaceName,
+        @"facet": iTermSidebarCurrentFacet(),
         @"projects": projects,
         @"unfiled": [self sidebarNormalizedItems:self.sidebarUnfiledItems],
+        @"operators": [self sidebarDerivedOperators],
+        @"engines": [self sidebarDerivedEngines],
         @"nodesFilter": self.sidebarNodesFilter ?: @"all",
         @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
     };
@@ -1187,9 +1307,37 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
         }
         return;
     }
+    if ([action isEqualToString:@"identityClick"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestIdentityClick:)]) {
+            [self.delegate workspaceRailViewDidRequestIdentityClick:self];
+        }
+        return;
+    }
     if ([action isEqualToString:@"profileClick"]) {
         if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestProfileClick:)]) {
             [self.delegate workspaceRailViewDidRequestProfileClick:self];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"engineClick"]) {
+        if (identifier.length &&
+            [self.delegate respondsToSelector:@selector(workspaceRailView:didRequestEngineWithIdentifier:)]) {
+            [self.delegate workspaceRailView:self didRequestEngineWithIdentifier:identifier];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"openSearch"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestSearch:)]) {
+            [self.delegate workspaceRailViewDidRequestSearch:self];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"setFacet"]) {
+        NSString *facet = [msg[@"facet"] isKindOfClass:NSString.class] ? msg[@"facet"] : @"";
+        if ([facet isEqualToString:@"workspace"] ||
+            [facet isEqualToString:@"operator"] ||
+            [facet isEqualToString:@"engine"]) {
+            [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
         }
         return;
     }
@@ -1383,6 +1531,11 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     [self pushSidebarState];
 }
 
+- (void)setSidebarWorkspaceName:(NSString *)sidebarWorkspaceName {
+    _sidebarWorkspaceName = [sidebarWorkspaceName copy];
+    [self pushSidebarState];
+}
+
 - (void)setSidebarProjectItems:(NSArray<NSDictionary *> *)projectItems
                  unfiledItems:(NSArray<NSDictionary *> *)unfiledItems
                   nodesFilter:(NSString *)nodesFilter
@@ -1391,6 +1544,9 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     _sidebarUnfiledItems = [unfiledItems copy] ?: @[];
     _sidebarNodesFilter = [nodesFilter copy] ?: @"all";
     _sidebarProfileName = [profileName copy];
+    if (!_sidebarWorkspaceName.length) {
+        _sidebarWorkspaceName = [profileName copy];
+    }
     [self pushSidebarState];
 }
 
@@ -1579,10 +1735,11 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
 }
 
 - (NSRect)settingsButtonFrame {
-    return NSMakeRect(iTermWorkspaceRailSettingsButtonHorizontalMargin,
-                      NSHeight(self.bounds) - iTermWorkspaceRailSettingsButtonBottomMargin - iTermWorkspaceRailSettingsButtonHeight,
-                      NSWidth(self.bounds) - iTermWorkspaceRailSettingsButtonHorizontalMargin * 2,
-                      iTermWorkspaceRailSettingsButtonHeight);
+    const CGFloat size = iTermWorkspaceRailSettingsButtonHeight;
+    return NSMakeRect(NSWidth(self.bounds) - iTermWorkspaceRailSettingsButtonHorizontalMargin - size,
+                      NSHeight(self.bounds) - iTermWorkspaceRailSettingsButtonBottomMargin - size,
+                      size,
+                      size);
 }
 
 - (NSRect)scrollContentFrame {
@@ -1689,29 +1846,40 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
 - (void)drawSettingsButton {
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
     NSRect buttonFrame = [self settingsButtonFrame];
-    [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:(lightTheme ? 0.040 : 0.055)] setFill];
-    [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(buttonFrame, 1, 1) xRadius:7 yRadius:7] fill];
+    NSColor *contentColor = lightTheme
+        ? [NSColor colorWithCalibratedWhite:0.24 alpha:0.62]
+        : [NSColor colorWithCalibratedWhite:1 alpha:0.52];
+    NSColor *wordmarkColor = lightTheme
+        ? [NSColor colorWithCalibratedWhite:0.18 alpha:0.82]
+        : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.88];
+
+    NSFont *wordmarkFont = [NSFont fontWithName:@"Iowan Old Style" size:14]
+        ?: [NSFont fontWithName:@"Palatino" size:14]
+        ?: [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
+    NSDictionary *wordmarkAttrs = @{
+        NSForegroundColorAttributeName: wordmarkColor,
+        NSFontAttributeName: wordmarkFont,
+        NSKernAttributeName: @0.8,
+    };
+    NSString *wordmark = @"Aurelian";
+    NSSize wordmarkSize = [wordmark sizeWithAttributes:wordmarkAttrs];
+    const CGFloat wordmarkX = iTermWorkspaceRailSettingsButtonHorizontalMargin + 6;
+    const CGFloat wordmarkY = NSMinY(buttonFrame) + floor((NSHeight(buttonFrame) - wordmarkSize.height) / 2.0);
+    [wordmark drawAtPoint:NSMakePoint(wordmarkX, wordmarkY) withAttributes:wordmarkAttrs];
 
     NSImage *image = [NSImage imageWithSystemSymbolName:@"gearshape" accessibilityDescription:@"Settings"];
     NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:12
                                                                                                 weight:NSFontWeightLight
                                                                                                  scale:NSImageSymbolScaleSmall];
     image = [image imageWithSymbolConfiguration:configuration] ?: image;
-    NSColor *contentColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.24 alpha:0.68] : [NSColor colorWithCalibratedWhite:1 alpha:0.58];
     iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
-    NSRect iconFrame = NSMakeRect(NSMinX(buttonFrame) + 10, NSMidY(buttonFrame) - 6, 12, 12);
+    NSRect iconFrame = NSMakeRect(NSMidX(buttonFrame) - 6, NSMidY(buttonFrame) - 6, 12, 12);
     [[tintedImage imageTintedWithColor:contentColor size:iconFrame.size] drawInRect:iconFrame
                                                                            fromRect:NSZeroRect
                                                                           operation:NSCompositingOperationSourceOver
                                                                            fraction:1
                                                                      respectFlipped:YES
                                                                               hints:nil];
-    NSDictionary *attributes = @{
-        NSForegroundColorAttributeName: contentColor,
-        NSFontAttributeName: [NSFont systemFontOfSize:12 weight:NSFontWeightRegular]
-    };
-    [@"Settings" drawInRect:NSMakeRect(NSMaxX(iconFrame) + 7, NSMinY(buttonFrame) + 7, NSWidth(buttonFrame) - NSMaxX(iconFrame) - 14, 14)
-             withAttributes:attributes];
 }
 
 #pragma mark - New menu

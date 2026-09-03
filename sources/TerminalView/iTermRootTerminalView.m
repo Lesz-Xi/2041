@@ -60,7 +60,7 @@ const NSInteger iTermRootTerminalViewWindowNumberLabelWidth = 40;
 static const CGFloat kMinimumToolbeltSizeInPoints = 100;
 static const CGFloat kMinimumToolbeltSizeAsFractionOfWindow = 0.05;
 static const CGFloat kMaximumToolbeltSizeAsFractionOfWindow = 0.5;
-static const CGFloat kWorkspaceRailDefaultWidth = 220;
+static const CGFloat kWorkspaceRailDefaultWidth = 240;
 static const CGFloat kWorkspaceRailMinimumWidth = 180;
 static const CGFloat kWorkspaceRailMaximumWidth = 360;
 static const CGFloat kWorkspaceRailResizeHandleWidth = 10;
@@ -8964,55 +8964,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self.workspaceSidecarToggleButton setNeedsDisplay:YES];
 }
 
-// Dedicated (not shared with workspaceSidecarToggleButton) so redesigning the
-// sidebar's own icon never silently changes the unrelated Sidecar toggle's
-// icon. Filled left segment + rounded-rect outline + divider — the same mark
-// family as the web sidebar.ts GLYPHS.sidebar SVG, so the icon reads
-// identically whether the rail is expanded (web glyph) or collapsed (this
-// floating button).
+// Same thin outlined panel as the sidecar toggle (ph--sidebar-simple-thin),
+// so the rail collapse glyph matches the right-hand sidecar glyph.
 - (NSImage *)workspaceRailRevealButtonImageWithDescription:(NSString *)description {
-    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(12, 12)];
-    image.template = NO;
-    image.accessibilityDescription = description;
-    [image lockFocus];
-
-    NSColor *ink = [self workspaceFloatingSidecarToggleGlyphColor];
-    NSRect outlineRect = NSMakeRect(2.25, 2.0, 7.5, 8.0);
-    const CGFloat radius = 1.6;
-    const CGFloat dividerX = 7.0;
-
-    NSBezierPath *leftFill = [NSBezierPath bezierPath];
-    [leftFill moveToPoint:NSMakePoint(dividerX, NSMaxY(outlineRect))];
-    [leftFill lineToPoint:NSMakePoint(NSMinX(outlineRect) + radius, NSMaxY(outlineRect))];
-    [leftFill appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(outlineRect) + radius, NSMaxY(outlineRect) - radius)
-                                          radius:radius
-                                      startAngle:90
-                                        endAngle:180
-                                       clockwise:NO];
-    [leftFill lineToPoint:NSMakePoint(NSMinX(outlineRect), NSMinY(outlineRect) + radius)];
-    [leftFill appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(outlineRect) + radius, NSMinY(outlineRect) + radius)
-                                          radius:radius
-                                      startAngle:180
-                                        endAngle:270
-                                       clockwise:NO];
-    [leftFill lineToPoint:NSMakePoint(dividerX, NSMinY(outlineRect))];
-    [leftFill closePath];
-    [ink setFill];
-    [leftFill fill];
-
-    NSBezierPath *outline = [NSBezierPath bezierPathWithRoundedRect:outlineRect xRadius:radius yRadius:radius];
-    outline.lineWidth = 1.0;
-    [ink setStroke];
-    [outline stroke];
-
-    NSBezierPath *divider = [NSBezierPath bezierPath];
-    [divider moveToPoint:NSMakePoint(dividerX, 2.9)];
-    [divider lineToPoint:NSMakePoint(dividerX, 9.1)];
-    divider.lineWidth = 0.9;
-    [divider stroke];
-
-    [image unlockFocus];
-    return image;
+    return [self workspaceFloatingSidecarToggleImageWithDescription:description];
 }
 
 - (void)updateWorkspaceRailRevealButtonIcon {

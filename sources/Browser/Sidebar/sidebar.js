@@ -1,39 +1,28 @@
 "use strict";
 /**
  * Aurelian Sidebar TypeScript surface (Hara / japanese-design).
- * Projects hierarchy: Profile / Create / Search top rail, then Projects
- * (named containers of Terminal nodes) and a trailing Unfiled catch-all.
- * Monochrome; one status accent (attention dot), or a custom per-node color.
- * Native owns menus, popovers, persistence, and the bottom-anchored Settings
- * control.
+ * Identity + Workspace / Operator / Engine facets, then the matching index.
+ * Native owns menus, popovers, persistence, Open Quickly, and Settings.
  *
  * Bridge: inbound  window.AurelianSidebar.setState(state)
  *         outbound window.webkit.messageHandlers.sidebar.postMessage({action,...})
  */
-/** 12-dot circular spinner matching circular.png — SVG so recolor is reliable in WKWebView. */
-function circularMarkerSvg() {
-    const cx = 48;
-    const cy = 48;
-    const ringR = 34;
-    const dotR = 6;
-    const dots = [];
-    for (let i = 0; i < 12; i++) {
-        // Start at top, clockwise — matches the circular.png asset.
-        const ang = ((-90 + i * 30) * Math.PI) / 180;
-        const x = cx + ringR * Math.cos(ang);
-        const y = cy + ringR * Math.sin(ang);
-        dots.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${dotR}" fill="currentColor"/>`);
-    }
-    return `<svg class="marker-svg" viewBox="0 0 96 96" width="15" height="15" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">${dots.join("")}</svg>`;
-}
+/* Sidecar chrome: 12×12, stroke 0.7, round caps — same optical weight as
+   ph--sidebar-simple-thin and SF Symbols at 12pt / light / small. */
+const MARK = `viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round"`;
 const GLYPHS = {
-    sidebar: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4,3 H6.2 V13 H4 A2,2 0 0 1 2,11 V5 A2,2 0 0 1 4,3 Z" fill="currentColor" stroke="none"/><rect x="2" y="3" width="12" height="10" rx="2"/><line x1="6.2" y1="3.4" x2="6.2" y2="12.6"/></svg>`,
-    search: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="7" cy="7" r="4.2"/><line x1="10.2" y1="10.2" x2="13.5" y2="13.5" stroke-linecap="round"/></svg>`,
-    plus: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.3"/><line x1="8" y1="5.2" x2="8" y2="10.8" stroke-linecap="round"/><line x1="5.2" y1="8" x2="10.8" y2="8" stroke-linecap="round"/></svg>`,
-    filter: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><line x1="3" y1="5" x2="13" y2="5"/><line x1="5" y1="8" x2="11" y2="8"/><line x1="7" y1="11" x2="9" y2="11"/></svg>`,
-    kebab: `<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="3.5" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="8" cy="12.5" r="1.25"/></svg>`,
-    chevron: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5.5 3.5l5 4.5-5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-    github: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="5" cy="3.6" r="1.5"/><circle cx="5" cy="12.4" r="1.5"/><circle cx="11.5" cy="8" r="1.5"/><line x1="5" y1="5.1" x2="5" y2="10.9"/><path d="M5,8 C5,9.4 6.3,9 7.3,8.9 C9,8.7 10,8.5 10.1,8.2" fill="none"/></svg>`,
+    sidebar: `<svg ${MARK}><rect x="1.3125" y="2.0625" width="9.375" height="7.875" rx="0.6"/><line x1="8.0625" y1="2.0625" x2="8.0625" y2="9.9375"/></svg>`,
+    search: `<svg ${MARK}><circle cx="5.15" cy="5.15" r="3.35"/><line x1="7.55" y1="7.55" x2="10.4" y2="10.4"/></svg>`,
+    plus: `<svg ${MARK}><circle cx="6" cy="6" r="4.35"/><line x1="6" y1="3.75" x2="6" y2="8.25"/><line x1="3.75" y1="6" x2="8.25" y2="6"/></svg>`,
+    folderPlus: `<svg ${MARK}><path d="M1.55 3.55 h2.7 l0.85 1.15 H10.45 V9.85 H1.55 Z"/><line x1="8.35" y1="6.15" x2="8.35" y2="8.85"/><line x1="7" y1="7.5" x2="9.7" y2="7.5"/></svg>`,
+    filter: `<svg ${MARK}><line x1="2.2" y1="3.6" x2="9.8" y2="3.6"/><line x1="3.6" y1="6" x2="8.4" y2="6"/><line x1="5" y1="8.4" x2="7" y2="8.4"/></svg>`,
+    kebab: `<svg viewBox="0 0 12 12" fill="currentColor"><circle cx="6" cy="2.7" r="0.85"/><circle cx="6" cy="6" r="0.85"/><circle cx="6" cy="9.3" r="0.85"/></svg>`,
+    chevron: `<svg ${MARK}><path d="M2.35 3.15 L5.65 6 L2.35 8.85"/><line x1="6.15" y1="9.15" x2="10.15" y2="9.15"/></svg>`,
+    dotsNine: `<svg class="marker-svg" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M72,60A12,12,0,1,1,60,48,12,12,0,0,1,72,60Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,128,48Zm68,24a12,12,0,1,0-12-12A12,12,0,0,0,196,72ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Zm68,0a12,12,0,1,0,12,12A12,12,0,0,0,128,116Zm68,0a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,184a12,12,0,1,0,12,12A12,12,0,0,0,60,184Zm68,0a12,12,0,1,0,12,12A12,12,0,0,0,128,184Zm68,0a12,12,0,1,0,12,12A12,12,0,0,0,196,184Z"/></svg>`,
+    github: `<svg ${MARK}><circle cx="3.8" cy="2.75" r="1.1"/><circle cx="3.8" cy="9.25" r="1.1"/><circle cx="8.55" cy="6" r="1.1"/><line x1="3.8" y1="3.85" x2="3.8" y2="8.15"/><path d="M3.8 6 C3.8 7.05 4.75 6.75 5.55 6.65 C6.85 6.5 7.55 6.35 7.6 6.15"/></svg>`,
+    workspace: `<svg ${MARK}><rect x="1.85" y="1.85" width="3.35" height="3.35" rx="0.5"/><rect x="6.8" y="1.85" width="3.35" height="3.35" rx="0.5"/><rect x="1.85" y="6.8" width="3.35" height="3.35" rx="0.5"/><rect x="6.8" y="6.8" width="3.35" height="3.35" rx="0.5"/></svg>`,
+    operator: `<svg ${MARK}><circle cx="6" cy="4.05" r="1.65"/><path d="M2.75 10.05 C3.05 8.25 4.3 7.35 6 7.35 S8.95 8.25 9.25 10.05"/></svg>`,
+    engine: `<svg ${MARK}><path d="M6 1.9 L9.95 4.15 V8.0 L6 10.25 L2.05 8.0 V4.15 Z"/><circle cx="6" cy="6.05" r="1.2"/></svg>`,
 };
 const w = window;
 function post(msg) {
@@ -64,34 +53,113 @@ function glyph(name) {
     span.innerHTML = GLYPHS[name] || "";
     return span;
 }
-function monogram(name) {
-    var _a, _b;
-    const trimmed = (name || "").trim();
-    if (!trimmed)
-        return "?";
-    const parts = trimmed.split(/\s+/);
-    const first = ((_a = parts[0]) === null || _a === void 0 ? void 0 : _a[0]) || "";
-    const last = parts.length > 1 ? ((_b = parts[parts.length - 1]) === null || _b === void 0 ? void 0 : _b[0]) || "" : "";
-    return (first + last).toUpperCase() || "?";
+let measureCtx = null;
+function measureTextWidth(text, font) {
+    if (!measureCtx) {
+        const canvas = document.createElement("canvas");
+        measureCtx = canvas.getContext("2d");
+    }
+    if (!measureCtx)
+        return text.length * 6;
+    measureCtx.font = font;
+    return measureCtx.measureText(text).width;
 }
+/** Sidecar `_directoryLabel` uses NSLineBreakByTruncatingMiddle. */
+function truncateMiddle(text, maxWidth, font) {
+    if (maxWidth <= 0 || measureTextWidth(text, font) <= maxWidth)
+        return text;
+    const ellipsis = "…";
+    let lo = 0;
+    let hi = text.length;
+    let best = ellipsis;
+    while (lo <= hi) {
+        const keep = (lo + hi) >> 1;
+        if (keep < 2) {
+            hi = keep - 1;
+            continue;
+        }
+        const head = Math.ceil(keep / 2);
+        const tail = Math.floor(keep / 2);
+        const candidate = text.slice(0, head) + ellipsis + text.slice(text.length - tail);
+        if (measureTextWidth(candidate, font) <= maxWidth) {
+            best = candidate;
+            lo = keep + 1;
+        }
+        else {
+            hi = keep - 1;
+        }
+    }
+    return best;
+}
+function applyMiddleTruncate(node) {
+    const full = node.dataset.full || "";
+    if (!full)
+        return;
+    const width = node.clientWidth;
+    if (width <= 0) {
+        node.textContent = full;
+        return;
+    }
+    const style = getComputedStyle(node);
+    const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    node.textContent = truncateMiddle(full, width, font);
+}
+function fillSubtitle(node, text) {
+    node.dataset.full = text;
+    node.title = text;
+    node.textContent = text;
+    requestAnimationFrame(() => applyMiddleTruncate(node));
+}
+const subtitleObserver = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+        applyMiddleTruncate(entry.target);
+    }
+});
 let current = {
     theme: "dark",
-    profileName: "",
+    workspaceName: "Aurelian",
+    facet: "workspace",
     primaryActions: [],
     projects: [],
     unfiled: [],
+    operators: [],
+    engines: [],
     nodesFilter: "all",
 };
-let searchQuery = "";
+let localFacet = "workspace";
 let activeRename = null;
 let activeRenameFinisher = null;
 let rendering = false;
 let renderGeneration = 0;
 let lastAppliedStateRevision = 0;
-function matches(text) {
-    if (!searchQuery)
-        return true;
-    return (text || "").toLowerCase().includes(searchQuery);
+function activeFacet() {
+    return localFacet;
+}
+function setFacet(facet) {
+    if (localFacet === facet)
+        return;
+    localFacet = facet;
+    current = { ...current, facet };
+    post({ action: "setFacet", facet });
+    render();
+}
+function allNodes() {
+    const rows = [];
+    for (const project of current.projects) {
+        rows.push(...project.items);
+    }
+    rows.push(...current.unfiled);
+    return rows;
+}
+function operatorRows() {
+    if (current.operators && current.operators.length)
+        return current.operators;
+    return allNodes().filter((row) => row.kind === "agent");
+}
+function engineRows() {
+    if (current.engines && current.engines.length)
+        return current.engines;
+    return [];
 }
 function renameKey(section, id) {
     return `${section}:${id}`;
@@ -209,8 +277,12 @@ function makeRenameInput(section, id, fallbackValue) {
     return input;
 }
 /* ── Row builders ───────────────────────────────────────────── */
-function makeTerminalNodeRow(row) {
-    const node = el("div", `row recent${row.active ? " active" : ""}`);
+function railTitle(title) {
+    const trimmed = (title || "").replace(/\s+\([^)]*zsh\)\s*$/i, "").trim();
+    return trimmed || title || "";
+}
+function makeTerminalNodeRow(row, nested = false) {
+    const node = el("div", `row recent${row.active ? " active" : ""}${nested ? " nested" : ""}`);
     if (row.editing) {
         const input = makeRenameInput("node", row.id, row.title || "");
         node.appendChild(input);
@@ -220,9 +292,7 @@ function makeTerminalNodeRow(row) {
         });
         return node;
     }
-    // Leading circular marker — 12-dot spinner matching circular.png.
-    // Inline SVG (not CSS mask of a black PNG): WKWebView luminance masks made
-    // the asset invisible; SVG currentColor recolors reliably.
+    // Leading square mark — Phosphor dots-nine (aurelian_icon/dots-nine.svg).
     const color = typeof row.color === "string" && row.color.trim() ? row.color.trim() : "";
     const markerClasses = ["marker"];
     if (color) {
@@ -240,7 +310,7 @@ function makeTerminalNodeRow(row) {
     if (row.active)
         markerClasses.push("is-active");
     const marker = el("span", markerClasses.join(" "));
-    marker.innerHTML = circularMarkerSvg();
+    marker.innerHTML = GLYPHS.dotsNine;
     if (color) {
         marker.style.color = color;
         marker.setAttribute("data-color", color);
@@ -249,11 +319,15 @@ function makeTerminalNodeRow(row) {
     node.appendChild(marker);
     const text = el("div", "rtext");
     const title = el("div", "rtitle");
-    title.textContent = row.title || "";
+    const shown = railTitle(row.title || "");
+    title.textContent = shown;
+    if (row.title && row.title !== shown)
+        title.title = row.title;
     text.appendChild(title);
     if (row.subtitle) {
         const sub = el("div", "rsub");
-        sub.textContent = row.subtitle;
+        fillSubtitle(sub, row.subtitle);
+        subtitleObserver.observe(sub);
         text.appendChild(sub);
     }
     node.appendChild(text);
@@ -273,7 +347,6 @@ function makeTerminalNodeRow(row) {
 }
 function makeProjectSection(project) {
     const section = el("div", "section group");
-    // Project identity row (Conductor-like monogram + semibold title), not a mono eyebrow.
     const header = el("div", "project-header");
     const chevron = el("span", `chevron${project.collapsed ? " collapsed" : ""}`);
     chevron.innerHTML = GLYPHS.chevron;
@@ -282,9 +355,6 @@ function makeProjectSection(project) {
         post({ action: "toggleProjectCollapse", id: project.id });
     });
     header.appendChild(chevron);
-    const avatar = el("span", "avatar");
-    avatar.textContent = monogram(project.title || "P");
-    header.appendChild(avatar);
     if (project.kind === "github") {
         const badge = el("span", "glyph project-kind");
         badge.innerHTML = GLYPHS.github;
@@ -332,10 +402,10 @@ function makeProjectSection(project) {
     header.addEventListener("click", () => post({ action: "toggleProjectCollapse", id: project.id }));
     section.appendChild(header);
     if (!project.collapsed) {
-        const items = project.items.filter((r) => matches(r.title) || matches(r.subtitle));
+        const items = project.items;
         if (items.length) {
             for (const r of items)
-                section.appendChild(makeTerminalNodeRow(r));
+                section.appendChild(makeTerminalNodeRow(r, true));
         }
         else {
             const hint = el("div", "empty-hint");
@@ -345,40 +415,19 @@ function makeProjectSection(project) {
     }
     return section;
 }
-/* ── Top rail (static-feeling; re-rendered on setState, not on search) ─ */
-function renderTopRail() {
-    const profile = document.getElementById("profile");
-    if (profile) {
-        profile.replaceChildren();
-        const avatar = el("span", "avatar");
-        avatar.textContent = monogram(current.profileName || "");
-        profile.appendChild(avatar);
-        const name = el("span", "label");
-        name.textContent = current.profileName || "Profile";
-        profile.appendChild(name);
-        profile.onclick = () => post({ action: "profileClick" });
-    }
-    const createRow = document.getElementById("createRow");
-    if (createRow) {
-        createRow.replaceChildren();
-        for (const a of current.primaryActions) {
-            const row = el("div", "action");
-            row.appendChild(glyph(a.glyph));
-            const label = el("span", "label");
-            label.textContent = a.label;
-            row.appendChild(label);
-            row.addEventListener("click", () => post({ action: "primaryAction", id: a.id, rect: rectOf(row) }));
-            createRow.appendChild(row);
-        }
+function renderFacets() {
+    const facet = activeFacet();
+    document.querySelectorAll(".facet").forEach((btn) => {
+        const on = btn.dataset.facet === facet;
+        btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    const newFolder = document.getElementById("newFolder");
+    if (newFolder) {
+        newFolder.hidden = facet !== "workspace";
     }
 }
 /* ── Render ─────────────────────────────────────────────────── */
-function renderScroll() {
-    const scroll = document.getElementById("scroll");
-    if (!scroll)
-        return;
-    scroll.replaceChildren();
-    // Projects
+function renderWorkspaceIndex(scroll) {
     const projectsSection = el("div", "section");
     const projectsEye = el("div", "eyebrow");
     const projectsTitle = el("span", "title");
@@ -392,38 +441,97 @@ function renderScroll() {
         post({ action: "nodesFilter", rect: rectOf(filterBtn), current: current.nodesFilter });
     });
     projectsEye.appendChild(filterBtn);
-    const addProjectBtn = el("span", "filter");
-    addProjectBtn.innerHTML = GLYPHS.plus;
-    addProjectBtn.title = "Add project";
-    addProjectBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        post({ action: "addProject", rect: rectOf(addProjectBtn) });
-    });
-    projectsEye.appendChild(addProjectBtn);
     projectsSection.appendChild(projectsEye);
     scroll.appendChild(projectsSection);
     if (current.projects.length) {
         for (const p of current.projects)
             scroll.appendChild(makeProjectSection(p));
     }
-    else if (!searchQuery && current.emptyProjectsHint) {
+    else if (current.emptyProjectsHint) {
         const hint = el("div", "empty-hint");
         hint.textContent = current.emptyProjectsHint;
         projectsSection.appendChild(hint);
     }
-    // Unfiled — permanent catch-all for sessions with no project; only shown
-    // once something actually lands there (nothing is ever manually "added").
     if (current.unfiled.length) {
-        const unfiledSection = el("div", "section");
-        const unfiledEye = el("div", "eyebrow");
-        const unfiledTitle = el("span", "title");
-        unfiledTitle.textContent = "Unfiled";
-        unfiledEye.appendChild(unfiledTitle);
-        unfiledSection.appendChild(unfiledEye);
-        const items = current.unfiled.filter((r) => matches(r.title) || matches(r.subtitle));
-        for (const r of items)
+        const unfiledSection = el("div", "section loose");
+        for (const r of current.unfiled)
             unfiledSection.appendChild(makeTerminalNodeRow(r));
         scroll.appendChild(unfiledSection);
+    }
+}
+function renderOperatorIndex(scroll) {
+    const section = el("div", "section");
+    const eye = el("div", "eyebrow");
+    const title = el("span", "title");
+    title.textContent = "Operators";
+    eye.appendChild(title);
+    section.appendChild(eye);
+    scroll.appendChild(section);
+    const operators = operatorRows();
+    if (!operators.length) {
+        const hint = el("div", "empty-hint");
+        hint.textContent = "You are the operator. Agent sessions appear here when they run.";
+        section.appendChild(hint);
+        return;
+    }
+    for (const row of operators) {
+        scroll.appendChild(makeTerminalNodeRow(row));
+    }
+}
+function renderEngineIndex(scroll) {
+    const section = el("div", "section");
+    const eye = el("div", "eyebrow");
+    const title = el("span", "title");
+    title.textContent = "Engines";
+    eye.appendChild(title);
+    section.appendChild(eye);
+    scroll.appendChild(section);
+    const engines = engineRows();
+    if (!engines.length) {
+        const hint = el("div", "empty-hint");
+        hint.textContent = "No engines connected.";
+        section.appendChild(hint);
+        return;
+    }
+    for (const engine of engines) {
+        const node = el("div", "row");
+        node.title = engine.connected ? "Jump to live session" : "Launch in this workspace";
+        const marker = el("span", engine.connected ? "marker live active" : "marker");
+        marker.innerHTML = GLYPHS.dotsNine;
+        node.appendChild(marker);
+        const text = el("div", "rtext");
+        const name = el("div", "rtitle");
+        name.textContent = engine.title || "";
+        text.appendChild(name);
+        if (engine.subtitle) {
+            const sub = el("div", "rsub");
+            fillSubtitle(sub, engine.subtitle);
+            subtitleObserver.observe(sub);
+            text.appendChild(sub);
+        }
+        node.appendChild(text);
+        const meta = el("span", "meta");
+        meta.textContent = engine.connected ? "on" : "idle";
+        node.appendChild(meta);
+        node.addEventListener("click", () => post({ action: "engineClick", id: engine.id }));
+        scroll.appendChild(node);
+    }
+}
+function renderScroll() {
+    const scroll = document.getElementById("scroll");
+    if (!scroll)
+        return;
+    scroll.querySelectorAll(".rsub").forEach((node) => subtitleObserver.unobserve(node));
+    scroll.replaceChildren();
+    const facet = activeFacet();
+    if (facet === "operator") {
+        renderOperatorIndex(scroll);
+    }
+    else if (facet === "engine") {
+        renderEngineIndex(scroll);
+    }
+    else {
+        renderWorkspaceIndex(scroll);
     }
 }
 function render() {
@@ -431,31 +539,57 @@ function render() {
     rendering = true;
     try {
         document.documentElement.setAttribute("data-theme", current.theme);
-        renderTopRail();
+        renderFacets();
         renderScroll();
     }
     finally {
         rendering = false;
     }
 }
-/* ── Static chrome (collapse + search) ──────────────────────── */
 function wireChrome() {
     const collapse = document.getElementById("collapse");
     if (collapse) {
         collapse.innerHTML = GLYPHS.sidebar;
         collapse.addEventListener("click", () => post({ action: "toggleCollapse" }));
     }
-    const searchIcon = document.getElementById("searchIcon");
-    if (searchIcon)
-        searchIcon.innerHTML = GLYPHS.search;
-    const search = document.getElementById("search");
-    if (search) {
-        search.addEventListener("input", () => {
-            searchQuery = search.value.trim().toLowerCase();
-            renderScroll();
-            post({ action: "searchChanged", query: search.value });
+    const searchTrigger = document.getElementById("searchTrigger");
+    if (searchTrigger) {
+        searchTrigger.innerHTML = GLYPHS.search;
+        searchTrigger.addEventListener("click", () => post({ action: "openSearch" }));
+    }
+    const newFolder = document.getElementById("newFolder");
+    if (newFolder) {
+        newFolder.innerHTML = GLYPHS.folderPlus;
+        newFolder.addEventListener("click", (e) => {
+            e.stopPropagation();
+            post({ action: "addProject", rect: rectOf(newFolder) });
         });
     }
+    document.querySelectorAll(".facet").forEach((btn) => {
+        var _a;
+        const glyphName = (_a = btn.querySelector("[data-glyph]")) === null || _a === void 0 ? void 0 : _a.getAttribute("data-glyph");
+        if (glyphName && GLYPHS[glyphName]) {
+            const host = btn.querySelector("[data-glyph]");
+            if (host)
+                host.innerHTML = GLYPHS[glyphName];
+        }
+        btn.addEventListener("click", () => {
+            const facet = btn.dataset.facet;
+            if (facet === "workspace" || facet === "operator" || facet === "engine") {
+                setFacet(facet);
+            }
+        });
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.target && event.target.tagName === "INPUT")
+            return;
+        if (event.key === "1")
+            setFacet("workspace");
+        if (event.key === "2")
+            setFacet("operator");
+        if (event.key === "3")
+            setFacet("engine");
+    });
 }
 function setState(state) {
     const revision = typeof state.revision === "number" && Number.isFinite(state.revision)
@@ -467,24 +601,26 @@ function setState(state) {
     if (revision !== null) {
         lastAppliedStateRevision = revision;
     }
+    const facet = state.facet === "operator" || state.facet === "engine" || state.facet === "workspace"
+        ? state.facet
+        : localFacet;
+    localFacet = facet;
     current = {
         theme: state.theme === "light" ? "light" : "dark",
+        workspaceName: state.workspaceName || state.profileName || "Aurelian",
         profileName: state.profileName || "",
+        facet,
         primaryActions: Array.isArray(state.primaryActions) ? state.primaryActions : [],
         projects: Array.isArray(state.projects) ? state.projects : [],
         unfiled: Array.isArray(state.unfiled) ? state.unfiled : [],
+        operators: Array.isArray(state.operators) ? state.operators : [],
+        engines: Array.isArray(state.engines) ? state.engines : [],
         nodesFilter: state.nodesFilter || "all",
         emptyProjectsHint: state.emptyProjectsHint || "",
-        searchQuery: state.searchQuery || "",
     };
     if (activeRename && !stateContainsActiveRename(current)) {
         activeRename = null;
         activeRenameFinisher = null;
-    }
-    const search = document.getElementById("search");
-    if (search && typeof state.searchQuery === "string" && document.activeElement !== search) {
-        search.value = state.searchQuery;
-        searchQuery = state.searchQuery.trim().toLowerCase();
     }
     render();
 }
