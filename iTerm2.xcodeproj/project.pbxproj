@@ -476,6 +476,9 @@
 		1D6EDAF919AEA20D005A7799 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0464AB2F006CD2EC7F000001 /* AppKit.framework */; };
 		1D6EDAFC19AEA20D005A7799 /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1DEB293D1288899A00B2CB9F /* Carbon.framework */; };
 		1D6EDAFD19AEA20D005A7799 /* Quartz.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1DF0897013DBAF4C00A52AD8 /* Quartz.framework */; };
+		A7E11F1100000002 /* PDFKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A7E11F1100000001 /* PDFKit.framework */; };
+		A7E11F1100000003 /* PDFKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A7E11F1100000001 /* PDFKit.framework */; };
+		A7E11F1100000004 /* PDFKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A7E11F1100000001 /* PDFKit.framework */; };
 		1D6EDB0219AEA20D005A7799 /* Sparkle.framework in CopyFiles */ = {isa = PBXBuildFile; fileRef = F6E2DED70AE2F67200D20B3B /* Sparkle.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		1D70BA351680158700824B72 /* PTYFontInfo.h in Headers */ = {isa = PBXBuildFile; fileRef = 1D70BA331680158700824B72 /* PTYFontInfo.h */; };
 		1D72439011F416F300BD4924 /* LineBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = 1D72438F11F416F300BD4924 /* LineBuffer.h */; };
@@ -1113,6 +1116,10 @@
 		A6F000162F99000100ABCDEF /* iTermWorkspace.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F000112F99000100ABCDEF /* iTermWorkspace.m */; };
 		A6F000172F99000100ABCDEF /* iTermWorkspaceController.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F000132F99000100ABCDEF /* iTermWorkspaceController.m */; };
 		A6F000182F99000100ABCDEF /* iTermWorkspaceRailView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F000152F99000100ABCDEF /* iTermWorkspaceRailView.m */; };
+		A6F1LES00000000000000B6 /* iTermWorkspaceFilesTreeModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000B1 /* iTermWorkspaceFilesTreeModel.m */; };
+		A6F1LES00000000000000B7 /* iTermWorkspaceFilesTreeView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000B3 /* iTermWorkspaceFilesTreeView.m */; };
+		A6F1LES00000000000000B8 /* iTermWorkspaceFileViewerView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000B5 /* iTermWorkspaceFileViewerView.m */; };
+		A6F1LES00000000000000C2 /* iTermWorkspaceChromeMetrics.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000C1 /* iTermWorkspaceChromeMetrics.m */; };
 		A6F0001B2F99000100ABCDEF /* iTermTitlebarOverlayView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F0001A2F99000100ABCDEF /* iTermTitlebarOverlayView.m */; };
 		A606CBF42145AF4800B3A97E /* iTermRootTerminalView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6BDB0BA1B470CBE00F511E6 /* iTermRootTerminalView.m */; };
 		A6F1LES0000000000000031 /* iTermAurelianProjectsModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000041 /* iTermAurelianProjectsModel.m */; };
@@ -6167,6 +6174,7 @@
 		1DEF5E6B185F889600300319 /* Alert.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = Alert.png; path = images/Alert.png; sourceTree = "<group>"; };
 		1DEF5E6C185F889600300319 /* Alert@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "Alert@2x.png"; path = "images/Alert@2x.png"; sourceTree = "<group>"; };
 		1DF0897013DBAF4C00A52AD8 /* Quartz.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Quartz.framework; path = System/Library/Frameworks/Quartz.framework; sourceTree = SDKROOT; };
+		A7E11F1100000001 /* PDFKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = PDFKit.framework; path = System/Library/Frameworks/PDFKit.framework; sourceTree = SDKROOT; };
 		1DF121071C344DF100E39F1F /* iTermDynamicProfileManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = iTermDynamicProfileManager.h; sourceTree = "<group>"; };
 		1DF121081C344DF100E39F1F /* iTermDynamicProfileManager.m */ = {isa = PBXFileReference; fileEncoding = 4; indentWidth = 4; lastKnownFileType = sourcecode.c.objc; path = iTermDynamicProfileManager.m; sourceTree = "<group>"; tabWidth = 4; };
 		1DF8006D18F34CAB00722B35 /* NSPopUpButton+iTerm.h */ = {isa = PBXFileReference; fileEncoding = 4; indentWidth = 4; lastKnownFileType = sourcecode.c.h; path = "NSPopUpButton+iTerm.h"; sourceTree = "<group>"; tabWidth = 4; };
@@ -8782,6 +8790,14 @@
 		A6F000132F99000100ABCDEF /* iTermWorkspaceController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceController.m; sourceTree = "<group>"; };
 		A6F000142F99000100ABCDEF /* iTermWorkspaceRailView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWorkspaceRailView.h; sourceTree = "<group>"; };
 		A6F000152F99000100ABCDEF /* iTermWorkspaceRailView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceRailView.m; sourceTree = "<group>"; };
+		A6F1LES00000000000000B0 /* iTermWorkspaceFilesTreeModel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWorkspaceFilesTreeModel.h; sourceTree = "<group>"; };
+		A6F1LES00000000000000B1 /* iTermWorkspaceFilesTreeModel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceFilesTreeModel.m; sourceTree = "<group>"; };
+		A6F1LES00000000000000B2 /* iTermWorkspaceFilesTreeView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWorkspaceFilesTreeView.h; sourceTree = "<group>"; };
+		A6F1LES00000000000000B3 /* iTermWorkspaceFilesTreeView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceFilesTreeView.m; sourceTree = "<group>"; };
+		A6F1LES00000000000000B4 /* iTermWorkspaceFileViewerView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWorkspaceFileViewerView.h; sourceTree = "<group>"; };
+		A6F1LES00000000000000B5 /* iTermWorkspaceFileViewerView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceFileViewerView.m; sourceTree = "<group>"; };
+		A6F1LES00000000000000C0 /* iTermWorkspaceChromeMetrics.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWorkspaceChromeMetrics.h; sourceTree = "<group>"; };
+		A6F1LES00000000000000C1 /* iTermWorkspaceChromeMetrics.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceChromeMetrics.m; sourceTree = "<group>"; };
 		A6F000192F99000100ABCDEF /* iTermTitlebarOverlayView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermTitlebarOverlayView.h; sourceTree = "<group>"; };
 		A6F0001A2F99000100ABCDEF /* iTermTitlebarOverlayView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermTitlebarOverlayView.m; sourceTree = "<group>"; };
 		A6D20C66287CC51F0007F479 /* iTermProcessInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iTermProcessInfo.swift; sourceTree = "<group>"; };
@@ -9638,6 +9654,7 @@
 				1D6EDAF919AEA20D005A7799 /* AppKit.framework in Frameworks */,
 				1D6EDAFC19AEA20D005A7799 /* Carbon.framework in Frameworks */,
 				1D6EDAFD19AEA20D005A7799 /* Quartz.framework in Frameworks */,
+				A7E11F1100000002 /* PDFKit.framework in Frameworks */,
 				A6C763D81B45C5C800E3C992 /* libiTerm2Shared.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -9662,6 +9679,7 @@
 				1D9A55B5180FA8F400B42CE9 /* AppKit.framework in Frameworks */,
 				A624231119CF6B0C00182C08 /* Sparkle.framework in Frameworks */,
 				1D9A5534180FA77F00B42CE9 /* Quartz.framework in Frameworks */,
+				A7E11F1100000003 /* PDFKit.framework in Frameworks */,
 				1D9A5533180FA77900B42CE9 /* Carbon.framework in Frameworks */,
 				1DD39B7B180B8842004E56D5 /* libicucore.dylib in Frameworks */,
 				1DD39AD7180B8118004E56D5 /* Cocoa.framework in Frameworks */,
@@ -9704,6 +9722,7 @@
 				1D6C18BE12951A3C00937A4A /* Carbon.framework in Frameworks */,
 				A624231019CF6B0C00182C08 /* Sparkle.framework in Frameworks */,
 				1DF0897113DBAF4C00A52AD8 /* Quartz.framework in Frameworks */,
+				A7E11F1100000004 /* PDFKit.framework in Frameworks */,
 				A6C763D21B45C5B200E3C992 /* libiTerm2Shared.a in Frameworks */,
 				A667195F1DCE36F8000CE608 /* libiTerm2SharedARC.a in Frameworks */,
 				A68BE9502DE5142A002DD513 /* librailroad_dsl.dylib in Frameworks */,
@@ -10453,6 +10472,7 @@
 				A608CCF2214DE6E8007A7B87 /* XCTest.framework */,
 				A624231819CF6DE000182C08 /* NMSSH.framework */,
 				1DF0897013DBAF4C00A52AD8 /* Quartz.framework */,
+				A7E11F1100000001 /* PDFKit.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -13707,6 +13727,14 @@
 				A6F000132F99000100ABCDEF /* iTermWorkspaceController.m */,
 				A6F000142F99000100ABCDEF /* iTermWorkspaceRailView.h */,
 				A6F000152F99000100ABCDEF /* iTermWorkspaceRailView.m */,
+				A6F1LES00000000000000B0 /* iTermWorkspaceFilesTreeModel.h */,
+				A6F1LES00000000000000B1 /* iTermWorkspaceFilesTreeModel.m */,
+				A6F1LES00000000000000B2 /* iTermWorkspaceFilesTreeView.h */,
+				A6F1LES00000000000000B3 /* iTermWorkspaceFilesTreeView.m */,
+				A6F1LES00000000000000B4 /* iTermWorkspaceFileViewerView.h */,
+				A6F1LES00000000000000B5 /* iTermWorkspaceFileViewerView.m */,
+				A6F1LES00000000000000C0 /* iTermWorkspaceChromeMetrics.h */,
+				A6F1LES00000000000000C1 /* iTermWorkspaceChromeMetrics.m */,
 				A6F1LES0000000000000081 /* iTermWorkspaceArtifact.h */,
 				A6F1LES0000000000000082 /* iTermWorkspaceArtifact.m */,
 				A6F000192F99000100ABCDEF /* iTermTitlebarOverlayView.h */,
@@ -20435,6 +20463,10 @@
 				A6F000162F99000100ABCDEF /* iTermWorkspace.m in Sources */,
 				A6F000172F99000100ABCDEF /* iTermWorkspaceController.m in Sources */,
 				A6F000182F99000100ABCDEF /* iTermWorkspaceRailView.m in Sources */,
+				A6F1LES00000000000000B6 /* iTermWorkspaceFilesTreeModel.m in Sources */,
+				A6F1LES00000000000000B7 /* iTermWorkspaceFilesTreeView.m in Sources */,
+				A6F1LES00000000000000B8 /* iTermWorkspaceFileViewerView.m in Sources */,
+				A6F1LES00000000000000C2 /* iTermWorkspaceChromeMetrics.m in Sources */,
 				A6F0001B2F99000100ABCDEF /* iTermTitlebarOverlayView.m in Sources */,
 				4C4BE71D1C8948BD8CD672BC /* iTermLayoutCalculator.m in Sources */,
 				A605A1DB2EB292530072ED7E /* NSButton+iTerm.swift in Sources */,
@@ -22085,7 +22117,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.aurelian.terminal;
 				PRODUCT_MODULE_NAME = iTerm2;
-				PRODUCT_NAME = Aurelian;
+				PRODUCT_NAME = 2O41;
 				SDKROOT = macosx;
 				SWIFT_OBJC_BRIDGING_HEADER = "";
 				SWIFT_VERSION = 5.0;
@@ -23373,7 +23405,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.aurelian.terminal;
 				PRODUCT_MODULE_NAME = iTerm2;
-				PRODUCT_NAME = Aurelian;
+				PRODUCT_NAME = 2O41;
 				SDKROOT = macosx;
 				SWIFT_OBJC_BRIDGING_HEADER = "";
 				SWIFT_VERSION = 5.0;
@@ -26134,7 +26166,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.aurelian.terminal;
 				PRODUCT_MODULE_NAME = iTerm2;
-				PRODUCT_NAME = Aurelian;
+				PRODUCT_NAME = 2O41;
 				SDKROOT = macosx;
 				SECTORDER_FLAGS = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "";
@@ -26227,7 +26259,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.aurelian.terminal;
 				PRODUCT_MODULE_NAME = iTerm2;
-				PRODUCT_NAME = Aurelian;
+				PRODUCT_NAME = 2O41;
 				SDKROOT = macosx;
 				SWIFT_OBJC_BRIDGING_HEADER = "";
 				SWIFT_VERSION = 5.0;

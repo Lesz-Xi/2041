@@ -281,7 +281,7 @@ TAGS:
 	find . -name "*.[mhMH]" -exec etags -o ./TAGS -a '{}' +
 
 install: | Deployment backup-old-iterm
-	cp -R $(BUILD_DIR)/Deployment/Aurelian.app $(APPS)
+	cp -R $(BUILD_DIR)/Deployment/2O41.app $(APPS)
 
 # NOTE: build with -target (not -scheme) and pin OBJROOT alongside SYMROOT.
 # The scheme-based invocation reports "BUILD SUCCEEDED" but links the app
@@ -294,7 +294,7 @@ Development: check-swift-abi
 	echo "Using PATH for build: $(PATH)"
 	xcodebuild -project iTerm2.xcodeproj -target iTerm2 -configuration Development -skipPackagePluginValidation $(SIGNING_FLAGS) $(ARCH_FLAGS) SYMROOT="$(BUILD_DIR)" OBJROOT="$(BUILD_DIR)/../Intermediates.noindex" && \
 	chmod -R go+rX $(BUILD_DIR)/Development && \
-	tools/check-build-integrity --built-app "$(BUILD_DIR)/Development/Aurelian.app"
+	tools/check-build-integrity --built-app "$(BUILD_DIR)/Development/2O41.app"
 
 Beta:
 	cp plists/beta-iTerm2.plist plists/iTerm2.plist
@@ -309,7 +309,7 @@ Beta:
 Deployment: check-swift-abi
 	xcodebuild -scheme iTerm2 -configuration Deployment -destination 'platform=macOS' -skipPackagePluginValidation $(SIGNING_FLAGS) $(ARCH_FLAGS) SYMROOT="$(BUILD_DIR)" ENABLE_ADDRESS_SANITIZER=NO && \
 	chmod -R go+rX $(BUILD_DIR)/Deployment && \
-	tools/check-build-integrity --built-app "$(BUILD_DIR)/Deployment/Aurelian.app"
+	tools/check-build-integrity --built-app "$(BUILD_DIR)/Deployment/2O41.app"
 
 Nightly: force
 	cp plists/nightly-iTerm2.plist plists/iTerm2.plist
@@ -317,28 +317,28 @@ Nightly: force
 	chmod -R go+rX $(BUILD_DIR)/Nightly
 
 run: Development
-	"$(BUILD_DIR)/Development/Aurelian.app/Contents/MacOS/Aurelian" -suite $(notdir $(CURDIR)) & \
+	"$(BUILD_DIR)/Development/2O41.app/Contents/MacOS/2O41" -suite $(notdir $(CURDIR)) & \
 	pid=$$!; \
 	trap 'kill $$pid 2>/dev/null' INT TERM; \
 	( sleep 1 && osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $$pid) to true" >/dev/null 2>&1 ) & \
 	wait $$pid
 
 runbg: Development
-	"$(BUILD_DIR)/Development/Aurelian.app/Contents/MacOS/Aurelian" -suite $(notdir $(CURDIR)) & \
+	"$(BUILD_DIR)/Development/2O41.app/Contents/MacOS/2O41" -suite $(notdir $(CURDIR)) & \
 	pid=$$!; \
 	trap 'kill $$pid 2>/dev/null' INT TERM; \
 	( sleep 1 && osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $$pid) to true" >/dev/null 2>&1 ) & \
 
 watch: Development
-	tools/run.sh "$(BUILD_DIR)/Development/Aurelian.app/Contents/MacOS/Aurelian" "$(BUILD_DIR)" -suite iterm2-dev
+	tools/run.sh "$(BUILD_DIR)/Development/2O41.app/Contents/MacOS/2O41" "$(BUILD_DIR)" -suite iterm2-dev
 
 devzip: Development
 	cd $(BUILD_DIR)/Development && \
-	zip -r Aurelian-$(NAME).zip Aurelian.app
+	zip -r 2O41-$(NAME).zip 2O41.app
 
 zip: Deployment
 	cd $(BUILD_DIR)/Deployment && \
-	zip -r Aurelian-$(NAME).zip Aurelian.app
+	zip -r 2O41-$(NAME).zip 2O41.app
 
 clean:
 	rm -rf "$(BUILD_DIR)"
@@ -356,14 +356,14 @@ clean:
 	git checkout last-xcode-version
 
 backup-old-iterm:
-	if [[ -d $(APPS)/Aurelian.app.bak ]] ; then rm -fr $(APPS)/Aurelian.app.bak ; fi
-	if [[ -d $(APPS)/Aurelian.app ]] ; then \
-	/bin/mv $(APPS)/Aurelian.app $(APPS)/Aurelian.app.bak ;\
-	 cp $(ITERM_CONF_PLIST) $(APPS)/Aurelian.app.bak/Contents/ ; \
+	if [[ -d $(APPS)/2O41.app.bak ]] ; then rm -fr $(APPS)/2O41.app.bak ; fi
+	if [[ -d $(APPS)/2O41.app ]] ; then \
+	/bin/mv $(APPS)/2O41.app $(APPS)/2O41.app.bak ;\
+	 cp $(ITERM_CONF_PLIST) $(APPS)/2O41.app.bak/Contents/ ; \
 	fi
 
 restart:
-	PATH=$(ORIG_PATH) /usr/bin/open /Applications/Aurelian.app &
+	PATH=$(ORIG_PATH) /usr/bin/open /Applications/2O41.app &
 	/bin/kill -TERM $(ITERM_PID)
 
 release:

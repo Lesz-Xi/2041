@@ -27,15 +27,40 @@
     return NO;
 }
 
+- (NSEdgeInsets)contentInsets {
+    if ([self.delegate respondsToSelector:@selector(titlebarOverlayContentInsets)]) {
+        return [self.delegate titlebarOverlayContentInsets];
+    }
+    return NSEdgeInsetsZero;
+}
+
+- (NSRect)contentFillRect {
+    const NSEdgeInsets insets = [self contentInsets];
+    NSRect fill = self.bounds;
+    fill.origin.x += insets.left;
+    fill.size.width -= insets.left + insets.right;
+    return fill;
+}
+
+- (BOOL)pointIsInContentStrip:(NSPoint)point {
+    return NSPointInRect(point, [self contentFillRect]);
+}
+
 - (void)drawRect:(NSRect)dirtyRect {
     // drawRect (vs. a cached layer color) so the fill re-resolves under the
-    // current effective appearance on theme flips.
+    // current effective appearance on theme flips. Paint only the terminal
+    // band so light Files / sidebar chrome is never covered.
+    (void)dirtyRect;
     NSColor *color = [self.delegate titlebarOverlayBackgroundColor];
     if (!color) {
         return;
     }
+    const NSRect fill = [self contentFillRect];
+    if (fill.size.width <= 0 || fill.size.height <= 0) {
+        return;
+    }
     [color set];
-    NSRectFill(dirtyRect);
+    NSRectFill(fill);
 }
 
 - (void)updateBackgroundColor {
@@ -88,6 +113,7 @@
     }
     _trackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds
                                                  options:(NSTrackingMouseEnteredAndExited |
+                                                          NSTrackingMouseMoved |
                                                           NSTrackingActiveAlways |
                                                           NSTrackingCursorUpdate)
                                                    owner:self
@@ -103,15 +129,12 @@
 
 - (void)mouseEntered:(NSEvent *)event {
     [super mouseEntered:event];
-    if ([NSEvent pressedMouseButtons]) {
-        // A drag (e.g., top-row text selection) is passing through; stay out
-        // of the way.
-        return;
-    }
-    if (![self.delegate titlebarOverlayShouldReveal]) {
-        return;
-    }
-    [self revealAnimated];
+    [self updateRevealForEvent:event];
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+    [super mouseMoved:event];
+    [self updateRevealForEvent:event];
 }
 
 - (void)mouseExited:(NSEvent *)event {
@@ -123,6 +146,21 @@
         return;
     }
     [self concealAnimated];
+}
+
+- (void)updateRevealForEvent:(NSEvent *)event {
+    if ([NSEvent pressedMouseButtons]) {
+        return;
+    }
+    const NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    if (![self pointIsInContentStrip:point]) {
+        [self concealAnimated];
+        return;
+    }
+    if (![self.delegate titlebarOverlayShouldReveal]) {
+        return;
+    }
+    [self revealAnimated];
 }
 
 #pragma mark - Interaction

@@ -15,10 +15,10 @@
         <customObject id="2Vu-IH-16w" customClass="ColorsMenuItemView"/>
         <menu title="MainMenu" systemMenu="main" id="29" userLabel="MainMenu">
             <items>
-                <menuItem title="Aurelian" id="56">
-                    <menu key="submenu" title="Aurelian" systemMenu="apple" id="57">
+                <menuItem title="2O41" id="56">
+                    <menu key="submenu" title="2O41" systemMenu="apple" id="57">
                         <items>
-                            <menuItem title="About Aurelian" identifier="About Aurelian" id="233">
+                            <menuItem title="About 2O41" identifier="About Aurelian" id="233">
                                 <connections>
                                     <action selector="showAbout:" target="201" id="509"/>
                                 </connections>
@@ -73,7 +73,7 @@
                             <menuItem isSeparatorItem="YES" id="144">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Hide Aurelian" keyEquivalent="h" identifier="Hide Aurelian" id="134">
+                            <menuItem title="Hide 2O41" keyEquivalent="h" identifier="Hide Aurelian" id="134">
                                 <connections>
                                     <action selector="hide:" target="-2" id="152"/>
                                 </connections>
@@ -99,7 +99,7 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="1176"/>
-                            <menuItem title="Make Aurelian Default Term" keyEquivalent="\" identifier="Make Aurelian Default Term" id="1470">
+                            <menuItem title="Make 2O41 Default Term" keyEquivalent="\" identifier="Make Aurelian Default Term" id="1470">
                                 <modifierMask key="keyEquivalentModifierMask" shift="YES" control="YES" command="YES"/>
                                 <connections>
                                     <action selector="makeDefaultTerminal:" target="201" id="1472"/>
@@ -140,7 +140,7 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="1469"/>
-                            <menuItem title="Quit Aurelian" keyEquivalent="q" identifier="Quit Aurelian" id="136">
+                            <menuItem title="Quit 2O41" keyEquivalent="q" identifier="Quit Aurelian" id="136">
                                 <connections>
                                     <action selector="terminate:" target="-1" id="532"/>
                                 </connections>
@@ -959,6 +959,11 @@ DQ
                                     <action selector="toggleWorkspaceRailVisibility:" target="-1" id="workspace-sidebar-toggle-action"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Show Files" keyEquivalent="\\" identifier="Show Files" id="workspace-files-toggle">
+                                <connections>
+                                    <action selector="toggleWorkspaceFilesTreeVisibility:" target="-1" id="workspace-files-toggle-action"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Show Workspace Sidecar" keyEquivalent="s" identifier="Show Workspace Sidecar" id="workspace-sidecar-toggle">
                                 <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
                                 <connections>
@@ -1122,6 +1127,18 @@ DQ
                             <menuItem title="Make Text Smaller" keyEquivalent="-" identifier="Make Text Smaller" id="805">
                                 <connections>
                                     <action selector="smallerFont:" target="-1" id="EDt-76-pVs"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Make Interface Bigger" keyEquivalent="+" identifier="Make Interface Bigger" id="A7CHROME1">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
+                                <connections>
+                                    <action selector="biggerChrome:" target="-1" id="A7CHROME1a"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Make Interface Smaller" keyEquivalent="-" identifier="Make Interface Smaller" id="A7CHROME2">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
+                                <connections>
+                                    <action selector="smallerChrome:" target="-1" id="A7CHROME2a"/>
                                 </connections>
                             </menuItem>
                             <menuItem title="Size Changes Update Profile" identifier="Size Changes Update Profile" id="wau-MD-nUH">
@@ -2013,7 +2030,7 @@ CQ
                 <menuItem title="Help" id="103">
                     <menu key="submenu" title="Help" id="106">
                         <items>
-                            <menuItem title="Aurelian Help" keyEquivalent="?" identifier="Aurelian Help" id="111">
+                            <menuItem title="2O41 Help" keyEquivalent="?" identifier="Aurelian Help" id="111">
                                 <connections>
                                     <action selector="showHelp:" target="201" id="hFO-6H-VeJ"/>
                                 </connections>

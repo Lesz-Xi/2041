@@ -21,6 +21,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)titlebarOverlayShouldReveal;
 // Whether clicking the strip background may drag the window.
 - (BOOL)titlebarOverlayCanDragWindow;
+// Left/right insets of workspace chrome (rail + files, sidecar) that the
+// overlay must not paint or reveal over. Values are in overlay-local points.
+- (NSEdgeInsets)titlebarOverlayContentInsets;
 @end
 
 @interface iTermTitlebarOverlayView : NSView

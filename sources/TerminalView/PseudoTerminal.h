@@ -406,6 +406,7 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 
 - (IBAction)toggleToolbeltVisibility:(id)sender;
 - (IBAction)toggleWorkspaceRailVisibility:(id)sender;
+- (IBAction)toggleWorkspaceFilesTreeVisibility:(id)sender;
 - (IBAction)toggleWorkspaceSidecarVisibility:(id)sender;
 - (IBAction)showWorkspaceSettings:(id)sender;
 

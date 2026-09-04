@@ -19,6 +19,8 @@
 @class iTermToolbeltView;
 @class iTermWorkspaceArtifact;
 @class iTermWorkspaceRailView;
+@class iTermWorkspaceFilesTreeView;
+@class iTermWorkspaceFileViewerView;
 @class iTermWorkspaceSidecarView;
 @protocol iTermToolbeltViewDelegate;
 @protocol PSMTabBarControlDelegate;
@@ -76,6 +78,12 @@
 - (void)rootTerminalViewWillLayoutSubviews;
 - (void)rootTerminalViewDidLayoutSubviews;
 - (void)rootTerminalViewDidRequestToggleWorkspaceSidecar:(iTermRootTerminalView *)sender;
+- (void)rootTerminalViewDidRequestToggleWorkspaceFilesTree:(iTermRootTerminalView *)sender;
+- (nullable NSString *)rootTerminalViewFilesTreeRootPath:(iTermRootTerminalView *)sender;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenFilesPath:(NSString *)path isDirectory:(BOOL)isDirectory;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestAttachFilesPath:(NSString *)path;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenFilesPath:(NSString *)path inTarget:(NSString *)target;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestSaveFilesPath:(NSString *)path contents:(NSString *)contents;
 - (NSString *)rootTerminalViewCurrentTabSubtitle;
 - (id<PSMPUAFontProvider>)rootTerminalViewPUAFontProvider;
 @optional
@@ -126,6 +134,8 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 // Optional left-side Files rail (project explorer + new-branch menu).
 @property(nonatomic, readonly) iTermWorkspaceRailView *workspaceRailView;
 @property(nonatomic) BOOL shouldShowWorkspaceRail;
+@property(nonatomic, readonly) iTermWorkspaceFilesTreeView *workspaceFilesTreeView;
+@property(nonatomic) BOOL shouldShowWorkspaceFilesTree;
 
 // Optional right-side workspace sidecar for contextual workspace support.
 @property(nonatomic, readonly) iTermWorkspaceSidecarView *workspaceSidecarView;
@@ -137,6 +147,8 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 - (void)openBlankBrowserTabInSidecar;
 // Open a local HTML file in the Sidecar browser surface (Files open-with).
 - (void)openHTMLFileInBrowserAtPath:(NSString *)path;
+- (void)openWorkspaceFileViewerAtPath:(NSString *)path;
+- (void)closeWorkspaceFileViewer;
 
 // Should the toolbelt be visible?
 @property(nonatomic) BOOL shouldShowToolbelt;

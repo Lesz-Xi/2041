@@ -86,6 +86,7 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
 - (void)workspaceRailViewDidRequestIdentityClick:(iTermWorkspaceRailView *)railView;
 // Search trigger — present Open Quickly.
 - (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView;
+- (void)workspaceRailViewDidRequestToggleFiles:(iTermWorkspaceRailView *)railView;
 // Legacy Profile click (opens Preferences). Kept so older call sites compile.
 - (void)workspaceRailViewDidRequestProfileClick:(iTermWorkspaceRailView *)railView;
 // A Project or Terminal-node row was clicked. section is @"project" | @"node".
@@ -118,6 +119,9 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
 // Engine facet row: jump to a live session of this runtime, or launch it.
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
     didRequestEngineWithIdentifier:(NSString *)identifier;
+// Footer voice control (right of Appearance). Feature lands later; the
+// control is present so the chrome is already reserved.
+- (void)workspaceRailViewDidRequestVoice:(iTermWorkspaceRailView *)railView;
 
 // ── Projects (named containers of terminal nodes, folded in from Groups) ──
 // A project header's "+" was clicked. Called synchronously BEFORE the rail

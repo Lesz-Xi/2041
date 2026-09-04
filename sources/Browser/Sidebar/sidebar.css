@@ -27,17 +27,22 @@
     system-ui, sans-serif;
   --sb-mono: ui-monospace, "SF Mono", Menlo, monospace;
   /* Design Lab chrome: 13 regular titles, 12 dim descriptions, 9px tracked
-     mono eyebrows, 10px mono paths. Weight 400 at rest; 500 when selected. */
-  --sb-size: 13px;
-  --sb-size-sm: 12px;
-  --sb-size-xs: 10px;
-  --sb-eyebrow-size: 9px;
+     mono eyebrows, 10px mono paths. Weight 400 at rest; 500 when selected.
+     --sb-zoom is App zoom (native chrome scale). */
+  --sb-zoom: 1;
+  --sb-size: calc(13px * var(--sb-zoom));
+  --sb-size-sm: calc(12px * var(--sb-zoom));
+  --sb-size-xs: calc(10px * var(--sb-zoom));
+  --sb-eyebrow-size: calc(9px * var(--sb-zoom));
   --sb-title-weight: 400;
   --sb-row-weight: 400;
   --sb-strong-weight: 500;
-  --sb-mark: 12px;
-  --sb-hit-w: 28px;
-  --sb-hit-h: 24px;
+  --sb-mark: calc(12px * var(--sb-zoom));
+  --sb-hit-w: calc(28px * var(--sb-zoom));
+  --sb-hit-h: calc(24px * var(--sb-zoom));
+  --sb-row: calc(32px * var(--sb-zoom));
+  --sb-row-lg: calc(36px * var(--sb-zoom));
+  --sb-avatar: calc(22px * var(--sb-zoom));
   --sb-ink-tertiary: rgba(20, 20, 20, 0.30);
   --sb-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -101,7 +106,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 36px;
+  height: var(--sb-row-lg);
   padding: 0 10px;
 }
 .topbar-right {
@@ -127,7 +132,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
+  height: var(--sb-row-lg);
   padding: 0 8px;
   border: 0;
   background: transparent;
@@ -155,16 +160,16 @@ body {
 }
 .identity .avatar,
 .profile .avatar {
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
+  flex: 0 0 var(--sb-avatar);
+  width: var(--sb-avatar);
+  height: var(--sb-avatar);
   border-radius: 50%;
   background: var(--sb-avatar-bg);
   color: var(--sb-ink-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--sb-zoom));
   font-weight: 650;
   letter-spacing: 0.15px;
 }
@@ -178,7 +183,7 @@ body {
   font-weight: 560;
 }
 .identity .chevron-glyph {
-  flex: 0 0 12px;
+  flex: 0 0 var(--sb-mark);
   color: var(--sb-ink-muted);
   display: inline-flex;
 }
@@ -197,7 +202,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: var(--sb-row);
   padding: 0 8px;
   border: 0;
   border-radius: 8px;
@@ -236,7 +241,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: var(--sb-row);
   margin-top: 2px;
   padding: 0 8px;
   border: 0;
@@ -316,7 +321,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
+  height: calc(34px * var(--sb-zoom));
   padding: 0 10px;
   border-radius: 8px;
   background: var(--sb-field-bg);
@@ -372,7 +377,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: var(--sb-row);
   padding: 0 8px;
   border-radius: 8px;
   color: var(--sb-ink);
@@ -567,7 +572,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  min-height: var(--sb-row);
   padding: 4px 6px 4px 12px;
   border-radius: 8px;
   white-space: nowrap;
@@ -735,7 +740,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: var(--sb-row);
   margin: 6px 8px 0;
   padding: 0 10px;
   border-radius: 8px;

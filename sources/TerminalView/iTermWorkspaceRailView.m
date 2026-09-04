@@ -8,6 +8,7 @@
 #import "iTermWorkspaceRailView.h"
 
 #import "NSAppearance+iTerm.h"
+#import "iTermWorkspaceChromeMetrics.h"
 #import "DebugLogging.h"
 #import "iTerm2SharedARC-Swift.h"
 #import "iTermApplication.h"
@@ -1004,6 +1005,10 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
                                                selector:@selector(workspaceChromeThemeDidChange:)
                                                    name:iTermWorkspaceChromeThemeDidChangeNotification
                                                  object:nil];
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(workspaceChromeZoomDidChange:)
+                                                   name:iTermWorkspaceChromeZoomDidChangeNotification
+                                                 object:nil];
         [self updateWorkspaceChromeTheme];
     }
     return self;
@@ -1020,6 +1025,14 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 - (void)workspaceChromeThemeDidChange:(NSNotification *)notification {
     [self updateWorkspaceChromeTheme];
+}
+
+- (void)workspaceChromeZoomDidChange:(NSNotification *)notification {
+    (void)notification;
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
+    [self updateSidebarWebViewFrame];
+    [self pushSidebarState];
 }
 
 - (void)viewDidChangeEffectiveAppearance {
@@ -1315,6 +1328,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         @"plugins": [self sidebarDerivedPlugins],
         @"nodesFilter": self.sidebarNodesFilter ?: @"all",
         @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
+        @"zoom": @(iTermWorkspaceChromeScale()),
     };
     NSError *error = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:state options:0 error:&error];
@@ -1335,19 +1349,68 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     }];
 }
 
-// Convert a web {x,y,w,h} rect (CSS px, top-left origin) to screen coordinates.
-// The webview and this view are both flipped, so -convertRect:fromView: maps
-// web coords directly.
+// Convert a sidebar CSS viewport rect to screen coordinates.
+// Do not use JS keys x/y: WKScriptMessage promotes {x,y} to CGPoint and drops the rest.
 - (NSRect)sidebarScreenRectForWebRect:(id)rectObj {
-    if (![rectObj isKindOfClass:NSDictionary.class] || !self.window) {
+    if (!self.window || !self.filesWebView) {
         return NSZeroRect;
     }
-    NSDictionary *r = rectObj;
-    NSRect inWeb = NSMakeRect([r[@"x"] doubleValue], [r[@"y"] doubleValue],
-                              [r[@"w"] doubleValue], [r[@"h"] doubleValue]);
-    NSRect inSelf = [self convertRect:inWeb fromView:self.filesWebView];
-    NSRect inWindow = [self convertRect:inSelf toView:nil];
-    return [self.window convertRectToScreen:inWindow];
+    CGFloat cssX = 0;
+    CGFloat cssY = 0;
+    CGFloat cssW = 0;
+    CGFloat cssH = 0;
+    CGFloat cssVH = 0;
+    if ([rectObj isKindOfClass:NSDictionary.class]) {
+        NSDictionary *r = rectObj;
+        cssX = [r[@"left"] doubleValue];
+        cssY = [r[@"top"] doubleValue];
+        cssW = [r[@"width"] doubleValue];
+        cssH = [r[@"height"] doubleValue];
+        cssVH = [r[@"innerHeight"] doubleValue];
+        if (cssW <= 0) {
+            cssW = [r[@"w"] doubleValue];
+        }
+        if (cssH <= 0) {
+            cssH = [r[@"h"] doubleValue];
+        }
+        if (cssX == 0 && r[@"x"] != nil) {
+            cssX = [r[@"x"] doubleValue];
+        }
+        if (cssY == 0 && r[@"top"] == nil && r[@"y"] != nil) {
+            cssY = [r[@"y"] doubleValue];
+        }
+    } else if ([rectObj isKindOfClass:NSValue.class]) {
+        const NSPoint point = ((NSValue *)rectObj).pointValue;
+        cssX = point.x;
+        cssY = point.y;
+        cssW = 16;
+        cssH = 16;
+    }
+    if (cssW <= 0) {
+        cssW = 16;
+    }
+    if (cssH <= 0) {
+        cssH = 16;
+    }
+    const CGFloat webH = cssVH > 1 ? cssVH : NSHeight(self.filesWebView.bounds);
+    NSRect inWeb;
+    if (self.filesWebView.isFlipped) {
+        inWeb = NSMakeRect(cssX, cssY, cssW, cssH);
+    } else {
+        inWeb = NSMakeRect(cssX, webH - cssY - cssH, cssW, cssH);
+    }
+    NSRect inWindow = [self.filesWebView convertRect:inWeb toView:nil];
+    NSRect inScreen = [self.window convertRectToScreen:inWindow];
+    NSEvent *event = NSApp.currentEvent;
+    if (event && event.window == self.window) {
+        const NSPoint mouse = [self.window convertPointToScreen:event.locationInWindow];
+        if (fabs(NSMidY(inScreen) - mouse.y) > 64) {
+            inScreen.origin.x = mouse.x - cssW / 2.0;
+            inScreen.origin.y = mouse.y - cssH / 2.0;
+            inScreen.size = NSMakeSize(cssW, cssH);
+        }
+    }
+    return inScreen;
 }
 
 - (void)userContentController:(WKUserContentController *)userContentController
@@ -1397,6 +1460,12 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     if ([action isEqualToString:@"openSearch"]) {
         if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestSearch:)]) {
             [self.delegate workspaceRailViewDidRequestSearch:self];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"toggleFiles"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestToggleFiles:)]) {
+            [self.delegate workspaceRailViewDidRequestToggleFiles:self];
         }
         return;
     }
@@ -1820,12 +1889,25 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
                       size);
 }
 
-- (NSRect)settingsButtonFrame {
-    const CGFloat size = iTermWorkspaceRailSettingsButtonHeight;
-    return NSMakeRect(NSWidth(self.bounds) - iTermWorkspaceRailSettingsButtonHorizontalMargin - size,
+- (NSRect)footerIconFrameAtTrailingIndex:(NSInteger)index {
+    const CGFloat size = iTermWorkspaceChromeSize(iTermWorkspaceRailSettingsButtonHeight);
+    const CGFloat gap = 2;
+    const CGFloat x = NSWidth(self.bounds)
+        - iTermWorkspaceRailSettingsButtonHorizontalMargin
+        - size
+        - (CGFloat)index * (size + gap);
+    return NSMakeRect(x,
                       NSHeight(self.bounds) - iTermWorkspaceRailSettingsButtonBottomMargin - size,
                       size,
                       size);
+}
+
+- (NSRect)voiceButtonFrame {
+    return [self footerIconFrameAtTrailingIndex:0];
+}
+
+- (NSRect)settingsButtonFrame {
+    return [self footerIconFrameAtTrailingIndex:1];
 }
 
 - (NSRect)scrollContentFrame {
@@ -1870,6 +1952,22 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     // Web content owns the rail above the native, bottom-anchored Settings
     // control. Keep their boundary exact on every AppKit layout pass.
     [self updateSidebarWebViewFrame];
+    [self removeAllToolTips];
+    [self addToolTipRect:[self settingsButtonFrame] owner:self userData:NULL];
+    [self addToolTipRect:[self voiceButtonFrame] owner:self userData:NULL];
+}
+
+- (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data {
+    (void)view;
+    (void)tag;
+    (void)data;
+    if (NSPointInRect(point, [self settingsButtonFrame])) {
+        return @"Appearance";
+    }
+    if (NSPointInRect(point, [self voiceButtonFrame])) {
+        return @"Voice";
+    }
+    return nil;
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
@@ -1910,7 +2008,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     [stroke stroke];
 
     NSImage *image = [NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:@"New"];
-    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:11
+    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:iTermWorkspaceChromeSize(11)
                                                                                                 weight:NSFontWeightMedium
                                                                                                  scale:NSImageSymbolScaleSmall];
     image = [image imageWithSymbolConfiguration:configuration] ?: image;
@@ -1929,43 +2027,45 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     }
 }
 
-- (void)drawSettingsButton {
-    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    NSRect buttonFrame = [self settingsButtonFrame];
-    NSColor *contentColor = lightTheme
-        ? [NSColor colorWithCalibratedWhite:0.24 alpha:0.62]
-        : [NSColor colorWithCalibratedWhite:1 alpha:0.52];
-    NSColor *wordmarkColor = lightTheme
-        ? [NSColor colorWithCalibratedWhite:0.18 alpha:0.82]
-        : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.88];
-
-    NSFont *wordmarkFont = [NSFont fontWithName:@"Iowan Old Style" size:14]
-        ?: [NSFont fontWithName:@"Palatino" size:14]
-        ?: [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
-    NSDictionary *wordmarkAttrs = @{
-        NSForegroundColorAttributeName: wordmarkColor,
-        NSFontAttributeName: wordmarkFont,
-        NSKernAttributeName: @0.8,
-    };
-    NSString *wordmark = @"Aurelian";
-    NSSize wordmarkSize = [wordmark sizeWithAttributes:wordmarkAttrs];
-    const CGFloat wordmarkX = iTermWorkspaceRailSettingsButtonHorizontalMargin + 6;
-    const CGFloat wordmarkY = NSMinY(buttonFrame) + floor((NSHeight(buttonFrame) - wordmarkSize.height) / 2.0);
-    [wordmark drawAtPoint:NSMakePoint(wordmarkX, wordmarkY) withAttributes:wordmarkAttrs];
-
-    NSImage *image = [NSImage imageWithSystemSymbolName:@"gearshape" accessibilityDescription:@"Settings"];
-    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:12
+- (void)drawFooterSymbolNamed:(NSString *)symbolName
+                  description:(NSString *)description
+                      inFrame:(NSRect)buttonFrame
+                        color:(NSColor *)contentColor {
+    NSImage *image = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
+    const CGFloat mark = iTermWorkspaceChromeSize(12);
+    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:mark
                                                                                                 weight:NSFontWeightLight
                                                                                                  scale:NSImageSymbolScaleSmall];
     image = [image imageWithSymbolConfiguration:configuration] ?: image;
+    if (!image) {
+        return;
+    }
     iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
-    NSRect iconFrame = NSMakeRect(NSMidX(buttonFrame) - 6, NSMidY(buttonFrame) - 6, 12, 12);
+    NSRect iconFrame = NSMakeRect(NSMidX(buttonFrame) - mark / 2.0,
+                                  NSMidY(buttonFrame) - mark / 2.0,
+                                  mark,
+                                  mark);
     [[tintedImage imageTintedWithColor:contentColor size:iconFrame.size] drawInRect:iconFrame
                                                                            fromRect:NSZeroRect
                                                                           operation:NSCompositingOperationSourceOver
                                                                            fraction:1
                                                                      respectFlipped:YES
                                                                               hints:nil];
+}
+
+- (void)drawSettingsButton {
+    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
+    NSColor *contentColor = lightTheme
+        ? [NSColor colorWithCalibratedWhite:0.24 alpha:0.62]
+        : [NSColor colorWithCalibratedWhite:1 alpha:0.52];
+    [self drawFooterSymbolNamed:@"gearshape"
+                    description:@"Appearance"
+                        inFrame:[self settingsButtonFrame]
+                          color:contentColor];
+    [self drawFooterSymbolNamed:@"waveform"
+                    description:@"Voice"
+                        inFrame:[self voiceButtonFrame]
+                          color:contentColor];
 }
 
 #pragma mark - New menu
@@ -1991,16 +2091,25 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     NSSize size = self.menuHostWindow.frame.size;
     NSRect anchorInScreen;
     if (self.sidebarNewMenuHasAnchor && !NSIsEmptyRect(self.sidebarNewMenuAnchorScreenRect)) {
-        // Anchor under the "New session" web row, left-aligned.
         anchorInScreen = self.sidebarNewMenuAnchorScreenRect;
-        [self.menuHostWindow setFrameOrigin:NSMakePoint(NSMinX(anchorInScreen),
-                                                        NSMinY(anchorInScreen) - size.height - 4)];
-        return;
+    } else {
+        NSRect buttonInWindow = [self convertRect:[self newMenuButtonFrame] toView:nil];
+        anchorInScreen = [self.window convertRectToScreen:buttonInWindow];
     }
-    NSRect buttonInWindow = [self convertRect:[self newMenuButtonFrame] toView:nil];
-    NSRect buttonInScreen = [self.window convertRectToScreen:buttonInWindow];
-    [self.menuHostWindow setFrameOrigin:NSMakePoint(NSMaxX(buttonInScreen) - size.width,
-                                                    NSMinY(buttonInScreen) - size.height - 4)];
+    const CGFloat gap = 4;
+    NSRect parent = self.window.frame;
+    CGFloat x = NSMinX(anchorInScreen);
+    CGFloat y = NSMinY(anchorInScreen) - size.height - gap;
+    if (y < NSMinY(parent) + gap) {
+        y = NSMaxY(anchorInScreen) + gap;
+    }
+    if (x + size.width > NSMaxX(parent) - gap) {
+        x = NSMaxX(parent) - size.width - gap;
+    }
+    if (x < NSMinX(parent) + gap) {
+        x = NSMinX(parent) + gap;
+    }
+    [self.menuHostWindow setFrameOrigin:NSMakePoint(x, y)];
 }
 
 - (void)presentNewMenu {
@@ -2104,6 +2213,12 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         [self showWorkspaceSettingsMenu];
         return;
     }
+    if (NSPointInRect(point, [self voiceButtonFrame])) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestVoice:)]) {
+            [self.delegate workspaceRailViewDidRequestVoice:self];
+        }
+        return;
+    }
     [super mouseDown:event];
 }
 
@@ -2189,6 +2304,44 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     }
 }
 
+- (NSMenuItem *)workspaceChromeZoomMenuItem {
+    NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 54)];
+    NSTextField *label = [NSTextField newLabelStyledTextField];
+    label.frame = NSMakeRect(14, 31, 154, 17);
+    label.stringValue = @"App zoom";
+    label.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
+    [view addSubview:label];
+    NSTextField *valueLabel = [NSTextField newLabelStyledTextField];
+    valueLabel.frame = NSMakeRect(206, 31, 42, 17);
+    valueLabel.alignment = NSTextAlignmentRight;
+    valueLabel.stringValue = [NSString stringWithFormat:@"%.0f%%", iTermWorkspaceChromeZoomPercent()];
+    valueLabel.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightRegular];
+    valueLabel.textColor = NSColor.secondaryLabelColor;
+    valueLabel.tag = 1;
+    [view addSubview:valueLabel];
+    NSSlider *slider = [[NSSlider alloc] initWithFrame:NSMakeRect(12, 7, 236, 22)];
+    slider.minValue = 80;
+    slider.maxValue = 140;
+    slider.doubleValue = iTermWorkspaceChromeZoomPercent();
+    slider.continuous = YES;
+    slider.target = self;
+    slider.action = @selector(workspaceChromeZoomSliderDidChange:);
+    [view addSubview:slider];
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"App zoom" action:nil keyEquivalent:@""];
+    item.view = view;
+    return item;
+}
+
+- (void)workspaceChromeZoomSliderDidChange:(NSSlider *)sender {
+    iTermWorkspaceSetChromeZoomPercent(sender.doubleValue);
+    for (NSView *subview in sender.superview.subviews) {
+        if ([subview isKindOfClass:NSTextField.class] && subview.tag == 1) {
+            ((NSTextField *)subview).stringValue = [NSString stringWithFormat:@"%.0f%%", iTermWorkspaceChromeZoomPercent()];
+            break;
+        }
+    }
+}
+
 - (NSMenuItem *)workspaceSettingsSectionItemWithTitle:(NSString *)title {
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
     item.enabled = NO;
@@ -2205,6 +2358,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Material Light" theme:iTermWorkspaceChromeThemeMaterialLight]];
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Material Dark" theme:iTermWorkspaceChromeThemeMaterialDark]];
     [menu addItem:[self workspaceTransparencyMenuItem]];
+    [menu addItem:[self workspaceChromeZoomMenuItem]];
     [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal main view"]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"White" theme:iTermWorkspaceMainViewThemeWhite]];

@@ -12,6 +12,7 @@
 #import "iTermLayoutCalculator.h"
 
 #import "NSAppearance+iTerm.h"
+#import "iTermWorkspaceChromeMetrics.h"
 #import "NSColor+iTerm.h"
 #import "NSEvent+iTerm.h"
 #import "NSObject+iTerm.h"
@@ -41,6 +42,9 @@
 #import "iTermWorkspaceArtifact.h"
 #import "iTermWindowSizeView.h"
 #import "iTermWorkspaceRailView.h"
+#import "iTermWorkspaceFilesTreeView.h"
+#import "iTermWorkspaceFilesTreeModel.h"
+#import "iTermWorkspaceFileViewerView.h"
 
 #import <QuartzCore/QuartzCore.h>
 #import <Vision/Vision.h>
@@ -64,6 +68,10 @@ static const CGFloat kWorkspaceRailDefaultWidth = 240;
 static const CGFloat kWorkspaceRailMinimumWidth = 180;
 static const CGFloat kWorkspaceRailMaximumWidth = 360;
 static const CGFloat kWorkspaceRailCompactWidth = 44;
+static const CGFloat kWorkspaceFilesTreeDefaultWidth = 200;
+static const CGFloat kWorkspaceFilesTreeMinimumWidth = 156;
+static const CGFloat kWorkspaceFilesTreeMaximumWidth = 220;
+static NSString *const iTermWorkspaceFilesTreeWidthPreferenceKey = @"NoSyncWorkspaceFilesTreeWidth";
 static const CGFloat kWorkspaceRailResizeHandleWidth = 10;
 static const CGFloat kWorkspaceRailWindowButtonPadding = 4;
 static const CGFloat kWorkspaceSidecarDefaultWidth = 286;
@@ -357,7 +365,9 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
     iTermTitlebarOverlayViewDelegate,
     iTermWorkspaceSidecarViewDelegate,
     iTermWorkspaceMarkdownPreviewViewDelegate,
-    iTermWorkspaceRailIconStripViewDelegate>
+    iTermWorkspaceRailIconStripViewDelegate,
+    iTermWorkspaceFilesTreeViewDelegate,
+    iTermWorkspaceFileViewerViewDelegate>
 
 @property(nonatomic, strong) PTYTabView *tabView;
 @property(nonatomic, strong) iTermTabBarControlView *tabBarControl;
@@ -372,6 +382,8 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
 // collapsed, so the sidebar is never unreachable (Claude-style affordance).
 @property(nonatomic, strong) NSButton *workspaceRailRevealButton;
 @property(nonatomic, strong) iTermWorkspaceRailIconStripView *workspaceRailIconStrip;
+@property(nonatomic, strong) iTermWorkspaceFilesTreeView *workspaceFilesTreeView;
+@property(nonatomic) CGFloat workspaceFilesTreePreferredWidth;
 @property(nonatomic) CGFloat workspaceSidecarPreferredWidth;
 @property(nonatomic) CGFloat workspaceSidecarRestoreWidth;
 @property(nonatomic) BOOL workspaceSidecarExpanded;
@@ -479,6 +491,7 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 - (void)railIconStripDidRequestExpand:(NSView *)strip;
 - (void)railIconStrip:(NSView *)strip didSelectFacet:(NSString *)facet;
 - (void)railIconStripDidSelectPlugins:(NSView *)strip;
+- (void)railIconStripDidRequestFiles:(NSView *)strip;
 - (void)railIconStripDidRequestSettings:(NSView *)strip fromButton:(NSButton *)button;
 - (NSImage *)railIconStrip:(NSView *)strip imageForKey:(NSString *)key selected:(BOOL)selected;
 - (BOOL)railIconStripPluginsSelected:(NSView *)strip;
@@ -497,6 +510,7 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
     NSButton *_operatorButton;
     NSButton *_engineButton;
     NSButton *_pluginsButton;
+    NSButton *_filesButton;
     NSButton *_settingsButton;
 }
 
@@ -509,6 +523,7 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
         _operatorButton = [self newStripButtonWithTooltip:@"Operator" action:@selector(operator:)];
         _engineButton = [self newStripButtonWithTooltip:@"Engine" action:@selector(engine:)];
         _pluginsButton = [self newStripButtonWithTooltip:@"Plugins" action:@selector(plugins:)];
+        _filesButton = [self newStripButtonWithTooltip:@"Files" action:@selector(files:)];
         _settingsButton = [self newStripButtonWithTooltip:@"Appearance" action:@selector(settings:)];
     }
     return self;
@@ -528,7 +543,7 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 }
 
 - (NSArray<NSButton *> *)stripButtons {
-    return @[ _expandButton, _workspaceButton, _operatorButton, _engineButton, _pluginsButton ];
+    return @[ _expandButton, _workspaceButton, _operatorButton, _engineButton, _pluginsButton, _filesButton ];
 }
 
 - (void)setFrameSize:(NSSize)newSize {
@@ -594,6 +609,7 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
     [self styleButton:_operatorButton key:@"operator" selected:!pluginsOn && [facet isEqualToString:@"operator"]];
     [self styleButton:_engineButton key:@"engine" selected:!pluginsOn && [facet isEqualToString:@"engine"]];
     [self styleButton:_pluginsButton key:@"plugins" selected:pluginsOn];
+    [self styleButton:_filesButton key:@"files" selected:NO];
     [self styleButton:_settingsButton key:@"settings" selected:NO];
     [self layoutStripButtons];
     [self setNeedsDisplay:YES];
@@ -629,6 +645,10 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 
 - (void)plugins:(id)sender {
     [self.stripDelegate railIconStripDidSelectPlugins:self];
+}
+
+- (void)files:(id)sender {
+    [self.stripDelegate railIconStripDidRequestFiles:self];
 }
 
 - (void)settings:(id)sender {
@@ -912,11 +932,18 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 }
 
 + (CGFloat)scrollerWidthForControlSize:(NSControlSize)controlSize scrollerStyle:(NSScrollerStyle)scrollerStyle {
-    return 8;
+    (void)controlSize;
+    (void)scrollerStyle;
+    return 6;
+}
+
+- (NSScrollerStyle)scrollerStyle {
+    return NSScrollerStyleOverlay;
 }
 
 - (void)drawKnobSlotInRect:(NSRect)slotRect highlight:(BOOL)flag {
-    // No track — the scrollbar stays invisible until you scroll.
+    (void)slotRect;
+    (void)flag;
 }
 
 - (void)drawKnob {
@@ -924,9 +951,13 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
     if (NSIsEmptyRect(knob)) {
         return;
     }
-    NSRect thin = NSInsetRect(knob, 2.5, 2);
+    NSRect thin = NSInsetRect(knob, 1.5, 3);
+    if (NSWidth(thin) < 2) {
+        thin.size.width = 2;
+        thin.origin.x = NSMinX(knob) + MAX(0, (NSWidth(knob) - 2) / 2.0);
+    }
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:0.26] setFill];
+    [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:0.28] setFill];
     [[NSBezierPath bezierPathWithRoundedRect:thin
                                      xRadius:NSWidth(thin) / 2.0
                                      yRadius:NSWidth(thin) / 2.0] fill];
@@ -1856,6 +1887,8 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [NSColor colorWithCalibratedRed:201.0 / 255.0 green:163.0 / 255.0 blue:90.0 / 255.0 alpha:1.0] };
 }
 
+@protocol iTermWorkspaceFileViewerViewDelegate;
+
 @interface iTermWorkspaceSidecarView : NSView<NSTextFieldDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSMenuDelegate, iTermSidecarBrowserAdapterDelegate, iTermWorkspaceSidecarArtifactRowViewDelegate>
 @property(nonatomic, assign, nullable) id<iTermWorkspaceSidecarViewDelegate> delegate;
 @property(nonatomic, copy) NSString *workspaceName;
@@ -1877,6 +1910,10 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                         title:(NSString *)title;
 - (void)openHTMLFileInBrowserAtPath:(NSString *)path;
 - (void)openDesignLabApplicationInSidecar;
+- (void)showFilePreviewAtPath:(NSString *)path;
+- (void)hideFilePreview;
+- (BOOL)filePreviewActive;
+- (void)setFilePreviewDelegate:(id<iTermWorkspaceFileViewerViewDelegate>)delegate;
 - (NSImage *)sidecarPanelImageExpanded:(BOOL)expanded description:(NSString *)description;
 - (void)resizeHandleDidDragByDeltaX:(CGFloat)deltaX;
 - (void)resizeHandleDidFinishDragging;
@@ -2003,6 +2040,10 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     NSButton *_browserAddFavoriteButton;
     NSButton *_browserFavoritesMenuButton;
     NSButton *_browserAppleTVButton;
+    iTermWorkspaceFileViewerView *_filePreviewView;
+    NSString *_heldDocumentPath;
+    BOOL _showingHeldDocument;
+    NSButton *_documentChip;
     WKWebView *_designLabSidecarWebView;
     WKWebView *_designLabExtractionWebView;
     iTermWorkspaceSidecarWeakScriptMessageHandler *_designLabScriptMessageHandler;
@@ -2282,6 +2323,10 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                                                selector:@selector(workspaceChromeThemeDidChange:)
                                                    name:iTermWorkspaceChromeThemeDidChangeNotification
                                                  object:nil];
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(workspaceChromeZoomDidChange:)
+                                                   name:iTermWorkspaceChromeZoomDidChangeNotification
+                                                 object:nil];
         self.layer.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self))).CGColor;
 
         _titleLabel = [NSTextField newLabelStyledTextField];
@@ -2349,6 +2394,15 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
             _modeControl.segmentStyle = NSSegmentStyleRounded;
         }
         [self addSubview:_modeControl];
+
+        _documentChip = [[NSButton alloc] initWithFrame:NSZeroRect];
+        _documentChip.bordered = NO;
+        _documentChip.hidden = YES;
+        _documentChip.refusesFirstResponder = YES;
+        _documentChip.target = self;
+        _documentChip.action = @selector(documentChipDidClick:);
+        _documentChip.lineBreakMode = NSLineBreakByTruncatingMiddle;
+        [self addSubview:_documentChip];
 
         _resizeHandleView = [[iTermWorkspaceSidecarResizeHandleView alloc] initWithFrame:NSZeroRect];
         _resizeHandleView.sidecarView = self;
@@ -2652,6 +2706,10 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [_artifactLadderView setAdmitButtonTarget:self action:@selector(ladderAdmitButtonDidClick:)];
         [self addSubview:_artifactLadderView];
 
+        _filePreviewView = [[iTermWorkspaceFileViewerView alloc] initWithFrame:NSZeroRect];
+        _filePreviewView.hidden = YES;
+        [self addSubview:_filePreviewView];
+
         self.workspaceName = @"Workspace";
         self.directory = @"";
         self.selectedModeIndex = 0;
@@ -2685,6 +2743,12 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
 - (void)workspaceChromeThemeDidChange:(NSNotification *)notification {
     [self updateWorkspaceChromeTheme];
+}
+
+- (void)workspaceChromeZoomDidChange:(NSNotification *)notification {
+    (void)notification;
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)updateWorkspaceChromeTheme {
@@ -2974,7 +3038,9 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 }
 
 - (void)setSelectedModeIndex:(NSInteger)selectedModeIndex {
-    // 0 Context · 1 Web · 2 Design
+    // 0 Context · 1 Web · 2 Design. Switching a destination hides the held
+    // document body without destroying it — the chip keeps the file.
+    _showingHeldDocument = NO;
     _selectedModeIndex = MAX(0, MIN(2, selectedModeIndex));
     _modeControl.selectedSegment = _selectedModeIndex;
     [self updateCopy];
@@ -2992,6 +3058,87 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 - (void)modeControlDidChange:(id)sender {
     self.selectedModeIndex = _modeControl.selectedSegment;
     [self.delegate workspaceSidecarViewDidChangeMode:self];
+    [self setNeedsLayout:YES];
+}
+
+- (void)documentChipDidClick:(id)sender {
+    (void)sender;
+    if (!_heldDocumentPath.length) {
+        return;
+    }
+    _showingHeldDocument = YES;
+    _modeControl.selectedSegment = -1;
+    if (![_filePreviewView.path isEqualToString:_heldDocumentPath]) {
+        [_filePreviewView openPath:_heldDocumentPath];
+    }
+    _filePreviewView.hidden = NO;
+    [self setNeedsLayout:YES];
+}
+
+- (void)styleDocumentChip {
+    NSString *name = _heldDocumentPath.lastPathComponent ?: @"";
+    if (_filePreviewView.isDirty && name.length) {
+        name = [name stringByAppendingString:@" ·"];
+    }
+    const BOOL light = iTermWorkspaceChromeUsesLightThemeForView(self);
+    NSColor *color = _showingHeldDocument
+        ? [NSColor colorWithCalibratedWhite:(light ? 0.12 : 0.92) alpha:0.92]
+        : [NSColor colorWithCalibratedWhite:(light ? 0.30 : 0.62) alpha:0.72];
+    _documentChip.attributedTitle = [[NSAttributedString alloc] initWithString:name
+                                                                    attributes:@{
+        NSFontAttributeName: [NSFont monospacedSystemFontOfSize:iTermWorkspaceChromeSize(9) weight:NSFontWeightMedium],
+        NSForegroundColorAttributeName: color,
+        NSKernAttributeName: @0.4,
+    }];
+    _documentChip.toolTip = _heldDocumentPath;
+}
+
+- (void)setFilePreviewDelegate:(id<iTermWorkspaceFileViewerViewDelegate>)delegate {
+    _filePreviewView.delegate = delegate;
+}
+
+- (BOOL)filePreviewActive {
+    return _showingHeldDocument && _heldDocumentPath.length;
+}
+
+- (void)showFilePreviewAtPath:(NSString *)path {
+    if (!path.length) {
+        return;
+    }
+    if ([_filePreviewView.path isEqualToString:path] && _heldDocumentPath.length) {
+        _showingHeldDocument = YES;
+        _modeControl.selectedSegment = -1;
+        _filePreviewView.hidden = NO;
+        [self styleDocumentChip];
+        [self setNeedsLayout:YES];
+        return;
+    }
+    if (_heldDocumentPath.length && ![_heldDocumentPath isEqualToString:path] &&
+        _filePreviewView.isDirty && ![_filePreviewView commitIfDirtyOrCancel]) {
+        return;
+    }
+    _heldDocumentPath = [path copy];
+    _showingHeldDocument = YES;
+    _modeControl.selectedSegment = -1;
+    [_filePreviewView openPath:path];
+    _filePreviewView.hidden = NO;
+    [self styleDocumentChip];
+    [self addSubview:_filePreviewView positioned:NSWindowAbove relativeTo:nil];
+    [self setNeedsLayout:YES];
+}
+
+- (void)hideFilePreview {
+    if (!_heldDocumentPath.length && _filePreviewView.hidden) {
+        return;
+    }
+    if (_filePreviewView.isDirty && ![_filePreviewView commitIfDirtyOrCancel]) {
+        return;
+    }
+    _heldDocumentPath = nil;
+    _showingHeldDocument = NO;
+    [_filePreviewView reset];
+    _filePreviewView.hidden = YES;
+    [self setNeedsLayout:YES];
 }
 
 - (void)toggleButtonDidClick:(id)sender {
@@ -5889,19 +6036,75 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _contextBoundaryLabel.frame = NSZeroRect;
     _artifactStackView.frame = NSZeroRect;
 
-    _toggleButton.frame = NSMakeRect(NSWidth(self.bounds) - kWorkspaceSidecarInset - 28,
+    const CGFloat chromeBtn = iTermWorkspaceChromeSize(28);
+    const CGFloat chromeH = iTermWorkspaceChromeSize(24);
+    _toggleButton.frame = NSMakeRect(NSWidth(self.bounds) - kWorkspaceSidecarInset - chromeBtn,
                                      y,
-                                     28,
-                                     24);
-    _expandButton.frame = NSMakeRect(NSMinX(_toggleButton.frame) - 34,
+                                     chromeBtn,
+                                     chromeH);
+    _expandButton.frame = NSMakeRect(NSMinX(_toggleButton.frame) - iTermWorkspaceChromeSize(34),
                                      y,
-                                     28,
-                                     24);
+                                     chromeBtn,
+                                     chromeH);
+    const BOOL holdingDocument = _heldDocumentPath.length > 0;
+    const CGFloat modeWidth = holdingDocument
+        ? iTermWorkspaceChromeSize(132)
+        : MIN(iTermWorkspaceChromeSize(168), MAX(0, contentWidth - iTermWorkspaceChromeSize(70)));
     _modeControl.frame = NSMakeRect(kWorkspaceSidecarInset,
                                     y,
-                                    MIN(168, MAX(0, contentWidth - 70)),
-                                    24);
-    y += 34;
+                                    modeWidth,
+                                    chromeH);
+    _documentChip.hidden = !holdingDocument;
+    if (holdingDocument) {
+        if (_showingHeldDocument) {
+            _modeControl.selectedSegment = -1;
+        } else if (_modeControl.selectedSegment < 0) {
+            _modeControl.selectedSegment = _selectedModeIndex;
+        }
+        const CGFloat chipX = NSMaxX(_modeControl.frame) + 6;
+        const CGFloat chipMax = NSMinX(_expandButton.frame) - 4;
+        _documentChip.frame = NSMakeRect(chipX, y + 3, MAX(36, chipMax - chipX), iTermWorkspaceChromeSize(18));
+        [self styleDocumentChip];
+    }
+    y += iTermWorkspaceChromeSize(34);
+
+    if ([self filePreviewActive]) {
+        _titleLabel.hidden = YES;
+        _directoryLabel.hidden = YES;
+        _sourceOpenFolderButton.hidden = YES;
+        _artifactStackView.hidden = YES;
+        _contextBoundaryLabel.hidden = YES;
+        _artifactLadderView.hidden = YES;
+        _consoleEyebrowLabel.hidden = YES;
+        _consoleTitleLabel.hidden = YES;
+        _consoleStatusLabel.hidden = YES;
+        _consoleScrollView.hidden = YES;
+        _emptyEmblemView.hidden = YES;
+        _emptyTitleLabel.hidden = YES;
+        _emptyDetailLabel.hidden = YES;
+        _designLabSidecarWebView.hidden = YES;
+        _browserAddTabButton.hidden = YES;
+        _browserBackButton.hidden = YES;
+        _browserForwardButton.hidden = YES;
+        _browserReloadButton.hidden = YES;
+        _browserMenuButton.hidden = YES;
+        _browserURLField.hidden = YES;
+        _browserEmblemView.hidden = YES;
+        for (NSButton *button in _browserTabButtons) {
+            button.hidden = YES;
+        }
+        [_browserWebViews enumerateObjectsUsingBlock:^(WKWebView *webView, NSUInteger index, BOOL *stop) {
+            (void)index;
+            webView.hidden = YES;
+        }];
+        _filePreviewView.hidden = NO;
+        _filePreviewView.frame = NSMakeRect(0, y, width, MAX(0, NSHeight(self.bounds) - y));
+        _resizeHandleView.frame = NSMakeRect(0, 0, kWorkspaceRailResizeHandleWidth, NSHeight(self.bounds));
+        [self addSubview:_resizeHandleView positioned:NSWindowAbove relativeTo:nil];
+        [self addSubview:_filePreviewView positioned:NSWindowAbove relativeTo:_resizeHandleView];
+        return;
+    }
+    _filePreviewView.hidden = YES;
 
     if (showingProvenanceHeader) {
         const CGFloat sourceButtonWidth = 84;
@@ -9093,6 +9296,9 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     BOOL _workspaceRailResizing;
     CGFloat _workspaceRailResizeDragStartX;
     CGFloat _workspaceRailResizeDragStartWidth;
+    BOOL _workspaceFilesTreeResizing;
+    CGFloat _workspaceFilesTreeResizeDragStartX;
+    CGFloat _workspaceFilesTreeResizeDragStartWidth;
     BOOL _workspaceSidecarResizing;
     CGFloat _workspaceSidecarResizeDragStartX;
     CGFloat _workspaceSidecarResizeDragStartWidth;
@@ -9183,6 +9389,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         _delegate = delegate;
         const CGFloat storedWorkspaceRailWidth = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceRailWidthPreferenceKey];
         _workspaceRailPreferredWidth = storedWorkspaceRailWidth > 0 ? storedWorkspaceRailWidth : kWorkspaceRailDefaultWidth;
+        const CGFloat storedFilesWidth = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceFilesTreeWidthPreferenceKey];
+        _workspaceFilesTreePreferredWidth = storedFilesWidth > 0 ? storedFilesWidth : kWorkspaceFilesTreeDefaultWidth;
         _workspaceSidecarPreferredWidth = kWorkspaceSidecarDefaultWidth;
         _workspaceSidecarRestoreWidth = kWorkspaceSidecarDefaultWidth;
         _workspaceSidecarLastNonDesignModeIndex = 1;
@@ -9217,6 +9425,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         self.workspaceSidecarView = [[iTermWorkspaceSidecarView alloc] initWithFrame:NSMakeRect(0, 0, kWorkspaceSidecarDefaultWidth, NSHeight(self.bounds))];
         _workspaceSidecarView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         _workspaceSidecarView.delegate = self;
+        [_workspaceSidecarView setFilePreviewDelegate:self];
 
         self.workspaceMarkdownPreviewView = [[iTermWorkspaceMarkdownPreviewView alloc] initWithFrame:NSZeroRect];
         _workspaceMarkdownPreviewView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -9253,6 +9462,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         _workspaceRailIconStrip.stripDelegate = self;
         _workspaceRailIconStrip.hidden = YES;
         [self addSubview:_workspaceRailIconStrip];
+
+        self.workspaceFilesTreeView = [[iTermWorkspaceFilesTreeView alloc] initWithFrame:NSZeroRect];
+        _workspaceFilesTreeView.delegate = self;
+        _workspaceFilesTreeView.hidden = YES;
+        [self addSubview:_workspaceFilesTreeView];
+
+        // File preview lives in the sidecar, not over the terminal.
 
         // Create the tab bar.
         NSRect tabBarFrame = self.bounds;
@@ -9406,6 +9622,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 - (NSView *)hitTest:(NSPoint)point {
     NSView *view = [super hitTest:point];
     if ([self pointIsInWorkspaceRailResizeHandle:point] ||
+        [self pointIsInWorkspaceFilesTreeResizeHandle:point] ||
         [self pointIsInWorkspaceSidecarResizeHandle:point]) {
         return self;
     }
@@ -9432,6 +9649,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (!CGRectIsEmpty(sidecarHandleFrame)) {
         [self addCursorRect:sidecarHandleFrame cursor:[NSCursor resizeLeftRightCursor]];
     }
+    NSRect filesHandleFrame = [self workspaceFilesTreeResizeHandleFrame];
+    if (!CGRectIsEmpty(filesHandleFrame)) {
+        [self addCursorRect:filesHandleFrame cursor:[NSCursor resizeLeftRightCursor]];
+    }
 }
 
 - (void)mouseDown:(NSEvent *)event {
@@ -9450,6 +9671,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [[NSCursor resizeLeftRightCursor] push];
         return;
     }
+    if ([self pointIsInWorkspaceFilesTreeResizeHandle:point]) {
+        _workspaceFilesTreeResizing = YES;
+        _workspaceFilesTreeResizeDragStartX = event.locationInWindow.x;
+        _workspaceFilesTreeResizeDragStartWidth = [self workspaceFilesTreeWidth];
+        [[NSCursor resizeLeftRightCursor] push];
+        return;
+    }
     [super mouseDown:event];
 }
 
@@ -9457,6 +9685,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (_workspaceRailResizing) {
         const CGFloat deltaX = event.locationInWindow.x - _workspaceRailResizeDragStartX;
         self.workspaceRailPreferredWidth = [self constrainedWorkspaceRailWidthForPreferredWidth:(_workspaceRailResizeDragStartWidth + deltaX)];
+        [self layoutSubviews];
+        [self.window invalidateCursorRectsForView:self];
+        return;
+    }
+    if (_workspaceFilesTreeResizing) {
+        const CGFloat deltaX = event.locationInWindow.x - _workspaceFilesTreeResizeDragStartX;
+        self.workspaceFilesTreePreferredWidth = [self constrainedWorkspaceFilesTreeWidthForPreferredWidth:(_workspaceFilesTreeResizeDragStartWidth + deltaX)];
         [self layoutSubviews];
         [self.window invalidateCursorRectsForView:self];
         return;
@@ -9483,6 +9718,15 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (_workspaceRailResizing) {
         _workspaceRailResizing = NO;
         [self persistWorkspaceRailPreferredWidth];
+        [NSCursor pop];
+        [self.window invalidateCursorRectsForView:self];
+        return;
+    }
+    if (_workspaceFilesTreeResizing) {
+        _workspaceFilesTreeResizing = NO;
+        [NSUserDefaults.standardUserDefaults setDouble:[self workspaceFilesTreeWidth]
+                                                forKey:iTermWorkspaceFilesTreeWidthPreferenceKey];
+        [self.delegate rootTerminalViewDidResizeContentArea];
         [NSCursor pop];
         [self.window invalidateCursorRectsForView:self];
         return;
@@ -10069,6 +10313,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self updateWorkspaceRailRevealButtonIcon];
     [self.workspaceRailRevealButton setNeedsDisplay:YES];
     [self.workspaceRailIconStrip reload];
+    [self.workspaceFilesTreeView setNeedsDisplay:YES];
     [self setNeedsDisplay:YES];
 }
 
@@ -10536,6 +10781,42 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     return [self constrainedWorkspaceRailWidthForPreferredWidth:self.workspaceRailPreferredWidth];
 }
 
+- (CGFloat)constrainedWorkspaceFilesTreeWidthForPreferredWidth:(CGFloat)preferredWidth {
+    const CGFloat maximumWidth = MIN(kWorkspaceFilesTreeMaximumWidth,
+                                     MAX(0, NSWidth(self.bounds) - [self workspaceRailWidth] - kWorkspaceMinimumTerminalLayoutWidth));
+    if (maximumWidth <= 0) {
+        return 0;
+    }
+    const CGFloat minimumWidth = MIN(kWorkspaceFilesTreeMinimumWidth, maximumWidth);
+    return [self retinaRound:MAX(minimumWidth, MIN(preferredWidth, maximumWidth))];
+}
+
+- (CGFloat)workspaceFilesTreeWidth {
+    if (_workspaceDesignLabBackFaceActive) {
+        return 0;
+    }
+    if (!self.shouldShowWorkspaceFilesTree) {
+        return 0;
+    }
+    return [self constrainedWorkspaceFilesTreeWidthForPreferredWidth:self.workspaceFilesTreePreferredWidth];
+}
+
+- (NSRect)workspaceFilesTreeResizeHandleFrame {
+    const CGFloat filesWidth = [self workspaceFilesTreeWidth];
+    if (filesWidth <= 0) {
+        return NSZeroRect;
+    }
+    const CGFloat x = [self workspaceRailWidth] + filesWidth;
+    return NSMakeRect(MAX(0, x - kWorkspaceRailResizeHandleWidth / 2.0),
+                      0,
+                      kWorkspaceRailResizeHandleWidth,
+                      NSHeight(self.bounds));
+}
+
+- (BOOL)pointIsInWorkspaceFilesTreeResizeHandle:(NSPoint)point {
+    return NSPointInRect(point, [self workspaceFilesTreeResizeHandleFrame]);
+}
+
 - (NSRect)workspaceRailResizeHandleFrame {
     if (!self.shouldShowWorkspaceRail) {
         return NSZeroRect;
@@ -10631,7 +10912,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (CGFloat)workspaceChromeReservedWidthForWindowSizing {
-    return [self retinaRound:[self workspaceRailWidth] + [self workspaceSidecarReservedWidthForWindowSizing]];
+    return [self retinaRound:[self workspaceRailWidth] + [self workspaceFilesTreeWidth] + [self workspaceSidecarReservedWidthForWindowSizing]];
 }
 
 - (NSRect)frameByApplyingWorkspaceChromeToFrame:(NSRect)frame {
@@ -10645,11 +10926,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     // iTerm layout a narrow intermediate frame. Let Workspace chrome yield in
     // that state so PTYSplitView never receives a zero-width terminal surface.
     const CGFloat railWidth = MIN([self workspaceRailWidth], MAX(0, NSWidth(frame)));
-    const CGFloat terminalWidthAfterRail = MAX(0, NSWidth(frame) - railWidth);
-    const CGFloat maximumSidecarReservation = MAX(0, terminalWidthAfterRail - kWorkspaceMinimumTerminalLayoutWidth);
+    const CGFloat filesWidth = MIN([self workspaceFilesTreeWidth], MAX(0, NSWidth(frame) - railWidth));
+    const CGFloat leftChrome = railWidth + filesWidth;
+    const CGFloat terminalWidthAfterLeft = MAX(0, NSWidth(frame) - leftChrome);
+    const CGFloat maximumSidecarReservation = MAX(0, terminalWidthAfterLeft - kWorkspaceMinimumTerminalLayoutWidth);
     const CGFloat sidecarWidth = MIN([self workspaceSidecarLayoutReservedWidth], maximumSidecarReservation);
-    frame.origin.x += railWidth;
-    frame.size.width = MAX(0, terminalWidthAfterRail - sidecarWidth);
+    frame.origin.x += leftChrome;
+    frame.size.width = MAX(0, terminalWidthAfterLeft - sidecarWidth);
     return frame;
 }
 
@@ -10736,6 +11019,29 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [self.workspaceRailIconStrip removeFromSuperview];
         [self addSubview:self.workspaceRailIconStrip positioned:NSWindowAbove relativeTo:self.tabView];
     }
+    [self layoutWorkspaceFilesTree];
+}
+
+- (void)layoutWorkspaceFilesTree {
+    if (!self.workspaceFilesTreeView) {
+        return;
+    }
+    const CGFloat filesWidth = [self workspaceFilesTreeWidth];
+    const BOOL show = filesWidth > 0 && !_workspaceDesignLabBackFaceActive;
+    self.workspaceFilesTreeView.hidden = !show;
+    if (!show) {
+        return;
+    }
+    self.workspaceFilesTreeView.contentTopInset = [self workspaceRailContentTopInset];
+    self.workspaceFilesTreeView.frame = NSMakeRect([self workspaceRailWidth],
+                                                   0,
+                                                   filesWidth,
+                                                   NSHeight(self.bounds));
+    if (self.workspaceFilesTreeView.superview != self) {
+        [self addSubview:self.workspaceFilesTreeView positioned:NSWindowAbove relativeTo:self.tabView];
+    }
+    [self.workspaceFilesTreeView setNeedsLayout:YES];
+    [self.workspaceFilesTreeView layoutSubtreeIfNeeded];
 }
 
 - (void)layoutWorkspaceRailRevealButton {
@@ -10794,6 +11100,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self.workspaceRailView showWorkspaceSettingsMenuFromView:button];
 }
 
+- (void)railIconStripDidRequestFiles:(NSView *)strip {
+    (void)strip;
+    [NSApp sendAction:@selector(toggleWorkspaceFilesTreeVisibility:) to:nil from:self];
+}
+
 - (BOOL)railIconStripPluginsSelected:(NSView *)strip {
     return [self.workspaceRailView sidebarPluginsSelected];
 }
@@ -10830,6 +11141,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if ([key isEqualToString:@"plugins"]) {
         NSImage *plug = [self railStripSymbolNamed:@"powerplug" description:@"Plugins"];
         return plug ?: [self railStripSymbolNamed:@"cable.connector" description:@"Plugins"];
+    }
+    if ([key isEqualToString:@"files"]) {
+        return [self railStripSymbolNamed:@"folder" description:@"Files"]
+            ?: [self railStripSymbolNamed:@"internaldrive" description:@"Files"];
     }
     if ([key isEqualToString:@"settings"]) {
         return [self railStripSymbolNamed:@"circle.lefthalf.filled" description:@"Appearance"]
@@ -11430,6 +11745,116 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
     _shouldShowWorkspaceRail = shouldShowWorkspaceRail;
 }
 
+- (void)setShouldShowWorkspaceFilesTree:(BOOL)shouldShowWorkspaceFilesTree {
+    if (shouldShowWorkspaceFilesTree == _shouldShowWorkspaceFilesTree) {
+        return;
+    }
+    _shouldShowWorkspaceFilesTree = shouldShowWorkspaceFilesTree;
+    if (shouldShowWorkspaceFilesTree) {
+        NSString *root = nil;
+        if ([self.delegate respondsToSelector:@selector(rootTerminalViewFilesTreeRootPath:)]) {
+            root = [self.delegate rootTerminalViewFilesTreeRootPath:self];
+        }
+        [self.workspaceFilesTreeView setRootPath:root];
+        [self.window makeFirstResponder:self.workspaceFilesTreeView];
+    }
+    [self setNeedsLayout:YES];
+}
+
+- (void)openHTMLFileInBrowserAtPath:(NSString *)path {
+    if (!path.length || !self.workspaceSidecarView) {
+        return;
+    }
+    if (!self.shouldShowWorkspaceSidecar) {
+        self.shouldShowWorkspaceSidecar = YES;
+    }
+    [self.workspaceSidecarView openHTMLFileInBrowserAtPath:path];
+    [self layoutWorkspaceSidecar];
+}
+
+- (void)openWorkspaceFileViewerAtPath:(NSString *)path {
+    if (!path.length) {
+        return;
+    }
+    if (!self.shouldShowWorkspaceSidecar) {
+        [self.delegate rootTerminalViewDidRequestToggleWorkspaceSidecar:self];
+    }
+    [self.workspaceSidecarView showFilePreviewAtPath:path];
+    [self layoutWorkspaceSidecar];
+}
+
+- (void)closeWorkspaceFileViewer {
+    [self.workspaceSidecarView hideFilePreview];
+    [self layoutWorkspaceSidecar];
+}
+
+#pragma mark - Files tree
+
+- (void)filesTreeView:(iTermWorkspaceFilesTreeView *)view didSelectNode:(iTermWorkspaceFilesNode *)node {
+    (void)view;
+    (void)node;
+}
+
+- (void)filesTreeView:(iTermWorkspaceFilesTreeView *)view didOpenNode:(iTermWorkspaceFilesNode *)node {
+    (void)view;
+    if (node.directory) {
+        return;
+    }
+    [self openWorkspaceFileViewerAtPath:node.path];
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestOpenFilesPath:isDirectory:)]) {
+        [self.delegate rootTerminalView:self didRequestOpenFilesPath:node.path isDirectory:NO];
+    }
+}
+
+- (void)filesTreeView:(iTermWorkspaceFilesTreeView *)view didRequestViewNode:(iTermWorkspaceFilesNode *)node {
+    (void)view;
+    if (!node.directory) {
+        [self openWorkspaceFileViewerAtPath:node.path];
+    }
+}
+
+- (void)filesTreeView:(iTermWorkspaceFilesTreeView *)view didRequestAttachNode:(iTermWorkspaceFilesNode *)node {
+    (void)view;
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestAttachFilesPath:)]) {
+        [self.delegate rootTerminalView:self didRequestAttachFilesPath:node.path];
+    }
+}
+
+- (void)filesTreeView:(iTermWorkspaceFilesTreeView *)view
+ didRequestOpenNode:(iTermWorkspaceFilesNode *)node
+           inTarget:(NSString *)target {
+    (void)view;
+    if ([target isEqualToString:@"sidecar"] || [target isEqualToString:@"browser"]) {
+        [self openHTMLFileInBrowserAtPath:node.path];
+        return;
+    }
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestOpenFilesPath:inTarget:)]) {
+        [self.delegate rootTerminalView:self didRequestOpenFilesPath:node.path inTarget:target];
+    }
+}
+
+- (void)filesTreeViewDidRequestCloseViewer:(iTermWorkspaceFilesTreeView *)view {
+    (void)view;
+    [self closeWorkspaceFileViewer];
+}
+
+- (void)fileViewerViewDidRequestClose:(iTermWorkspaceFileViewerView *)view {
+    (void)view;
+    [self closeWorkspaceFileViewer];
+}
+
+- (void)fileViewerView:(iTermWorkspaceFileViewerView *)view didRequestSavePath:(NSString *)path contents:(NSString *)contents {
+    (void)view;
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestSaveFilesPath:contents:)]) {
+        [self.delegate rootTerminalView:self didRequestSaveFilesPath:path contents:contents];
+    }
+}
+
+- (void)fileViewerView:(iTermWorkspaceFileViewerView *)view didRequestOpenInSidecar:(NSString *)path {
+    (void)view;
+    [self openHTMLFileInBrowserAtPath:path];
+}
+
 - (void)setShouldShowWorkspaceSidecar:(BOOL)shouldShowWorkspaceSidecar {
     if (shouldShowWorkspaceSidecar == _shouldShowWorkspaceSidecar) {
         return;
@@ -11729,26 +12154,21 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
 }
 
 - (NSRect)frameForTitlebarOverlayWindowTitleLabel {
-    NSRect frame = [_titlebarOverlayView convertRect:[self frameForWindowTitleLabel]
-                                            fromView:self];
-
-    // The legacy title frame spans almost the whole window and may be
-    // left-aligned (notably on Tahoe). In the floating overlay that lets a
-    // short title such as “-zsh” draw through the stoplights. Preserve visual
-    // centering while carving out a symmetric safe region for all leading
-    // chrome hosted by the overlay.
-    CGFloat leadingChromeMaxX = 0;
+    const NSEdgeInsets insets = [self titlebarOverlayContentInsets];
+    NSRect fill = _titlebarOverlayView.bounds;
+    fill.origin.x += insets.left;
+    fill.size.width -= insets.left + insets.right;
+    CGFloat leading = 8;
     if (_standardWindowButtonsView) {
-        leadingChromeMaxX = NSMaxX(_standardWindowButtonsView.frame) + [self compactProxyIconWidthIncludingMargin];
+        leading = MAX(leading, NSMaxX(_standardWindowButtonsView.frame) - fill.origin.x + 8);
     }
-    if (!_windowNumberLabel.hidden) {
-        leadingChromeMaxX = MAX(leadingChromeMaxX, NSMaxX(_windowNumberLabel.frame));
-    }
-    const CGFloat safeInset = MIN(NSWidth(_titlebarOverlayView.bounds) / 2.0,
-                                  leadingChromeMaxX + 8);
-    frame.origin.x = safeInset;
-    frame.size.width = MAX(0, NSWidth(_titlebarOverlayView.bounds) - safeInset * 2);
-    return [self retinaRoundRect:frame];
+    const CGFloat titleX = fill.origin.x + leading;
+    const CGFloat titleW = MAX(40, NSWidth(fill) - leading - 8);
+    const CGFloat titleH = 16;
+    return [self retinaRoundRect:NSMakeRect(titleX,
+                                            floor((NSHeight(fill) - titleH) / 2.0),
+                                            titleW,
+                                            titleH)];
 }
 
 // Overlay-titlebar mode: the reserved band is gone; the fake chrome
@@ -11773,31 +12193,32 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
     // The legacy hotbox plays no role in overlay mode.
     _stoplightHotbox.hidden = YES;
 
+    const NSEdgeInsets overlayInsets = [self titlebarOverlayContentInsets];
+    NSRect overlayFill = _titlebarOverlayView.bounds;
+    overlayFill.origin.x += overlayInsets.left;
+    overlayFill.size.width -= overlayInsets.left + overlayInsets.right;
+
     if (_standardWindowButtonsView) {
         if (_standardWindowButtonsView.superview != _titlebarOverlayView) {
             [_titlebarOverlayView addSubview:_standardWindowButtonsView];
         }
-        // The overlay's alpha is the sole reveal control; the buttons stay
-        // opaque within it.
         _standardWindowButtonsView.alphaValue = 1;
-        _standardWindowButtonsView.frame = [_titlebarOverlayView convertRect:[self frameForStandardWindowButtons]
-                                                                    fromView:self];
+        NSRect buttons = _standardWindowButtonsView.frame;
+        buttons.origin.x = overlayFill.origin.x + 8;
+        buttons.origin.y = floor((NSHeight(overlayFill) - NSHeight(buttons)) / 2.0);
+        _standardWindowButtonsView.frame = buttons;
     }
 
     if (_windowNumberLabel.superview != _titlebarOverlayView) {
         [_titlebarOverlayView addSubview:_windowNumberLabel];
     }
-    [_windowNumberLabel sizeToFit];
-    _windowNumberLabel.frame = [_titlebarOverlayView convertRect:[self frameForWindowNumberLabel]
-                                                        fromView:self];
-    _windowNumberLabel.hidden = ![self.delegate rootTerminalViewWindowNumberLabelShouldBeVisible];
+    _windowNumberLabel.hidden = YES;
 
     if (_windowTitleLabel.superview != _titlebarOverlayView) {
         [_titlebarOverlayView addSubview:_windowTitleLabel];
     }
-    // Visibility is the overlay's alpha, not the label's hidden bit. Its
-    // overlay-specific frame excludes the stoplight/proxy/number cluster.
     _windowTitleLabel.hidden = NO;
+    _windowTitleLabel.alignment = NSTextAlignmentCenter;
     _windowTitleLabel.frame = [self frameForTitlebarOverlayWindowTitleLabel];
 
     // Keep background drag alive even though the reserved band (whose title
@@ -11810,11 +12231,7 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
     }
     [self updateCompactProxyIconFrame];
     if (_compactProxyIconView) {
-        if (_compactProxyIconView.superview != _titlebarOverlayView) {
-            [_titlebarOverlayView addSubview:_compactProxyIconView];
-        }
-        _compactProxyIconView.frame = [_titlebarOverlayView convertRect:_compactProxyIconView.frame
-                                                               fromView:self];
+        _compactProxyIconView.hidden = YES;
     }
 }
 
@@ -12298,7 +12715,7 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
 #pragma mark - iTermTitlebarOverlayViewDelegate
 
 - (NSColor *)titlebarOverlayBackgroundColor {
-    return [_delegate rootTerminalViewTabBarBackgroundColorIgnoringTabColor:NO];
+    return iTermWorkspaceMainViewBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(1));
 }
 
 // Same policy as shouldRevealHotbox, tested against the overlay's strip: never
@@ -12338,6 +12755,13 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
 - (BOOL)titlebarOverlayCanDragWindow {
     return ([self.delegate iTermTabBarCanDragWindow] &&
             ![self.delegate iTermTabBarWindowIsFullScreen]);
+}
+
+- (NSEdgeInsets)titlebarOverlayContentInsets {
+    return NSEdgeInsetsMake(0,
+                            [self workspaceRailWidth] + [self workspaceFilesTreeWidth],
+                            0,
+                            [self workspaceSidecarLayoutReservedWidth]);
 }
 
 #pragma mark - iTermGenericStatusBarContainer

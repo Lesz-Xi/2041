@@ -29,6 +29,7 @@
 #import "FutureMethods.h"
 #import "iTermAdvancedSettingsModel.h"
 #import "iTermScrollAccumulator.h"
+#import "NSAppearance+iTerm.h"
 #import "NSEvent+iTerm.h"
 #import "NSView+iTerm.h"
 #import "PreferencePanel.h"
@@ -81,6 +82,36 @@
 
 + (BOOL)isCompatibleWithOverlayScrollers {
     return YES;
+}
+
++ (CGFloat)scrollerWidthForControlSize:(NSControlSize)controlSize scrollerStyle:(NSScrollerStyle)scrollerStyle {
+    (void)controlSize;
+    (void)scrollerStyle;
+    return 6;
+}
+
+- (void)drawKnobSlotInRect:(NSRect)slotRect highlight:(BOOL)flag {
+    (void)slotRect;
+    (void)flag;
+}
+
+- (void)drawKnob {
+    NSRect knob = [self rectForPart:NSScrollerKnob];
+    if (NSIsEmptyRect(knob)) {
+        return;
+    }
+    NSRect thin = NSInsetRect(knob, 1.5, 3);
+    if (NSWidth(thin) < 2) {
+        thin.size.width = 2;
+        thin.origin.x = NSMinX(knob) + MAX(0, (NSWidth(knob) - 2) / 2.0);
+    }
+    const BOOL light = !(self.effectiveAppearance ?: NSApp.effectiveAppearance).it_isDark;
+    const CGFloat alpha = (self.knobStyle == NSScrollerKnobStyleLight) ? 0.32 : (light ? 0.28 : 0.30);
+    [[NSColor colorWithCalibratedWhite:(light && self.knobStyle != NSScrollerKnobStyleLight) ? 0 : 1
+                                 alpha:alpha] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:thin
+                                     xRadius:NSWidth(thin) / 2.0
+                                     yRadius:NSWidth(thin) / 2.0] fill];
 }
 
 // rdar://45295749/
@@ -221,9 +252,11 @@
         PTYScroller *aScroller;
 
         aScroller = [[PTYScroller alloc] init];
-        DLog(@"Set new scroller's style  %@ -> %@", @(aScroller.scrollerStyle), @([NSScroller preferredScrollerStyle]));
-        aScroller.scrollerStyle = [NSScroller preferredScrollerStyle];
+        DLog(@"Set new scroller's style  %@ -> overlay", @(aScroller.scrollerStyle));
+        aScroller.scrollerStyle = NSScrollerStyleOverlay;
         [self setVerticalScroller:aScroller];
+        self.scrollerStyle = NSScrollerStyleOverlay;
+        self.autohidesScrollers = YES;
         self.verticalScrollElasticity = NSScrollElasticityNone;
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(it_scrollViewDidScroll:) name:NSScrollViewDidLiveScrollNotification object:self];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(it_scrollViewWillStartLiveScroll:) name:NSScrollViewWillStartLiveScrollNotification object:self];

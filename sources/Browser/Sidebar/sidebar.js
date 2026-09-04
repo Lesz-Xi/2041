@@ -15,6 +15,7 @@ const GLYPHS = {
     search: `<svg ${MARK}><circle cx="5.15" cy="5.15" r="3.35"/><line x1="7.55" y1="7.55" x2="10.4" y2="10.4"/></svg>`,
     plus: `<svg ${MARK}><circle cx="6" cy="6" r="4.35"/><line x1="6" y1="3.75" x2="6" y2="8.25"/><line x1="3.75" y1="6" x2="8.25" y2="6"/></svg>`,
     folderPlus: `<svg ${MARK}><path d="M1.55 3.55 h2.7 l0.85 1.15 H10.45 V9.85 H1.55 Z"/><line x1="8.35" y1="6.15" x2="8.35" y2="8.85"/><line x1="7" y1="7.5" x2="9.7" y2="7.5"/></svg>`,
+    files: `<svg ${MARK}><rect x="1.55" y="2.35" width="5.1" height="7.4" rx="0.6"/><rect x="7.35" y="4.15" width="3.1" height="5.6" rx="0.5"/><line x1="2.55" y1="4.35" x2="5.15" y2="4.35"/><line x1="2.55" y1="5.85" x2="5.15" y2="5.85"/></svg>`,
     filter: `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M200,136a8,8,0,0,1-8,8H64a8,8,0,0,1,0-16H192A8,8,0,0,1,200,136Zm32-56H24a8,8,0,0,0,0,16H232a8,8,0,0,0,0-16Zm-80,96H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16Z"/></svg>`,
     kebab: `<svg viewBox="0 0 12 12" fill="currentColor"><circle cx="6" cy="2.7" r="0.85"/><circle cx="6" cy="6" r="0.85"/><circle cx="6" cy="9.3" r="0.85"/></svg>`,
     chevron: `<svg ${MARK}><path d="M2.35 3.15 L5.65 6 L2.35 8.85"/><line x1="6.15" y1="9.15" x2="10.15" y2="9.15"/></svg>`,
@@ -27,9 +28,8 @@ const GLYPHS = {
 };
 const w = window;
 function post(msg) {
-    var _a, _b, _c;
     try {
-        (_c = (_b = (_a = w.webkit) === null || _a === void 0 ? void 0 : _a.messageHandlers) === null || _b === void 0 ? void 0 : _b.sidebar) === null || _c === void 0 ? void 0 : _c.postMessage(msg);
+        w.webkit?.messageHandlers?.sidebar?.postMessage(msg);
     }
     catch {
         /* preview / plain browser */
@@ -37,7 +37,13 @@ function post(msg) {
 }
 function rectOf(node) {
     const r = node.getBoundingClientRect();
-    return { x: r.left, y: r.top, w: r.width, h: r.height };
+    return {
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        height: r.height,
+        innerHeight: window.innerHeight,
+    };
 }
 // Keep the element factory in a lexical binding. A top-level function becomes
 // a writable window property in classic scripts; WebKit can then replace that
@@ -128,6 +134,7 @@ let current = {
     plugins: [],
     destination: "index",
     nodesFilter: "all",
+    zoom: 1,
 };
 let localFacet = "workspace";
 let localDestination = "index";
@@ -188,10 +195,10 @@ function stateContainsActiveRename(state) {
     if (!activeRename)
         return false;
     if (activeRename.section === "project") {
-        return state.projects.some((project) => project.id === (activeRename === null || activeRename === void 0 ? void 0 : activeRename.id) && project.editing === true);
+        return state.projects.some((project) => project.id === activeRename?.id && project.editing === true);
     }
-    return state.unfiled.some((row) => row.id === (activeRename === null || activeRename === void 0 ? void 0 : activeRename.id) && row.editing === true) ||
-        state.projects.some((project) => project.items.some((row) => row.id === (activeRename === null || activeRename === void 0 ? void 0 : activeRename.id) && row.editing === true));
+    return state.unfiled.some((row) => row.id === activeRename?.id && row.editing === true) ||
+        state.projects.some((project) => project.items.some((row) => row.id === activeRename?.id && row.editing === true));
 }
 function settleRenameLocally(rename, cancel) {
     const settleNode = (row) => {
@@ -229,7 +236,7 @@ function makeRenameInput(section, id, fallbackValue) {
     input.value = rename.value;
     input.spellcheck = false;
     input.addEventListener("input", () => {
-        if ((activeRename === null || activeRename === void 0 ? void 0 : activeRename.key) === rename.key && !activeRename.settled) {
+        if (activeRename?.key === rename.key && !activeRename.settled) {
             activeRename.value = input.value;
         }
     });
@@ -645,6 +652,10 @@ function render() {
     rendering = true;
     try {
         document.documentElement.setAttribute("data-theme", current.theme);
+        const zoom = typeof current.zoom === "number" && Number.isFinite(current.zoom) && current.zoom > 0
+            ? current.zoom
+            : 1;
+        document.documentElement.style.setProperty("--sb-zoom", String(zoom));
         renderFacets();
         renderScroll();
     }
@@ -663,6 +674,11 @@ function wireChrome() {
         searchTrigger.innerHTML = GLYPHS.search;
         searchTrigger.addEventListener("click", () => post({ action: "openSearch" }));
     }
+    const filesTrigger = document.getElementById("filesTrigger");
+    if (filesTrigger) {
+        filesTrigger.innerHTML = GLYPHS.files;
+        filesTrigger.addEventListener("click", () => post({ action: "toggleFiles" }));
+    }
     const newFolder = document.getElementById("newFolder");
     if (newFolder) {
         newFolder.innerHTML = GLYPHS.folderPlus;
@@ -672,8 +688,7 @@ function wireChrome() {
         });
     }
     document.querySelectorAll(".facet").forEach((btn) => {
-        var _a;
-        const glyphName = (_a = btn.querySelector("[data-glyph]")) === null || _a === void 0 ? void 0 : _a.getAttribute("data-glyph");
+        const glyphName = btn.querySelector("[data-glyph]")?.getAttribute("data-glyph");
         if (glyphName && GLYPHS[glyphName]) {
             const host = btn.querySelector("[data-glyph]");
             if (host)
@@ -736,6 +751,7 @@ function setState(state) {
         plugins: Array.isArray(state.plugins) ? state.plugins : [],
         nodesFilter: state.nodesFilter || "all",
         emptyProjectsHint: state.emptyProjectsHint || "",
+        zoom: typeof state.zoom === "number" && Number.isFinite(state.zoom) ? state.zoom : 1,
     };
     if (activeRename && !stateContainsActiveRename(current)) {
         activeRename = null;
@@ -744,8 +760,7 @@ function setState(state) {
     render();
 }
 function commitActiveRenameAndNewSession() {
-    var _a;
-    return (_a = activeRenameFinisher === null || activeRenameFinisher === void 0 ? void 0 : activeRenameFinisher(false, true)) !== null && _a !== void 0 ? _a : false;
+    return activeRenameFinisher?.(false, true) ?? false;
 }
 w.AurelianSidebar = { setState, commitActiveRenameAndNewSession };
 wireChrome();

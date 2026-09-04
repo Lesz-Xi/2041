@@ -2,6 +2,7 @@
 #import "PseudoTerminal+WindowStyle.h"
 #import "PseudoTerminal.h"
 
+#import "iTermWorkspaceChromeMetrics.h"
 #import "CaptureTrigger.h"
 #import "CapturedOutput.h"
 #import "ColorsMenuItemView.h"
@@ -1528,6 +1529,151 @@ ITERM_WEAKLY_REFERENCEABLE
 
 - (void)rootTerminalViewDidRequestToggleWorkspaceSidecar:(iTermRootTerminalView *)sender {
     [self toggleWorkspaceSidecarVisibility:sender];
+}
+
+- (IBAction)toggleWorkspaceFilesTreeVisibility:(id)sender {
+    _contentView.shouldShowWorkspaceFilesTree = !_contentView.shouldShowWorkspaceFilesTree;
+    [self updateWorkspaceRail];
+    [self repositionWidgets];
+    [self fitTabsToWindow];
+    [self notifyTmuxOfWindowResize];
+    if (_contentView.shouldShowWorkspaceFilesTree) {
+        [_contentView.workspaceFilesTreeView setRootPath:[self filesTreeRootPath]];
+    } else {
+        [self focusCurrentSessionAfterWorkspaceChromeToggle];
+    }
+}
+
+- (void)rootTerminalViewDidRequestToggleWorkspaceFilesTree:(iTermRootTerminalView *)sender {
+    (void)sender;
+    [self toggleWorkspaceFilesTreeVisibility:sender];
+}
+
+- (NSString *)filesTreeRootPath {
+    NSString *cwd = [self workspaceFilesRailActiveDirectory];
+    NSString *cwdStd = cwd.stringByStandardizingPath;
+    for (iTermAurelianProject *project in iTermAurelianProjectsModel.sharedInstance.orderedProjects) {
+        NSString *projectPath = project.path.stringByStandardizingPath;
+        if (!projectPath.length) {
+            continue;
+        }
+        if ([cwdStd isEqualToString:projectPath] ||
+            [cwdStd hasPrefix:[projectPath stringByAppendingString:@"/"]]) {
+            return projectPath;
+        }
+    }
+    iTermAurelianProject *first = iTermAurelianProjectsModel.sharedInstance.orderedProjects.firstObject;
+    if (first.path.length) {
+        return first.path.stringByStandardizingPath;
+    }
+    return cwdStd;
+}
+
+- (NSString *)rootTerminalViewFilesTreeRootPath:(iTermRootTerminalView *)sender {
+    (void)sender;
+    return [self filesTreeRootPath];
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestOpenFilesPath:(NSString *)path
+             isDirectory:(BOOL)isDirectory {
+    (void)sender;
+    (void)isDirectory;
+    if (path.length) {
+        [self rememberWorkspaceFilesRailOpenedPath:path];
+    }
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestSaveFilesPath:(NSString *)path
+                contents:(NSString *)contents {
+    (void)sender;
+    if (!path.length) {
+        return;
+    }
+    [contents writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestAttachFilesPath:(NSString *)path {
+    (void)sender;
+    if (!path.length) {
+        return;
+    }
+    PTYSession *target = [self filesTreeIdleAgentSession] ?: self.currentSession;
+    if (!target) {
+        return;
+    }
+    NSString *escaped = [path stringWithEscapedShellCharactersIncludingNewlines:YES];
+    [target.textview insertText:[escaped stringByAppendingString:@" "]];
+    [self selectTabWithGUID:[self tabForSession:target].stringUniqueIdentifier];
+    [self tabForSession:target].activeSession = target;
+    [self focusCurrentSessionAfterWorkspaceChromeToggle];
+}
+
+- (PTYSession *)filesTreeIdleAgentSession {
+    PTYSession *preferred = nil;
+    for (PTYTab *tab in self.tabs) {
+        if ([self workspaceBranchKindForTab:tab] != iTermWorkspaceBranchKindAgent) {
+            continue;
+        }
+        if ([self workspaceBranchStateForTab:tab selected:(tab == self.currentTab)] == iTermWorkspaceBranchStateRunning) {
+            continue;
+        }
+        PTYSession *session = tab.activeSession;
+        if (!session) {
+            continue;
+        }
+        if (tab == self.currentTab) {
+            return session;
+        }
+        if (!preferred) {
+            preferred = session;
+        }
+    }
+    return preferred;
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestOpenFilesPath:(NSString *)path
+               inTarget:(NSString *)target {
+    (void)sender;
+    if (!path.length) {
+        return;
+    }
+    BOOL isDir = NO;
+    [NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDir];
+    if ([target isEqualToString:@"finder"]) {
+        if (isDir) {
+            [[NSWorkspace sharedWorkspace] openFile:path];
+        } else {
+            [[NSWorkspace sharedWorkspace] selectFile:path inFileViewerRootedAtPath:path.stringByDeletingLastPathComponent];
+        }
+        return;
+    }
+    if ([target isEqualToString:@"xcode"]) {
+        NSURL *xcode = [[NSWorkspace sharedWorkspace] URLForApplicationWithBundleIdentifier:@"com.apple.dt.Xcode"];
+        if (xcode) {
+            [[NSWorkspace sharedWorkspace] openURLs:@[ [NSURL fileURLWithPath:path] ]
+                               withApplicationAtURL:xcode
+                                      configuration:[NSWorkspaceOpenConfiguration configuration]
+                                  completionHandler:nil];
+        }
+        return;
+    }
+    if ([target isEqualToString:@"warp"]) {
+        [[NSWorkspace sharedWorkspace] openURLs:@[ [NSURL fileURLWithPath:isDir ? path : path.stringByDeletingLastPathComponent] ]
+                           withApplicationAtURL:[NSURL fileURLWithPath:@"/Applications/Warp.app"]
+                                  configuration:[NSWorkspaceOpenConfiguration configuration]
+                              completionHandler:nil];
+        return;
+    }
+    if ([target isEqualToString:@"terminal"]) {
+        NSString *dir = isDir ? path : path.stringByDeletingLastPathComponent;
+        [self workspaceRailView:_contentView.workspaceRailView didRequestNewShellInDirectory:dir];
+        return;
+    }
+    [[NSWorkspace sharedWorkspace] openFile:path];
 }
 
 - (void)toggleToolbeltVisibilityWithSideEffects:(BOOL)sideEffects {
@@ -9226,6 +9372,9 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         // Same root — still refresh open editors / selection lightly.
         [self updateWorkspaceFilesRailWithDirectory:directory
                                           fileItems:_contentView.workspaceRailView.fileItems];
+        if (_contentView.shouldShowWorkspaceFilesTree) {
+            [_contentView.workspaceFilesTreeView setRootPath:[self filesTreeRootPath]];
+        }
         return;
     }
     if (![directory isEqualToString:self.lastWorkspaceFilesRailDirectory ?: @""]) {
@@ -9234,6 +9383,9 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     }
     NSArray<NSDictionary *> *fileItems = [self workspaceSidecarFileItemsForDirectory:directory];
     [self updateWorkspaceFilesRailWithDirectory:directory fileItems:fileItems];
+    if (_contentView.shouldShowWorkspaceFilesTree) {
+        [_contentView.workspaceFilesTreeView setRootPath:[self filesTreeRootPath]];
+    }
 }
 
 - (void)updateWorkspaceSidecarContents {
@@ -10340,6 +10492,11 @@ static NSString *const kAurelianPinnedSessionGUIDsKey = @"NoSyncAurelianPinnedSe
 
 - (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView {
     [[iTermOpenQuicklyWindowController sharedInstance] presentWindow];
+}
+
+- (void)workspaceRailViewDidRequestToggleFiles:(iTermWorkspaceRailView *)railView {
+    (void)railView;
+    [self toggleWorkspaceFilesTreeVisibility:nil];
 }
 
 - (NSString *)workspaceSidebarEngineIDForTab:(PTYTab *)tab session:(PTYSession *)session {
@@ -16162,6 +16319,9 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
     } else if ([item action] == @selector(toggleWorkspaceSidecarVisibility:)) {
         [item setState:_contentView.shouldShowWorkspaceSidecar ? NSControlStateValueOn : NSControlStateValueOff];
         return YES;
+    } else if ([item action] == @selector(toggleWorkspaceFilesTreeVisibility:)) {
+        [item setState:_contentView.shouldShowWorkspaceFilesTree ? NSControlStateValueOn : NSControlStateValueOff];
+        return YES;
     } else if ([item action] == @selector(toggleSizeLocked:)) {
         [item setState:_sizeLocked ? NSControlStateValueOn : NSControlStateValueOff];
         return self.windowTypeSupportsSizeLock;
@@ -16483,6 +16643,14 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
 }
 - (IBAction)smallerFont:(id)sender {
     [iTermAdjustFontSizeHelper smallerFont:self.currentSession];
+}
+- (IBAction)biggerChrome:(id)sender {
+    (void)sender;
+    iTermWorkspaceAdjustChromeZoomByPercent(10);
+}
+- (IBAction)smallerChrome:(id)sender {
+    (void)sender;
+    iTermWorkspaceAdjustChromeZoomByPercent(-10);
 }
 - (IBAction)returnToDefaultSize:(id)sender {
     [iTermAdjustFontSizeHelper returnToDefaultSize:self.currentSession
