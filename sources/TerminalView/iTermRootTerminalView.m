@@ -340,8 +340,6 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
 
 @protocol iTermWorkspaceRailIconStripViewDelegate;
 @class iTermWorkspaceRailIconStripView;
-@protocol iTermWorkspaceSidecarIconStripViewDelegate;
-@class iTermWorkspaceSidecarIconStripView;
 
 @protocol iTermWorkspaceMarkdownPreviewViewDelegate<NSObject>
 - (void)workspaceMarkdownPreviewViewDidRequestClose:(iTermWorkspaceMarkdownPreviewView *)previewView;
@@ -359,8 +357,7 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
     iTermTitlebarOverlayViewDelegate,
     iTermWorkspaceSidecarViewDelegate,
     iTermWorkspaceMarkdownPreviewViewDelegate,
-    iTermWorkspaceRailIconStripViewDelegate,
-    iTermWorkspaceSidecarIconStripViewDelegate>
+    iTermWorkspaceRailIconStripViewDelegate>
 
 @property(nonatomic, strong) PTYTabView *tabView;
 @property(nonatomic, strong) iTermTabBarControlView *tabBarControl;
@@ -375,7 +372,6 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
 // collapsed, so the sidebar is never unreachable (Claude-style affordance).
 @property(nonatomic, strong) NSButton *workspaceRailRevealButton;
 @property(nonatomic, strong) iTermWorkspaceRailIconStripView *workspaceRailIconStrip;
-@property(nonatomic, strong) iTermWorkspaceSidecarIconStripView *workspaceSidecarIconStrip;
 @property(nonatomic) CGFloat workspaceSidecarPreferredWidth;
 @property(nonatomic) CGFloat workspaceSidecarRestoreWidth;
 @property(nonatomic) BOOL workspaceSidecarExpanded;
@@ -637,138 +633,6 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 
 - (void)settings:(id)sender {
     [self.stripDelegate railIconStripDidRequestSettings:self fromButton:_settingsButton];
-}
-
-@end
-
-@protocol iTermWorkspaceSidecarIconStripViewDelegate<NSObject>
-- (void)sidecarIconStripDidRequestExpand:(NSView *)strip;
-- (void)sidecarIconStrip:(NSView *)strip didSelectMode:(NSInteger)mode;
-- (NSImage *)sidecarIconStrip:(NSView *)strip imageForKey:(NSString *)key selected:(BOOL)selected;
-- (NSInteger)sidecarIconStripSelectedMode:(NSView *)strip;
-@end
-
-@interface iTermWorkspaceSidecarIconStripView : NSView
-@property(nonatomic, weak) id<iTermWorkspaceSidecarIconStripViewDelegate> stripDelegate;
-@property(nonatomic) CGFloat topInset;
-- (void)reload;
-@end
-
-@implementation iTermWorkspaceSidecarIconStripView {
-    NSButton *_expandButton;
-    NSButton *_contextButton;
-    NSButton *_webButton;
-    NSButton *_designButton;
-}
-
-- (instancetype)initWithFrame:(NSRect)frame {
-    self = [super initWithFrame:frame];
-    if (self) {
-        self.wantsLayer = YES;
-        _expandButton = [self newStripButtonWithTooltip:@"Show Sidecar" action:@selector(expand:)];
-        _contextButton = [self newStripButtonWithTooltip:@"Context" action:@selector(context:)];
-        _webButton = [self newStripButtonWithTooltip:@"Web" action:@selector(web:)];
-        _designButton = [self newStripButtonWithTooltip:@"Design" action:@selector(design:)];
-    }
-    return self;
-}
-
-- (NSButton *)newStripButtonWithTooltip:(NSString *)tooltip action:(SEL)action {
-    NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
-    button.bordered = NO;
-    button.imagePosition = NSImageOnly;
-    button.title = @"";
-    button.refusesFirstResponder = YES;
-    button.toolTip = tooltip;
-    button.target = self;
-    button.action = action;
-    [self addSubview:button];
-    return button;
-}
-
-- (NSArray<NSButton *> *)stripButtons {
-    return @[ _expandButton, _contextButton, _webButton, _designButton ];
-}
-
-- (void)setFrameSize:(NSSize)newSize {
-    [super setFrameSize:newSize];
-    [self layoutStripButtons];
-}
-
-- (void)setTopInset:(CGFloat)topInset {
-    _topInset = topInset;
-    [self layoutStripButtons];
-}
-
-- (void)layoutStripButtons {
-    const CGFloat hit = 32;
-    const CGFloat x = floor((NSWidth(self.bounds) - hit) / 2.0);
-    CGFloat y = NSHeight(self.bounds) - _topInset - hit - 6;
-    for (NSButton *button in [self stripButtons]) {
-        button.frame = NSMakeRect(x, y, hit, hit);
-        y -= hit + 2;
-    }
-}
-
-- (void)drawRect:(NSRect)dirtyRect {
-    const CGFloat alpha = iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self));
-    [iTermWorkspaceChromeBackgroundColorForView(self, alpha) setFill];
-    NSRectFill(self.bounds);
-
-    const BOOL light = iTermWorkspaceChromeUsesLightThemeForView(self);
-    const NSInteger mode = [self.stripDelegate sidecarIconStripSelectedMode:self];
-    NSButton *selectedButton = (mode == 1) ? _webButton : ((mode == 2) ? _designButton : _contextButton);
-    if (selectedButton) {
-        NSRect wash = NSInsetRect(selectedButton.frame, 2, 2);
-        NSBezierPath *pill = [NSBezierPath bezierPathWithRoundedRect:wash xRadius:7 yRadius:7];
-        [[NSColor colorWithCalibratedWhite:(light ? 0 : 1) alpha:(light ? 0.08 : 0.10)] setFill];
-        [pill fill];
-    }
-
-    [[NSColor colorWithCalibratedWhite:(light ? 0 : 1) alpha:(light ? 0.10 : 0.12)] setStroke];
-    NSBezierPath *hairline = [NSBezierPath bezierPath];
-    [hairline moveToPoint:NSMakePoint(0.5, 0)];
-    [hairline lineToPoint:NSMakePoint(0.5, NSHeight(self.bounds))];
-    hairline.lineWidth = 1;
-    [hairline stroke];
-}
-
-- (void)reload {
-    const NSInteger mode = [self.stripDelegate sidecarIconStripSelectedMode:self];
-    [self styleButton:_expandButton key:@"expand" selected:NO];
-    [self styleButton:_contextButton key:@"context" selected:(mode == 0)];
-    [self styleButton:_webButton key:@"web" selected:(mode == 1)];
-    [self styleButton:_designButton key:@"design" selected:(mode == 2)];
-    [self layoutStripButtons];
-    [self setNeedsDisplay:YES];
-}
-
-- (void)styleButton:(NSButton *)button key:(NSString *)key selected:(BOOL)selected {
-    button.image = [self.stripDelegate sidecarIconStrip:self imageForKey:key selected:selected];
-    button.imagePosition = NSImageOnly;
-    button.title = @"";
-    if (@available(macOS 10.14, *)) {
-        const BOOL light = iTermWorkspaceChromeUsesLightThemeForView(self);
-        button.contentTintColor = selected
-            ? [NSColor colorWithCalibratedWhite:(light ? 0.12 : 1) alpha:(light ? 0.88 : 0.92)]
-            : [NSColor colorWithCalibratedWhite:(light ? 0.12 : 1) alpha:(light ? 0.42 : 0.48)];
-    }
-}
-
-- (void)expand:(id)sender {
-    [self.stripDelegate sidecarIconStripDidRequestExpand:self];
-}
-
-- (void)context:(id)sender {
-    [self.stripDelegate sidecarIconStrip:self didSelectMode:0];
-}
-
-- (void)web:(id)sender {
-    [self.stripDelegate sidecarIconStrip:self didSelectMode:1];
-}
-
-- (void)design:(id)sender {
-    [self.stripDelegate sidecarIconStrip:self didSelectMode:2];
 }
 
 @end
@@ -9390,11 +9254,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         _workspaceRailIconStrip.hidden = YES;
         [self addSubview:_workspaceRailIconStrip];
 
-        self.workspaceSidecarIconStrip = [[iTermWorkspaceSidecarIconStripView alloc] initWithFrame:NSZeroRect];
-        _workspaceSidecarIconStrip.stripDelegate = self;
-        _workspaceSidecarIconStrip.hidden = YES;
-        [self addSubview:_workspaceSidecarIconStrip];
-
         // Create the tab bar.
         NSRect tabBarFrame = self.bounds;
         tabBarFrame.size.height = _tabBarControl.height;
@@ -10210,7 +10069,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self updateWorkspaceRailRevealButtonIcon];
     [self.workspaceRailRevealButton setNeedsDisplay:YES];
     [self.workspaceRailIconStrip reload];
-    [self.workspaceSidecarIconStrip reload];
     [self setNeedsDisplay:YES];
 }
 
@@ -10750,7 +10608,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         return 0;
     }
     if (!self.shouldShowWorkspaceSidecar) {
-        return kWorkspaceRailCompactWidth;
+        return 0;
     }
     if (self.workspaceSidecarExpanded) {
         return [self workspaceSidecarRestoredWidth];
@@ -11131,7 +10989,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)layoutWorkspaceSidecar {
-    [self layoutWorkspaceSidecarIconStrip];
     const CGFloat sidecarWidth = [self workspaceSidecarWidth];
     NSWindow *parentWindow = self.window;
     if (_workspaceDesignLabBackFaceActive || sidecarWidth <= 0 || !parentWindow) {
@@ -11197,66 +11054,18 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     }
     buttonX = MAX(8, buttonX);
     buttonY = MIN(MAX(8, buttonY), MAX(8, NSHeight(self.bounds) - buttonHeight - 4));
-    self.workspaceSidecarToggleButton.hidden = YES;
-    [self layoutWorkspaceSidecarIconStrip];
-}
-
-- (void)layoutWorkspaceSidecarIconStrip {
-    if (!self.workspaceSidecarIconStrip) {
-        return;
-    }
-    const BOOL compact = !self.shouldShowWorkspaceSidecar && !_workspaceDesignLabBackFaceActive;
-    self.workspaceSidecarIconStrip.hidden = !compact;
-    if (!compact) {
-        return;
-    }
-    self.workspaceSidecarIconStrip.topInset = [self workspaceRailContentTopInset];
-    self.workspaceSidecarIconStrip.frame = NSMakeRect(NSWidth(self.bounds) - kWorkspaceRailCompactWidth,
-                                                      0,
-                                                      kWorkspaceRailCompactWidth,
-                                                      NSHeight(self.bounds));
-    [self.workspaceSidecarIconStrip reload];
-    [self.workspaceSidecarIconStrip removeFromSuperview];
-    [self addSubview:self.workspaceSidecarIconStrip positioned:NSWindowAbove relativeTo:self.tabView];
+    self.workspaceSidecarToggleButton.hidden = _workspaceDesignLabBackFaceActive || self.shouldShowWorkspaceSidecar;
+    self.workspaceSidecarToggleButton.frame = NSMakeRect(buttonX,
+                                                         buttonY,
+                                                         buttonWidth,
+                                                         buttonHeight);
+    [self updateWorkspaceSidecarToggleButtonIcon];
+    [self.workspaceSidecarToggleButton removeFromSuperview];
+    [self addSubview:self.workspaceSidecarToggleButton positioned:NSWindowAbove relativeTo:nil];
 }
 
 - (void)workspaceSidecarToggleButtonDidClick:(id)sender {
     [self.delegate rootTerminalViewDidRequestToggleWorkspaceSidecar:self];
-}
-
-- (void)sidecarIconStripDidRequestExpand:(NSView *)strip {
-    if (self.shouldShowWorkspaceSidecar) {
-        return;
-    }
-    [self.delegate rootTerminalViewDidRequestToggleWorkspaceSidecar:self];
-}
-
-- (void)sidecarIconStrip:(NSView *)strip didSelectMode:(NSInteger)mode {
-    self.workspaceSidecarView.selectedModeIndex = mode;
-    if (!self.shouldShowWorkspaceSidecar) {
-        [self.delegate rootTerminalViewDidRequestToggleWorkspaceSidecar:self];
-    }
-}
-
-- (NSInteger)sidecarIconStripSelectedMode:(NSView *)strip {
-    return self.workspaceSidecarView.selectedModeIndex;
-}
-
-- (NSImage *)sidecarIconStrip:(NSView *)strip imageForKey:(NSString *)key selected:(BOOL)selected {
-    (void)selected;
-    if ([key isEqualToString:@"expand"]) {
-        return [self workspaceFloatingSidecarToggleImageWithDescription:@"Show Sidecar"];
-    }
-    if ([key isEqualToString:@"context"]) {
-        return [self railStripSymbolNamed:@"text.alignleft" description:@"Context"];
-    }
-    if ([key isEqualToString:@"web"]) {
-        return [self railStripSymbolNamed:@"globe" description:@"Web"];
-    }
-    if ([key isEqualToString:@"design"]) {
-        return [self railStripSymbolNamed:@"paintpalette" description:@"Design"];
-    }
-    return nil;
 }
 
 - (void)workspaceSidecarWorkspaceNameDidChangeTo:(NSString *)workspaceName {
@@ -12164,9 +11973,6 @@ didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
     }
     if (_workspaceSidecarToggleButton.superview == self) {
         [self addSubview:_workspaceSidecarToggleButton positioned:NSWindowAbove relativeTo:nil];
-    }
-    if (_workspaceSidecarIconStrip.superview == self) {
-        [self addSubview:_workspaceSidecarIconStrip positioned:NSWindowAbove relativeTo:nil];
     }
 }
 
