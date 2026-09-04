@@ -482,7 +482,7 @@ body {
 /* ---------- cards (inspector rack) ---------- */
 /* Each row is a collapsible instrument, not a dashboard tile — hairline over box,
    thin gutters over borders. Header row = glyph · label · (collapsed) summary ·
-   chevron; body renders only while open. See Card.tsx. */
+   chevron. Body stays mounted; open/close interpolates grid rows (0fr/1fr). */
 .cards {
 	display: flex;
 	flex-direction: column;
@@ -493,6 +493,12 @@ body {
 	border-radius: 8px;
 	background: var(--paper);
 	overflow: hidden;
+	transition: border-color var(--dur) var(--ease);
+}
+.card:hover,
+.card:has(:focus-visible) {
+	border-color: var(--hairline-strong);
+	border-color: color-mix(in srgb, var(--text) 36%, transparent);
 }
 .card-head {
 	display: flex;
@@ -500,67 +506,28 @@ body {
 	gap: 4px;
 	padding: 8px 10px;
 	border-bottom: 1px solid var(--hairline);
-	position: relative;
-	overflow: hidden;
-}
-.card-head-toggle,
-.card-head-actions,
-.card-chevron {
-	position: relative;
-	z-index: 1;
-}
-.card-hover-clip {
-	position: absolute;
-	right: 0;
-	bottom: 0;
-	width: 58%;
-	height: 100%;
-	overflow: hidden;
-	pointer-events: none;
-	opacity: 0;
-	transform: translateY(42%);
-	transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
-	mask-image: linear-gradient(to right, transparent, #000 28%);
-	-webkit-mask-image: linear-gradient(to right, transparent, #000 28%);
-	z-index: 0;
-}
-.card:hover .card-hover-clip,
-.card:focus-within .card-hover-clip {
-	opacity: 1;
-	transform: translateY(0);
-}
-.card-hover-track {
-	display: flex;
-	width: max-content;
-	height: 100%;
-	align-items: flex-end;
-	animation: card-marquee 14s linear infinite;
-	animation-play-state: paused;
-}
-.card:hover .card-hover-track,
-.card:focus-within .card-hover-track {
-	animation-play-state: running;
-}
-.card-hover-text {
-	flex: none;
-	padding: 0 14px;
-	font-size: 28px;
-	line-height: 0.9;
-	font-weight: 400;
-	color: var(--text);
-	opacity: 0.16;
-	white-space: nowrap;
-}
-@keyframes card-marquee {
-	from {
-		transform: translateX(0);
-	}
-	to {
-		transform: translateX(-50%);
-	}
+	transition: border-color var(--dur) var(--ease);
 }
 .card--collapsed .card-head {
-	border-bottom: none;
+	border-bottom-color: transparent;
+}
+.card-reveal {
+	display: grid;
+	grid-template-rows: 1fr;
+	transition: grid-template-rows 240ms var(--ease);
+}
+.card--collapsed .card-reveal {
+	grid-template-rows: 0fr;
+}
+.card-reveal-clip {
+	overflow: hidden;
+	min-height: 0;
+}
+.card:not(.card--collapsed) .card-summary {
+	display: none;
+}
+.card--collapsed .card-head-actions {
+	display: none;
 }
 .card-head-toggle {
 	flex: 1;
@@ -1371,9 +1338,6 @@ body {
 	* {
 		transition: none !important;
 		animation: none !important;
-	}
-	.card-hover-clip {
-		display: none;
 	}
 	.admit-read-scan-rail {
 		display: none;

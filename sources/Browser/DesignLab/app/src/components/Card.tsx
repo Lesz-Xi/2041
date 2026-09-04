@@ -128,8 +128,10 @@ export function Glyph({ name }: { name: string }) {
  * A collapsible inspector-rack row: mono icon + LABEL + (collapsed) one-line
  * summary + chevron, body below when open. Collapse state lives in the store
  * (`openSections`) so re-analyzing never resets what the operator has open —
- * only an explicit toggle does. `headerActions` renders extra controls (e.g. a
- * fullscreen trigger) between the toggle and the chevron, visible only while open.
+ * only an explicit toggle does. The body stays mounted and the rack interpolates
+ * height (grid 0fr/1fr) so open/close is a motion, not a layout snap.
+ * `headerActions` renders extra controls (e.g. a fullscreen trigger) between
+ * the toggle and the chevron, visible only while open.
  */
 export function Card({
 	icon,
@@ -165,11 +167,11 @@ export function Card({
 						<Glyph name={icon} />
 					</span>
 					<span className="card-label label">{label}</span>
-					{!open && summary ? (
+					{summary ? (
 						<span className="card-summary">{summary}</span>
 					) : null}
 				</button>
-				{open && headerActions ? (
+				{headerActions ? (
 					<div className="card-head-actions">{headerActions}</div>
 				) : null}
 				<button
@@ -181,18 +183,18 @@ export function Card({
 				>
 					<Glyph name="chevron" />
 				</button>
-				<span className="card-hover-clip" aria-hidden>
-					<span className="card-hover-track">
-						<span className="card-hover-text">{label}</span>
-						<span className="card-hover-text">{label}</span>
-					</span>
-				</span>
 			</div>
-			{open ? (
-				<div className={flush ? "card-body card-body--flush" : "card-body"}>
-					{children}
+			<div className="card-reveal">
+				<div
+					className="card-reveal-clip"
+					aria-hidden={!open}
+					{...(!open ? { inert: "" } : {})}
+				>
+					<div className={flush ? "card-body card-body--flush" : "card-body"}>
+						{children}
+					</div>
 				</div>
-			) : null}
+			</div>
 		</section>
 	);
 }
