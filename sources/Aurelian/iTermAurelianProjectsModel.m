@@ -34,6 +34,7 @@ static const NSUInteger kProjectsSoftCap = 50;
     project.githubOwner = [dict[@"githubOwner"] isKindOfClass:NSString.class] ? dict[@"githubOwner"] : nil;
     project.githubRepo = [dict[@"githubRepo"] isKindOfClass:NSString.class] ? dict[@"githubRepo"] : nil;
     project.collapsed = [dict[@"collapsed"] isKindOfClass:NSNumber.class] ? [dict[@"collapsed"] boolValue] : NO;
+    project.pinned = [dict[@"pinned"] isKindOfClass:NSNumber.class] ? [dict[@"pinned"] boolValue] : NO;
     return project;
 }
 
@@ -62,6 +63,9 @@ static const NSUInteger kProjectsSoftCap = 50;
     }
     if (self.collapsed) {
         dict[@"collapsed"] = @YES;
+    }
+    if (self.pinned) {
+        dict[@"pinned"] = @YES;
     }
     return dict;
 }
@@ -173,6 +177,15 @@ static const NSUInteger kProjectsSoftCap = 50;
         return;
     }
     project.collapsed = collapsed;
+    [self save];
+}
+
+- (void)setPinned:(BOOL)pinned forIdentifier:(NSString *)identifier {
+    iTermAurelianProject *project = [self projectForIdentifier:identifier];
+    if (!project || project.pinned == pinned) {
+        return;
+    }
+    project.pinned = pinned;
     [self save];
 }
 

@@ -10,7 +10,10 @@
 #import "NSAppearance+iTerm.h"
 #import "DebugLogging.h"
 #import "iTerm2SharedARC-Swift.h"
+#import "iTermApplication.h"
+#import "iTermApplicationDelegate.h"
 #import "iTermPreferences.h"
+#import "iTermScriptsMenuController.h"
 #import "iTermWorkspace.h"
 #import "PreferencePanel.h"
 
@@ -61,6 +64,7 @@ static NSString *const kFilesRailOpenEditorsExpandedKey = @"NoSyncFilesRailOpenE
 static NSString *const kFilesRailChangesExpandedKey = @"NoSyncFilesRailChangesExpanded";
 static NSString *const kFilesRailProjectExpandedKey = @"NoSyncFilesRailProjectExpanded";
 static NSString *const kAurelianRailFacetKey = @"NoSyncAurelianRailFacet";
+static NSString *const kAurelianRailDestinationKey = @"NoSyncAurelianRailDestination";
 
 static NSString *iTermSidebarCurrentFacet(void) {
     NSString *facet = [NSUserDefaults.standardUserDefaults stringForKey:kAurelianRailFacetKey];
@@ -70,6 +74,14 @@ static NSString *iTermSidebarCurrentFacet(void) {
         return facet;
     }
     return @"workspace";
+}
+
+static NSString *iTermSidebarCurrentDestination(void) {
+    NSString *destination = [NSUserDefaults.standardUserDefaults stringForKey:kAurelianRailDestinationKey];
+    if ([destination isEqualToString:@"plugins"]) {
+        return destination;
+    }
+    return @"index";
 }
 
 static BOOL iTermFilesRailSectionExpanded(NSString *defaultsKey) {
@@ -1201,6 +1213,36 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     return NO;
 }
 
+- (void)sidebarCollectScriptItems:(NSArray<iTermScriptItem *> *)items
+                             into:(NSMutableArray<NSDictionary *> *)out {
+    for (iTermScriptItem *item in items) {
+        if (item.isFolder) {
+            [self sidebarCollectScriptItems:item.children into:out];
+            continue;
+        }
+        if (!item.name.length) {
+            continue;
+        }
+        [out addObject:@{
+            @"id": item.path.length ? item.path : item.name,
+            @"title": item.name,
+            @"kind": @"script",
+            @"enabled": @YES,
+            @"subtitle": item.isAutoLaunchFolderItem ? @"auto-launch" : @"script",
+        }];
+    }
+}
+
+- (NSArray<NSDictionary *> *)sidebarDerivedPlugins {
+    NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
+    iTermScriptsMenuController *scripts =
+        [[[iTermApplication sharedApplication] delegate] scriptsMenuController];
+    if (scripts) {
+        [self sidebarCollectScriptItems:scripts.scriptItems into:out];
+    }
+    return out;
+}
+
 - (NSArray<NSDictionary *> *)sidebarDerivedEngines {
     BOOL grok = [self sidebarHasLiveEngine:@"grok"];
     BOOL tws = [self sidebarHasLiveEngine:@"tws"];
@@ -1213,6 +1255,30 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         @{ @"id": @"codex", @"title": @"Codex", @"subtitle": codex ? @"live" : @"idle", @"connected": @(codex) },
         @{ @"id": @"claude", @"title": @"Claude", @"subtitle": claude ? @"live" : @"idle", @"connected": @(claude) },
     ];
+}
+
+- (void)selectSidebarFacet:(NSString *)facet {
+    if (![facet isEqualToString:@"workspace"] &&
+        ![facet isEqualToString:@"operator"] &&
+        ![facet isEqualToString:@"engine"]) {
+        return;
+    }
+    [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
+    [NSUserDefaults.standardUserDefaults setObject:@"index" forKey:kAurelianRailDestinationKey];
+    [self pushSidebarState];
+}
+
+- (void)selectSidebarPlugins {
+    [NSUserDefaults.standardUserDefaults setObject:@"plugins" forKey:kAurelianRailDestinationKey];
+    [self pushSidebarState];
+}
+
+- (NSString *)sidebarSelectedFacet {
+    return iTermSidebarCurrentFacet();
+}
+
+- (BOOL)sidebarPluginsSelected {
+    return [iTermSidebarCurrentDestination() isEqualToString:@"plugins"];
 }
 
 - (void)pushSidebarState {
@@ -1241,10 +1307,12 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         @"workspaceName": workspaceName,
         @"profileName": workspaceName,
         @"facet": iTermSidebarCurrentFacet(),
+        @"destination": iTermSidebarCurrentDestination(),
         @"projects": projects,
         @"unfiled": [self sidebarNormalizedItems:self.sidebarUnfiledItems],
         @"operators": [self sidebarDerivedOperators],
         @"engines": [self sidebarDerivedEngines],
+        @"plugins": [self sidebarDerivedPlugins],
         @"nodesFilter": self.sidebarNodesFilter ?: @"all",
         @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
     };
@@ -1338,6 +1406,24 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
             [facet isEqualToString:@"operator"] ||
             [facet isEqualToString:@"engine"]) {
             [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
+            [NSUserDefaults.standardUserDefaults setObject:@"index" forKey:kAurelianRailDestinationKey];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"setDestination"]) {
+        NSString *destination = [msg[@"destination"] isKindOfClass:NSString.class] ? msg[@"destination"] : @"";
+        if ([destination isEqualToString:@"plugins"] || [destination isEqualToString:@"index"]) {
+            [NSUserDefaults.standardUserDefaults setObject:destination forKey:kAurelianRailDestinationKey];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"pluginClick"]) {
+        NSString *kind = [msg[@"kind"] isKindOfClass:NSString.class] ? msg[@"kind"] : @"";
+        if ([kind isEqualToString:@"script"] && identifier.length) {
+            [[[[iTermApplication sharedApplication] delegate] scriptsMenuController]
+                launchScriptWithAbsolutePath:identifier
+                                   arguments:@[]
+                          explicitUserAction:YES];
         }
         return;
     }
@@ -2144,6 +2230,16 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     [[self workspaceSettingsMenu] popUpMenuPositioningItem:nil
                                                 atLocation:NSMakePoint(NSMinX(buttonFrame), NSMinY(buttonFrame))
                                                     inView:self];
+}
+
+- (void)showWorkspaceSettingsMenuFromView:(NSView *)view {
+    if (!view) {
+        [self showWorkspaceSettingsMenu];
+        return;
+    }
+    [[self workspaceSettingsMenu] popUpMenuPositioningItem:nil
+                                                atLocation:NSMakePoint(0, 0)
+                                                    inView:view];
 }
 
 @end

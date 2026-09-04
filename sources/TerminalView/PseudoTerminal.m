@@ -10164,6 +10164,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 }
 
 static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
+static NSString *const kAurelianPinnedSessionGUIDsKey = @"NoSyncAurelianPinnedSessionGUIDs";
 
 // Feeds the Projects sidebar. Project metadata is global, but live Terminal
 // nodes are window-local: each rail controls only tabs owned by its terminal.
@@ -10228,6 +10229,7 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
                 @"live": @YES,
                 @"attention": @([self workspaceSidebarSessionHasAttention:guid live:YES]),
                 @"active": @([guid isEqualToString:currentGUID]),
+                @"pinned": @([self workspaceSidebarSessionIsPinned:guid]),
             } mutableCopy];
             if (sessionTabColor) {
                 // sRGB #rrggbb only — raw hexString can be p3#… which CSS rejects.
@@ -10250,6 +10252,7 @@ static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
             @"id": project.identifier ?: @"",
             @"title": project.displayTitle ?: @"",
             @"collapsed": @(project.collapsed),
+            @"pinned": @(project.pinned),
             @"kind": project.kind ?: @"local",
             @"items": nodeRowsByProjectID[project.identifier] ?: @[],
         } mutableCopy];
@@ -10464,6 +10467,32 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     }
 }
 
+- (NSArray<NSString *> *)workspaceSidebarPinnedSessionGUIDs {
+    NSArray *stored = [[NSUserDefaults standardUserDefaults] stringArrayForKey:kAurelianPinnedSessionGUIDsKey];
+    return [stored isKindOfClass:NSArray.class] ? stored : @[];
+}
+
+- (BOOL)workspaceSidebarSessionIsPinned:(NSString *)guid {
+    return guid.length && [[self workspaceSidebarPinnedSessionGUIDs] containsObject:guid];
+}
+
+- (void)workspaceSidebarSetSession:(NSString *)guid pinned:(BOOL)pinned {
+    if (!guid.length) {
+        return;
+    }
+    NSMutableArray<NSString *> *guids = [[self workspaceSidebarPinnedSessionGUIDs] mutableCopy];
+    NSUInteger index = [guids indexOfObject:guid];
+    if (pinned && index == NSNotFound) {
+        [guids addObject:guid];
+    } else if (!pinned && index != NSNotFound) {
+        [guids removeObjectAtIndex:index];
+    } else {
+        return;
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:guids forKey:kAurelianPinnedSessionGUIDsKey];
+    [self updateWorkspaceSidebarLists];
+}
+
 #pragma mark Sidebar context menus
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
@@ -10511,6 +10540,13 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 
 - (NSMenu *)workspaceSidebarProjectMenuForIdentifier:(NSString *)identifier {
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Project"];
+    iTermAurelianProject *project = [[iTermAurelianProjectsModel sharedInstance] projectForIdentifier:identifier];
+    BOOL pinned = project.pinned;
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:pinned ? @"Unpin" : @"Pin"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarTogglePinProject:)
+                                            representedObj:identifier]];
+    [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Rename…"
                                                   keyChar:@"r"
                                                    action:@selector(workspaceSidebarRenameProject:)
@@ -10556,6 +10592,12 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     PseudoTerminal *owner = [[iTermController sharedInstance] terminalWithSession:session];
     PTYTab *tab = owner ? [owner tabForSession:session] : nil;
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Terminal Node"];
+    BOOL pinned = [self workspaceSidebarSessionIsPinned:identifier];
+    [menu addItem:[self workspaceSidebarMenuItemWithTitle:pinned ? @"Unpin" : @"Pin"
+                                                  keyChar:@""
+                                                   action:@selector(workspaceSidebarTogglePinNode:)
+                                            representedObj:identifier]];
+    [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Rename…"
                                                   keyChar:@"r"
                                                    action:@selector(workspaceSidebarRenameNode:)
@@ -10694,6 +10736,27 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 - (void)workspaceSidebarMoveProjectDown:(NSMenuItem *)sender {
     [[iTermAurelianProjectsModel sharedInstance] moveIdentifier:sender.representedObject by:1];
     [self refreshWorkspaceSidebarListsForAllTerminals];
+}
+
+- (void)workspaceSidebarTogglePinProject:(NSMenuItem *)sender {
+    NSString *identifier = sender.representedObject;
+    if (![identifier isKindOfClass:NSString.class] || !identifier.length) {
+        return;
+    }
+    iTermAurelianProject *project = [[iTermAurelianProjectsModel sharedInstance] projectForIdentifier:identifier];
+    if (!project) {
+        return;
+    }
+    [[iTermAurelianProjectsModel sharedInstance] setPinned:!project.pinned forIdentifier:identifier];
+    [self refreshWorkspaceSidebarListsForAllTerminals];
+}
+
+- (void)workspaceSidebarTogglePinNode:(NSMenuItem *)sender {
+    NSString *guid = sender.representedObject;
+    if (![guid isKindOfClass:NSString.class] || !guid.length) {
+        return;
+    }
+    [self workspaceSidebarSetSession:guid pinned:![self workspaceSidebarSessionIsPinned:guid]];
 }
 
 - (void)workspaceSidebarRenameProject:(NSMenuItem *)sender {

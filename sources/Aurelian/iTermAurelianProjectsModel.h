@@ -27,6 +27,7 @@ extern NSString *const iTermAurelianProjectsDidChangeNotification;
 @property(nonatomic, copy, nullable) NSString *githubOwner;
 @property(nonatomic, copy, nullable) NSString *githubRepo;
 @property(nonatomic) BOOL collapsed;
+@property(nonatomic) BOOL pinned;
 @property(nonatomic, readonly) NSString *displayTitle;
 @property(nonatomic, readonly) NSDictionary *dictionaryValue;
 + (nullable instancetype)fromDictionary:(NSDictionary *)dict;
@@ -51,6 +52,7 @@ extern NSString *const iTermAurelianProjectsDidChangeNotification;
 - (void)removeProjectWithIdentifier:(NSString *)identifier;
 - (void)setTitle:(nullable NSString *)title forIdentifier:(NSString *)identifier;
 - (void)setCollapsed:(BOOL)collapsed forIdentifier:(NSString *)identifier;
+- (void)setPinned:(BOOL)pinned forIdentifier:(NSString *)identifier;
 // Moves a project up (delta<0) or down (delta>0) within the ordered list.
 - (void)moveIdentifier:(NSString *)identifier by:(NSInteger)delta;
 

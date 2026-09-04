@@ -178,6 +178,7 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
                   profileName:(nullable NSString *)profileName;
 - (void)reloadData;
 - (void)showWorkspaceSettingsMenu;
+- (void)showWorkspaceSettingsMenuFromView:(NSView *)view;
 // After a native Rename menu action, hand keyboard focus to the WKWebView and
 // focus the inline rename field (menu dismissal otherwise steals first responder).
 - (void)focusSidebarRenameField;
@@ -185,6 +186,13 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 // DOM keydown. If a rename is active, defer New Tab until the current web draft
 // has committed through the normal sidebar bridge. Returns YES when deferred.
 - (BOOL)commitActiveSidebarRenameAndRequestNewSession;
+
+// Compact icon-strip: select a facet/destination, then the labeled rail
+// can expand onto that index.
+- (void)selectSidebarFacet:(NSString *)facet;
+- (void)selectSidebarPlugins;
+- (NSString *)sidebarSelectedFacet;
+- (BOOL)sidebarPluginsSelected;
 
 @end
 

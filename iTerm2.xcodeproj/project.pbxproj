@@ -3855,10 +3855,25 @@
 		A6D1AC012FA1000000000001 /* aurelian-design-lab.css in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC002FA1000000000001 /* aurelian-design-lab.css */; };
 		A6D1AC022FA1000000000001 /* aurelian-design-lab.css in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC002FA1000000000001 /* aurelian-design-lab.css */; };
 		A6D1AC032FA1000000000001 /* aurelian-design-lab.css in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC002FA1000000000001 /* aurelian-design-lab.css */; };
+		A6D1AC312FA1000000000001 /* aurelian-design-lab.webp in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC302FA1000000000001 /* aurelian-design-lab.webp */; };
+		A6D1AC322FA1000000000001 /* aurelian-design-lab.webp in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC302FA1000000000001 /* aurelian-design-lab.webp */; };
+		A6D1AC332FA1000000000001 /* aurelian-design-lab.webp in Resources */ = {isa = PBXBuildFile; fileRef = A6D1AC302FA1000000000001 /* aurelian-design-lab.webp */; };
 		A6F1LES0000000000000014 /* sidebar.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000004 /* sidebar.html */; };
 		A6F1LES0000000000000015 /* sidebar.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000005 /* sidebar.css */; };
 		A6F1LES0000000000000016 /* sidebar.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000006 /* sidebar.js */; };
 		A6F1LES0000000000000017 /* circular.png in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000007 /* circular.png */; };
+		A6A901012FA2000000000101 /* grok.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900012FA2000000000001 /* grok.svg */; };
+		A6A901022FA2000000000102 /* codex.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900022FA2000000000002 /* codex.svg */; };
+		A6A901032FA2000000000103 /* clude.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900032FA2000000000003 /* clude.svg */; };
+		A6A901042FA2000000000104 /* grok.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900012FA2000000000001 /* grok.svg */; };
+		A6A901052FA2000000000105 /* codex.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900022FA2000000000002 /* codex.svg */; };
+		A6A901062FA2000000000106 /* clude.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900032FA2000000000003 /* clude.svg */; };
+		A6A901072FA2000000000107 /* grok.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900012FA2000000000001 /* grok.svg */; };
+		A6A901082FA2000000000108 /* codex.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900022FA2000000000002 /* codex.svg */; };
+		A6A901092FA2000000000109 /* clude.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900032FA2000000000003 /* clude.svg */; };
+		A6A9010A2FA200000000010A /* cherries-light.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900042FA2000000000004 /* cherries-light.svg */; };
+		A6A9010B2FA200000000010B /* cherries-light.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900042FA2000000000004 /* cherries-light.svg */; };
+		A6A9010C2FA200000000010C /* cherries-light.svg in Resources */ = {isa = PBXBuildFile; fileRef = A6A900042FA2000000000004 /* cherries-light.svg */; };
 		A6CBB9042E0A823D00B2CCCB /* enter-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */; };
 		A6CBB9052E0A823D00B2CCCB /* exit-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9032E0A823D00B2CCCB /* exit-distraction-removal.js */; };
 		A6CBB9062E0A823D00B2CCCB /* enter-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */; };
@@ -5668,6 +5683,10 @@
 		A6F1LES0000000000000005 /* sidebar.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Sidebar/sidebar.css"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000006 /* sidebar.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Sidebar/sidebar.js"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000007 /* circular.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "sources/Browser/Sidebar/circular.png"; sourceTree = SOURCE_ROOT; };
+		A6A900012FA2000000000001 /* grok.svg */ = {isa = PBXFileReference; lastKnownFileType = image.svg; path = grok.svg; sourceTree = "<group>"; };
+		A6A900022FA2000000000002 /* codex.svg */ = {isa = PBXFileReference; lastKnownFileType = image.svg; path = codex.svg; sourceTree = "<group>"; };
+		A6A900032FA2000000000003 /* clude.svg */ = {isa = PBXFileReference; lastKnownFileType = image.svg; path = clude.svg; sourceTree = "<group>"; };
+		A6A900042FA2000000000004 /* cherries-light.svg */ = {isa = PBXFileReference; lastKnownFileType = image.svg; path = "cherries-light.svg"; sourceTree = "<group>"; };
 		0071478CE7978AC6B38C5DF7 /* iTermWorkgroupSessionMode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iTermWorkgroupSessionMode.swift; sourceTree = "<group>"; };
 		00885D5646181ED6CFE9A2DE /* SetTabStatusTrigger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SetTabStatusTrigger.swift; sourceTree = "<group>"; };
 		02CF16386D8605E6BC44ED81 /* CharacterAtomIterator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CharacterAtomIterator.swift; sourceTree = "<group>"; };
@@ -8632,6 +8651,7 @@
 		A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/DesignLab/aurelian-design-lab.html"; sourceTree = SOURCE_ROOT; };
 		A6D1ABFC2FA1000000000001 /* aurelian-design-lab.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/DesignLab/aurelian-design-lab.js"; sourceTree = SOURCE_ROOT; };
 		A6D1AC002FA1000000000001 /* aurelian-design-lab.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/DesignLab/aurelian-design-lab.css"; sourceTree = SOURCE_ROOT; };
+		A6D1AC302FA1000000000001 /* aurelian-design-lab.webp */ = {isa = PBXFileReference; lastKnownFileType = image.webp; path = "sources/Browser/DesignLab/aurelian-design-lab.webp"; sourceTree = SOURCE_ROOT; };
 		A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "enter-distraction-removal.js"; sourceTree = "<group>"; };
 		A6CBB9032E0A823D00B2CCCB /* exit-distraction-removal.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "exit-distraction-removal.js"; sourceTree = "<group>"; };
 		A6CBB90A2E0A832B00B2CCCB /* distraction-removal.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "distraction-removal.js"; sourceTree = "<group>"; };
@@ -9776,6 +9796,17 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		A6A900102FA2000000000010 /* agent_icon */ = {
+			isa = PBXGroup;
+			children = (
+				A6A900012FA2000000000001 /* grok.svg */,
+				A6A900022FA2000000000002 /* codex.svg */,
+				A6A900032FA2000000000003 /* clude.svg */,
+				A6A900042FA2000000000004 /* cherries-light.svg */,
+			);
+			path = agent_icon;
+			sourceTree = "<group>";
+		};
 		0464AB0D006CD2EC7F000001 = {
 			isa = PBXGroup;
 			children = (
@@ -9788,6 +9819,7 @@
 				530AB7EC20AE85DE00D2AA08 /* api */,
 				A6889E84213274E600ABB237 /* iTerm2.entitlements */,
 				904AE312A0E0489899D9ECB8 /* MenuTips.xcassets */,
+				A6A900102FA2000000000010 /* agent_icon */,
 				A6D22A701BC8C27E004084E0 /* NSManagedObjects */,
 				0464AB0E006CD2EC7F000001 /* Classes */,
 				1D03D42519144B8E0049EB8F /* ThirdParty */,
@@ -15447,6 +15479,7 @@
 				A6D1ABE12FA1000000000001 /* aurelian-design-lab.html */,
 				A6D1ABFC2FA1000000000001 /* aurelian-design-lab.js */,
 				A6D1AC002FA1000000000001 /* aurelian-design-lab.css */,
+				A6D1AC302FA1000000000001 /* aurelian-design-lab.webp */,
 				A6D1ABCD2FA1000000000001 /* design-lab-extract-evidence.js */,
 				A6D1AC102FA1000000000001 /* design-lab-serialize-source.js */,
 				A6D1AC202FA1000000000001 /* design-lab-dismiss-overlays.js */,
@@ -17709,10 +17742,15 @@
 				A6D1ABE32FA1000000000001 /* aurelian-design-lab.html in Resources */,
 				A6D1ABFD2FA1000000000001 /* aurelian-design-lab.js in Resources */,
 				A6D1AC012FA1000000000001 /* aurelian-design-lab.css in Resources */,
+				A6D1AC312FA1000000000001 /* aurelian-design-lab.webp in Resources */,
 				A6F1LES0000000000000014 /* sidebar.html in Resources */,
 				A6F1LES0000000000000015 /* sidebar.css in Resources */,
 				A6F1LES0000000000000016 /* sidebar.js in Resources */,
 				A6F1LES0000000000000017 /* circular.png in Resources */,
+				A6A901012FA2000000000101 /* grok.svg in Resources */,
+				A6A901022FA2000000000102 /* codex.svg in Resources */,
+				A6A901032FA2000000000103 /* clude.svg in Resources */,
+				A6A9010A2FA200000000010A /* cherries-light.svg in Resources */,
 				A6F31A40295BC61F00C1A51E /* uniE0D0_PowerlineExtraSymbols.pdf in Resources */,
 				A65429A720BE7ECE00CE71B1 /* ScriptIcon.png in Resources */,
 				A6E313702E3E9AE0008222DE /* autofill-core.js in Resources */,
@@ -18209,10 +18247,15 @@
 				A6D1ABE22FA1000000000001 /* aurelian-design-lab.html in Resources */,
 				A6D1ABFE2FA1000000000001 /* aurelian-design-lab.js in Resources */,
 				A6D1AC022FA1000000000001 /* aurelian-design-lab.css in Resources */,
+				A6D1AC322FA1000000000001 /* aurelian-design-lab.webp in Resources */,
 				A6F1LES0000000000000014 /* sidebar.html in Resources */,
 				A6F1LES0000000000000015 /* sidebar.css in Resources */,
 				A6F1LES0000000000000016 /* sidebar.js in Resources */,
 				A6F1LES0000000000000017 /* circular.png in Resources */,
+				A6A901042FA2000000000104 /* grok.svg in Resources */,
+				A6A901052FA2000000000105 /* codex.svg in Resources */,
+				A6A901062FA2000000000106 /* clude.svg in Resources */,
+				A6A9010B2FA200000000010B /* cherries-light.svg in Resources */,
 				A6D693E92E41446B005E9AFE /* monitor-play.js in Resources */,
 				A61220EB2E106F9800F48E64 /* adblock-css-injection.js in Resources */,
 				A6A7ECB72FA0634400B391BA /* graphic_claude_code@2x.png in Resources */,
@@ -19253,10 +19296,15 @@
 				A6D1ABE42FA1000000000001 /* aurelian-design-lab.html in Resources */,
 				A6D1ABFF2FA1000000000001 /* aurelian-design-lab.js in Resources */,
 				A6D1AC032FA1000000000001 /* aurelian-design-lab.css in Resources */,
+				A6D1AC332FA1000000000001 /* aurelian-design-lab.webp in Resources */,
 				A6F1LES0000000000000014 /* sidebar.html in Resources */,
 				A6F1LES0000000000000015 /* sidebar.css in Resources */,
 				A6F1LES0000000000000016 /* sidebar.js in Resources */,
 				A6F1LES0000000000000017 /* circular.png in Resources */,
+				A6A901072FA2000000000107 /* grok.svg in Resources */,
+				A6A901082FA2000000000108 /* codex.svg in Resources */,
+				A6A901092FA2000000000109 /* clude.svg in Resources */,
+				A6A9010C2FA200000000010C /* cherries-light.svg in Resources */,
 				A6CB24A72C68149100005824 /* it2getvar in Resources */,
 				A68BADFC1E0DD52F00E4BB7B /* Touch Bar Function Keys@2x.png in Resources */,
 				A602AAE62B0BCDB100E6C965 /* whitebox_logo.png in Resources */,

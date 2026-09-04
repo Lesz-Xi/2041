@@ -26,14 +26,15 @@
   --sb-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
     system-ui, sans-serif;
   --sb-mono: ui-monospace, "SF Mono", Menlo, monospace;
-  /* Sidecar chrome: 13pt semibold title, 10pt mono tertiary path,
-     12px marks in 28×24 hits. The rail is the same system, not a web scale. */
+  /* Design Lab chrome: 13 regular titles, 12 dim descriptions, 9px tracked
+     mono eyebrows, 10px mono paths. Weight 400 at rest; 500 when selected. */
   --sb-size: 13px;
-  --sb-size-sm: 11px;
+  --sb-size-sm: 12px;
   --sb-size-xs: 10px;
-  --sb-title-weight: 600;
-  --sb-row-weight: 500;
-  --sb-strong-weight: 600;
+  --sb-eyebrow-size: 9px;
+  --sb-title-weight: 400;
+  --sb-row-weight: 400;
+  --sb-strong-weight: 500;
   --sb-mark: 12px;
   --sb-hit-w: 28px;
   --sb-hit-h: 24px;
@@ -228,7 +229,50 @@ body {
 .facet[aria-selected="true"] {
   background: var(--sb-selected);
   color: var(--sb-ink);
-  font-weight: var(--sb-title-weight);
+  font-weight: var(--sb-strong-weight);
+}
+
+.destination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-top: 2px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sb-ink-secondary);
+  font: inherit;
+  font-size: var(--sb-size);
+  font-weight: var(--sb-row-weight);
+  text-align: left;
+  width: 100%;
+  cursor: default;
+}
+.destination .glyph {
+  flex: 0 0 var(--sb-mark);
+  width: var(--sb-mark);
+  height: var(--sb-mark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sb-icon);
+}
+.destination:hover {
+  background: var(--sb-hover);
+  color: var(--sb-ink);
+}
+.destination:active {
+  background: var(--sb-pressed);
+}
+.destination[aria-pressed="true"] {
+  background: var(--sb-selected);
+  color: var(--sb-ink);
+  font-weight: var(--sb-strong-weight);
+}
+.destination[aria-pressed="true"] .glyph {
+  color: var(--sb-ink);
 }
 .facet[aria-selected="true"] .glyph {
   color: var(--sb-ink);
@@ -377,13 +421,14 @@ body {
 .eyebrow {
   display: flex;
   align-items: center;
-  height: 26px;
+  height: 22px;
   padding: 0 8px;
-  color: var(--sb-eyebrow);
-  font-family: var(--sb-font);
-  font-size: var(--sb-size-sm);
-  font-weight: var(--sb-strong-weight);
-  letter-spacing: 0.01em;
+  color: var(--sb-ink-muted);
+  font-family: var(--sb-mono);
+  font-size: var(--sb-eyebrow-size);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 .eyebrow .title {
   flex: 1 1 auto;
@@ -468,7 +513,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--sb-size);
-  font-weight: var(--sb-strong-weight);
+  font-weight: var(--sb-title-weight);
   color: var(--sb-ink);
 }
 .project-header .count {
@@ -611,7 +656,7 @@ body {
   line-height: 1.3;
 }
 .row.active .rtitle {
-  font-weight: var(--sb-title-weight);
+  font-weight: var(--sb-strong-weight);
 }
 .row .rsub {
   overflow: hidden;
@@ -669,10 +714,21 @@ body {
 }
 
 .empty-hint {
-  padding: 8px 16px 6px 34px;
-  color: var(--sb-ink-muted);
+  padding: 8px 16px 6px 20px;
+  color: var(--sb-ink-secondary);
   font-size: var(--sb-size-sm);
-  line-height: 1.4;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.empty-hint .empty-lead {
+  display: block;
+  font-size: var(--sb-size);
+  color: var(--sb-ink);
+  margin-bottom: 6px;
+}
+.empty-hint .empty-sub {
+  display: block;
+  color: var(--sb-ink-secondary);
 }
 
 .trail-action {
@@ -707,6 +763,7 @@ body {
    optical size so mixed viewBoxes cannot inflate a glyph past the chrome. */
 .iconbtn svg,
 .facet .glyph svg,
+.destination .glyph svg,
 .action .glyph svg,
 .project-header .chevron svg,
 .project-header .glyph.project-kind svg,

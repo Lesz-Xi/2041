@@ -1,20 +1,24 @@
 import { useState } from "react";
 import { postNative } from "../bridge/native.js";
+import { phaseFor } from "./AdmitRead.js";
 import { Glyph } from "./Card.js";
 
 /**
- * INPUT (top of the value spine): one clear choice — Upload HTML or Paste URL.
- * Upload imports a local file; URL mode hands the address to native, which loads
- * the page offscreen, scroll-captures each section, and extracts its system.
+ * INPUT: one clear choice — Upload HTML or Paste URL.
+ * Empty: the admit surface is the panel's object. Captured: compact chrome
+ * above the rack.
  */
 export function InputBar({
+	variant = "compact",
 	analyzing,
 	canReset,
 	onAnalyze,
 	onCancel,
 	onReset,
+	status,
 	statusDetail,
 }: {
+	variant?: "compact" | "instrument";
 	analyzing: boolean;
 	/** A reference is loaded (or being captured) — show the reset control. */
 	canReset: boolean;
@@ -22,6 +26,7 @@ export function InputBar({
 	onCancel: () => void;
 	/** Clear the loaded reference back to the empty default state. */
 	onReset: () => void;
+	status?: string;
 	/** Native's live detail for the in-progress run (host, then whatever the
 	 * readiness/scroll-through pipeline reports) — shown verbatim so a long
 	 * wait says what's actually happening instead of one static sentence. */
@@ -29,6 +34,8 @@ export function InputBar({
 }) {
 	const [mode, setMode] = useState<"upload" | "url">("upload");
 	const [url, setUrl] = useState("");
+	const instrument = variant === "instrument";
+	const readPhase = phaseFor(analyzing, status, statusDetail);
 
 	const reset = () => {
 		setUrl("");
@@ -36,7 +43,10 @@ export function InputBar({
 	};
 
 	return (
-		<div className="input">
+		<div
+			className={instrument ? "input input--instrument" : "input"}
+			aria-busy={readPhase !== null}
+		>
 			<div className="input-top">
 				<div className="input-modes" role="tablist" aria-label="Reference source">
 					<button
@@ -74,10 +84,12 @@ export function InputBar({
 			{mode === "upload" ? (
 				<button
 					type="button"
-					className="input-primary"
+					className={
+						instrument ? "input-primary input-primary--fill" : "input-primary"
+					}
 					onClick={() => postNative({ action: "requestImport" })}
 				>
-					Choose an HTML reference…
+					Choose HTML…
 				</button>
 			) : (
 				<form
@@ -105,20 +117,34 @@ export function InputBar({
 						) : (
 							<button
 								type="submit"
-								className="input-submit"
+								className={
+									instrument
+										? "input-submit input-submit--fill"
+										: "input-submit"
+								}
 								disabled={url.trim().length === 0}
 							>
 								Analyze
 							</button>
 						)}
 					</div>
-					<p className="input-note label">
-						{analyzing
-							? statusDetail || "Loading the page and recording each section…"
-							: "Aurelian loads the page, scroll-captures each section, and reads back its system."}
-					</p>
+					{analyzing && !instrument ? (
+						<p className="input-note label">
+							{statusDetail || "Loading the page and recording each section…"}
+						</p>
+					) : !instrument ? (
+						<p className="input-note label">
+							Aurelian loads the page, scroll-captures each section, and reads
+							back its system.
+						</p>
+					) : null}
 				</form>
 			)}
+			{instrument && !readPhase ? (
+				<p className="admit-yield label">
+					Palette · Type · Spacing · Components
+				</p>
+			) : null}
 		</div>
 	);
 }

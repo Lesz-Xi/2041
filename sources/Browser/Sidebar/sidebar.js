@@ -15,14 +15,15 @@ const GLYPHS = {
     search: `<svg ${MARK}><circle cx="5.15" cy="5.15" r="3.35"/><line x1="7.55" y1="7.55" x2="10.4" y2="10.4"/></svg>`,
     plus: `<svg ${MARK}><circle cx="6" cy="6" r="4.35"/><line x1="6" y1="3.75" x2="6" y2="8.25"/><line x1="3.75" y1="6" x2="8.25" y2="6"/></svg>`,
     folderPlus: `<svg ${MARK}><path d="M1.55 3.55 h2.7 l0.85 1.15 H10.45 V9.85 H1.55 Z"/><line x1="8.35" y1="6.15" x2="8.35" y2="8.85"/><line x1="7" y1="7.5" x2="9.7" y2="7.5"/></svg>`,
-    filter: `<svg ${MARK}><line x1="2.2" y1="3.6" x2="9.8" y2="3.6"/><line x1="3.6" y1="6" x2="8.4" y2="6"/><line x1="5" y1="8.4" x2="7" y2="8.4"/></svg>`,
+    filter: `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M200,136a8,8,0,0,1-8,8H64a8,8,0,0,1,0-16H192A8,8,0,0,1,200,136Zm32-56H24a8,8,0,0,0,0,16H232a8,8,0,0,0,0-16Zm-80,96H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16Z"/></svg>`,
     kebab: `<svg viewBox="0 0 12 12" fill="currentColor"><circle cx="6" cy="2.7" r="0.85"/><circle cx="6" cy="6" r="0.85"/><circle cx="6" cy="9.3" r="0.85"/></svg>`,
     chevron: `<svg ${MARK}><path d="M2.35 3.15 L5.65 6 L2.35 8.85"/><line x1="6.15" y1="9.15" x2="10.15" y2="9.15"/></svg>`,
     dotsNine: `<svg class="marker-svg" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M72,60A12,12,0,1,1,60,48,12,12,0,0,1,72,60Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,128,48Zm68,24a12,12,0,1,0-12-12A12,12,0,0,0,196,72ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Zm68,0a12,12,0,1,0,12,12A12,12,0,0,0,128,116Zm68,0a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,184a12,12,0,1,0,12,12A12,12,0,0,0,60,184Zm68,0a12,12,0,1,0,12,12A12,12,0,0,0,128,184Zm68,0a12,12,0,1,0,12,12A12,12,0,0,0,196,184Z"/></svg>`,
     github: `<svg ${MARK}><circle cx="3.8" cy="2.75" r="1.1"/><circle cx="3.8" cy="9.25" r="1.1"/><circle cx="8.55" cy="6" r="1.1"/><line x1="3.8" y1="3.85" x2="3.8" y2="8.15"/><path d="M3.8 6 C3.8 7.05 4.75 6.75 5.55 6.65 C6.85 6.5 7.55 6.35 7.6 6.15"/></svg>`,
     workspace: `<svg ${MARK}><rect x="1.85" y="1.85" width="3.35" height="3.35" rx="0.5"/><rect x="6.8" y="1.85" width="3.35" height="3.35" rx="0.5"/><rect x="1.85" y="6.8" width="3.35" height="3.35" rx="0.5"/><rect x="6.8" y="6.8" width="3.35" height="3.35" rx="0.5"/></svg>`,
     operator: `<svg ${MARK}><circle cx="6" cy="4.05" r="1.65"/><path d="M2.75 10.05 C3.05 8.25 4.3 7.35 6 7.35 S8.95 8.25 9.25 10.05"/></svg>`,
-    engine: `<svg ${MARK}><path d="M6 1.9 L9.95 4.15 V8.0 L6 10.25 L2.05 8.0 V4.15 Z"/><circle cx="6" cy="6.05" r="1.2"/></svg>`,
+    engine: `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z"/></svg>`,
+    plugins: `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M237.66,66.34a8,8,0,0,0-11.32,0L192,100.69,155.31,64l34.35-34.34a8,8,0,1,0-11.32-11.32L144,52.69,117.66,26.34a8,8,0,0,0-11.32,11.32L112.69,44l-53,53a40,40,0,0,0,0,56.57l15.71,15.71L26.34,218.34a8,8,0,0,0,11.32,11.32l49.09-49.09,15.71,15.71a40,40,0,0,0,56.57,0l53-53,6.34,6.35a8,8,0,0,0,11.32-11.32L203.31,112l34.35-34.34A8,8,0,0,0,237.66,66.34ZM147.72,185a24,24,0,0,1-33.95,0L71,142.23a24,24,0,0,1,0-33.95l53-53L200.69,132Z"/></svg>`,
 };
 const w = window;
 function post(msg) {
@@ -124,9 +125,12 @@ let current = {
     unfiled: [],
     operators: [],
     engines: [],
+    plugins: [],
+    destination: "index",
     nodesFilter: "all",
 };
 let localFacet = "workspace";
+let localDestination = "index";
 let activeRename = null;
 let activeRenameFinisher = null;
 let rendering = false;
@@ -136,11 +140,20 @@ function activeFacet() {
     return localFacet;
 }
 function setFacet(facet) {
-    if (localFacet === facet)
+    if (localFacet === facet && localDestination === "index")
         return;
     localFacet = facet;
-    current = { ...current, facet };
+    localDestination = "index";
+    current = { ...current, facet, destination: "index" };
     post({ action: "setFacet", facet });
+    render();
+}
+function setDestination(destination) {
+    if (localDestination === destination)
+        return;
+    localDestination = destination;
+    current = { ...current, destination };
+    post({ action: "setDestination", destination });
     render();
 }
 function allNodes() {
@@ -417,46 +430,135 @@ function makeProjectSection(project) {
 }
 function renderFacets() {
     const facet = activeFacet();
+    const onPlugins = localDestination === "plugins";
     document.querySelectorAll(".facet").forEach((btn) => {
-        const on = btn.dataset.facet === facet;
+        const on = !onPlugins && btn.dataset.facet === facet;
         btn.setAttribute("aria-selected", on ? "true" : "false");
     });
+    const pluginsDest = document.getElementById("pluginsDest");
+    if (pluginsDest) {
+        pluginsDest.setAttribute("aria-pressed", onPlugins ? "true" : "false");
+    }
     const newFolder = document.getElementById("newFolder");
     if (newFolder) {
-        newFolder.hidden = facet !== "workspace";
+        newFolder.hidden = onPlugins || facet !== "workspace";
     }
 }
 /* ── Render ─────────────────────────────────────────────────── */
-function renderWorkspaceIndex(scroll) {
-    const projectsSection = el("div", "section");
-    const projectsEye = el("div", "eyebrow");
-    const projectsTitle = el("span", "title");
-    projectsTitle.textContent = "Projects";
-    projectsEye.appendChild(projectsTitle);
-    const filterBtn = el("span", `filter${current.nodesFilter !== "all" ? " on" : ""}`);
-    filterBtn.innerHTML = GLYPHS.filter;
-    filterBtn.title = "Filter terminal nodes";
-    filterBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        post({ action: "nodesFilter", rect: rectOf(filterBtn), current: current.nodesFilter });
-    });
-    projectsEye.appendChild(filterBtn);
-    projectsSection.appendChild(projectsEye);
-    scroll.appendChild(projectsSection);
-    if (current.projects.length) {
-        for (const p of current.projects)
-            scroll.appendChild(makeProjectSection(p));
+function makeEyebrow(label, withFilter = false) {
+    const eye = el("div", "eyebrow");
+    const title = el("span", "title");
+    title.textContent = label;
+    eye.appendChild(title);
+    if (withFilter) {
+        const filterBtn = el("span", `filter${current.nodesFilter !== "all" ? " on" : ""}`);
+        filterBtn.innerHTML = GLYPHS.filter;
+        filterBtn.title = "Filter terminal nodes";
+        filterBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            post({ action: "nodesFilter", rect: rectOf(filterBtn), current: current.nodesFilter });
+        });
+        eye.appendChild(filterBtn);
     }
-    else if (current.emptyProjectsHint) {
+    return eye;
+}
+function pinnedProjects() {
+    return current.projects.filter((project) => project.pinned);
+}
+function unpinnedProjects() {
+    return current.projects.filter((project) => !project.pinned);
+}
+function pinnedSessions() {
+    const out = [];
+    const seen = new Set();
+    const take = (row) => {
+        if (!row.pinned || seen.has(row.id))
+            return;
+        seen.add(row.id);
+        out.push(row);
+    };
+    for (const project of current.projects) {
+        for (const row of project.items)
+            take(row);
+    }
+    for (const row of current.unfiled)
+        take(row);
+    return out;
+}
+function recentSessions() {
+    return current.unfiled.filter((row) => !row.pinned);
+}
+function renderWorkspaceIndex(scroll) {
+    const pinned = pinnedProjects();
+    const pinnedNodes = pinnedSessions();
+    if (pinned.length || pinnedNodes.length) {
+        const section = el("div", "section");
+        section.appendChild(makeEyebrow("Pinned"));
+        scroll.appendChild(section);
+        for (const project of pinned)
+            scroll.appendChild(makeProjectSection(project));
+        for (const row of pinnedNodes)
+            scroll.appendChild(makeTerminalNodeRow(row));
+    }
+    const projects = unpinnedProjects();
+    const projectsSection = el("div", "section");
+    projectsSection.appendChild(makeEyebrow("Projects", true));
+    scroll.appendChild(projectsSection);
+    if (projects.length) {
+        for (const project of projects)
+            scroll.appendChild(makeProjectSection(project));
+    }
+    else if (!pinned.length && current.emptyProjectsHint) {
         const hint = el("div", "empty-hint");
         hint.textContent = current.emptyProjectsHint;
         projectsSection.appendChild(hint);
     }
-    if (current.unfiled.length) {
-        const unfiledSection = el("div", "section loose");
-        for (const r of current.unfiled)
-            unfiledSection.appendChild(makeTerminalNodeRow(r));
-        scroll.appendChild(unfiledSection);
+    const recents = recentSessions();
+    if (recents.length) {
+        const recentsSection = el("div", "section loose");
+        recentsSection.appendChild(makeEyebrow("Recents"));
+        for (const row of recents)
+            recentsSection.appendChild(makeTerminalNodeRow(row));
+        scroll.appendChild(recentsSection);
+    }
+}
+function renderPluginsIndex(scroll) {
+    const section = el("div", "section");
+    section.appendChild(makeEyebrow("Installed"));
+    scroll.appendChild(section);
+    const plugins = current.plugins || [];
+    if (!plugins.length) {
+        const hint = el("div", "empty-hint");
+        const lead = el("span", "empty-lead");
+        lead.textContent = "No plugins installed.";
+        const sub = el("span", "empty-sub");
+        sub.textContent = "Scripts and browser extensions you add appear here.";
+        hint.appendChild(lead);
+        hint.appendChild(sub);
+        section.appendChild(hint);
+        return;
+    }
+    for (const plugin of plugins) {
+        const node = el("div", "row");
+        const marker = el("span", plugin.enabled ? "marker live active" : "marker");
+        marker.innerHTML = GLYPHS.plugins;
+        node.appendChild(marker);
+        const text = el("div", "rtext");
+        const name = el("div", "rtitle");
+        name.textContent = plugin.title || "";
+        text.appendChild(name);
+        if (plugin.subtitle) {
+            const sub = el("div", "rsub");
+            fillSubtitle(sub, plugin.subtitle);
+            subtitleObserver.observe(sub);
+            text.appendChild(sub);
+        }
+        node.appendChild(text);
+        const meta = el("span", "meta");
+        meta.textContent = plugin.enabled ? "on" : "off";
+        node.appendChild(meta);
+        node.addEventListener("click", () => post({ action: "pluginClick", id: plugin.id, kind: plugin.kind }));
+        scroll.appendChild(node);
     }
 }
 function renderOperatorIndex(scroll) {
@@ -523,6 +625,10 @@ function renderScroll() {
         return;
     scroll.querySelectorAll(".rsub").forEach((node) => subtitleObserver.unobserve(node));
     scroll.replaceChildren();
+    if (localDestination === "plugins") {
+        renderPluginsIndex(scroll);
+        return;
+    }
     const facet = activeFacet();
     if (facet === "operator") {
         renderOperatorIndex(scroll);
@@ -580,6 +686,13 @@ function wireChrome() {
             }
         });
     });
+    const pluginsDest = document.getElementById("pluginsDest");
+    if (pluginsDest) {
+        const host = pluginsDest.querySelector("[data-glyph]");
+        if (host && GLYPHS.plugins)
+            host.innerHTML = GLYPHS.plugins;
+        pluginsDest.addEventListener("click", () => setDestination("plugins"));
+    }
     document.addEventListener("keydown", (event) => {
         if (event.target && event.target.tagName === "INPUT")
             return;
@@ -589,6 +702,8 @@ function wireChrome() {
             setFacet("operator");
         if (event.key === "3")
             setFacet("engine");
+        if (event.key === "4")
+            setDestination("plugins");
     });
 }
 function setState(state) {
@@ -605,16 +720,20 @@ function setState(state) {
         ? state.facet
         : localFacet;
     localFacet = facet;
+    const destination = state.destination === "plugins" ? "plugins" : "index";
+    localDestination = destination;
     current = {
         theme: state.theme === "light" ? "light" : "dark",
         workspaceName: state.workspaceName || state.profileName || "Aurelian",
         profileName: state.profileName || "",
         facet,
+        destination,
         primaryActions: Array.isArray(state.primaryActions) ? state.primaryActions : [],
         projects: Array.isArray(state.projects) ? state.projects : [],
         unfiled: Array.isArray(state.unfiled) ? state.unfiled : [],
         operators: Array.isArray(state.operators) ? state.operators : [],
         engines: Array.isArray(state.engines) ? state.engines : [],
+        plugins: Array.isArray(state.plugins) ? state.plugins : [],
         nodesFilter: state.nodesFilter || "all",
         emptyProjectsHint: state.emptyProjectsHint || "",
     };

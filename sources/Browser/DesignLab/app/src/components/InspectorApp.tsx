@@ -3,6 +3,7 @@ import { postNative } from "../bridge/native.js";
 import { buildExportBundle } from "../bridge/packageBuilder.js";
 import { useDesignPanel } from "../state/DesignPanelContext.js";
 import { useStoreSelector } from "../state/useStoreSelector.js";
+import { AdmitMark } from "./AdmitMark.js";
 import { ColorsCard } from "./ColorsCard.js";
 import { ComponentsCard } from "./ComponentsCard.js";
 import { DesignMdView } from "./DesignMdView.js";
@@ -84,20 +85,34 @@ export function InspectorApp() {
 	};
 
 	return (
-		<div className="panel">
+		<div className={`panel${captured ? "" : " panel--idle"}`}>
 			<PanelStatusBar />
 
 			<div className="scroll">
 				<InputBar
+					variant={captured ? "compact" : "instrument"}
 					analyzing={analyzing}
 					canReset={captured || analyzing}
 					onAnalyze={analyzeUrl}
 					onCancel={cancelAnalyze}
 					onReset={resetReference}
-					statusDetail={status?.status === "analyzing" ? status.detail : undefined}
+					status={status?.status}
+					statusDetail={
+						status?.status === "analyzing" || status?.status === "extracting"
+							? status.detail
+							: undefined
+					}
 				/>
 
-				{captured ? (
+				{!captured &&
+				(analyzing || status?.status === "extracting") ? (
+					<div className="read-stage">
+						<AdmitMark />
+						<p className="read-stage-detail label" role="status">
+							{status?.detail || "Reading the page…"}
+						</p>
+					</div>
+				) : captured ? (
 					<div className="cards">
 						<TrustCard
 							system={system}
@@ -120,52 +135,41 @@ export function InspectorApp() {
 						/>
 						<DesignMdView system={system} />
 					</div>
-				) : (
-					<div className="empty">
-						<p className="empty-lead">
-							Capture a design system you admire.
-						</p>
-						<p className="empty-sub">
-							Import an HTML reference and Aurelian extracts its palette,
-							type, spacing, and components as observed evidence — then hands
-							you a downloadable DESIGN.md.
-						</p>
-					</div>
-				)}
+				) : null}
 			</div>
 
-			<footer className="footer">
-				<span className="footer-status label" title={status?.detail ?? ""}>
-					{status?.status === "exported" && status.detail ? (
-						// "Reveal in Finder" already implies success — repeating
-						// "exported" ahead of it just eats the narrow sidecar's
-						// room and pushes the actionable word toward the ellipsis.
-						<button type="button" className="footer-reveal" onClick={reveal}>
-							Reveal in Finder
+			{captured ? (
+				<footer className="footer">
+					<span className="footer-status label" title={status?.detail ?? ""}>
+						{status?.status === "exported" && status.detail ? (
+							// "Reveal in Finder" already implies success — repeating
+							// "exported" ahead of it just eats the narrow sidecar's
+							// room and pushes the actionable word toward the ellipsis.
+							<button type="button" className="footer-reveal" onClick={reveal}>
+								Reveal in Finder
+							</button>
+						) : (
+							(status?.status ?? "")
+						)}
+					</span>
+					<div className="footer-actions">
+						<button
+							type="button"
+							className="btn-ghost"
+							onClick={exportPkg}
+						>
+							Export
 						</button>
-					) : (
-						(status?.status ?? "")
-					)}
-				</span>
-				<div className="footer-actions">
-					<button
-						type="button"
-						className="btn-ghost"
-						onClick={exportPkg}
-						disabled={!captured}
-					>
-						Export
-					</button>
-					<button
-						type="button"
-						className="btn-primary"
-						onClick={download}
-						disabled={!captured}
-					>
-						Download DESIGN.md
-					</button>
-				</div>
-			</footer>
+						<button
+							type="button"
+							className="btn-primary"
+							onClick={download}
+						>
+							Download DESIGN.md
+						</button>
+					</div>
+				</footer>
+			) : null}
 		</div>
 	);
 }

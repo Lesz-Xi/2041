@@ -181,6 +181,12 @@ export function Card({
 				>
 					<Glyph name="chevron" />
 				</button>
+				<span className="card-hover-clip" aria-hidden>
+					<span className="card-hover-track">
+						<span className="card-hover-text">{label}</span>
+						<span className="card-hover-text">{label}</span>
+					</span>
+				</span>
 			</div>
 			{open ? (
 				<div className={flush ? "card-body card-body--flush" : "card-body"}>
