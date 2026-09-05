@@ -37,6 +37,7 @@ struct IT2: ParsableCommand {
             NewShortcut.self,
             NewTabShortcut.self,
             Profile.self,
+            RecordWorkflowEventShortcut.self,
             RunShortcut.self,
             SendShortcut.self,
             Session.self,

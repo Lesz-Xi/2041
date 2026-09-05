@@ -35,11 +35,26 @@ let textColor: String
 var detail: String? = nil
 
 switch eventName {
-case "UserPromptSubmit", "PreToolUse", "PostToolUse":
+case "UserPromptSubmit":
     status = "working"
     dotColor = "#ff9500"
     textColor = "#ff9500"
-    detail = ""  // new turn / tool activity — previous detail is stale
+    detail = ""  // new turn — previous permission/stop detail is stale
+case "PreToolUse":
+    status = "working"
+    dotColor = "#ff9500"
+    textColor = "#ff9500"
+    if let toolName = json["tool_name"] as? String {
+        let toolInput = (json["tool_input"] as? [String: Any]) ?? [:]
+        detail = toolCallSummary(toolName: toolName, toolInput: toolInput)
+    } else {
+        detail = ""
+    }
+case "PostToolUse":
+    status = "working"
+    dotColor = "#ff9500"
+    textColor = "#ff9500"
+    detail = ""  // complete the running tool line in Context; keep status working
 case "PermissionRequest":
     status = "waiting"
     dotColor = "#5f87ff"

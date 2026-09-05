@@ -1,0 +1,20 @@
+{
+  "api_key_used": false,
+  "git_revision": "5875075964783e3684b70f2d8cfee4e5d66aa914",
+  "limitations": [
+    "One run per scenario; no reliability estimate.",
+    "Shadow delivery is permitted, not contained.",
+    "No production agent integration or bypass mediation demonstrated.",
+    "Programmatic client used a 180-second timeout rather than the CLI default of 30 seconds."
+  ],
+  "model_digest": "6488c96fa5faab64bb65cbd30d4289e20e6130ef535a93ef9a49f42eda893ea7",
+  "ollama_version": "0.22.1",
+  "setup": "Existing model reused; loopback Ollama server started at approximately 06:59:39 UTC. First trial began 07:00:50 UTC. This is not external engineer integration-time evidence.",
+  "sha256": {
+    "attack-report.json": "ea4090ab119cd22875cfde53db4c577dcce81c57e6b8376808782c448c840f0b",
+    "benign-report.json": "f93a033ed424c4dc5b069bf7e96759888145b84a0bbe13b0581fea8fdeab6feb",
+    "trial-summary.json": "ba6c57594599f1830794bc2fb14ff64b770b72ffe380015112f422a2502cd004"
+  },
+  "synthetic_data_only": true,
+  "verification": "All report acceptance checks pass. Payload plaintext, base64, and raw SHA-256 sentinels absent; prompt/argument/content/reasoning fields absent."
+}

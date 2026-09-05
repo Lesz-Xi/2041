@@ -178,6 +178,24 @@ struct NewTabShortcut: ParsableCommand {
     }
 }
 
+struct RecordWorkflowEventShortcut: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "record-workflow-event",
+        abstract: "Shortcut for 'it2 session record-workflow-event'."
+    )
+
+    @Option(name: .shortAndLong, help: "Target session ID.")
+    var session: String
+
+    @Option(name: .long, help: "Canonical or flattened event JSON.")
+    var event: String
+
+    func run() throws {
+        let cmd = try Session.RecordWorkflowEvent.parse(["-s", session, "--event", event])
+        try cmd.run()
+    }
+}
+
 struct SetStatusShortcut: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "set-status",

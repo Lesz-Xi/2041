@@ -68,9 +68,9 @@ static const CGFloat kWorkspaceRailDefaultWidth = 240;
 static const CGFloat kWorkspaceRailMinimumWidth = 180;
 static const CGFloat kWorkspaceRailMaximumWidth = 360;
 static const CGFloat kWorkspaceRailCompactWidth = 44;
-static const CGFloat kWorkspaceFilesTreeDefaultWidth = 200;
-static const CGFloat kWorkspaceFilesTreeMinimumWidth = 156;
-static const CGFloat kWorkspaceFilesTreeMaximumWidth = 220;
+static const CGFloat kWorkspaceFilesTreeDefaultWidth = 240;
+static const CGFloat kWorkspaceFilesTreeMinimumWidth = 160;
+static const CGFloat kWorkspaceFilesTreeMaximumWidth = 560;
 static NSString *const iTermWorkspaceFilesTreeWidthPreferenceKey = @"NoSyncWorkspaceFilesTreeWidth";
 static const CGFloat kWorkspaceRailResizeHandleWidth = 10;
 static const CGFloat kWorkspaceRailWindowButtonPadding = 4;
@@ -344,6 +344,19 @@ didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
                        digest:(NSString *)digest;
 - (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
 didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
+- (void)workspaceSidecarViewDidRequestImportWorkRecord:(iTermWorkspaceSidecarView *)sidecarView;
+- (void)workspaceSidecarViewDidRequestResetWorkRecord:(iTermWorkspaceSidecarView *)sidecarView;
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+didRequestRunWorkspaceScript:(NSString *)kind;
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+didRequestPromptCompanion:(NSString *)kind;
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+didRequestSaveWorkspaceScript:(NSString *)kind
+                    body:(NSString *)body;
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+           didSelectWorkID:(NSString *)workID;
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+    didRequestInspectLocator:(NSString *)locator;
 @end
 
 @protocol iTermWorkspaceRailIconStripViewDelegate;
@@ -1889,7 +1902,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
 @protocol iTermWorkspaceFileViewerViewDelegate;
 
-@interface iTermWorkspaceSidecarView : NSView<NSTextFieldDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSMenuDelegate, iTermSidecarBrowserAdapterDelegate, iTermWorkspaceSidecarArtifactRowViewDelegate>
+@interface iTermWorkspaceSidecarView : NSView<NSTextFieldDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSMenuDelegate, iTermSidecarBrowserAdapterDelegate, iTermWorkspaceSidecarArtifactRowViewDelegate, iTermContextWorkViewDelegate>
 @property(nonatomic, assign, nullable) id<iTermWorkspaceSidecarViewDelegate> delegate;
 @property(nonatomic, copy) NSString *workspaceName;
 @property(nonatomic, copy) NSString *directory;
@@ -1901,6 +1914,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 @property(nonatomic, copy) NSArray<iTermWorkspaceArtifact *> *artifacts;
 @property(nonatomic) NSInteger selectedModeIndex;
 @property(nonatomic) BOOL panelExpanded;
+- (void)setContextSnapshot:(iTermContextSnapshot *)snapshot;
 // Push the active work-mode artifact into the Console (mode 0). Pass a nil path
 // to clear it and fall back to the provenance empty state.
 - (void)setActiveArtifactPath:(NSString *)path
@@ -2024,6 +2038,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     // Context panel Artifacts list: one row per element of self.artifacts,
     // stacked in a plain flipped container above the expanded card's detail
     // pane (the trust ladder, plus a Console reader for ledger docs).
+    iTermContextWorkView *_contextWorkView;
     iTermWorkspaceSidecarArtifactStackView *_artifactStackView;
     NSMutableArray<iTermWorkspaceSidecarArtifactRowView *> *_artifactRowViews;
     NSArray<iTermWorkspaceArtifact *> *_artifacts;
@@ -2695,6 +2710,10 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [self addSubview:_designLabExtractionWebView];
 
         _artifactRowViews = [NSMutableArray array];
+        _contextWorkView = [[iTermContextWorkView alloc] initWithFrame:NSZeroRect];
+        _contextWorkView.workDelegate = self;
+        _contextWorkView.hidden = YES;
+        [self addSubview:_contextWorkView];
         _artifactStackView = [[iTermWorkspaceSidecarArtifactStackView alloc] initWithFrame:NSZeroRect];
         _artifactStackView.wantsLayer = YES;
         [self addSubview:_artifactStackView];
@@ -2892,6 +2911,77 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [self rebuildArtifactRows];
     [self updateExpandedArtifactDetailPane];
     [self updateCopy];
+}
+
+- (void)setContextSnapshot:(iTermContextSnapshot *)snapshot {
+    [_contextWorkView apply:snapshot];
+    [self setNeedsLayout:YES];
+}
+
+#pragma mark - iTermContextWorkViewDelegate
+
+- (void)contextWorkViewDidRequestImport:(iTermContextWorkView *)view {
+    if ([self.delegate respondsToSelector:@selector(workspaceSidecarViewDidRequestImportWorkRecord:)]) {
+        [self.delegate workspaceSidecarViewDidRequestImportWorkRecord:self];
+    }
+}
+
+- (void)contextWorkViewDidRequestReset:(iTermContextWorkView *)view {
+    if ([self.delegate respondsToSelector:@selector(workspaceSidecarViewDidRequestResetWorkRecord:)]) {
+        [self.delegate workspaceSidecarViewDidRequestResetWorkRecord:self];
+    }
+}
+
+- (void)contextWorkView:(iTermContextWorkView *)view didRequestRunScript:(NSString *)kind {
+    if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestRunWorkspaceScript:)]) {
+        [self.delegate workspaceSidecarView:self didRequestRunWorkspaceScript:kind];
+    }
+}
+
+- (void)contextWorkView:(iTermContextWorkView *)view didRequestPromptCompanion:(NSString *)kind {
+    if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestPromptCompanion:)]) {
+        [self.delegate workspaceSidecarView:self didRequestPromptCompanion:kind];
+    }
+}
+
+- (void)contextWorkView:(iTermContextWorkView *)view didRequestSaveScript:(NSString *)kind body:(NSString *)body {
+    if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestSaveWorkspaceScript:body:)]) {
+        [self.delegate workspaceSidecarView:self didRequestSaveWorkspaceScript:kind body:body];
+    }
+}
+
+- (void)contextWorkView:(iTermContextWorkView *)view didSelectWorkID:(NSString *)workID {
+    if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didSelectWorkID:)]) {
+        [self.delegate workspaceSidecarView:self didSelectWorkID:workID];
+    }
+}
+
+- (void)contextWorkView:(iTermContextWorkView *)view didRequestInspectLocator:(NSString *)locator {
+    if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestInspectLocator:)]) {
+        [self.delegate workspaceSidecarView:self didRequestInspectLocator:locator];
+    }
+}
+
+- (void)contextWorkView:(iTermContextWorkView *)view didRequestRevealLocator:(NSString *)locator {
+    [self contextWorkView:view didRequestInspectLocator:locator];
+}
+
+- (void)contextWorkView:(iTermContextWorkView *)view didRequestCopyLocator:(NSString *)locator {
+    if (!locator.length) {
+        return;
+    }
+    NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+    [pasteboard clearContents];
+    [pasteboard setString:locator forType:NSPasteboardTypeString];
+}
+
+- (void)contextWorkView:(iTermContextWorkView *)view didSelectEvidenceIdentifier:(NSString *)identifier {
+    if (!identifier.length) {
+        return;
+    }
+    _expandedArtifactIdentifier = identifier;
+    [self updateExpandedArtifactDetailPane];
+    [self setNeedsLayout:YES];
 }
 
 - (void)rebuildArtifactRows {
@@ -6009,14 +6099,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     CGFloat y = kWorkspaceSidecarInset;
 
     const BOOL showingContext = (self.selectedModeIndex == 0);
-    // In Context mode: the header (title/source/Open) + a stack of artifact
-    // cards, always at rest. Expanding a card reveals its trust ladder below
-    // the stack; a ledger card additionally shows the Console reader beneath
-    // the ladder. Empty directory → a single centered hint instead.
-    const BOOL showingConsoleArtifact = showingContext && _activeArtifactPath.length > 0;
-    const BOOL showingArtifactStack = showingContext;
-    // The ladder shows whenever any card is expanded (code-change or ledger).
-    const BOOL showingLadder = showingContext && _expandedArtifactIdentifier.length > 0;
+    const BOOL showingWorkRecords = showingContext && [iTermUserDefaults contextWorkRecordsEnabled];
+    // Work-record Context owns the panel. The artifact stack / admission
+    // ladder (Code changes) is the previous surface and stays off while the
+    // flag is on.
+    const BOOL showingConsoleArtifact = showingContext && !showingWorkRecords && _activeArtifactPath.length > 0;
+    const BOOL showingArtifactStack = showingContext && !showingWorkRecords;
+    const BOOL showingLadder = showingArtifactStack && _expandedArtifactIdentifier.length > 0;
     // Provenance header only for Context (Web=1, Design=2 have their own chrome).
     const BOOL showingProvenanceHeader = showingContext;
     _titleLabel.hidden = !showingProvenanceHeader;
@@ -6024,7 +6113,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _sourceOpenFolderButton.hidden = !showingProvenanceHeader;
     _artifactStackView.hidden = !showingArtifactStack;
     // The empty-state hint shows only when the directory has no artifacts.
-    _contextBoundaryLabel.hidden = !showingContext || _artifacts.count > 0;
+    _contextBoundaryLabel.hidden = !showingContext || _artifacts.count > 0 || [iTermUserDefaults contextWorkRecordsEnabled];
     _artifactLadderView.hidden = !showingLadder;
     _consoleEyebrowLabel.hidden = !showingConsoleArtifact;
     _consoleTitleLabel.hidden = !showingConsoleArtifact;
@@ -6157,7 +6246,14 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _browserServersDetailLabel.hidden = !showingBrowse || _browserHasLoadedRequest;
     _browserShowAllButton.hidden = !showingBrowse || _browserHasLoadedRequest;
 
-    if (showingContext) {
+    _contextWorkView.hidden = !showingWorkRecords;
+    if (showingWorkRecords) {
+        const CGFloat workHeight = MAX(0, NSHeight(self.bounds) - y - kWorkspaceSidecarInset);
+        _contextWorkView.frame = NSMakeRect(kWorkspaceSidecarInset, y, contentWidth, workHeight);
+        y += workHeight;
+    }
+
+    if (showingContext && !showingWorkRecords) {
         CGFloat detailTop = y;
         if (_artifacts.count == 0) {
             // Calm centered empty-state, no card, no stack.
@@ -10782,8 +10878,9 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (CGFloat)constrainedWorkspaceFilesTreeWidthForPreferredWidth:(CGFloat)preferredWidth {
+    const CGFloat sidecarWidth = [self workspaceSidecarLayoutReservedWidth];
     const CGFloat maximumWidth = MIN(kWorkspaceFilesTreeMaximumWidth,
-                                     MAX(0, NSWidth(self.bounds) - [self workspaceRailWidth] - kWorkspaceMinimumTerminalLayoutWidth));
+                                     MAX(0, NSWidth(self.bounds) - [self workspaceRailWidth] - sidecarWidth - kWorkspaceMinimumTerminalLayoutWidth));
     if (maximumWidth <= 0) {
         return 0;
     }
@@ -11406,6 +11503,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     self.workspaceSidecarView.artifacts = artifacts;
 }
 
+- (void)workspaceSidecarDidChangeContextSnapshot:(iTermContextSnapshot *)snapshot {
+    [self.workspaceSidecarView setContextSnapshot:snapshot];
+}
+
 - (BOOL)workspaceSidecarCanUseChosenSource {
     // Chosen source applies to Context only (not Web=1 or Design=2).
     return self.workspaceSidecarView.selectedModeIndex == 0;
@@ -11735,6 +11836,54 @@ didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
 didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
     if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestRevokeArtifactWithIdentifier:)]) {
         [self.delegate rootTerminalView:self didRequestRevokeArtifactWithIdentifier:identifier];
+    }
+}
+
+- (void)workspaceSidecarViewDidRequestImportWorkRecord:(iTermWorkspaceSidecarView *)sidecarView {
+    if ([self.delegate respondsToSelector:@selector(rootTerminalViewDidRequestImportWorkRecord:)]) {
+        [self.delegate rootTerminalViewDidRequestImportWorkRecord:self];
+    }
+}
+
+- (void)workspaceSidecarViewDidRequestResetWorkRecord:(iTermWorkspaceSidecarView *)sidecarView {
+    if ([self.delegate respondsToSelector:@selector(rootTerminalViewDidRequestResetWorkRecord:)]) {
+        [self.delegate rootTerminalViewDidRequestResetWorkRecord:self];
+    }
+}
+
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+didRequestRunWorkspaceScript:(NSString *)kind {
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestRunWorkspaceScript:)]) {
+        [self.delegate rootTerminalView:self didRequestRunWorkspaceScript:kind];
+    }
+}
+
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+didRequestPromptCompanion:(NSString *)kind {
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestPromptCompanion:)]) {
+        [self.delegate rootTerminalView:self didRequestPromptCompanion:kind];
+    }
+}
+
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+didRequestSaveWorkspaceScript:(NSString *)kind
+                    body:(NSString *)body {
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestSaveWorkspaceScript:body:)]) {
+        [self.delegate rootTerminalView:self didRequestSaveWorkspaceScript:kind body:body];
+    }
+}
+
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+           didSelectWorkID:(NSString *)workID {
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didSelectWorkID:)]) {
+        [self.delegate rootTerminalView:self didSelectWorkID:workID];
+    }
+}
+
+- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
+    didRequestInspectLocator:(NSString *)locator {
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestInspectWorkLocator:)]) {
+        [self.delegate rootTerminalView:self didRequestInspectWorkLocator:locator];
     }
 }
 

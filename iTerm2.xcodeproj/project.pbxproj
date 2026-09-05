@@ -1124,6 +1124,22 @@
 		A606CBF42145AF4800B3A97E /* iTermRootTerminalView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6BDB0BA1B470CBE00F511E6 /* iTermRootTerminalView.m */; };
 		A6F1LES0000000000000031 /* iTermAurelianProjectsModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000041 /* iTermAurelianProjectsModel.m */; };
 		A6F1LES0000000000000083 /* iTermWorkspaceArtifact.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000082 /* iTermWorkspaceArtifact.m */; };
+		A6CWFR00000000000011 /* ContextWorkIDs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000001 /* ContextWorkIDs.swift */; };
+		A6CWFR00000000000012 /* ContextWorkModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000002 /* ContextWorkModels.swift */; };
+		A6CWFR00000000000013 /* ContextWorkflowEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000003 /* ContextWorkflowEvent.swift */; };
+		A6CWFR00000000000014 /* ContextWorkBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000004 /* ContextWorkBundle.swift */; };
+		A6CWFR00000000000015 /* ContextWorkValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000005 /* ContextWorkValidation.swift */; };
+		A6CWFR00000000000016 /* ContextWorkReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000006 /* ContextWorkReducer.swift */; };
+		A6CWFR00000000000017 /* ContextWorkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000007 /* ContextWorkStore.swift */; };
+		A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000008 /* ContextSnapshot.swift */; };
+		A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000009 /* SourceObservationAdapter.swift */; };
+		A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000A /* HOEGSTrialReportAdapter.swift */; };
+		A6CWFR0000000000001B /* CanonicalBundleAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000B /* CanonicalBundleAdapter.swift */; };
+		A6CWFR0000000000001C /* ContextWorkCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000C /* ContextWorkCoordinator.swift */; };
+		A6CWFR0000000000001D /* iTermContextWorkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000D /* iTermContextWorkView.swift */; };
+		A6CWFR0000000000001E /* ContextWorkLiveIngest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000E /* ContextWorkLiveIngest.swift */; };
+		A6CWFR0000000000001F /* RecordWorkflowEventBuiltInFunction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000F /* RecordWorkflowEventBuiltInFunction.swift */; };
+		A6CWFR00000000000020 /* ContextWorkspaceScripts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000010 /* ContextWorkspaceScripts.swift */; };
 		A608A30927BC79C600BA4F1A /* SelectionExtraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A608A30827BC79C600BA4F1A /* SelectionExtraction.swift */; };
 		A608A58027978076003525F7 /* VT100ScreenMark.m in Sources */ = {isa = PBXBuildFile; fileRef = A693395B1851A61D00EBEA20 /* VT100ScreenMark.m */; };
 		A608A5812797811D003525F7 /* iTermCapturedOutputMark.m in Sources */ = {isa = PBXBuildFile; fileRef = A62C3B3D1BD40DC900B5629D /* iTermCapturedOutputMark.m */; };
@@ -8551,6 +8567,22 @@
 		A6F1LES0000000000000043 /* iTermAurelianProjectsModel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "sources/Aurelian/iTermAurelianProjectsModel.h"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000081 /* iTermWorkspaceArtifact.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "sources/TerminalView/iTermWorkspaceArtifact.h"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000082 /* iTermWorkspaceArtifact.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "sources/TerminalView/iTermWorkspaceArtifact.m"; sourceTree = SOURCE_ROOT; };
+		A6CWFR00000000000001 /* ContextWorkIDs.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkIDs.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR00000000000002 /* ContextWorkModels.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkModels.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR00000000000003 /* ContextWorkflowEvent.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkflowEvent.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR00000000000004 /* ContextWorkBundle.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkBundle.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR00000000000005 /* ContextWorkValidation.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkValidation.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR00000000000006 /* ContextWorkReducer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkReducer.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR00000000000007 /* ContextWorkStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkStore.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR00000000000008 /* ContextSnapshot.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextSnapshot.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR00000000000009 /* SourceObservationAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/Adapters/SourceObservationAdapter.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR0000000000000A /* HOEGSTrialReportAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/Adapters/HOEGSTrialReportAdapter.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR0000000000000B /* CanonicalBundleAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/Adapters/CanonicalBundleAdapter.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR0000000000000C /* ContextWorkCoordinator.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkCoordinator.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR0000000000000D /* iTermContextWorkView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/iTermContextWorkView.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR0000000000000E /* ContextWorkLiveIngest.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkLiveIngest.swift"; sourceTree = SOURCE_ROOT; };
+		A6CWFR0000000000000F /* RecordWorkflowEventBuiltInFunction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordWorkflowEventBuiltInFunction.swift; sourceTree = "<group>"; };
+		A6CWFR00000000000010 /* ContextWorkspaceScripts.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkspaceScripts.swift"; sourceTree = SOURCE_ROOT; };
 		A6BEE47526E0A623009C0C2C /* FilterIndicator@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "FilterIndicator@2x.png"; path = "images/FilterIndicator@2x.png"; sourceTree = "<group>"; };
 		A6BEE47626E0A623009C0C2C /* FilterIndicator.png */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = FilterIndicator.png; path = images/FilterIndicator.png; sourceTree = "<group>"; };
 		A6BEE47D26E7E4CC009C0C2C /* PTYSessionZoomState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PTYSessionZoomState.swift; sourceTree = "<group>"; };
@@ -9960,6 +9992,7 @@
 				A62A7A6D2F988847007CAA0B /* SlowOperationXPC */,
 				A6B14FFA2F985560006C7417 /* Snippets */,
 				A6F1LES0000000000000050 /* Aurelian */,
+				A6CWFR000000000000G0 /* ContextWorkflow */,
 				A62A77BD2F987A7E007CAA0B /* SplitPanel */,
 				A62A7A802F9889CB007CAA0B /* SSH */,
 				A62A7A812F9889E5007CAA0B /* StateRestoration */,
@@ -13665,6 +13698,28 @@
 			path = Snippets;
 			sourceTree = "<group>";
 		};
+		A6CWFR000000000000G0 /* ContextWorkflow */ = {
+			isa = PBXGroup;
+			children = (
+				A6CWFR00000000000001 /* ContextWorkIDs.swift */,
+				A6CWFR00000000000002 /* ContextWorkModels.swift */,
+				A6CWFR00000000000003 /* ContextWorkflowEvent.swift */,
+				A6CWFR00000000000004 /* ContextWorkBundle.swift */,
+				A6CWFR00000000000005 /* ContextWorkValidation.swift */,
+				A6CWFR00000000000006 /* ContextWorkReducer.swift */,
+				A6CWFR00000000000007 /* ContextWorkStore.swift */,
+				A6CWFR00000000000008 /* ContextSnapshot.swift */,
+				A6CWFR0000000000000C /* ContextWorkCoordinator.swift */,
+				A6CWFR0000000000000D /* iTermContextWorkView.swift */,
+				A6CWFR00000000000009 /* SourceObservationAdapter.swift */,
+				A6CWFR0000000000000A /* HOEGSTrialReportAdapter.swift */,
+				A6CWFR0000000000000B /* CanonicalBundleAdapter.swift */,
+				A6CWFR0000000000000E /* ContextWorkLiveIngest.swift */,
+				A6CWFR00000000000010 /* ContextWorkspaceScripts.swift */,
+			);
+			name = ContextWorkflow;
+			sourceTree = "<group>";
+		};
 		A6F1LES0000000000000050 /* Aurelian */ = {
 			isa = PBXGroup;
 			children = (
@@ -13910,6 +13965,7 @@
 				A65003EA29FDE4410028BC9E /* PasteBuiltInFunction.swift */,
 				A682273B2801F355005DF0B4 /* SavePanelBuiltInFunction.swift */,
 				A6BAB25B2F8CBC550063FA7F /* SetStatusBuiltInFunction.swift */,
+				A6CWFR0000000000000F /* RecordWorkflowEventBuiltInFunction.swift */,
 				A6C5EDCE2D4D6CF3000D9E85 /* TmuxFormatBuiltInCommand.swift */,
 				C10C843E3FEB7FC74ADE7DC0 /* AddClippingBuiltInFunction.swift */,
 				9801DA0646B0541548CD6B0E /* ApplyLayoutBuiltInFunction.swift */,
@@ -20460,6 +20516,22 @@
 				A606CBF42145AF4800B3A97E /* iTermRootTerminalView.m in Sources */,
 				A6F1LES0000000000000031 /* iTermAurelianProjectsModel.m in Sources */,
 				A6F1LES0000000000000083 /* iTermWorkspaceArtifact.m in Sources */,
+				A6CWFR00000000000011 /* ContextWorkIDs.swift in Sources */,
+				A6CWFR00000000000012 /* ContextWorkModels.swift in Sources */,
+				A6CWFR00000000000013 /* ContextWorkflowEvent.swift in Sources */,
+				A6CWFR00000000000014 /* ContextWorkBundle.swift in Sources */,
+				A6CWFR00000000000015 /* ContextWorkValidation.swift in Sources */,
+				A6CWFR00000000000016 /* ContextWorkReducer.swift in Sources */,
+				A6CWFR00000000000017 /* ContextWorkStore.swift in Sources */,
+				A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */,
+				A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */,
+				A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */,
+				A6CWFR0000000000001B /* CanonicalBundleAdapter.swift in Sources */,
+				A6CWFR0000000000001C /* ContextWorkCoordinator.swift in Sources */,
+				A6CWFR0000000000001D /* iTermContextWorkView.swift in Sources */,
+				A6CWFR0000000000001E /* ContextWorkLiveIngest.swift in Sources */,
+				A6CWFR0000000000001F /* RecordWorkflowEventBuiltInFunction.swift in Sources */,
+				A6CWFR00000000000020 /* ContextWorkspaceScripts.swift in Sources */,
 				A6F000162F99000100ABCDEF /* iTermWorkspace.m in Sources */,
 				A6F000172F99000100ABCDEF /* iTermWorkspaceController.m in Sources */,
 				A6F000182F99000100ABCDEF /* iTermWorkspaceRailView.m in Sources */,

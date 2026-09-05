@@ -46,6 +46,8 @@
 #import "PTYTab.h"
 #import "iTermAurelianProjectsModel.h"
 #import "iTermWorkspaceArtifact.h"
+#import "iTerm2SharedARC-Swift.h"
+#import "iTermUserDefaults.h"
 #import "PTYTabView.h"
 #import "PTYTask.h"
 #import "PTYTextView+ARC.h"
@@ -301,6 +303,7 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
 // stale digest would manufacture false confidence rather than preserve real
 // state. Keyed by iTermWorkspaceArtifact.identifier.
 @property(nonatomic, retain) NSMutableDictionary<NSString *, iTermWorkspaceArtifactApproval *> *workspaceArtifactApprovals;
+@property(nonatomic, retain) iTermContextWorkCoordinator *contextWorkCoordinator;
 
 @property(nonatomic, readonly) iTermVariables *variables;
 @property(nonatomic, readonly) iTermSwiftyString *windowTitleOverrideSwiftyString;
@@ -359,6 +362,8 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
     // without a manual refresh.
     dispatch_source_t _workspaceLedgerWatchSource;
     NSString *_workspaceLedgerWatchPath;
+    dispatch_source_t _workspaceAurelianWatchSource;
+    NSString *_workspaceAurelianWatchPath;
 
     ////////////////////////////////////////////////////////////////////////////
     // Instant Replay
@@ -843,7 +848,8 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
     }
     self.window.opaque = NO;
 
-    normalBackgroundColor = [_contentView color];
+    [normalBackgroundColor release];
+    normalBackgroundColor = [[_contentView color] copy];
 
     _resizeInProgressFlag = NO;
 
@@ -1215,6 +1221,8 @@ ITERM_WEAKLY_REFERENCEABLE
     [_workspaceFilesRailOpenedPaths release];
     [_workspaceFilesRailConsoleArtifactPath release];
     [_workspaceArtifactApprovals release];
+    [_contextWorkCoordinator release];
+    [normalBackgroundColor release];
 
     [super dealloc];
 }
@@ -8478,7 +8486,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
                 newTabColor) {
                 [self setBackgroundColor:newTabColor];
 
-                [_contentView setColor:newTabColor];
+                [_contentView setColor:[[newTabColor copy] autorelease]];
             } else {
                 [self setBackgroundColor:nil];
                 [_contentView setColor:normalBackgroundColor];
@@ -9404,6 +9412,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     [self updateWorkspaceFilesRailIfNeeded];
     [self pushWorkspaceArtifactsForDirectory:directory];
     [self startWorkspaceLedgerWatcherForDirectory:directory];
+    [self startWorkspaceAurelianWatcherForDirectory:directory];
     [self updateWorkspaceBranches];
 }
 
@@ -9415,7 +9424,14 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         dispatch_source_cancel(_workspaceLedgerWatchSource);
         _workspaceLedgerWatchSource = nil;
     }
+    [_workspaceLedgerWatchPath release];
     _workspaceLedgerWatchPath = nil;
+    if (_workspaceAurelianWatchSource) {
+        dispatch_source_cancel(_workspaceAurelianWatchSource);
+        _workspaceAurelianWatchSource = nil;
+    }
+    [_workspaceAurelianWatchPath release];
+    _workspaceAurelianWatchPath = nil;
 }
 
 - (void)startWorkspaceLedgerWatcherForDirectory:(NSString *)directory {
@@ -9467,7 +9483,60 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         close(fd);
     });
     _workspaceLedgerWatchSource = source;
-    _workspaceLedgerWatchPath = ledgerDirectory;
+    [_workspaceLedgerWatchPath release];
+    _workspaceLedgerWatchPath = [ledgerDirectory copy];
+    dispatch_resume(source);
+}
+
+- (void)startWorkspaceAurelianWatcherForDirectory:(NSString *)directory {
+    NSString *aurelianDirectory = [directory stringByAppendingPathComponent:@".aurelian"];
+    if (_workspaceAurelianWatchSource && [_workspaceAurelianWatchPath isEqualToString:aurelianDirectory]) {
+        return;
+    }
+    if (_workspaceAurelianWatchSource) {
+        dispatch_source_cancel(_workspaceAurelianWatchSource);
+        _workspaceAurelianWatchSource = nil;
+        [_workspaceAurelianWatchPath release];
+        _workspaceAurelianWatchPath = nil;
+    }
+    BOOL isDir = NO;
+    if (!directory.length ||
+        ![NSFileManager.defaultManager fileExistsAtPath:aurelianDirectory isDirectory:&isDir] ||
+        !isDir) {
+        return;
+    }
+    const int fd = open(aurelianDirectory.fileSystemRepresentation, O_EVTONLY);
+    if (fd < 0) {
+        return;
+    }
+    dispatch_queue_t queue = dispatch_get_global_queue(QOS_CLASS_UTILITY, 0);
+    dispatch_source_t source = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE,
+                                                      (uintptr_t)fd,
+                                                      DISPATCH_VNODE_WRITE | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME | DISPATCH_VNODE_EXTEND,
+                                                      queue);
+    if (!source) {
+        close(fd);
+        return;
+    }
+    __weak __typeof(self) weakSelf = self;
+    dispatch_source_set_event_handler(source, ^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong __typeof(weakSelf) mainSelf = weakSelf;
+            if (!mainSelf) {
+                return;
+            }
+            [NSObject cancelPreviousPerformRequestsWithTarget:mainSelf
+                                                     selector:@selector(performWorkspaceLedgerRefresh)
+                                                       object:nil];
+            [mainSelf performSelector:@selector(performWorkspaceLedgerRefresh) withObject:nil afterDelay:0.15];
+        });
+    });
+    dispatch_source_set_cancel_handler(source, ^{
+        close(fd);
+    });
+    _workspaceAurelianWatchSource = source;
+    [_workspaceAurelianWatchPath release];
+    _workspaceAurelianWatchPath = [aurelianDirectory copy];
     dispatch_resume(source);
 }
 
@@ -9477,6 +9546,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         return;
     }
     NSString *directory = [self workspaceSidecarActiveDirectory];
+    [self startWorkspaceAurelianWatcherForDirectory:directory];
     [self pushWorkspaceArtifactsForDirectory:directory];
     [self updateWorkspaceBranches];
 }
@@ -9498,12 +9568,20 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         self.workspaceArtifactApprovals = [NSMutableDictionary dictionary];
     }
     NSMutableArray<iTermWorkspaceArtifact *> *artifacts = [NSMutableArray array];
-    iTermWorkspaceArtifact *codeChangeArtifact = [self workspaceCodeChangeArtifactForDirectory:directory];
-    if (codeChangeArtifact) {
-        [artifacts addObject:codeChangeArtifact];
+    const BOOL workRecords = [iTermUserDefaults contextWorkRecordsEnabled];
+    // Work-record Context dropped the synthetic Code changes card. Git status
+    // still lives on the Files rail. Ledger docs remain available when the
+    // flag is off.
+    if (!workRecords) {
+        iTermWorkspaceArtifact *codeChangeArtifact = [self workspaceCodeChangeArtifactForDirectory:directory];
+        if (codeChangeArtifact) {
+            [artifacts addObject:codeChangeArtifact];
+        }
     }
     NSArray<iTermWorkspaceArtifact *> *ledgerArtifacts = [self workspaceLedgerArtifactsForDirectory:directory];
-    [artifacts addObjectsFromArray:ledgerArtifacts];
+    if (!workRecords) {
+        [artifacts addObjectsFromArray:ledgerArtifacts];
+    }
     for (iTermWorkspaceArtifact *artifact in artifacts) {
         artifact.approval = self.workspaceArtifactApprovals[artifact.identifier];
     }
@@ -9523,6 +9601,78 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     self.workspaceFilesRailConsoleArtifactPath = newestLedgerPath;
 
     [_contentView workspaceSidecarDidChangeArtifacts:artifacts];
+    [self pushWorkspaceContextSnapshotWithArtifacts:artifacts directory:directory];
+}
+
+- (NSString *)workspaceContextSessionActivity {
+    NSString *status = self.currentSession.tabStatus.statusText;
+    if (!status.length) {
+        return nil;
+    }
+    return status;
+}
+
+- (NSString *)workspaceContextKindStringForArtifact:(iTermWorkspaceArtifact *)artifact {
+    switch (artifact.kind) {
+        case iTermWorkspaceArtifactKindCodeChange: return @"codeChange";
+        case iTermWorkspaceArtifactKindPlan: return @"plan";
+        case iTermWorkspaceArtifactKindDebug: return @"debug";
+        case iTermWorkspaceArtifactKindLearn: return @"learn";
+        case iTermWorkspaceArtifactKindResearch: return @"research";
+        default: return @"other";
+    }
+}
+
+- (NSString *)workspaceContextGateWord:(iTermWorkspaceArtifactGate)gate {
+    switch (gate) {
+        case iTermWorkspaceArtifactGateReady: return @"Ready";
+        case iTermWorkspaceArtifactGateStale: return @"Stale";
+        case iTermWorkspaceArtifactGateBlocked: return @"Blocked";
+        default: return @"Locked";
+    }
+}
+
+- (NSArray<NSDictionary *> *)workspaceContextArtifactDictionaries:(NSArray<iTermWorkspaceArtifact *> *)artifacts {
+    NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
+    for (iTermWorkspaceArtifact *artifact in artifacts) {
+        BOOL codeChange = artifact.kind == iTermWorkspaceArtifactKindCodeChange;
+        [rows addObject:@{
+            @"identifier": artifact.identifier ?: @"",
+            @"title": artifact.title ?: @"",
+            @"kind": [self workspaceContextKindStringForArtifact:artifact],
+            @"summary": artifact.summary ?: @"",
+            @"path": artifact.path ?: @"",
+            @"digest": artifact.currentDigest ?: @"",
+            @"digestScope": codeChange ? @"workingSetSignature" : @"fileBytes",
+            @"gateWord": [self workspaceContextGateWord:artifact.gate]
+        }];
+    }
+    return rows;
+}
+
+- (void)pushWorkspaceContextSnapshotWithArtifacts:(NSArray<iTermWorkspaceArtifact *> *)artifacts
+                                        directory:(NSString *)directory {
+    if (![iTermUserDefaults contextWorkRecordsEnabled]) {
+        return;
+    }
+    if (!self.contextWorkCoordinator) {
+        self.contextWorkCoordinator = [[iTermContextWorkCoordinator alloc] init];
+        [self.contextWorkCoordinator release];
+    }
+    BOOL followingFolder = !(self.workspaceSidecarSourceDirectory.length > 0);
+    NSString *workspaceName = [self workspaceSidecarWorkspaceNameForDirectory:directory];
+    [self.contextWorkCoordinator setOnChange:^(iTermContextSnapshot *snapshot) {
+        [_contentView workspaceSidecarDidChangeContextSnapshot:snapshot];
+    }];
+    [self.contextWorkCoordinator updateSourceDirectory:directory ?: @""
+                                         workspaceName:workspaceName ?: @""
+                                      followingFolder:followingFolder
+                                          sessionGUID:self.currentSession.guid ?: @""
+                                            artifacts:[self workspaceContextArtifactDictionaries:artifacts]
+                                     sessionActivity:[self workspaceContextSessionActivity]
+                                          completion:^(iTermContextSnapshot *snapshot) {
+        [_contentView workspaceSidecarDidChangeContextSnapshot:snapshot];
+    }];
 }
 
 // Derive a Console title from the first `# ` heading in a markdown body.
@@ -11916,6 +12066,292 @@ didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
 - (void)rootTerminalView:(iTermRootTerminalView *)sender
 didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
     [self workspaceSidecarDidRequestRevokeArtifactWithIdentifier:identifier];
+}
+
+- (void)rootTerminalViewDidRequestImportWorkRecord:(iTermRootTerminalView *)sender {
+    [self importWorkspaceContextWorkRecord];
+}
+
+- (void)rootTerminalViewDidRequestResetWorkRecord:(iTermRootTerminalView *)sender {
+    if (![iTermUserDefaults contextWorkRecordsEnabled]) {
+        return;
+    }
+    [self.contextWorkCoordinator resetToSource];
+    [self pushWorkspaceArtifactsForDirectory:[self workspaceSidecarActiveDirectory]];
+}
+
+// Classify from the opener only. A bash wrapper with a Python heredoc
+// contains `import` later and must still run as bash.
+static BOOL iTermWorkspaceScriptLooksLikePython(NSString *script) {
+    NSString *trimmed = [script stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!trimmed.length) {
+        return NO;
+    }
+    NSArray<NSString *> *lines = [trimmed componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    for (NSString *raw in lines) {
+        NSString *line = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if (!line.length) {
+            continue;
+        }
+        if ([line hasPrefix:@"#!"]) {
+            return [line.lowercaseString containsString:@"python"];
+        }
+        if ([line hasPrefix:@"#"]) {
+            continue;
+        }
+        return [line hasPrefix:@"import "] ||
+               [line hasPrefix:@"from "] ||
+               [line hasPrefix:@"def "] ||
+               [line hasPrefix:@"async def "] ||
+               [line hasPrefix:@"class "] ||
+               [line hasPrefix:@"print("] ||
+               [line hasPrefix:@"if __name__"] ||
+               [line hasPrefix:@"\"\"\""] ||
+               [line hasPrefix:@"'''"];
+    }
+    return NO;
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestRunWorkspaceScript:(NSString *)kind {
+    if (![iTermUserDefaults contextWorkRecordsEnabled]) {
+        return;
+    }
+    NSString *script = [self.contextWorkCoordinator workspaceScriptWithKind:kind];
+    if (!script.length) {
+        return;
+    }
+    NSString *directory = [self workspaceSidecarActiveDirectory];
+    if (!directory.length) {
+        return;
+    }
+    [self runWorkspaceScript:script kind:kind inDirectory:directory];
+}
+
+// Run scripts execute in a new shell tab at the source folder. Never type
+// them into the current session — that session is often the companion TUI.
+- (void)runWorkspaceScript:(NSString *)script
+                      kind:(NSString *)kind
+               inDirectory:(NSString *)directory {
+    BOOL python = iTermWorkspaceScriptLooksLikePython(script);
+    NSString *scriptsDir = [[directory stringByAppendingPathComponent:@".aurelian"]
+                            stringByAppendingPathComponent:@"scripts"];
+    NSError *error = nil;
+    if (![NSFileManager.defaultManager createDirectoryAtPath:scriptsDir
+                                 withIntermediateDirectories:YES
+                                                  attributes:nil
+                                                       error:&error]) {
+        NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+        alert.messageText = @"Could not run script";
+        alert.informativeText = error.localizedDescription ?: @"Unable to create .aurelian/scripts.";
+        [alert runModal];
+        return;
+    }
+    NSString *name = python ? [kind stringByAppendingString:@".py"] : [kind stringByAppendingString:@".sh"];
+    NSString *path = [scriptsDir stringByAppendingPathComponent:name];
+    NSString *body = script;
+    if (![body hasPrefix:@"#!"]) {
+        body = [(python ? @"#!/usr/bin/env python3\n" : @"#!/bin/bash\n") stringByAppendingString:body];
+    }
+    if (![body hasSuffix:@"\n"]) {
+        body = [body stringByAppendingString:@"\n"];
+    }
+    if (![body writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:&error]) {
+        NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+        alert.messageText = @"Could not run script";
+        alert.informativeText = error.localizedDescription ?: @"Unable to write the script file.";
+        [alert runModal];
+        return;
+    }
+    NSString *otherName = python ? [kind stringByAppendingString:@".sh"] : [kind stringByAppendingString:@".py"];
+    [NSFileManager.defaultManager removeItemAtPath:[scriptsDir stringByAppendingPathComponent:otherName]
+                                             error:nil];
+    // Pin before the new tab becomes current. Unpinned Context follows
+    // session cwd, and a failed or default-directory launch would steal
+    // the sidecar onto the profile's initial folder.
+    if (!self.workspaceSidecarSourceDirectory.length) {
+        self.workspaceSidecarSourceDirectory = directory;
+        [self updateWorkspaceSidecarContents];
+    }
+
+    NSString *quotedPath = [self workspaceRailShellQuoted:path];
+    NSString *invoke = python
+        ? [NSString stringWithFormat:@"python3 %@", quotedPath]
+        : [NSString stringWithFormat:@"bash %@", quotedPath];
+    Profile *profile = [[ProfileModel sharedInstance] defaultBookmark];
+    if (!profile) {
+        return;
+    }
+    NSString *shell = [NSProcessInfo processInfo].environment[@"SHELL"] ?: @"/bin/zsh";
+    NSString *inner = [NSString stringWithFormat:@"cd %@ && %@; exec %@ -l -i",
+                       [self workspaceRailShellQuoted:directory],
+                       invoke,
+                       shell];
+    // Put the invoke on the launch request, not KEY_COMMAND_LINE.
+    // createTabWithProfile:withCommand: leaves request.command nil, so
+    // nested quotes go through swifty eval and fall back to a login shell.
+    NSString *command = [ITAddressBookMgr commandByWrappingInLoginShell:inner];
+    iTermObjectType objectType = [_contentView.tabView numberOfTabViewItems] == 0
+        ? iTermWindowObject
+        : iTermTabObject;
+    PTYSession *parent = self.currentSession;
+    PTYSession *aSession = [[self.sessionFactory newSessionWithProfile:profile
+                                                                parent:parent] autorelease];
+    [self addSession:aSession inTabAtIndex:nil];
+    iTermSessionAttachOrLaunchRequest *launchRequest =
+    [iTermSessionAttachOrLaunchRequest launchRequestWithSession:aSession
+                                                      canPrompt:NO
+                                                     objectType:objectType
+                                            hasServerConnection:NO
+                                               serverConnection:(iTermGeneralServerConnection){}
+                                                      urlString:nil
+                                                   allowURLSubs:NO
+                                                    environment:nil
+                                                    customShell:[ITAddressBookMgr customShellForProfile:profile]
+                                                         oldCWD:directory
+                                                 forceUseOldCWD:YES
+                                                        command:command
+                                                         isUTF8:nil
+                                                  substitutions:nil
+                                               windowController:self
+                                                          ready:nil
+                                                     completion:^(PTYSession * _Nullable newSession, BOOL ok) {
+        (void)newSession;
+        (void)ok;
+    }];
+    [self.sessionFactory attachOrLaunchWithRequest:launchRequest];
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestPromptCompanion:(NSString *)kind {
+    if (![iTermUserDefaults contextWorkRecordsEnabled]) {
+        return;
+    }
+    NSString *prompt = [self.contextWorkCoordinator companionPromptWithKind:kind];
+    if (!prompt.length) {
+        return;
+    }
+    NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+    [pasteboard clearContents];
+    [pasteboard setString:prompt forType:NSPasteboardTypeString];
+    PTYSession *session = self.currentSession;
+    if (!session) {
+        return;
+    }
+    NSString *payload = prompt;
+    if (![payload hasSuffix:@"\n"]) {
+        payload = [payload stringByAppendingString:@"\n"];
+    }
+    [session writeTask:payload];
+    [session takeFocus];
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestSaveWorkspaceScript:(NSString *)kind
+                    body:(NSString *)body {
+    if (![iTermUserDefaults contextWorkRecordsEnabled]) {
+        return;
+    }
+    NSError *error = [self.contextWorkCoordinator saveWorkspaceScript:kind body:body ?: @""];
+    [self pushWorkspaceArtifactsForDirectory:[self workspaceSidecarActiveDirectory]];
+    if (error) {
+        NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+        alert.messageText = @"Could not save script";
+        alert.informativeText = error.localizedDescription ?: @"workspace.toml was not written.";
+        [alert runModal];
+    }
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+         didSelectWorkID:(NSString *)workID {
+    if (![iTermUserDefaults contextWorkRecordsEnabled]) {
+        return;
+    }
+    [self.contextWorkCoordinator selectWorkID:workID];
+    [self pushWorkspaceArtifactsForDirectory:[self workspaceSidecarActiveDirectory]];
+}
+
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestInspectWorkLocator:(NSString *)locator {
+    if (!locator.length) {
+        return;
+    }
+    BOOL isDir = NO;
+    if ([NSFileManager.defaultManager fileExistsAtPath:locator isDirectory:&isDir]) {
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:locator] ]];
+        return;
+    }
+    NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+    [pasteboard clearContents];
+    [pasteboard setString:locator forType:NSPasteboardTypeString];
+}
+
+- (void)importWorkspaceContextWorkRecord {
+    if (![iTermUserDefaults contextWorkRecordsEnabled]) {
+        return;
+    }
+    NSOpenPanel *panel = [NSOpenPanel openPanel];
+    panel.canChooseDirectories = YES;
+    panel.canChooseFiles = YES;
+    panel.allowsMultipleSelection = YES;
+    panel.canCreateDirectories = NO;
+    panel.prompt = @"Import";
+    panel.message = @"Pick a completed trial folder (the four JSON reports), not the project git repo. Import is evidence only — nothing is executed.";
+    panel.allowsOtherFileTypes = YES;
+    NSString *trials = [[NSHomeDirectory() stringByAppendingPathComponent:@".twin-sparrow"]
+                        stringByAppendingPathComponent:@"agent/memory/Higher-Order-Ghost-State/Trials"];
+    BOOL trialsIsDir = NO;
+    if ([NSFileManager.defaultManager fileExistsAtPath:trials isDirectory:&trialsIsDir] && trialsIsDir) {
+        panel.directoryURL = [NSURL fileURLWithPath:trials isDirectory:YES];
+    }
+    [NSApp activateIgnoringOtherApps:YES];
+    if ([panel runModal] != NSModalResponseOK) {
+        return;
+    }
+    NSArray<NSURL *> *urls = panel.URLs;
+    if (!urls.count) {
+        return;
+    }
+    NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+    alert.messageText = @"Import work record";
+    alert.informativeText = @"Name this imported trial. The reports are evidence only — nothing is executed.";
+    NSTextField *field = [[[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 280, 24)] autorelease];
+    field.stringValue = @"Imported work";
+    if (urls.count == 1) {
+        BOOL isDir = NO;
+        if ([NSFileManager.defaultManager fileExistsAtPath:urls.firstObject.path isDirectory:&isDir] && isDir) {
+            NSString *name = urls.firstObject.path.lastPathComponent;
+            if (name.length) {
+                field.stringValue = name;
+            }
+        }
+    }
+    alert.accessoryView = field;
+    [alert addButtonWithTitle:@"Import"];
+    [alert addButtonWithTitle:@"Cancel"];
+    if ([alert runModal] != NSAlertFirstButtonReturn) {
+        return;
+    }
+    NSString *title = field.stringValue.length ? field.stringValue : @"Imported work";
+    NSString *directory = [self workspaceSidecarActiveDirectory];
+    if (!self.contextWorkCoordinator) {
+        self.contextWorkCoordinator = [[iTermContextWorkCoordinator alloc] init];
+        [self.contextWorkCoordinator release];
+    }
+    [self.contextWorkCoordinator importFiles:urls
+                                       title:title
+                             projectLocator:directory
+                                  completion:^(NSError *error, iTermContextSnapshot *snapshot) {
+        if (snapshot) {
+            [_contentView workspaceSidecarDidChangeContextSnapshot:snapshot];
+        }
+        if (error) {
+            NSAlert *fail = [[[NSAlert alloc] init] autorelease];
+            fail.messageText = @"Import failed";
+            fail.informativeText = error.localizedDescription ?: @"Unsupported or unreadable report.";
+            [fail runModal];
+        }
+    }];
 }
 
 - (void)rootTerminalView:(iTermRootTerminalView *)sender

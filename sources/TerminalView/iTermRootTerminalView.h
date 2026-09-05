@@ -18,6 +18,7 @@
 @protocol iTermTabBarControlViewDelegate;
 @class iTermToolbeltView;
 @class iTermWorkspaceArtifact;
+@class iTermContextSnapshot;
 @class iTermWorkspaceRailView;
 @class iTermWorkspaceFilesTreeView;
 @class iTermWorkspaceFileViewerView;
@@ -105,6 +106,19 @@ didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
                    digest:(NSString *)digest;
 - (void)rootTerminalView:(iTermRootTerminalView *)sender
 didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
+- (void)rootTerminalViewDidRequestImportWorkRecord:(iTermRootTerminalView *)sender;
+- (void)rootTerminalViewDidRequestResetWorkRecord:(iTermRootTerminalView *)sender;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestRunWorkspaceScript:(NSString *)kind;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestPromptCompanion:(NSString *)kind;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestSaveWorkspaceScript:(NSString *)kind
+                    body:(NSString *)body;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+         didSelectWorkID:(NSString *)workID;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+didRequestInspectWorkLocator:(NSString *)locator;
 @end
 
 extern const NSInteger iTermRootTerminalViewWindowNumberLabelMargin;
@@ -214,6 +228,7 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 // Pushes the full Context panel Artifacts list (the code-change artifact +
 // every ledger doc) into the sidecar. See iTermWorkspaceArtifact.h.
 - (void)workspaceSidecarDidChangeArtifacts:(NSArray<iTermWorkspaceArtifact *> *)artifacts;
+- (void)workspaceSidecarDidChangeContextSnapshot:(iTermContextSnapshot *)snapshot;
 - (BOOL)workspaceSidecarCanUseChosenSource;
 - (void)workspaceSidecarPreviewMarkdownFileAtPath:(NSString *)path
                                             title:(NSString *)title

@@ -85,6 +85,10 @@ typedef NS_ENUM(NSUInteger, iTermAppleWindowTabbingMode) {
 // NoSync for the same reason as workgroupShortcutsBackfilled.
 @property (class, nonatomic) BOOL claudeCodeDiffModeBackfilled;
 
+// Phase 1 Context work-record view. Default NO restores the artifact stack.
+// NoSync so it does not roam through prefs sync.
+@property (class, nonatomic) BOOL contextWorkRecordsEnabled;
+
 // Returns whether the previous process exited cleanly. The value is latched on
 // first access: the on-disk flag is read then immediately reset so that if this
 // process crashes before +markShutdownAsClean is called, the next launch will

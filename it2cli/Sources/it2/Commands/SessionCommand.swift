@@ -21,6 +21,7 @@ struct Session: ParsableCommand {
             SetName.self,
             SetColor.self,
             SetStatus.self,
+            RecordWorkflowEvent.self,
             GetVar.self,
             SetVar.self,
             AddClipping.self,
@@ -1010,6 +1011,49 @@ extension Session {
             }
 
             print("Session status updated.")
+        }
+    }
+}
+
+// MARK: - session record-workflow-event
+
+extension Session {
+    struct RecordWorkflowEvent: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "record-workflow-event",
+            abstract: "Record a live Context work event (iterm2.record_workflow_event). Does not execute commands."
+        )
+
+        @Option(name: .shortAndLong, help: "Target session ID.")
+        var session: String
+
+        @Option(name: .long, help: "Canonical or flattened event JSON.")
+        var event: String
+
+        func run() throws {
+            let client = try APIClient.connect()
+            defer { client.disconnect() }
+
+            let invoke = ITMInvokeFunctionRequest()
+            let sessionContext = ITMInvokeFunctionRequest_Session()
+            sessionContext.sessionId = session
+            invoke.session = sessionContext
+            invoke.invocation = "iterm2.record_workflow_event(event: \(jsonString(event)))"
+
+            let request = ITMClientOriginatedMessage()
+            request.id_p = client.nextId()
+            request.invokeFunctionRequest = invoke
+
+            let response = try client.send(request)
+            guard response.submessageOneOfCase == .invokeFunctionResponse,
+                  let invokeResp = response.invokeFunctionResponse else {
+                throw IT2Error.apiError("No invoke function response")
+            }
+            if invokeResp.dispositionOneOfCase == .error {
+                let reason = invokeResp.error?.errorReason ?? "unknown"
+                throw IT2Error.apiError("record_workflow_event failed: \(reason)")
+            }
+            print("Workflow event recorded.")
         }
     }
 }

@@ -46,6 +46,7 @@ static NSString *const iTermUserDefaultsKeyLastShutdownWasClean = @"NoSyncLastSh
 static NSString *const iTermUserDefaultsKeyWorkgroupsData = @"Workgroups";
 static NSString *const iTermUserDefaultsKeyWorkgroupShortcutsBackfilled = @"NoSyncWorkgroupShortcutsBackfilled";
 static NSString *const iTermUserDefaultsKeyClaudeCodeDiffModeBackfilled = @"NoSyncClaudeCodeDiffModeBackfilled";
+static NSString *const iTermUserDefaultsKeyContextWorkRecordsEnabled = @"NoSyncContextWorkRecords";
 
 @implementation iTermUserDefaults
 
@@ -363,6 +364,15 @@ static NSUserDefaults *iTermPrivateUserDefaults(void) {
 + (void)setClaudeCodeDiffModeBackfilled:(BOOL)value {
     [self.userDefaults setBool:value
                         forKey:iTermUserDefaultsKeyClaudeCodeDiffModeBackfilled];
+}
+
++ (BOOL)contextWorkRecordsEnabled {
+    return [self.userDefaults boolForKey:iTermUserDefaultsKeyContextWorkRecordsEnabled];
+}
+
++ (void)setContextWorkRecordsEnabled:(BOOL)enabled {
+    [self.userDefaults setBool:enabled
+                        forKey:iTermUserDefaultsKeyContextWorkRecordsEnabled];
 }
 
 + (BOOL)lastShutdownWasClean {
