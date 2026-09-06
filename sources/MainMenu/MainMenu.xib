@@ -1085,6 +1085,11 @@ Gw
                                     <action selector="toggleAutoComposer:" target="-1" id="Oga-l4-yoN"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Inline Suggestions" identifier="Inline Suggestions" id="iS0-gs-204">
+                                <connections>
+                                    <action selector="toggleInlineSuggestions:" target="-1" id="iS0-gs-act"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="gzL-UV-S2y">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

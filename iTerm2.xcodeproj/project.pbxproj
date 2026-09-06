@@ -2128,6 +2128,7 @@
 		A643B7F72DAACB5D00EF918E /* iTermDirectoryEntry.m in Sources */ = {isa = PBXBuildFile; fileRef = A643B7F62DAACB5A00EF918E /* iTermDirectoryEntry.m */; };
 		A643B7F82DAACB7600EF918E /* iTermDirectoryEntry.m in Sources */ = {isa = PBXBuildFile; fileRef = A643B7F62DAACB5A00EF918E /* iTermDirectoryEntry.m */; };
 		A643B7FA2DAACF4300EF918E /* PathCompletionHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A643B7F92DAACF3B00EF918E /* PathCompletionHelper.swift */; };
+		A6E2041A0000000100000002 /* iTermInlineSuggestionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E2041A0000000100000001 /* iTermInlineSuggestionController.swift */; };
 		A64511C32380673300EB6ADF /* iTermMonoServerJobManager.h in Headers */ = {isa = PBXBuildFile; fileRef = A64511C12380673300EB6ADF /* iTermMonoServerJobManager.h */; };
 		A64511C42380673300EB6ADF /* iTermMonoServerJobManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A64511C22380673300EB6ADF /* iTermMonoServerJobManager.m */; };
 		A64511C723806FBA00EB6ADF /* iTermLegacyJobManager.h in Headers */ = {isa = PBXBuildFile; fileRef = A64511C523806FB900EB6ADF /* iTermLegacyJobManager.h */; };
@@ -7500,6 +7501,7 @@
 		A643B7F52DAACB3700EF918E /* iTermDirectoryEntry.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermDirectoryEntry.h; sourceTree = "<group>"; };
 		A643B7F62DAACB5A00EF918E /* iTermDirectoryEntry.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermDirectoryEntry.m; sourceTree = "<group>"; };
 		A643B7F92DAACF3B00EF918E /* PathCompletionHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathCompletionHelper.swift; sourceTree = "<group>"; };
+		A6E2041A0000000100000001 /* iTermInlineSuggestionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iTermInlineSuggestionController.swift; sourceTree = "<group>"; };
 		A64511C12380673300EB6ADF /* iTermMonoServerJobManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermMonoServerJobManager.h; sourceTree = "<group>"; };
 		A64511C22380673300EB6ADF /* iTermMonoServerJobManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermMonoServerJobManager.m; sourceTree = "<group>"; };
 		A64511C523806FB900EB6ADF /* iTermLegacyJobManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermLegacyJobManager.h; sourceTree = "<group>"; };
@@ -13894,6 +13896,7 @@
 				A65EC02D1F31800300AC0A6B /* iTermUpdateCadenceController.h */,
 				A65EC02E1F31800300AC0A6B /* iTermUpdateCadenceController.m */,
 				A643B7F92DAACF3B00EF918E /* PathCompletionHelper.swift */,
+				A6E2041A0000000100000001 /* iTermInlineSuggestionController.swift */,
 				1D407A2D14BABE8700BD5035 /* PTYSession.h */,
 				F52ED8DD037F0A7D01A8A066 /* PTYSession.m */,
 				A61E0C4F2D5ACD4C00D4633A /* PTYSession.swift */,
@@ -20571,6 +20574,7 @@
 				A678FE7927F10B1700BEF8FA /* DismissableLinkViewController.swift in Sources */,
 				A6A3EDC22E0CA96000D711DA /* print.swift in Sources */,
 				A643B7FA2DAACF4300EF918E /* PathCompletionHelper.swift in Sources */,
+				A6E2041A0000000100000002 /* iTermInlineSuggestionController.swift in Sources */,
 				A6F3DA98245647E4001D50C9 /* iTermSwipeTracker.m in Sources */,
 				A6435117233B195D00828AF6 /* iTermApplescriptPythonCommands.m in Sources */,
 				A6D420792E4FB55C00E8D3EF /* iTermError.swift in Sources */,

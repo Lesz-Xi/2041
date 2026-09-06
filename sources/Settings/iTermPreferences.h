@@ -321,6 +321,7 @@ extern NSString *const kPreferenceKeySavedWindowPositions;
 // Auto-command history (set through menu)
 extern NSString *const kPreferenceAutoCommandHistory;
 extern NSString *const kPreferenceAutoComposer;
+extern NSString *const kPreferenceInlineSuggestions;
 
 extern NSString *const kPreferenceKeyPasteSpecialChunkSize;
 extern NSString *const kPreferenceKeyPasteSpecialChunkDelay;

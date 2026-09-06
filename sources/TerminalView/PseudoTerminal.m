@@ -16855,6 +16855,12 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
         } else {
             [item setState:NSControlStateValueOff];
         }
+    } else if ([item action] == @selector(toggleInlineSuggestions:)) {
+        if (self.currentSession.isBrowserSession) {
+            return NO;
+        }
+        result = YES;
+        [item setState:[iTermPreferences boolForKey:kPreferenceInlineSuggestions] ? NSControlStateValueOn : NSControlStateValueOff];
     } else if ([item action] == @selector(toggleAutoComposer:)) {
         if (self.currentSession.isBrowserSession) {
             return NO;
@@ -17096,6 +17102,16 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
 - (IBAction)toggleAutoCommandHistory:(id)sender {
     [iTermPreferences setBool:![iTermPreferences boolForKey:kPreferenceAutoCommandHistory]
                        forKey:kPreferenceAutoCommandHistory];
+}
+
+- (IBAction)toggleInlineSuggestions:(id)sender {
+    const BOOL on = ![iTermPreferences boolForKey:kPreferenceInlineSuggestions];
+    [iTermPreferences setBool:on forKey:kPreferenceInlineSuggestions];
+    if (!on) {
+        [self.currentSession.inlineSuggestionController clear];
+        self.currentSession.textview.inlineSuggestionPendingCells = 0;
+        self.currentSession.textview.inlineSuggestion = @"";
+    }
 }
 
 - (IBAction)toggleAutoComposer:(id)sender {

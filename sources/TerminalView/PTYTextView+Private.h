@@ -55,6 +55,8 @@ NSPopoverDelegate> {
     // Child windows that need to have their frames adjusted as you scroll.
     NSMutableArray<id<PTYTrackingChildWindow>> *_trackingChildWindows;
     CGFloat _lastVirtualOffset;
+    NSTextField *_inlineSuggestionField;
+    NSInteger _inlineSuggestionPendingCells;
 }
 
 @property(nonatomic, strong) iTermSelection *selection;

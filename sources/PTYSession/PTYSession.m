@@ -1274,6 +1274,9 @@ ITERM_WEAKLY_REFERENCEABLE
     [_turdDetector release];
     [_composerClearTurdDetector release];
     [_pathCompletionHelper release];
+    _inlineSuggestionController.onChange = nil;
+    [_inlineSuggestionController release];
+    _inlineSuggestionController = nil;
     [_channelClients release];
     [_channelUID release];
     [_channelParentGuid release];
@@ -3092,6 +3095,9 @@ ITERM_WEAKLY_REFERENCEABLE
     env[@"TERM_SESSION_ID"] = itermId;
     env[@"TERM_PROGRAM"] = @"iTerm.app";
     env[@"COLORTERM"] = @"truecolor";
+    env[@"CLICOLOR"] = @"0";
+    env[@"LSCOLORS"] = @"xxxxxxxxxxxxxxxxxxxxxx";
+    env[@"DISABLE_LS_COLORS"] = @"true";
     if ([iTermAdvancedSettingsModel shouldSetTerminfoDirs]) {
         env[@"TERMINFO_DIRS"] = [@[self.customTerminfoDir, @"/usr/share/terminfo"] componentsJoinedByString:@":"];
     }
@@ -10564,6 +10570,9 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 }
 
 - (BOOL)shouldAcceptKeyDownEvent:(NSEvent *)event {
+    if ([self tryAcceptInlineSuggestionWithEvent:event]) {
+        return NO;
+    }
     const BOOL accept = ![self keystrokeIsFilteredByMonitor:event];
 
     if (accept) {
@@ -10613,6 +10622,9 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
         return NO;
     }
 
+    if (accept) {
+        [self predictInlineSuggestionFromEvent:event];
+    }
     return accept;
 }
 
@@ -13021,6 +13033,7 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 }
 
 - (void)textViewDidRefresh {
+    [self refreshInlineSuggestionFromScreen];
 }
 
 - (void)textViewBackgroundColorDidChangeFrom:(NSColor *)before to:(NSColor *)after {
@@ -16832,6 +16845,239 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
                                                                                   onHost:host];
 }
 
+- (iTermInlineSuggestionController *)ensureInlineSuggestionController {
+    if (!_inlineSuggestionController) {
+        _inlineSuggestionController = [[iTermInlineSuggestionController alloc] init];
+        __unsafe_unretained PTYSession *unsafeSelf = self;
+        _inlineSuggestionController.onChange = ^(NSString *remainder) {
+            unsafeSelf.textview.inlineSuggestionPendingCells = unsafeSelf.inlineSuggestionController.pendingCells;
+            unsafeSelf.textview.inlineSuggestion = remainder;
+        };
+    }
+    return _inlineSuggestionController;
+}
+
+- (NSString *)inlineSuggestionWorkingDirectory {
+    NSString *cwd = [_screen workingDirectoryOnLine:_screen.numberOfLines];
+    if (!cwd.length) {
+        cwd = self.lastDirectory;
+    }
+    if (!cwd.length) {
+        cwd = self.lastLocalDirectory;
+    }
+    return cwd;
+}
+
+- (void)applyInlineSuggestionOverlay:(NSString *)remainder {
+    _textview.inlineSuggestionPendingCells = _inlineSuggestionController.pendingCells;
+    _textview.inlineSuggestion = remainder ?: @"";
+}
+
+- (void)clearInlineSuggestionIfNeeded {
+    if (!_inlineSuggestionController) {
+        return;
+    }
+    if (!_inlineSuggestionController.hasPredictedCommand &&
+        _inlineSuggestionController.remainder.length == 0) {
+        return;
+    }
+    [_inlineSuggestionController clear];
+    [self applyInlineSuggestionOverlay:@""];
+}
+
+- (BOOL)foregroundJobLooksLikeShell {
+    NSString *job = self.jobName;
+    if (!job.length) {
+        return YES;
+    }
+    NSString *base = job.lastPathComponent.lowercaseString;
+    if ([base hasPrefix:@"-"] && base.length > 1) {
+        base = [base substringFromIndex:1];
+    }
+    return ([base isEqualToString:@"zsh"] ||
+            [base isEqualToString:@"bash"] ||
+            [base isEqualToString:@"fish"] ||
+            [base isEqualToString:@"sh"] ||
+            [base isEqualToString:@"dash"] ||
+            [base isEqualToString:@"ksh"] ||
+            [base isEqualToString:@"csh"] ||
+            [base isEqualToString:@"tcsh"] ||
+            [base isEqualToString:@"nu"] ||
+            [base isEqualToString:@"pwsh"] ||
+            [base isEqualToString:@"powershell"]);
+}
+
+- (BOOL)shouldComputeInlineSuggestion {
+    if (![iTermPreferences boolForKey:kPreferenceInlineSuggestions]) {
+        return NO;
+    }
+    if (_screen.terminalSoftAlternateScreenMode) {
+        return NO;
+    }
+    if (![self foregroundJobLooksLikeShell]) {
+        return NO;
+    }
+    return YES;
+}
+
+- (void)updateInlineSuggestionWithCommand:(NSString *)command
+                                 atPrompt:(BOOL)atPrompt
+                              haveCommand:(BOOL)haveCommand {
+    if (![self shouldComputeInlineSuggestion] || !atPrompt) {
+        [self clearInlineSuggestionIfNeeded];
+        return;
+    }
+    [[self ensureInlineSuggestionController] updateWithCommand:command ?: @""
+                                            workingDirectory:[self inlineSuggestionWorkingDirectory]
+                                                        host:self.currentHost
+                                                    atPrompt:atPrompt];
+}
+
+- (void)predictInlineSuggestionFromEvent:(NSEvent *)event {
+    if (![self shouldComputeInlineSuggestion]) {
+        [self clearInlineSuggestionIfNeeded];
+        return;
+    }
+    const NSEventModifierFlags mods = event.it_modifierFlags & (NSEventModifierFlagCommand |
+                                                                NSEventModifierFlagControl);
+    if (mods != 0) {
+        return;
+    }
+    iTermInlineSuggestionController *controller = [self ensureInlineSuggestionController];
+    NSString *cwd = [self inlineSuggestionWorkingDirectory];
+    id<VT100RemoteHostReading> host = self.currentHost;
+    if (event.keyCode == kVK_Delete) {
+        if (!controller.hasPredictedCommand) {
+            NSString *seed = self.currentCommand ?: [self fallbackCommandAfterPrompt] ?: @"";
+            [controller seedCommand:seed workingDirectory:cwd host:host];
+        }
+        [controller applyBackspaceWithWorkingDirectory:cwd host:host];
+        return;
+    }
+    switch (event.keyCode) {
+        case kVK_Tab:
+        case kVK_Return:
+        case kVK_Escape:
+        case kVK_UpArrow:
+        case kVK_DownArrow:
+        case kVK_LeftArrow:
+        case kVK_RightArrow:
+        case kVK_Home:
+        case kVK_End:
+        case kVK_PageUp:
+        case kVK_PageDown:
+        case kVK_ForwardDelete:
+            return;
+        default:
+            break;
+    }
+    NSString *chars = event.characters;
+    if (chars.length == 0) {
+        return;
+    }
+    const unichar c = [chars characterAtIndex:0];
+    if (c < 32 || c == 127 || (c >= 0xF700 && c <= 0xF8FF)) {
+        return;
+    }
+    if (!controller.hasPredictedCommand) {
+        NSString *seed = self.currentCommand ?: [self fallbackCommandAfterPrompt] ?: @"";
+        [controller seedCommand:seed workingDirectory:cwd host:host];
+    }
+    [controller applyTypedString:chars workingDirectory:cwd host:host];
+}
+
+- (NSString *)fallbackCommandAfterPrompt {
+    const int y = _screen.numberOfScrollbackLines + _screen.cursorY - 1;
+    if (y < 0 || _screen.cursorX < 1) {
+        return nil;
+    }
+    iTermTextExtractor *extractor = [iTermTextExtractor textExtractorWithDataSource:_screen];
+    const VT100GridCoordRange coordRange =
+        VT100GridCoordRangeMake(0, y, MAX(0, _screen.cursorX - 1), y);
+    const VT100GridWindowedRange range = VT100GridWindowedRangeMake(coordRange, 0, 0);
+    NSString *line = [extractor contentInRange:range
+                             attributeProvider:nil
+                                    nullPolicy:kiTermTextExtractorNullPolicyTreatAsSpace
+                                           pad:NO
+                            includeLastNewline:NO
+                      trimTrailingWhitespace:NO
+                                cappedAtSize:-1
+                                  truncateTail:YES
+                             continuationChars:nil
+                                        coords:nil
+                             deduplicateDECDHL:NO];
+    if (![line isKindOfClass:[NSString class]] || line.length == 0) {
+        return nil;
+    }
+    static NSArray<NSString *> *markers;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        // Do not include "> " — Kimi, Codex, and other TUIs use it as a composer prefix.
+        // PTYSession.m is MRC: convenience constructors would dangle after the pool drains.
+        markers = [[NSArray alloc] initWithObjects:@" % ", @" $ ", @" # ", @"% ", @"$ ", @"# ", nil];
+    });
+    NSInteger best = NSNotFound;
+    NSUInteger markerLen = 0;
+    for (NSString *marker in markers) {
+        const NSRange r = [line rangeOfString:marker options:NSBackwardsSearch];
+        if (r.location != NSNotFound && (best == NSNotFound || (NSInteger)r.location > best)) {
+            best = (NSInteger)r.location;
+            markerLen = r.length;
+        }
+    }
+    if (best == NSNotFound) {
+        return nil;
+    }
+    return [line substringFromIndex:best + markerLen];
+}
+
+- (void)refreshInlineSuggestionFromScreen {
+    if (![self shouldComputeInlineSuggestion]) {
+        [self clearInlineSuggestionIfNeeded];
+        return;
+    }
+    NSString *command = self.currentCommand;
+    BOOL atPrompt = _screen.isAtCommandPrompt || self.isAtShellPrompt;
+    if (!command.length) {
+        command = [self fallbackCommandAfterPrompt];
+        if (command.length) {
+            atPrompt = YES;
+        }
+    }
+    if (!atPrompt) {
+        [self clearInlineSuggestionIfNeeded];
+        return;
+    }
+    if (!command.length) {
+        // A missed parse must not wipe a live ghost. Enter already clears via command-end.
+        return;
+    }
+    [self updateInlineSuggestionWithCommand:command
+                                   atPrompt:YES
+                                haveCommand:YES];
+}
+
+- (BOOL)tryAcceptInlineSuggestionWithEvent:(NSEvent *)event {
+    if (event.keyCode != kVK_Tab) {
+        return NO;
+    }
+    const NSEventModifierFlags mods = event.it_modifierFlags & (NSEventModifierFlagShift |
+                                                                NSEventModifierFlagControl |
+                                                                NSEventModifierFlagOption |
+                                                                NSEventModifierFlagCommand);
+    if (mods != 0) {
+        return NO;
+    }
+    NSString *remainder = _inlineSuggestionController.remainder;
+    if (remainder.length == 0) {
+        return NO;
+    }
+    [self writeTask:remainder];
+    [_inlineSuggestionController clear];
+    _textview.inlineSuggestion = @"";
+    return YES;
+}
+
 - (void)screenCommandDidChangeTo:(NSString *)command
                         atPrompt:(BOOL)atPrompt
                       hadCommand:(BOOL)hadCommand
@@ -16841,6 +17087,8 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     if (!haveCommand && hadCommand) {
         DLog(@"ACH Hide because don't have a command, but just had one");
         [[_delegate realParentWindow] hideAutoCommandHistoryForSession:self];
+        [_inlineSuggestionController clear];
+        _textview.inlineSuggestion = @"";
         return;
     }
     if (!hadCommand && atPrompt) {
@@ -16855,6 +17103,7 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
                                                                 popIfNeeded:NO];
         }
     }
+    [self updateInlineSuggestionWithCommand:command atPrompt:atPrompt haveCommand:haveCommand];
 }
 
 - (iTermAppSwitchingPreventionDetector *)appSwitchingPreventionDetector {
@@ -16905,6 +17154,8 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     _lastOrCurrentlyRunningCommandAbsRange = absRange;
     DLog(@"Hide ACH because command ended");
     [[_delegate realParentWindow] hideAutoCommandHistoryForSession:self];
+    [_inlineSuggestionController clear];
+    _textview.inlineSuggestion = @"";
     [_promptSubscriptions enumerateKeysAndObjectsUsingBlock:^(id  _Nonnull key, ITMNotificationRequest * _Nonnull obj, BOOL * _Nonnull stop) {
         if ([obj.promptMonitorRequest.modesArray it_contains:ITMPromptMonitorMode_CommandStart]) {
             ITMNotification *notification = [[[ITMNotification alloc] init] autorelease];
@@ -17197,7 +17448,9 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
         dirty = YES;
     }
 
-    const BOOL wantsCommandChangeNotifications = [_delegate.realParentWindow autoCommandHistoryEnabledForSession:self];
+    const BOOL wantsCommandChangeNotifications =
+        [_delegate.realParentWindow autoCommandHistoryEnabledForSession:self] ||
+        [iTermPreferences boolForKey:kPreferenceInlineSuggestions];
     if (_config.wantsCommandChangeNotifications != wantsCommandChangeNotifications) {
         _config.wantsCommandChangeNotifications = wantsCommandChangeNotifications;
         dirty = YES;

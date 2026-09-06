@@ -191,6 +191,7 @@ NSString *const kPreferenceKeyAllAppVersions = @"NoSyncAllAppVersions";  // Arra
 NSString *const kPreferenceKeySavedWindowPositions = @"NoSyncSavedWindowPositions";
 NSString *const kPreferenceAutoCommandHistory = @"AutoCommandHistory";
 NSString *const kPreferenceAutoComposer = @"AutoComposer";
+NSString *const kPreferenceInlineSuggestions = @"InlineSuggestions";
 NSString *const kPreferenceKeyOSVersion = @"NoSyncLastOSVersion";
 
 NSString *const kPreferenceKeyPasteSpecialChunkSize = @"PasteSpecialChunkSize";
@@ -664,6 +665,7 @@ static NSString *sPreviousVersion;
 
                   kPreferenceAutoCommandHistory: @NO,
                   kPreferenceAutoComposer: @NO,
+                  kPreferenceInlineSuggestions: @YES,
                   
                   kPreferenceKeyPasteSpecialChunkSize: @1024,
                   kPreferenceKeyPasteSpecialChunkDelay: @0.01,

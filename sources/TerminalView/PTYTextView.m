@@ -127,6 +127,14 @@ const CGFloat PTYTextViewMarginClickGraceWidth = 2.0;
 
 @end
 
+@interface iTermInlineSuggestionLabel : NSTextField
+@end
+@implementation iTermInlineSuggestionLabel
+- (NSView *)hitTest:(NSPoint)point {
+    return nil;
+}
+@end
+
 @interface PTYTextView(PointerDelegate)<PointerControllerDelegate>
 @end
 
@@ -332,6 +340,14 @@ const CGFloat PTYTextViewMarginClickGraceWidth = 2.0;
         _urlActionHelper = [[iTermURLActionHelper alloc] initWithSemanticHistoryController:_semanticHistoryController];
         _urlActionHelper.delegate = self;
         _contextMenuHelper = [[iTermTextViewContextMenuHelper alloc] initWithURLActionHelper:_urlActionHelper];
+        _inlineSuggestionField = [[iTermInlineSuggestionLabel alloc] initWithFrame:NSZeroRect];
+        _inlineSuggestionField.editable = NO;
+        _inlineSuggestionField.selectable = NO;
+        _inlineSuggestionField.bezeled = NO;
+        _inlineSuggestionField.bordered = NO;
+        _inlineSuggestionField.drawsBackground = NO;
+        _inlineSuggestionField.usesSingleLineMode = YES;
+        _inlineSuggestionField.hidden = YES;
         _urlActionHelper.smartSelectionActionTarget = _contextMenuHelper;
 
         _fontTable = [[iTermFontTable alloc] init];
@@ -404,6 +420,7 @@ const CGFloat PTYTextViewMarginClickGraceWidth = 2.0;
     [_colorMap release];
 
     [_fontTable release];
+    [_inlineSuggestionField release];
 
     [_markedTextAttributes release];
 
@@ -3318,8 +3335,8 @@ static NSString *iTermStringForEventPhase(NSEventPhase eventPhase) {
             [subview setNeedsDisplay:YES];
         }
     }
-
     [_delegate textViewDidRefresh];
+    [self layoutInlineSuggestion];
 
     // See if any characters are dirty and mark them as needing to be redrawn.
     // Return if anything was found to be blinking.
@@ -7184,6 +7201,52 @@ static NSString *iTermStringFromRange(NSRange range) {
     } else {
         [self setAlphaValue:1.0];
     }
+}
+
+- (NSString *)inlineSuggestion {
+    if (_inlineSuggestionField.hidden) {
+        return @"";
+    }
+    return _inlineSuggestionField.stringValue ?: @"";
+}
+
+- (void)setInlineSuggestion:(NSString *)value {
+    const BOOL empty = (value.length == 0);
+    _inlineSuggestionField.stringValue = value ?: @"";
+    _inlineSuggestionField.hidden = empty;
+    if (empty) {
+        _inlineSuggestionPendingCells = 0;
+    }
+    if (!empty) {
+        NSFont *font = _fontTable.asciiFont.font;
+        if (font) {
+            _inlineSuggestionField.font = font;
+        }
+        NSColor *fg = [_colorMap colorForKey:kColorMapForeground];
+        _inlineSuggestionField.textColor = [fg colorWithAlphaComponent:0.55];
+        [self layoutInlineSuggestion];
+    }
+}
+
+- (void)layoutInlineSuggestion {
+    if (!_inlineSuggestionField || _inlineSuggestionField.stringValue.length == 0) {
+        _inlineSuggestionField.hidden = YES;
+        return;
+    }
+    NSView *host = self.enclosingScrollView.superview ?: self;
+    if (_inlineSuggestionField.superview != host) {
+        [_inlineSuggestionField removeFromSuperview];
+        [host addSubview:_inlineSuggestionField positioned:NSWindowAbove relativeTo:self.enclosingScrollView];
+    }
+    NSFont *font = _inlineSuggestionField.font ?: _fontTable.asciiFont.font;
+    NSSize size = [_inlineSuggestionField.stringValue sizeWithAttributes:@{ NSFontAttributeName: font }];
+    NSRect cursor = [self convertRect:[self cursorFrame] toView:host];
+    const CGFloat pending = MAX(0, _inlineSuggestionPendingCells) * _charWidth;
+    _inlineSuggestionField.frame = NSMakeRect(NSMaxX(cursor) + pending,
+                                              NSMinY(cursor),
+                                              MAX(ceil(size.width) + 4, _charWidth),
+                                              MAX(cursor.size.height, _lineHeight));
+    _inlineSuggestionField.hidden = NO;
 }
 
 - (BOOL)allAnnotationsAreHidden {

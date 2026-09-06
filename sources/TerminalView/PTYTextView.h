@@ -450,6 +450,9 @@ extern const CGFloat PTYTextViewMarginClickGraceWidth;
 @property(nonatomic, readonly) NSString *content;
 
 @property(nonatomic, readonly) iTermFontTable *fontTable;
+@property(nonatomic, copy, nullable) NSString *inlineSuggestion;
+// Cells typed ahead of the on-screen cursor. Ghost origin shifts by this many cells.
+@property(nonatomic, assign) NSInteger inlineSuggestionPendingCells;
 
 // Size of a character.
 @property(nonatomic, readonly) double lineHeight;
