@@ -81,6 +81,9 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
     NSButton *_closeButton;
     NSButton *_backButton;
     NSButton *_forwardButton;
+    NSButton *_zoomOutButton;
+    NSButton *_zoomInButton;
+    NSButton *_fullscreenButton;
     NSImageView *_imageView;
     WKWebView *_webView;
     PDFView *_pdfView;
@@ -91,6 +94,9 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
     NSString *_originalText;
     BOOL _isDirty;
     BOOL _showingRaw;
+    BOOL _pdfUserScaled;
+    BOOL _applyingPDFScale;
+    BOOL _previewExpanded;
     NSMutableArray<NSString *> *_history;
     NSInteger _historyIndex;
     NSInteger _scrollerGeneration;
@@ -108,6 +114,15 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
         _closeButton.bordered = NO;
         _backButton = [self makeHistoryButton:@"←" action:@selector(goBack:)];
         _forwardButton = [self makeHistoryButton:@"→" action:@selector(goForward:)];
+        _zoomOutButton = [self makeChromeIcon:@"minus.magnifyingglass"
+                                       action:@selector(zoomOut:)
+                                      tooltip:@"Zoom out"];
+        _zoomInButton = [self makeChromeIcon:@"plus.magnifyingglass"
+                                      action:@selector(zoomIn:)
+                                     tooltip:@"Zoom in"];
+        _fullscreenButton = [self makeChromeIcon:@"arrow.up.left.and.arrow.down.right"
+                                          action:@selector(toggleFullscreen:)
+                                         tooltip:@"Full screen"];
         _history = [NSMutableArray array];
         _historyIndex = -1;
 
@@ -116,6 +131,9 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
         [self addSubview:_forwardButton];
         [self addSubview:_previewTab];
         [self addSubview:_rawTab];
+        [self addSubview:_zoomOutButton];
+        [self addSubview:_zoomInButton];
+        [self addSubview:_fullscreenButton];
         [self addSubview:_closeButton];
 
         _imageView = [[NSImageView alloc] initWithFrame:NSZeroRect];
@@ -158,10 +176,12 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
         [self addSubview:_textScroll];
 
         _pdfView = [[PDFView alloc] initWithFrame:NSZeroRect];
-        _pdfView.autoScales = YES;
+        _pdfView.autoScales = NO;
         _pdfView.displayMode = kPDFDisplaySinglePageContinuous;
         _pdfView.displayDirection = kPDFDisplayDirectionVertical;
         _pdfView.pageShadowsEnabled = NO;
+        _pdfView.minScaleFactor = 0.35;
+        _pdfView.maxScaleFactor = 4.0;
         _pdfView.hidden = YES;
         [self addSubview:_pdfView];
 
@@ -238,6 +258,22 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
     return button;
 }
 
+- (NSButton *)makeChromeIcon:(NSString *)symbol action:(SEL)action tooltip:(NSString *)tooltip {
+    NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
+    button.bordered = NO;
+    button.bezelStyle = NSBezelStyleInline;
+    button.imagePosition = NSImageOnly;
+    button.refusesFirstResponder = YES;
+    button.target = self;
+    button.action = action;
+    button.toolTip = tooltip;
+    NSImage *image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:tooltip];
+    NSImageSymbolConfiguration *config = [NSImageSymbolConfiguration configurationWithPointSize:11 weight:NSFontWeightMedium];
+    button.image = [image imageWithSymbolConfiguration:config];
+    button.contentTintColor = [NSColor secondaryLabelColor];
+    return button;
+}
+
 - (NSButton *)makeHistoryButton:(NSString *)title action:(SEL)action {
     NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
     button.bordered = NO;
@@ -301,19 +337,37 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
     const CGFloat btn = iTermWorkspaceChromeSize(18);
     _backButton.frame = NSMakeRect(mid - btn - 2, iTermWorkspaceChromeSize(6), btn, btn);
     _forwardButton.frame = NSMakeRect(mid + 2, iTermWorkspaceChromeSize(6), btn, btn);
+    const BOOL pdfChrome = [self isPDF] && !_showingRaw;
+    const CGFloat icon = iTermWorkspaceChromeSize(22);
+    const CGFloat tabY = iTermWorkspaceChromeSize(7);
+    CGFloat right = NSWidth(self.bounds) - iTermWorkspaceChromeSize(8);
+    _closeButton.frame = NSMakeRect(right - iTermWorkspaceChromeSize(24), iTermWorkspaceChromeSize(4), iTermWorkspaceChromeSize(24), iTermWorkspaceChromeSize(24));
+    right -= iTermWorkspaceChromeSize(28);
+    _fullscreenButton.frame = NSMakeRect(right - icon, iTermWorkspaceChromeSize(5), icon, icon);
+    right -= icon + 2;
+    _zoomInButton.hidden = !pdfChrome;
+    _zoomOutButton.hidden = !pdfChrome;
+    if (pdfChrome) {
+        _zoomInButton.frame = NSMakeRect(right - icon, iTermWorkspaceChromeSize(5), icon, icon);
+        right -= icon + 2;
+        _zoomOutButton.frame = NSMakeRect(right - icon, iTermWorkspaceChromeSize(5), icon, icon);
+        right -= icon + 6;
+    }
+    _rawTab.frame = NSMakeRect(right - iTermWorkspaceChromeSize(36), tabY, iTermWorkspaceChromeSize(36), iTermWorkspaceChromeSize(16));
+    right -= iTermWorkspaceChromeSize(40);
+    _previewTab.frame = NSMakeRect(right - iTermWorkspaceChromeSize(58), tabY, iTermWorkspaceChromeSize(58), iTermWorkspaceChromeSize(16));
     _nameLabel.frame = NSMakeRect(12, iTermWorkspaceChromeSize(8), MAX(48, mid - 36), iTermWorkspaceChromeSize(16));
-    _previewTab.frame = NSMakeRect(NSWidth(self.bounds) - iTermWorkspaceChromeSize(156), iTermWorkspaceChromeSize(7), iTermWorkspaceChromeSize(58), iTermWorkspaceChromeSize(16));
-    _rawTab.frame = NSMakeRect(NSWidth(self.bounds) - iTermWorkspaceChromeSize(94), iTermWorkspaceChromeSize(7), iTermWorkspaceChromeSize(36), iTermWorkspaceChromeSize(16));
-    _closeButton.frame = NSMakeRect(NSWidth(self.bounds) - iTermWorkspaceChromeSize(32), iTermWorkspaceChromeSize(4), iTermWorkspaceChromeSize(24), iTermWorkspaceChromeSize(24));
     [self styleModeTab:_previewTab selected:!_showingRaw];
     [self styleModeTab:_rawTab selected:_showingRaw];
     [self updateHistoryButtons];
+    [self refreshFullscreenButton];
     NSRect body = NSMakeRect(0, barH, NSWidth(self.bounds), MAX(0, NSHeight(self.bounds) - barH));
     _imageView.frame = NSInsetRect(body, 12, 12);
     _webView.frame = body;
     _pdfView.frame = body;
     _quickLookView.frame = body;
     if (!_pdfView.hidden) {
+        [self applyDefaultPDFScaleIfNeeded];
         [self applyMicroScrollersToPDFView];
     }
     if (!_quickLookView.hidden) {
@@ -379,6 +433,7 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
     _originalText = nil;
     _isDirty = NO;
     _showingRaw = NO;
+    _pdfUserScaled = NO;
     [self rebuildWebView];
     _pdfView.document = nil;
     _quickLookView.previewItem = nil;
@@ -547,11 +602,15 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
     if ([self isPDF]) {
         const BOOL light = !(self.effectiveAppearance ?: NSApp.effectiveAppearance).it_isDark;
         _pdfView.backgroundColor = [NSColor colorWithCalibratedWhite:(light ? 0.97 : 0.10) alpha:1];
+        _pdfView.autoScales = NO;
+        _pdfUserScaled = NO;
         _pdfView.document = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:_path]];
         [_pdfView layoutDocumentView];
         _pdfView.hidden = NO;
+        [self applyDefaultPDFScaleIfNeeded];
         [self applyMicroScrollersToPDFView];
         [self scheduleMicroScrollersForView:_pdfView];
+        [self setNeedsLayout:YES];
         return;
     }
     if ([self isDocumentPreview]) {
@@ -761,11 +820,82 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
 }
 
 - (void)pdfViewDidChange:(NSNotification *)notification {
-    (void)notification;
     if (_pdfView.hidden) {
         return;
     }
+    if (!_applyingPDFScale && [notification.name isEqualToString:PDFViewScaleChangedNotification]) {
+        _pdfUserScaled = YES;
+    }
     [self applyMicroScrollersToPDFView];
+}
+
+- (void)applyDefaultPDFScaleIfNeeded {
+    if (_pdfUserScaled || _pdfView.hidden || _pdfView.document.pageCount < 1) {
+        return;
+    }
+    PDFPage *page = [_pdfView.document pageAtIndex:0];
+    if (!page) {
+        return;
+    }
+    const NSRect box = [page boundsForBox:kPDFDisplayBoxMediaBox];
+    const CGFloat pageW = MAX(1, NSWidth(box));
+    const CGFloat viewW = MAX(1, NSWidth(_pdfView.bounds) - 20);
+    // Fit width, then bump so body text isn't the squeezed fit-page default.
+    CGFloat scale = (viewW / pageW) * 1.18;
+    scale = MIN(MAX(scale, 0.7), 2.2);
+    if (fabs(_pdfView.scaleFactor - scale) < 0.02) {
+        return;
+    }
+    _applyingPDFScale = YES;
+    _pdfView.scaleFactor = scale;
+    _applyingPDFScale = NO;
+}
+
+- (void)zoomIn:(id)sender {
+    (void)sender;
+    if (_pdfView.hidden) {
+        return;
+    }
+    _pdfUserScaled = YES;
+    [_pdfView zoomIn:nil];
+}
+
+- (void)zoomOut:(id)sender {
+    (void)sender;
+    if (_pdfView.hidden) {
+        return;
+    }
+    _pdfUserScaled = YES;
+    [_pdfView zoomOut:nil];
+}
+
+- (void)toggleFullscreen:(id)sender {
+    (void)sender;
+    [self.delegate fileViewerViewDidRequestToggleFullscreen:self];
+}
+
+- (BOOL)previewExpanded {
+    return _previewExpanded;
+}
+
+- (void)setPreviewExpanded:(BOOL)previewExpanded {
+    if (_previewExpanded == previewExpanded) {
+        return;
+    }
+    _previewExpanded = previewExpanded;
+    [self refreshFullscreenButton];
+}
+
+- (void)refreshFullscreenButton {
+    NSString *symbol = _previewExpanded
+        ? @"arrow.down.right.and.arrow.up.left"
+        : @"arrow.up.left.and.arrow.down.right";
+    NSString *tooltip = _previewExpanded ? @"Exit full screen" : @"Full screen";
+    NSImage *image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:tooltip];
+    NSImageSymbolConfiguration *config = [NSImageSymbolConfiguration configurationWithPointSize:11 weight:NSFontWeightMedium];
+    _fullscreenButton.image = [image imageWithSymbolConfiguration:config];
+    _fullscreenButton.toolTip = tooltip;
+    _fullscreenButton.contentTintColor = [NSColor secondaryLabelColor];
 }
 
 - (void)textDidChange:(NSNotification *)notification {
@@ -842,10 +972,19 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
         [self closeViewer:nil];
         return;
     }
-    const BOOL commandS = (event.modifierFlags & NSEventModifierFlagCommand) &&
-                          [[event.charactersIgnoringModifiers lowercaseString] isEqualToString:@"s"];
-    if (commandS) {
+    const NSEventModifierFlags mods = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+    const BOOL command = (mods & NSEventModifierFlagCommand) != 0;
+    NSString *chars = [event.charactersIgnoringModifiers lowercaseString];
+    if (command && [chars isEqualToString:@"s"]) {
         [self commitSave];
+        return;
+    }
+    if (command && !_pdfView.hidden && ([chars isEqualToString:@"="] || [chars isEqualToString:@"+"])) {
+        [self zoomIn:nil];
+        return;
+    }
+    if (command && !_pdfView.hidden && [chars isEqualToString:@"-"]) {
+        [self zoomOut:nil];
         return;
     }
     [super keyDown:event];

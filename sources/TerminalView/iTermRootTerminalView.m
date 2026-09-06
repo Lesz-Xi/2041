@@ -6136,6 +6136,9 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                      chromeBtn,
                                      chromeH);
     const BOOL holdingDocument = _heldDocumentPath.length > 0;
+    const BOOL previewing = [self filePreviewActive];
+    _modeControl.hidden = previewing;
+    _expandButton.hidden = previewing;
     const CGFloat modeWidth = holdingDocument
         ? iTermWorkspaceChromeSize(132)
         : MIN(iTermWorkspaceChromeSize(168), MAX(0, contentWidth - iTermWorkspaceChromeSize(70)));
@@ -6143,8 +6146,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                     y,
                                     modeWidth,
                                     chromeH);
-    _documentChip.hidden = !holdingDocument;
-    if (holdingDocument) {
+    _documentChip.hidden = previewing || !holdingDocument;
+    if (holdingDocument && !previewing) {
         if (_showingHeldDocument) {
             _modeControl.selectedSegment = -1;
         } else if (_modeControl.selectedSegment < 0) {
@@ -6157,7 +6160,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     }
     y += iTermWorkspaceChromeSize(34);
 
-    if ([self filePreviewActive]) {
+    if (previewing) {
         _titleLabel.hidden = YES;
         _directoryLabel.hidden = YES;
         _sourceOpenFolderButton.hidden = YES;
@@ -6187,6 +6190,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
             webView.hidden = YES;
         }];
         _filePreviewView.hidden = NO;
+        _filePreviewView.previewExpanded = self.panelExpanded;
         _filePreviewView.frame = NSMakeRect(0, y, width, MAX(0, NSHeight(self.bounds) - y));
         _resizeHandleView.frame = NSMakeRect(0, 0, kWorkspaceRailResizeHandleWidth, NSHeight(self.bounds));
         [self addSubview:_resizeHandleView positioned:NSWindowAbove relativeTo:nil];
@@ -11990,6 +11994,11 @@ didRequestSaveWorkspaceScript:(NSString *)kind
 - (void)fileViewerViewDidRequestClose:(iTermWorkspaceFileViewerView *)view {
     (void)view;
     [self closeWorkspaceFileViewer];
+}
+
+- (void)fileViewerViewDidRequestToggleFullscreen:(iTermWorkspaceFileViewerView *)view {
+    (void)view;
+    [self workspaceSidecarViewDidRequestToggleExpanded:self.workspaceSidecarView];
 }
 
 - (void)fileViewerView:(iTermWorkspaceFileViewerView *)view didRequestSavePath:(NSString *)path contents:(NSString *)contents {

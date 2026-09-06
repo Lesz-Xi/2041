@@ -14,6 +14,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @protocol iTermWorkspaceFileViewerViewDelegate<NSObject>
 - (void)fileViewerViewDidRequestClose:(iTermWorkspaceFileViewerView *)view;
+- (void)fileViewerViewDidRequestToggleFullscreen:(iTermWorkspaceFileViewerView *)view;
 - (void)fileViewerView:(iTermWorkspaceFileViewerView *)view didRequestSavePath:(NSString *)path contents:(NSString *)contents;
 - (void)fileViewerView:(iTermWorkspaceFileViewerView *)view didRequestOpenInSidecar:(NSString *)path;
 @end
@@ -23,6 +24,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, weak, nullable) id<iTermWorkspaceFileViewerViewDelegate> delegate;
 @property(nonatomic, copy, readonly, nullable) NSString *path;
 @property(nonatomic, readonly) BOOL isDirty;
+@property(nonatomic) BOOL previewExpanded;
 
 - (void)openPath:(NSString *)path;
 - (void)reset;
