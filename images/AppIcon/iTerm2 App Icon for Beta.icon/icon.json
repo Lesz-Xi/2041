@@ -1,20 +1,20 @@
 {
-  "color-space-for-untagged-svg-colors" : "display-p3",
-  "fill" : {
-    "linear-gradient" : [
-      "display-p3:0.95686,0.95686,0.95294,1.00000",
-      "display-p3:0.95686,0.95686,0.95294,1.00000"
+  "color-space-for-untagged-svg-colors": "display-p3",
+  "fill": {
+    "linear-gradient": [
+      "display-p3:1.00000,1.00000,1.00000,1.00000",
+      "display-p3:1.00000,1.00000,1.00000,1.00000"
     ]
   },
-  "groups" : [
+  "groups": [
     {
-      "layers" : [
+      "layers": [
         {
-          "image-name" : "aurelian-lacquer.png",
-          "name" : "aurelian-lacquer",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
+          "image-name": "aurelian-lacquer.png",
+          "name": "aurelian-lacquer",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
               0,
               0
             ]
@@ -23,8 +23,8 @@
       ]
     }
   ],
-  "supported-platforms" : {
-    "squares" : [
+  "supported-platforms": {
+    "squares": [
       "macOS"
     ]
   }
