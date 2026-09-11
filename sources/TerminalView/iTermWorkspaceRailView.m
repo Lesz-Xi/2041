@@ -18,6 +18,8 @@
 #import "iTermWorkspace.h"
 #import "PreferencePanel.h"
 
+#import <CoreText/CoreText.h>
+#import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
 
 NSString * const iTermWorkspaceRailChooseFolderPath = @"__aurelian_choose_folder__";
@@ -43,6 +45,13 @@ static NSString *const iTermWorkspaceMainViewThemeSilver = @"silver";
 static NSString *const iTermWorkspaceMainViewThemeTungsten = @"tungsten";
 static NSString *const iTermWorkspaceMainViewThemeBlack = @"black";
 static NSString *const iTermWorkspaceTransparencyPreferenceKey = @"NoSyncWorkspaceTransparency";
+static NSString *const iTermWorkspaceTerminalFontPreferenceKey = @"NoSyncWorkspaceTerminalFont";
+static NSString *const iTermWorkspaceTerminalFontMenlo = @"Menlo";
+static NSString *const iTermWorkspaceTerminalFontSFMono = @"SF Mono";
+static NSString *const iTermWorkspaceTerminalFontAndaleMono = @"Andale Mono";
+static NSString *const iTermWorkspaceTerminalFontMonaco = @"Monaco";
+static NSString *const iTermWorkspaceTerminalFontCourierNew = @"Courier New";
+static NSString *const iTermWorkspaceTerminalFontFiraCode = @"Fira Code";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 
 static NSString *const kFileItemNameKey = @"name";
@@ -70,7 +79,7 @@ static NSString *const kAurelianRailDestinationKey = @"NoSyncAurelianRailDestina
 static NSString *iTermSidebarCurrentFacet(void) {
     NSString *facet = [NSUserDefaults.standardUserDefaults stringForKey:kAurelianRailFacetKey];
     if ([facet isEqualToString:@"operator"] ||
-        [facet isEqualToString:@"engine"] ||
+        [facet isEqualToString:@"create"] ||
         [facet isEqualToString:@"workspace"]) {
         return facet;
     }
@@ -163,6 +172,71 @@ static void iTermWorkspaceSetTransparencyPercent(double value) {
 
 static CGFloat iTermWorkspaceAlphaForBaseAlpha(CGFloat baseAlpha) {
     return MAX(0.0, MIN(1.0, baseAlpha * (1.0 - (CGFloat)iTermWorkspaceTransparencyPercent() / 100.0)));
+}
+
+static void iTermWorkspaceRegisterBundledTerminalFonts(void) {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSURL *url = [[NSBundle mainBundle] URLForResource:@"FiraCode-Regular" withExtension:@"ttf"];
+        if (!url) {
+            return;
+        }
+        CTFontManagerRegisterFontsForURL((__bridge CFURLRef)url, kCTFontManagerScopeProcess, NULL);
+    });
+}
+
+static NSFont *iTermWorkspaceTerminalFontWithName(NSString *name, CGFloat size) {
+    if (!name.length) {
+        return nil;
+    }
+    iTermWorkspaceRegisterBundledTerminalFonts();
+    NSFont *font = [NSFont fontWithName:name size:size];
+    if (font) {
+        return font;
+    }
+    if ([name isEqualToString:iTermWorkspaceTerminalFontFiraCode]) {
+        return [NSFont fontWithName:@"FiraCode-Regular" size:size];
+    }
+    return nil;
+}
+
+static BOOL iTermWorkspaceTerminalFontIsInstalled(NSString *name) {
+    return iTermWorkspaceTerminalFontWithName(name, 12) != nil;
+}
+
+static NSArray<NSString *> *iTermWorkspaceTerminalFontChoices(void) {
+    NSArray<NSString *> *candidates = @[
+        iTermWorkspaceTerminalFontMenlo,
+        iTermWorkspaceTerminalFontSFMono,
+        iTermWorkspaceTerminalFontAndaleMono,
+        iTermWorkspaceTerminalFontMonaco,
+        iTermWorkspaceTerminalFontCourierNew,
+        iTermWorkspaceTerminalFontFiraCode
+    ];
+    NSMutableArray<NSString *> *installed = [NSMutableArray array];
+    for (NSString *name in candidates) {
+        if (iTermWorkspaceTerminalFontIsInstalled(name)) {
+            [installed addObject:name];
+        }
+    }
+    if (!installed.count) {
+        [installed addObject:iTermWorkspaceTerminalFontMenlo];
+    }
+    return installed;
+}
+
+static NSString *iTermWorkspaceTerminalFontFamily(void) {
+    NSString *name = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceTerminalFontPreferenceKey];
+    if (iTermWorkspaceTerminalFontIsInstalled(name)) {
+        return name;
+    }
+    return iTermWorkspaceTerminalFontMenlo;
+}
+
+static void iTermWorkspaceSetTerminalFontFamily(NSString *name) {
+    NSString *valid = iTermWorkspaceTerminalFontIsInstalled(name) ? name : iTermWorkspaceTerminalFontMenlo;
+    [NSUserDefaults.standardUserDefaults setObject:valid forKey:iTermWorkspaceTerminalFontPreferenceKey];
+    [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
 
 static void iTermWorkspaceChromeSetCurrentTheme(NSString *theme) {
@@ -1210,22 +1284,6 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     return out;
 }
 
-- (BOOL)sidebarHasLiveEngine:(NSString *)engineID {
-    if ([engineID isEqualToString:@"shell"]) {
-        return YES;
-    }
-    for (NSDictionary *item in [self sidebarAllNodeRows]) {
-        NSString *engine = [item[@"engine"] isKindOfClass:NSString.class] ? item[@"engine"] : nil;
-        if ([engine isEqualToString:engineID]) {
-            return YES;
-        }
-        if ([item[@"kind"] isEqualToString:@"agent"] && [item[@"agent"] isEqualToString:engineID]) {
-            return YES;
-        }
-    }
-    return NO;
-}
-
 - (void)sidebarCollectScriptItems:(NSArray<iTermScriptItem *> *)items
                              into:(NSMutableArray<NSDictionary *> *)out {
     for (iTermScriptItem *item in items) {
@@ -1256,24 +1314,10 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     return out;
 }
 
-- (NSArray<NSDictionary *> *)sidebarDerivedEngines {
-    BOOL grok = [self sidebarHasLiveEngine:@"grok"];
-    BOOL tws = [self sidebarHasLiveEngine:@"tws"];
-    BOOL codex = [self sidebarHasLiveEngine:@"codex"];
-    BOOL claude = [self sidebarHasLiveEngine:@"claude"];
-    return @[
-        @{ @"id": @"shell", @"title": @"Shell", @"subtitle": @"terminal engine", @"connected": @YES },
-        @{ @"id": @"grok", @"title": @"Grok", @"subtitle": grok ? @"live" : @"idle", @"connected": @(grok) },
-        @{ @"id": @"tws", @"title": @"Twin-Sparrow", @"subtitle": tws ? @"live" : @"idle", @"connected": @(tws) },
-        @{ @"id": @"codex", @"title": @"Codex", @"subtitle": codex ? @"live" : @"idle", @"connected": @(codex) },
-        @{ @"id": @"claude", @"title": @"Claude", @"subtitle": claude ? @"live" : @"idle", @"connected": @(claude) },
-    ];
-}
-
 - (void)selectSidebarFacet:(NSString *)facet {
     if (![facet isEqualToString:@"workspace"] &&
         ![facet isEqualToString:@"operator"] &&
-        ![facet isEqualToString:@"engine"]) {
+        ![facet isEqualToString:@"create"]) {
         return;
     }
     [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
@@ -1324,7 +1368,6 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         @"projects": projects,
         @"unfiled": [self sidebarNormalizedItems:self.sidebarUnfiledItems],
         @"operators": [self sidebarDerivedOperators],
-        @"engines": [self sidebarDerivedEngines],
         @"plugins": [self sidebarDerivedPlugins],
         @"nodesFilter": self.sidebarNodesFilter ?: @"all",
         @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
@@ -1450,13 +1493,6 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         }
         return;
     }
-    if ([action isEqualToString:@"engineClick"]) {
-        if (identifier.length &&
-            [self.delegate respondsToSelector:@selector(workspaceRailView:didRequestEngineWithIdentifier:)]) {
-            [self.delegate workspaceRailView:self didRequestEngineWithIdentifier:identifier];
-        }
-        return;
-    }
     if ([action isEqualToString:@"openSearch"]) {
         if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestSearch:)]) {
             [self.delegate workspaceRailViewDidRequestSearch:self];
@@ -1473,7 +1509,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         NSString *facet = [msg[@"facet"] isKindOfClass:NSString.class] ? msg[@"facet"] : @"";
         if ([facet isEqualToString:@"workspace"] ||
             [facet isEqualToString:@"operator"] ||
-            [facet isEqualToString:@"engine"]) {
+            [facet isEqualToString:@"create"]) {
             [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
             [NSUserDefaults.standardUserDefaults setObject:@"index" forKey:kAurelianRailDestinationKey];
         }
@@ -1923,6 +1959,8 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     // temporarily leaves the web content at the old dimensions.
     const CGFloat top = self.contentTopInset;
     const CGFloat bottom = NSMinY([self settingsButtonFrame]) - 8;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
     self.filesWebView.frame = NSMakeRect(0,
                                         top,
                                         NSWidth(self.bounds),
@@ -1933,6 +1971,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     // flex children anchored to the top and bottom cannot temporarily collide.
     [self.filesWebView setNeedsLayout:YES];
     [self.filesWebView layoutSubtreeIfNeeded];
+    [CATransaction commit];
 }
 
 - (void)setFrameSize:(NSSize)newSize {
@@ -2252,6 +2291,12 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     }
 }
 
+- (void)workspaceTerminalFontMenuItemDidClick:(NSMenuItem *)sender {
+    if ([sender.representedObject isKindOfClass:NSString.class]) {
+        iTermWorkspaceSetTerminalFontFamily(sender.representedObject);
+    }
+}
+
 - (NSMenuItem *)workspaceTerminalTabStyleMenuItemWithTitle:(NSString *)title style:(iTermPreferencesTabStyle)style {
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(workspaceTerminalTabStyleMenuItemDidClick:) keyEquivalent:@""];
     item.target = self;
@@ -2367,6 +2412,18 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Silver" theme:iTermWorkspaceMainViewThemeSilver]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Tungsten" theme:iTermWorkspaceMainViewThemeTungsten]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Black" theme:iTermWorkspaceMainViewThemeBlack]];
+    [menu addItem:[NSMenuItem separatorItem]];
+    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal font"]];
+    NSString *currentFont = iTermWorkspaceTerminalFontFamily();
+    for (NSString *name in iTermWorkspaceTerminalFontChoices()) {
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:name
+                                                      action:@selector(workspaceTerminalFontMenuItemDidClick:)
+                                               keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = name;
+        item.state = [currentFont isEqualToString:name] ? NSControlStateValueOn : NSControlStateValueOff;
+        [menu addItem:item];
+    }
     [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal tab style"]];
     [menu addItem:[self workspaceTerminalTabStyleMenuItemWithTitle:@"Minimal" style:TAB_STYLE_MINIMAL]];

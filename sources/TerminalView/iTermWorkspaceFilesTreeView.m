@@ -6,6 +6,7 @@
 #import "iTermWorkspaceFilesTreeView.h"
 
 #import "NSAppearance+iTerm.h"
+#import "NSImage+iTerm.h"
 #import "iTermWorkspaceChromeMetrics.h"
 #import "iTermWorkspaceFilesTreeModel.h"
 
@@ -54,6 +55,19 @@ static NSColor *iTermFilesTreeHairline(NSView *view) {
 static NSColor *iTermFilesTreeInk(NSView *view) {
     const BOOL light = iTermFilesTreeUsesLightTheme(view);
     return [NSColor colorWithCalibratedWhite:(light ? 0.10 : 0.92) alpha:1];
+}
+
+static NSImage *iTermFilesTreeFolderImage(BOOL open) {
+    NSString *name = open ? @"FolderOpen" : @"FolderSimple";
+    NSImage *base = [NSImage it_imageNamed:name forClass:[iTermWorkspaceFilesTreeView class]];
+    if (!base) {
+        NSString *symbol = open ? @"folder.fill" : @"folder";
+        return [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:open ? @"Open folder" : @"Folder"];
+    }
+    NSImage *image = [base copy];
+    image.template = YES;
+    image.accessibilityDescription = open ? @"Open folder" : @"Folder";
+    return image;
 }
 
 static NSColor *iTermFilesTreeDim(NSView *view) {
@@ -532,23 +546,40 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     _restoringOutline = NO;
 }
 
-- (void)outlineViewItemDidExpand:(NSNotification *)notification {
-    if (_restoringOutline) {
+- (void)refreshFolderIconForItem:(id)item {
+    const NSInteger row = [_outline rowForItem:item];
+    if (row < 0) {
         return;
     }
+    NSTableCellView *cell = [_outline viewAtColumn:0 row:row makeIfNecessary:NO];
+    if (![cell isKindOfClass:[NSTableCellView class]]) {
+        return;
+    }
+    iTermWorkspaceFilesNode *node = (iTermWorkspaceFilesNode *)item;
+    if (!node.directory) {
+        return;
+    }
+    cell.imageView.image = iTermFilesTreeFolderImage([_outline isItemExpanded:item]);
+    cell.imageView.contentTintColor = iTermFilesTreeDim(self);
+}
+
+- (void)outlineViewItemDidExpand:(NSNotification *)notification {
     iTermWorkspaceFilesNode *node = notification.userInfo[@"NSObject"];
     if ([node isKindOfClass:[iTermWorkspaceFilesNode class]]) {
-        [_model markPathExpanded:node.path];
+        if (!_restoringOutline) {
+            [_model markPathExpanded:node.path];
+        }
+        [self refreshFolderIconForItem:node];
     }
 }
 
 - (void)outlineViewItemDidCollapse:(NSNotification *)notification {
-    if (_restoringOutline) {
-        return;
-    }
     iTermWorkspaceFilesNode *node = notification.userInfo[@"NSObject"];
     if ([node isKindOfClass:[iTermWorkspaceFilesNode class]]) {
-        [_model markPathCollapsed:node.path];
+        if (!_restoringOutline) {
+            [_model markPathCollapsed:node.path];
+        }
+        [self refreshFolderIconForItem:node];
     }
 }
 
@@ -754,19 +785,26 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     cell.textField.stringValue = node.name ?: @"";
     cell.textField.textColor = iTermFilesTreeInk(self);
     cell.textField.font = [NSFont systemFontOfSize:iTermWorkspaceChromeSize(13) weight:NSFontWeightRegular];
-    NSString *symbol = node.directory ? @"folder" : @"doc";
-    NSString *ext = node.path.pathExtension.lowercaseString;
-    if ([ext isEqualToString:@"png"] || [ext isEqualToString:@"jpg"] || [ext isEqualToString:@"jpeg"] ||
-        [ext isEqualToString:@"gif"] || [ext isEqualToString:@"webp"] || [ext isEqualToString:@"svg"]) {
-        symbol = @"photo";
-    } else if ([ext isEqualToString:@"md"] || [ext isEqualToString:@"txt"]) {
-        symbol = @"doc.text";
+    NSImage *image = nil;
+    if (node.directory) {
+        const BOOL open = [_outline isItemExpanded:item];
+        image = iTermFilesTreeFolderImage(open);
+    } else {
+        NSString *symbol = @"doc";
+        NSString *ext = node.path.pathExtension.lowercaseString;
+        if ([ext isEqualToString:@"png"] || [ext isEqualToString:@"jpg"] || [ext isEqualToString:@"jpeg"] ||
+            [ext isEqualToString:@"gif"] || [ext isEqualToString:@"webp"] || [ext isEqualToString:@"svg"]) {
+            symbol = @"photo";
+        } else if ([ext isEqualToString:@"md"] || [ext isEqualToString:@"txt"]) {
+            symbol = @"doc.text";
+        }
+        NSImage *symbolImage = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
+        NSImageSymbolConfiguration *config = [NSImageSymbolConfiguration configurationWithPointSize:iTermWorkspaceChromeSize(12)
+                                                                                             weight:NSFontWeightRegular
+                                                                                              scale:NSImageSymbolScaleSmall];
+        image = [symbolImage imageWithSymbolConfiguration:config] ?: symbolImage;
     }
-    NSImage *image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
-    NSImageSymbolConfiguration *config = [NSImageSymbolConfiguration configurationWithPointSize:iTermWorkspaceChromeSize(12)
-                                                                                         weight:NSFontWeightRegular
-                                                                                          scale:NSImageSymbolScaleSmall];
-    cell.imageView.image = [image imageWithSymbolConfiguration:config] ?: image;
+    cell.imageView.image = image;
     cell.imageView.contentTintColor = iTermFilesTreeDim(self);
     if ([cell isKindOfClass:[iTermWorkspaceFilesCellView class]]) {
         const NSInteger row = [_outline rowForItem:item];

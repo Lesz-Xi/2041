@@ -891,6 +891,9 @@
 		53C5650321B8C8C2002B3167 /* PowerlineLN.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 53C5650221B8C8C1002B3167 /* PowerlineLN.pdf */; };
 		53C5650521B8CB1C002B3167 /* PowerlinePadlock.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 53C5650421B8CB1C002B3167 /* PowerlinePadlock.pdf */; };
 		53C5650821B8CDF5002B3167 /* PowerlineSolidLeftArrow.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 53C5650621B8CDF5002B3167 /* PowerlineSolidLeftArrow.pdf */; };
+		A6F1F01D00000000000012 /* FolderSimple.pdf in Resources */ = {isa = PBXBuildFile; fileRef = A6F1F01D00000000000010 /* FolderSimple.pdf */; };
+		A6F1F01D00000000000013 /* FolderOpen.pdf in Resources */ = {isa = PBXBuildFile; fileRef = A6F1F01D00000000000011 /* FolderOpen.pdf */; };
+		A6F1F01D00000000000015 /* FiraCode-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A6F1F01D00000000000014 /* FiraCode-Regular.ttf */; };
 		53C5650921B8CDF5002B3167 /* PowerlineSolidRightArrow.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 53C5650721B8CDF5002B3167 /* PowerlineSolidRightArrow.pdf */; };
 		53C5650C21B8CF65002B3167 /* PowerlineLineLeftArrow.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 53C5650A21B8CF64002B3167 /* PowerlineLineLeftArrow.pdf */; };
 		53C5650D21B8CF65002B3167 /* PowerlineLineRightArrow.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 53C5650B21B8CF64002B3167 /* PowerlineLineRightArrow.pdf */; };
@@ -6454,6 +6457,9 @@
 		53C5650221B8C8C1002B3167 /* PowerlineLN.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = PowerlineLN.pdf; path = images/PowerlineLN.pdf; sourceTree = "<group>"; };
 		53C5650421B8CB1C002B3167 /* PowerlinePadlock.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = PowerlinePadlock.pdf; path = images/PowerlinePadlock.pdf; sourceTree = "<group>"; };
 		53C5650621B8CDF5002B3167 /* PowerlineSolidLeftArrow.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = PowerlineSolidLeftArrow.pdf; path = images/PowerlineSolidLeftArrow.pdf; sourceTree = "<group>"; };
+		A6F1F01D00000000000010 /* FolderSimple.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = FolderSimple.pdf; path = images/FolderSimple.pdf; sourceTree = "<group>"; };
+		A6F1F01D00000000000011 /* FolderOpen.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = FolderOpen.pdf; path = images/FolderOpen.pdf; sourceTree = "<group>"; };
+		A6F1F01D00000000000014 /* FiraCode-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "FiraCode-Regular.ttf"; path = "fonts/FiraCode-Regular.ttf"; sourceTree = "<group>"; };
 		53C5650721B8CDF5002B3167 /* PowerlineSolidRightArrow.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = PowerlineSolidRightArrow.pdf; path = images/PowerlineSolidRightArrow.pdf; sourceTree = "<group>"; };
 		53C5650A21B8CF64002B3167 /* PowerlineLineLeftArrow.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = PowerlineLineLeftArrow.pdf; path = images/PowerlineLineLeftArrow.pdf; sourceTree = "<group>"; };
 		53C5650B21B8CF64002B3167 /* PowerlineLineRightArrow.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = PowerlineLineRightArrow.pdf; path = images/PowerlineLineRightArrow.pdf; sourceTree = "<group>"; };
@@ -10329,6 +10335,9 @@
 				53C5650B21B8CF64002B3167 /* PowerlineLineRightArrow.pdf */,
 				53C5650221B8C8C1002B3167 /* PowerlineLN.pdf */,
 				53C5650421B8CB1C002B3167 /* PowerlinePadlock.pdf */,
+				A6F1F01D00000000000014 /* FiraCode-Regular.ttf */,
+				A6F1F01D00000000000011 /* FolderOpen.pdf */,
+				A6F1F01D00000000000010 /* FolderSimple.pdf */,
 				53C5650621B8CDF5002B3167 /* PowerlineSolidLeftArrow.pdf */,
 				53C5650721B8CDF5002B3167 /* PowerlineSolidRightArrow.pdf */,
 				53C5650021B8C26C002B3167 /* PowerlineVersionControlBranch.pdf */,
@@ -19254,6 +19263,9 @@
 				A6CBB8102E0A023A00B2CCCB /* password-demo.html in Resources */,
 				A6F7A725213CB143004DE961 /* StatusBarIconHost.png in Resources */,
 				A6350298229B5F620042B779 /* YosemiteAddTab.png in Resources */,
+				A6F1F01D00000000000015 /* FiraCode-Regular.ttf in Resources */,
+				A6F1F01D00000000000013 /* FolderOpen.pdf in Resources */,
+				A6F1F01D00000000000012 /* FolderSimple.pdf in Resources */,
 				53C5650821B8CDF5002B3167 /* PowerlineSolidLeftArrow.pdf in Resources */,
 				A65B72B41B33C07D00F947A7 /* NextTip@2x.png in Resources */,
 				A6F6AF8A2F98999200F9F8F3 /* ProfilesWindow.xib in Resources */,

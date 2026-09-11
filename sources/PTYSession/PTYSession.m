@@ -246,6 +246,8 @@ static NSString *const iTermWorkspaceMainViewThemeTungsten = @"tungsten";
 static NSString *const iTermWorkspaceMainViewThemeBlack = @"black";
 static NSString *const iTermWorkspaceTransparencyPreferenceKey = @"NoSyncWorkspaceTransparency";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
+static NSString *const iTermWorkspaceTerminalFontPreferenceKey = @"NoSyncWorkspaceTerminalFont";
+static NSString *const iTermWorkspaceTerminalFontMenlo = @"Menlo";
 
 static BOOL iTermWorkspaceMainViewThemeIsValid(NSString *theme) {
     return [theme isEqualToString:iTermWorkspaceMainViewThemeWhite] ||
@@ -2478,6 +2480,7 @@ ITERM_WEAKLY_REFERENCEABLE
         [_textview setFontTable:[iTermFontTable fontTableForProfile:_profile]
               horizontalSpacing:[iTermProfilePreferences doubleForKey:KEY_HORIZONTAL_SPACING inProfile:_profile]
                 verticalSpacing:[iTermProfilePreferences doubleForKey:KEY_VERTICAL_SPACING inProfile:_profile]];
+        [self applyWorkspaceTerminalFontIfNeeded];
     }
     if (@available(macOS 11, *)) {
         _view.browserViewController.zoom = [iTermProfilePreferences doubleForKey:KEY_BROWSER_ZOOM inProfile:_profile];
@@ -5693,6 +5696,7 @@ webViewConfiguration:(WKWebViewConfiguration *)webViewConfiguration
     [self setFontTable:[iTermFontTable fontTableForProfile:aDict]
      horizontalSpacing:[iTermProfilePreferences floatForKey:KEY_HORIZONTAL_SPACING inProfile:aDict]
        verticalSpacing:[iTermProfilePreferences floatForKey:KEY_VERTICAL_SPACING inProfile:aDict]];
+    [self applyWorkspaceTerminalFontIfNeeded];
 
     NSDictionary *shortcutDictionary = [iTermProfilePreferences objectForKey:KEY_SESSION_HOTKEY inProfile:aDict];
     iTermShortcut *shortcut = [iTermShortcut shortcutWithDictionary:shortcutDictionary];
@@ -13066,9 +13070,47 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     [self updateAppearanceForMinimalTheme];
 }
 
+- (void)applyWorkspaceTerminalFontIfNeeded {
+    if (self.isBrowserSession) {
+        return;
+    }
+    NSString *family = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceTerminalFontPreferenceKey];
+    if (!family.length) {
+        family = iTermWorkspaceTerminalFontMenlo;
+    }
+    NSFont *current = _textview.fontTable.asciiFont.font;
+    if (!current) {
+        return;
+    }
+    if ([current.familyName isEqualToString:family] || [current.fontName isEqualToString:family]) {
+        return;
+    }
+    NSFont *next = [NSFont fontWithName:family size:current.pointSize];
+    if (!next && [family isEqualToString:@"Fira Code"]) {
+        static dispatch_once_t onceToken;
+        dispatch_once(&onceToken, ^{
+            NSURL *url = [[NSBundle mainBundle] URLForResource:@"FiraCode-Regular" withExtension:@"ttf"];
+            if (url) {
+                CTFontManagerRegisterFontsForURL((__bridge CFURLRef)url, kCTFontManagerScopeProcess, NULL);
+            }
+        });
+        next = [NSFont fontWithName:@"Fira Code" size:current.pointSize]
+            ?: [NSFont fontWithName:@"FiraCode-Regular" size:current.pointSize];
+    }
+    if (!next) {
+        return;
+    }
+    NSMutableDictionary *profile = [[self.profile mutableCopy] autorelease];
+    profile[KEY_NORMAL_FONT] = [next stringValue];
+    [self setFontTable:[iTermFontTable fontTableForProfile:profile]
+     horizontalSpacing:[iTermProfilePreferences floatForKey:KEY_HORIZONTAL_SPACING inProfile:self.profile]
+       verticalSpacing:[iTermProfilePreferences floatForKey:KEY_VERTICAL_SPACING inProfile:self.profile]];
+}
+
 - (void)workspaceMainViewThemeDidChange:(NSNotification *)notification {
     [self updateAppearanceForMinimalTheme];
     [self loadColorsFromProfile:self.profile];
+    [self applyWorkspaceTerminalFontIfNeeded];
     [_textview updateScrollerForBackgroundColor];
     [_textview requestDelegateRedraw];
     [_textview refresh];
