@@ -789,6 +789,34 @@ ambiguousIsDoubleWidth:(BOOL)ambiguousIsDoubleWidth
     return result;
 }
 
+- (vector_float4)aurelianVectorForPackedColor:(uint32_t)packed foreground:(BOOL)foreground {
+    const uint32_t mode = packed >> 24;
+    const uint32_t payload = packed & 0x00FFFFFFu;
+    iTermColorMap *colorMap = _configuration->_colorMap;
+    NSColorSpace *colorSpace = _configuration->_colorSpace;
+    if (mode == 3) {
+        vector_float4 v = {
+            ((payload >> 16) & 0xFFu) / 255.f,
+            ((payload >> 8) & 0xFFu) / 255.f,
+            (payload & 0xFFu) / 255.f,
+            1
+        };
+        return v;
+    }
+    if (mode == 1) {
+        NSColor *indexed = [colorMap colorForKey:kColorMap8bitBase + (int)(payload & 0xFFu)];
+        if (indexed) {
+            vector_float4 v = VectorForColor(indexed, colorSpace);
+            v.w = 1;
+            return v;
+        }
+    }
+    NSColor *fallback = [colorMap colorForKey:(foreground ? kColorMapForeground : kColorMapBackground)];
+    vector_float4 v = VectorForColor(fallback, colorSpace);
+    v.w = 1;
+    return v;
+}
+
 - (vector_float4)selectedBackgroundColor {
     return _configuration->_selectionColor;
 }
@@ -1774,18 +1802,10 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
             }
             const uint32_t bgPacked = cells[i].bg_color;
             const uint32_t fgPacked = cells[i].fg_color;
-            const uint32_t bgMode = bgPacked >> 24;
-            const uint32_t fgMode = fgPacked >> 24;
-            vector_float4 bg = { 0, 0, 0, 1 };
-            vector_float4 fg = { 0.86f, 0.86f, 0.86f, 1 };
-            if (bgMode == 3) {
-                const uint32_t p = bgPacked & 0x00FFFFFFu;
-                bg = (vector_float4){ ((p >> 16) & 0xFF) / 255.f, ((p >> 8) & 0xFF) / 255.f, (p & 0xFF) / 255.f, 1 };
-            }
-            if (fgMode == 3) {
-                const uint32_t p = fgPacked & 0x00FFFFFFu;
-                fg = (vector_float4){ ((p >> 16) & 0xFF) / 255.f, ((p >> 8) & 0xFF) / 255.f, (p & 0xFF) / 255.f, 1 };
-            }
+            vector_float4 bg = [self aurelianVectorForPackedColor:bgPacked
+                                                     foreground:NO];
+            vector_float4 fg = [self aurelianVectorForPackedColor:fgPacked
+                                                     foreground:YES];
             if (cells[i].flags & (1 << 5)) {
                 vector_float4 t = fg; fg = bg; bg = t;
             }

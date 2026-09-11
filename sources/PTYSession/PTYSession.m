@@ -5291,7 +5291,7 @@ webViewConfiguration:(WKWebViewConfiguration *)webViewConfiguration
 }
 
 - (void)loadColorsFromProfile:(Profile *)aDict {
-    const BOOL dark = [NSApp effectiveAppearance].it_isDark;
+    const BOOL dark = [self colorMapShouldBeInDarkMode];
     NSDictionary<NSNumber *, NSString *> *keyMap = [self colorTableForProfile:aDict darkMode:dark];
 
     NSMutableDictionary<NSNumber *, id> *colorTable =
@@ -13067,11 +13067,11 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 }
 
 - (void)workspaceMainViewThemeDidChange:(NSNotification *)notification {
+    [self updateAppearanceForMinimalTheme];
     [self loadColorsFromProfile:self.profile];
     [_textview updateScrollerForBackgroundColor];
     [_textview requestDelegateRedraw];
     [_textview refresh];
-    [self updateAppearanceForMinimalTheme];
     [self backgroundColorDidChangeJigglingIfNeeded:YES];
 }
 
@@ -13079,7 +13079,8 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     const iTermPreferencesTabStyle tabStyle = [iTermPreferences intForKey:kPreferenceKeyTabStyle];
     const BOOL minimal = (tabStyle == TAB_STYLE_MINIMAL || tabStyle == TAB_STYLE_COMPACT);
     if (minimal) {
-        NSAppearance *appearance = self.effectiveUnprocessedBackgroundColor.isDark ? [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua] : [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+        const BOOL dark = !iTermWorkspaceMainViewThemeIsLight();
+        NSAppearance *appearance = dark ? [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua] : [NSAppearance appearanceNamed:NSAppearanceNameAqua];
         _view.appearance = appearance;
         self.statusBarViewController.view.appearance = appearance;
     } else {

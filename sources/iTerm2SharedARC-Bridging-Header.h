@@ -257,6 +257,7 @@
 #import "iTermImageComparison.h"
 #import "iTermBackgroundColorRLETestHelper.h"
 #import "iTermUnderlineSpanTestHelper.h"
+#import "iTermWorkspaceFilesTreeModel.h"
 #import "iTermShortcut.h"
 #import "iTermCarbonHotKeyController.h"
 #import "iTermOpenQuicklyWindowController.h"

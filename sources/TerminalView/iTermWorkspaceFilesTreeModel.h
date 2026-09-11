@@ -7,6 +7,7 @@
 //
 
 #import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -41,6 +42,8 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceFilesTreeTab) {
 @property(nonatomic, strong, nullable) iTermWorkspaceFilesNode *rootNode;
 @property(nonatomic) iTermWorkspaceFilesTreeTab tab;
 @property(nonatomic, copy, nullable) NSString *selectedPath;
+@property(nonatomic) CGFloat scrollOffset;
+@property(nonatomic, readonly) NSArray<NSString *> *expandedPaths;
 @property(nonatomic, readonly) NSArray<iTermWorkspaceFilesNode *> *changeNodes;
 
 - (void)setRootPath:(nullable NSString *)rootPath;
@@ -49,7 +52,15 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceFilesTreeTab) {
 - (nullable iTermWorkspaceFilesNode *)nodeForPath:(NSString *)path;
 - (NSString *)relativePathForPath:(NSString *)path;
 - (BOOL)pathIsInsideRoot:(NSString *)path;
+- (void)markPathExpanded:(nullable NSString *)path;
+- (void)markPathCollapsed:(nullable NSString *)path;
+- (void)replaceExpandedPaths:(NSArray<NSString *> *)paths;
+- (void)persistUIState;
 - (nullable NSString *)pasteDestinationDirectoryForSelectedPath;
+- (nullable NSString *)pasteDestinationDirectoryForPath:(nullable NSString *)path;
++ (BOOL)pasteboardHasFiles:(NSPasteboard *)pasteboard;
++ (BOOL)pasteboardHasImage:(NSPasteboard *)pasteboard;
++ (BOOL)pasteboardHasPasteableContent:(NSPasteboard *)pasteboard;
 - (NSString *)uniqueName:(NSString *)name inDirectory:(NSString *)directory;
 - (BOOL)pasteURLs:(NSArray<NSURL *> *)URLs
     intoDirectory:(NSString *)directory
@@ -57,6 +68,9 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceFilesTreeTab) {
 - (BOOL)pasteImage:(NSImage *)image
      intoDirectory:(NSString *)directory
              error:(NSError * _Nullable * _Nullable)error;
+- (BOOL)canMovePathToTrash:(NSString *)path;
+- (BOOL)movePathToTrash:(NSString *)path
+                  error:(NSError * _Nullable * _Nullable)error;
 
 @end
 

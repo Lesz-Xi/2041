@@ -32,6 +32,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)setRootPath:(nullable NSString *)rootPath;
 - (void)reload;
+- (IBAction)paste:(nullable id)sender;
+- (IBAction)delete:(nullable id)sender;
+- (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
 - (BOOL)performPaste:(id)sender;
 
 @end

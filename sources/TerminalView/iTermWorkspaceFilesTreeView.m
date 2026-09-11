@@ -212,6 +212,48 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 
 @end
 
+@interface iTermWorkspaceFilesOutlineView : NSOutlineView
+@property(nonatomic, weak) iTermWorkspaceFilesTreeView *filesTree;
+@end
+
+@implementation iTermWorkspaceFilesOutlineView
+
+- (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
+    if (menuItem.action == @selector(paste:) || menuItem.action == @selector(delete:)) {
+        return [self.filesTree validateMenuItem:menuItem];
+    }
+    return [super validateMenuItem:menuItem];
+}
+
+- (IBAction)paste:(id)sender {
+    [self.filesTree paste:sender];
+}
+
+- (IBAction)delete:(id)sender {
+    [self.filesTree delete:sender];
+}
+
+- (void)keyDown:(NSEvent *)event {
+    if (event.keyCode == 51 || event.keyCode == 117) {
+        [self.filesTree delete:self];
+        return;
+    }
+    [super keyDown:event];
+}
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    const NSEventModifierFlags mods = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+    if (mods == NSEventModifierFlagCommand &&
+        [event.charactersIgnoringModifiers.lowercaseString isEqualToString:@"v"] &&
+        [iTermWorkspaceFilesTreeModel pasteboardHasPasteableContent:NSPasteboard.generalPasteboard]) {
+        [self.filesTree paste:self];
+        return YES;
+    }
+    return [super performKeyEquivalent:event];
+}
+
+@end
+
 @interface iTermWorkspaceFilesTreeView () <NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, iTermWorkspaceFilesTreeModelDelegate>
 @end
 
@@ -226,6 +268,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     iTermWorkspaceFilesNode *_actionNode;
     NSInteger _hoveredRow;
     BOOL _rowMenuVisible;
+    BOOL _restoringOutline;
 }
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
@@ -248,7 +291,9 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
         [self addSubview:_allTab];
         [self addSubview:_changesTab];
 
-        _outline = [[NSOutlineView alloc] initWithFrame:NSZeroRect];
+        iTermWorkspaceFilesOutlineView *outline = [[iTermWorkspaceFilesOutlineView alloc] initWithFrame:NSZeroRect];
+        outline.filesTree = self;
+        _outline = outline;
         _outline.headerView = nil;
         _outline.allowsMultipleSelection = NO;
         _outline.rowHeight = iTermWorkspaceChromeSize(24);
@@ -282,6 +327,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
         _scrollView.documentView = _outline;
         [self addSubview:_scrollView];
 
+        _outline.refusesFirstResponder = NO;
         [self applyChromeAppearance];
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(chromeThemeDidChange:)
@@ -311,6 +357,17 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)becomeFirstResponder {
+    return YES;
+}
+
+- (void)makeTreeFirstResponder {
+    NSWindow *window = self.window;
+    if (!window) {
+        return;
+    }
+    [window makeFirstResponder:_outline ?: self];
+}
 
 - (void)applyChromeAppearance {
     NSAppearance *appearance = iTermFilesTreeChromeAppearance();
@@ -319,6 +376,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     _outline.appearance = appearance;
     [self setNeedsDisplay:YES];
     [_outline reloadData];
+    [self restoreOutlineState];
 }
 
 - (void)chromeThemeDidChange:(NSNotification *)notification {
@@ -335,6 +393,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     _outline.rowHeight = iTermWorkspaceChromeSize(24);
     _outline.indentationPerLevel = iTermWorkspaceChromeSize(12);
     [_outline reloadData];
+    [self restoreOutlineState];
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
 }
@@ -343,6 +402,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     [super viewDidChangeEffectiveAppearance];
     [self setNeedsDisplay:YES];
     [_outline reloadData];
+    [self restoreOutlineState];
 }
 
 - (void)setContentTopInset:(CGFloat)contentTopInset {
@@ -425,10 +485,71 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 
 - (void)reload {
     [_outline reloadData];
-    if (_model.rootNode && _model.tab == iTermWorkspaceFilesTreeTabAll) {
-        [_outline expandItem:_model.rootNode];
-    }
+    [self restoreOutlineState];
     [self refreshHoverFromMouse];
+}
+
+- (void)restoreOutlineState {
+    if (_restoringOutline) {
+        return;
+    }
+    _restoringOutline = YES;
+    if (_model.tab == iTermWorkspaceFilesTreeTabAll && _model.rootNode) {
+        NSArray<NSString *> *paths = [_model.expandedPaths sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+            NSUInteger ac = a.pathComponents.count;
+            NSUInteger bc = b.pathComponents.count;
+            if (ac < bc) {
+                return NSOrderedAscending;
+            }
+            if (ac > bc) {
+                return NSOrderedDescending;
+            }
+            return [a compare:b];
+        }];
+        for (NSString *path in paths) {
+            iTermWorkspaceFilesNode *node = [_model nodeForPath:path];
+            if (node.directory) {
+                [_outline expandItem:node];
+            }
+        }
+        if (_model.selectedPath.length) {
+            iTermWorkspaceFilesNode *selected = [_model nodeForPath:_model.selectedPath];
+            if (selected) {
+                const NSInteger row = [_outline rowForItem:selected];
+                if (row >= 0) {
+                    [_outline selectRowIndexes:[NSIndexSet indexSetWithIndex:row] byExtendingSelection:NO];
+                    [_outline scrollRowToVisible:row];
+                }
+            }
+        }
+        if (_model.scrollOffset > 0) {
+            NSPoint origin = _scrollView.contentView.bounds.origin;
+            origin.y = _model.scrollOffset;
+            [_scrollView.contentView scrollToPoint:origin];
+            [_scrollView reflectScrolledClipView:_scrollView.contentView];
+        }
+    }
+    _restoringOutline = NO;
+}
+
+- (void)outlineViewItemDidExpand:(NSNotification *)notification {
+    if (_restoringOutline) {
+        return;
+    }
+    iTermWorkspaceFilesNode *node = notification.userInfo[@"NSObject"];
+    if ([node isKindOfClass:[iTermWorkspaceFilesNode class]]) {
+        [_model markPathExpanded:node.path];
+    }
+}
+
+- (void)outlineViewItemDidCollapse:(NSNotification *)notification {
+    if (_restoringOutline) {
+        return;
+    }
+    iTermWorkspaceFilesNode *node = notification.userInfo[@"NSObject"];
+    if ([node isKindOfClass:[iTermWorkspaceFilesNode class]]) {
+        [_model markPathCollapsed:node.path];
+    }
 }
 
 - (void)mouseMoved:(NSEvent *)event {
@@ -448,6 +569,9 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 
 - (void)clipViewBoundsDidChange:(NSNotification *)notification {
     (void)notification;
+    if (!_restoringOutline) {
+        _model.scrollOffset = _scrollView.contentView.bounds.origin.y;
+    }
     [self refreshHoverFromMouse];
 }
 
@@ -510,6 +634,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 - (void)showAllFiles:(id)sender {
     (void)sender;
     _model.tab = iTermWorkspaceFilesTreeTabAll;
+    [_model persistUIState];
     [self reload];
     [self setNeedsLayout:YES];
 }
@@ -517,6 +642,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 - (void)showChanges:(id)sender {
     (void)sender;
     _model.tab = iTermWorkspaceFilesTreeTabChanges;
+    [_model persistUIState];
     [self reload];
     [self setNeedsLayout:YES];
 }
@@ -660,6 +786,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 
 - (void)outlineClicked:(id)sender {
     (void)sender;
+    [self makeTreeFirstResponder];
     if ([self eventIsOnRowMenuButton:NSApp.currentEvent]) {
         return;
     }
@@ -671,6 +798,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
         return;
     }
     _model.selectedPath = node.path;
+    [_model persistUIState];
     [self.delegate filesTreeView:self didSelectNode:node];
     if (node.directory) {
         if ([_outline isItemExpanded:node]) {
@@ -696,7 +824,10 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
         return;
     }
     _model.selectedPath = node.path;
+    [self makeTreeFirstResponder];
     if (node.directory) {
+        [self addPasteItemToMenu:menu];
+        [menu addItem:[NSMenuItem separatorItem]];
         [menu addItemWithTitle:@"Copy Path" action:@selector(copyPath:) keyEquivalent:@""];
         [menu addItemWithTitle:@"Copy Relative Path" action:@selector(copyRelativePath:) keyEquivalent:@""];
         NSMenuItem *openIn = [[NSMenuItem alloc] initWithTitle:@"Open in" action:nil keyEquivalent:@""];
@@ -711,9 +842,13 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
         [submenu addItemWithTitle:@"Terminal" action:@selector(openInTerminal:) keyEquivalent:@""];
         openIn.submenu = submenu;
         [menu addItem:openIn];
+        [menu addItem:[NSMenuItem separatorItem]];
+        [self addDeleteItemToMenu:menu];
     } else {
         [menu addItemWithTitle:@"View" action:@selector(viewNode:) keyEquivalent:@""];
         [menu addItemWithTitle:@"Attach in Chat" action:@selector(attachNode:) keyEquivalent:@""];
+        [menu addItem:[NSMenuItem separatorItem]];
+        [self addPasteItemToMenu:menu];
         [menu addItem:[NSMenuItem separatorItem]];
         [menu addItemWithTitle:@"Copy Path" action:@selector(copyPath:) keyEquivalent:@""];
         [menu addItemWithTitle:@"Copy Relative Path" action:@selector(copyRelativePath:) keyEquivalent:@""];
@@ -733,6 +868,8 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
         [submenu addItemWithTitle:@"Default App" action:@selector(openInDefault:) keyEquivalent:@""];
         openIn.submenu = submenu;
         [menu addItem:openIn];
+        [menu addItem:[NSMenuItem separatorItem]];
+        [self addDeleteItemToMenu:menu];
     }
     for (NSMenuItem *item in menu.itemArray) {
         item.target = self;
@@ -767,7 +904,72 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     return NSPointInRect(inCell, NSInsetRect(cell.menuButton.frame, -2, -2));
 }
 
+- (void)addPasteItemToMenu:(NSMenu *)menu {
+    NSMenuItem *item = [menu addItemWithTitle:@"Paste"
+                                       action:@selector(paste:)
+                                keyEquivalent:@""];
+    item.target = self;
+    item.enabled = [iTermWorkspaceFilesTreeModel pasteboardHasPasteableContent:NSPasteboard.generalPasteboard];
+    NSImage *image = [NSImage imageWithSystemSymbolName:@"doc.on.clipboard"
+                               accessibilityDescription:@"Paste"];
+    NSImageSymbolConfiguration *config =
+        [NSImageSymbolConfiguration configurationWithPointSize:12
+                                                        weight:NSFontWeightRegular
+                                                         scale:NSImageSymbolScaleMedium];
+    item.image = [image imageWithSymbolConfiguration:config] ?: image;
+}
+
+- (void)addDeleteItemToMenu:(NSMenu *)menu {
+    NSMenuItem *item = [menu addItemWithTitle:@"Move to Trash"
+                                       action:@selector(delete:)
+                                keyEquivalent:@""];
+    item.target = self;
+    iTermWorkspaceFilesNode *node = [self menuNode];
+    item.enabled = [_model canMovePathToTrash:node.path];
+    NSImage *image = [NSImage imageWithSystemSymbolName:@"trash"
+                               accessibilityDescription:@"Move to Trash"];
+    NSImageSymbolConfiguration *config =
+        [NSImageSymbolConfiguration configurationWithPointSize:12
+                                                        weight:NSFontWeightRegular
+                                                         scale:NSImageSymbolScaleMedium];
+    item.image = [image imageWithSymbolConfiguration:config] ?: image;
+}
+
+- (IBAction)delete:(id)sender {
+    (void)sender;
+    iTermWorkspaceFilesNode *node = [self menuNode];
+    if (![_model canMovePathToTrash:node.path]) {
+        return;
+    }
+    if (![self confirmMoveNodeToTrash:node]) {
+        return;
+    }
+    [_model movePathToTrash:node.path error:nil];
+}
+
+- (BOOL)confirmMoveNodeToTrash:(iTermWorkspaceFilesNode *)node {
+    if (!node.path.length) {
+        return NO;
+    }
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.alertStyle = NSAlertStyleWarning;
+    NSString *name = node.name.length ? node.name : node.path.lastPathComponent;
+    if (node.directory) {
+        alert.messageText = [NSString stringWithFormat:@"Move “%@” to the Trash?", name];
+        alert.informativeText = @"This folder and everything inside it will be moved to the Trash. You can restore it from there.";
+    } else {
+        alert.messageText = [NSString stringWithFormat:@"Move “%@” to the Trash?", name];
+        alert.informativeText = @"This file will be moved to the Trash. You can restore it from there.";
+    }
+    [alert addButtonWithTitle:@"Cancel"];
+    NSButton *trash = [alert addButtonWithTitle:@"Move to Trash"];
+    trash.hasDestructiveAction = YES;
+    const NSModalResponse response = [alert runModal];
+    return response == NSAlertSecondButtonReturn;
+}
+
 - (void)rowChevronClicked:(NSButton *)sender {
+    [self makeTreeFirstResponder];
     NSInteger row = [_outline rowForView:sender];
     if (row < 0) {
         NSView *view = sender.superview;
@@ -832,6 +1034,10 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
                                                         weight:NSFontWeightRegular
                                                          scale:NSImageSymbolScaleMedium];
     copy.image = [copyImage imageWithSymbolConfiguration:copyConfig] ?: copyImage;
+    [menu addItem:[NSMenuItem separatorItem]];
+    [self addPasteItemToMenu:menu];
+    [menu addItem:[NSMenuItem separatorItem]];
+    [self addDeleteItemToMenu:menu];
     return menu;
 }
 
@@ -938,9 +1144,20 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     [self performPaste:sender];
 }
 
+- (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
+    if (menuItem.action == @selector(paste:) || menuItem.action == @selector(performPaste:)) {
+        return [iTermWorkspaceFilesTreeModel pasteboardHasPasteableContent:NSPasteboard.generalPasteboard];
+    }
+    if (menuItem.action == @selector(delete:)) {
+        return [_model canMovePathToTrash:[self menuNode].path];
+    }
+    return YES;
+}
+
 - (BOOL)performPaste:(id)sender {
     (void)sender;
-    NSString *directory = [_model pasteDestinationDirectoryForSelectedPath];
+    NSString *path = [self menuNode].path ?: _model.selectedPath;
+    NSString *directory = [_model pasteDestinationDirectoryForPath:path];
     if (!directory.length) {
         return NO;
     }
@@ -948,6 +1165,12 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     NSArray<NSURL *> *URLs = [pb readObjectsForClasses:@[ NSURL.class ] options:@{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
     if (URLs.count) {
         return [_model pasteURLs:URLs intoDirectory:directory error:nil];
+    }
+    if ([pb availableTypeFromArray:@[ NSPasteboardTypePNG, NSPasteboardTypeTIFF ]]) {
+        NSImage *typed = [[NSImage alloc] initWithPasteboard:pb];
+        if (typed) {
+            return [_model pasteImage:typed intoDirectory:directory error:nil];
+        }
     }
     NSImage *image = [[NSImage alloc] initWithPasteboard:pb];
     if (image) {
@@ -999,6 +1222,16 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 - (void)keyDown:(NSEvent *)event {
     if (event.keyCode == 53) { // esc
         [self.delegate filesTreeViewDidRequestCloseViewer:self];
+        return;
+    }
+    const NSEventModifierFlags mods = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+    if (mods == NSEventModifierFlagCommand &&
+        [event.charactersIgnoringModifiers.lowercaseString isEqualToString:@"v"]) {
+        [self paste:self];
+        return;
+    }
+    if (event.keyCode == 51 || event.keyCode == 117) { // delete / forward delete
+        [self delete:self];
         return;
     }
     [super keyDown:event];

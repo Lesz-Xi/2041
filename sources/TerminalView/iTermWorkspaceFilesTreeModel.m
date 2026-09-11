@@ -23,6 +23,9 @@
 
 @end
 
+static const NSUInteger kAurelianFilesTreeMaxExpandedPaths = 256;
+static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.";
+
 @interface iTermWorkspaceFilesTreeModel ()
 @property(nonatomic, strong) NSMutableArray<iTermWorkspaceFilesNode *> *mutableChangeNodes;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, iTermWorkspaceFilesNode *> *nodesByPath;
@@ -31,6 +34,7 @@
 @implementation iTermWorkspaceFilesTreeModel {
     FSEventStreamRef _eventStream;
     NSTimer *_debounceTimer;
+    NSMutableOrderedSet<NSString *> *_expandedPaths;
 }
 
 - (instancetype)init {
@@ -38,6 +42,7 @@
     if (self) {
         _mutableChangeNodes = [NSMutableArray array];
         _nodesByPath = [NSMutableDictionary dictionary];
+        _expandedPaths = [NSMutableOrderedSet orderedSet];
     }
     return self;
 }
@@ -50,17 +55,178 @@
     return [_mutableChangeNodes copy];
 }
 
+- (NSArray<NSString *> *)expandedPaths {
+    return [_expandedPaths array];
+}
+
+- (NSString *)stateDefaultsKeyForRoot:(NSString *)root {
+    if (!root.length) {
+        return nil;
+    }
+    return [kAurelianFilesTreeStatePrefix stringByAppendingString:root];
+}
+
+- (void)capExpandedPaths {
+    while (_expandedPaths.count > kAurelianFilesTreeMaxExpandedPaths) {
+        [_expandedPaths removeObjectAtIndex:0];
+    }
+    if (_rootPath.length) {
+        [_expandedPaths addObject:_rootPath];
+    }
+}
+
+- (void)persistUIState {
+    NSString *key = [self stateDefaultsKeyForRoot:_rootPath];
+    if (!key) {
+        return;
+    }
+    [self capExpandedPaths];
+    NSDictionary *state = @{
+        @"expanded": [_expandedPaths array] ?: @[],
+        @"selected": _selectedPath ?: @"",
+        @"tab": @(_tab),
+        @"scroll": @(_scrollOffset)
+    };
+    [NSUserDefaults.standardUserDefaults setObject:state forKey:key];
+}
+
+- (void)loadUIStateForRoot:(NSString *)root {
+    [_expandedPaths removeAllObjects];
+    NSString *key = [self stateDefaultsKeyForRoot:root];
+    NSDictionary *state = key ? [NSUserDefaults.standardUserDefaults objectForKey:key] : nil;
+    if ([state isKindOfClass:NSDictionary.class]) {
+        NSArray *expanded = state[@"expanded"];
+        if ([expanded isKindOfClass:NSArray.class]) {
+            for (NSString *path in expanded) {
+                if (![path isKindOfClass:NSString.class] || !path.length) {
+                    continue;
+                }
+                [_expandedPaths addObject:path.stringByStandardizingPath];
+            }
+        }
+        NSString *selected = state[@"selected"];
+        if ([selected isKindOfClass:NSString.class] && selected.length) {
+            _selectedPath = [selected copy];
+        } else {
+            _selectedPath = nil;
+        }
+        if (state[@"tab"]) {
+            _tab = [state[@"tab"] integerValue];
+        }
+        _scrollOffset = [state[@"scroll"] doubleValue];
+    }
+    if (root.length) {
+        [_expandedPaths addObject:root];
+    }
+    [self capExpandedPaths];
+}
+
+- (void)pruneMissingExpandedPaths {
+    NSArray<NSString *> *snapshot = [_expandedPaths array];
+    for (NSString *path in snapshot) {
+        BOOL isDir = NO;
+        if (![NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDir] || !isDir) {
+            [_expandedPaths removeObject:path];
+        }
+    }
+    if (_rootPath.length) {
+        [_expandedPaths addObject:_rootPath];
+    }
+}
+
+- (void)markPathExpanded:(NSString *)path {
+    if (!path.length) {
+        return;
+    }
+    NSString *full = path.stringByStandardizingPath;
+    [_expandedPaths addObject:full];
+    if (_rootPath.length) {
+        NSString *root = _rootPath.stringByStandardizingPath;
+        NSString *cursor = full.stringByDeletingLastPathComponent;
+        while (cursor.length && cursor.pathComponents.count >= root.pathComponents.count) {
+            [_expandedPaths addObject:cursor];
+            if ([cursor isEqualToString:root]) {
+                break;
+            }
+            NSString *parent = cursor.stringByDeletingLastPathComponent;
+            if ([parent isEqualToString:cursor]) {
+                break;
+            }
+            cursor = parent;
+        }
+        [_expandedPaths addObject:root];
+    }
+    [self capExpandedPaths];
+    [self persistUIState];
+}
+
+- (void)markPathCollapsed:(NSString *)path {
+    if (!path.length) {
+        return;
+    }
+    NSString *full = path.stringByStandardizingPath;
+    NSString *prefix = [full hasSuffix:@"/"] ? full : [full stringByAppendingString:@"/"];
+    NSArray<NSString *> *snapshot = [_expandedPaths array];
+    for (NSString *existing in snapshot) {
+        if ([existing isEqualToString:full] || [existing hasPrefix:prefix]) {
+            [_expandedPaths removeObject:existing];
+        }
+    }
+    if (_rootPath.length && [full isEqualToString:_rootPath.stringByStandardizingPath]) {
+        [_expandedPaths addObject:_rootPath];
+    }
+    [self persistUIState];
+}
+
+- (void)replaceExpandedPaths:(NSArray<NSString *> *)paths {
+    [_expandedPaths removeAllObjects];
+    for (NSString *path in paths) {
+        if ([path isKindOfClass:NSString.class] && path.length) {
+            [_expandedPaths addObject:path.stringByStandardizingPath];
+        }
+    }
+    if (_rootPath.length) {
+        [_expandedPaths addObject:_rootPath];
+    }
+    [self capExpandedPaths];
+}
+
+- (void)materializeExpandedNodes {
+    NSArray<NSString *> *paths = [[_expandedPaths array] sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        NSUInteger ac = a.pathComponents.count;
+        NSUInteger bc = b.pathComponents.count;
+        if (ac < bc) {
+            return NSOrderedAscending;
+        }
+        if (ac > bc) {
+            return NSOrderedDescending;
+        }
+        return [a compare:b];
+    }];
+    for (NSString *path in paths) {
+        iTermWorkspaceFilesNode *node = [self nodeForPath:path];
+        if (!node.directory) {
+            continue;
+        }
+        node.expanded = YES;
+        [self loadChildrenOfNode:node];
+    }
+}
+
 - (void)setRootPath:(NSString *)rootPath {
     NSString *standardized = rootPath.length ? rootPath.stringByStandardizingPath : nil;
     if ([_rootPath isEqualToString:standardized]) {
         return;
     }
+    [self persistUIState];
     _rootPath = [standardized copy];
+    [self loadUIStateForRoot:_rootPath];
     [self reload];
 }
 
 - (void)reload {
     [self stopWatching];
+    [self pruneMissingExpandedPaths];
     [_nodesByPath removeAllObjects];
     [_mutableChangeNodes removeAllObjects];
     _rootNode = nil;
@@ -78,7 +244,9 @@
                                                     directory:YES];
     _rootNode.expanded = YES;
     _nodesByPath[_rootPath] = _rootNode;
+    [_expandedPaths addObject:_rootPath];
     [self loadChildrenOfNode:_rootNode];
+    [self materializeExpandedNodes];
     [self reloadGitChanges];
     [self startWatching];
     [self.delegate filesTreeModelDidReload:self];
@@ -180,14 +348,42 @@
 }
 
 - (NSString *)pasteDestinationDirectoryForSelectedPath {
-    if (!_selectedPath.length) {
+    return [self pasteDestinationDirectoryForPath:_selectedPath];
+}
+
+- (NSString *)pasteDestinationDirectoryForPath:(NSString *)path {
+    if (!path.length) {
         return _rootPath;
     }
     BOOL isDir = NO;
-    if ([NSFileManager.defaultManager fileExistsAtPath:_selectedPath isDirectory:&isDir] && isDir) {
-        return _selectedPath;
+    if ([NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDir] && isDir) {
+        return path;
     }
-    return _selectedPath.stringByDeletingLastPathComponent;
+    NSString *parent = path.stringByDeletingLastPathComponent;
+    return parent.length ? parent : _rootPath;
+}
+
++ (BOOL)pasteboardHasFiles:(NSPasteboard *)pasteboard {
+    if (!pasteboard) {
+        return NO;
+    }
+    NSArray *URLs = [pasteboard readObjectsForClasses:@[ NSURL.class ]
+                                              options:@{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
+    return URLs.count > 0;
+}
+
++ (BOOL)pasteboardHasImage:(NSPasteboard *)pasteboard {
+    if (!pasteboard) {
+        return NO;
+    }
+    if ([pasteboard canReadItemWithDataConformingToTypes:@[ NSPasteboardTypePNG, NSPasteboardTypeTIFF, NSPasteboardTypePDF ]]) {
+        return YES;
+    }
+    return [[NSImage alloc] initWithPasteboard:pasteboard] != nil;
+}
+
++ (BOOL)pasteboardHasPasteableContent:(NSPasteboard *)pasteboard {
+    return [self pasteboardHasFiles:pasteboard] || [self pasteboardHasImage:pasteboard];
 }
 
 - (NSString *)uniqueName:(NSString *)name inDirectory:(NSString *)directory {
@@ -244,9 +440,11 @@
             *error = firstError;
         }
         [self.delegate filesTreeModel:self didFailWithMessage:firstError.localizedDescription ?: @"Some items could not be pasted."];
+        [self markPathExpanded:directory];
         [self reload];
         return NO;
     }
+    [self markPathExpanded:directory];
     [self reload];
     return YES;
 }
@@ -281,8 +479,57 @@
         return NO;
     }
     BOOL ok = [png writeToFile:dest atomically:YES];
+    if (ok) {
+        [self markPathExpanded:directory];
+    }
     [self reload];
     return ok;
+}
+
+- (BOOL)canMovePathToTrash:(NSString *)path {
+    if (!path.length || !_rootPath.length) {
+        return NO;
+    }
+    NSString *full = path.stringByStandardizingPath;
+    NSString *root = _rootPath.stringByStandardizingPath;
+    if ([full isEqualToString:root]) {
+        return NO;
+    }
+    if (![self pathIsInsideRoot:full]) {
+        return NO;
+    }
+    return [NSFileManager.defaultManager fileExistsAtPath:full];
+}
+
+- (BOOL)movePathToTrash:(NSString *)path
+                  error:(NSError **)error {
+    if (![self canMovePathToTrash:path]) {
+        if (error) {
+            *error = [NSError errorWithDomain:@"AurelianFiles" code:4 userInfo:@{
+                NSLocalizedDescriptionKey: @"That item cannot be deleted from Files."
+            }];
+        }
+        return NO;
+    }
+    NSURL *url = [NSURL fileURLWithPath:path.stringByStandardizingPath];
+    NSError *trashError = nil;
+    BOOL ok = [NSFileManager.defaultManager trashItemAtURL:url resultingItemURL:nil error:&trashError];
+    if (!ok) {
+        if (error) {
+            *error = trashError;
+        }
+        [self.delegate filesTreeModel:self didFailWithMessage:trashError.localizedDescription ?: @"Could not move the item to the Trash."];
+        [self reload];
+        return NO;
+    }
+    [self markPathCollapsed:path];
+    if ([_selectedPath isEqualToString:path.stringByStandardizingPath] ||
+        [_selectedPath hasPrefix:[path.stringByStandardizingPath stringByAppendingString:@"/"]]) {
+        _selectedPath = path.stringByDeletingLastPathComponent;
+    }
+    [self persistUIState];
+    [self reload];
+    return YES;
 }
 
 #pragma mark - Git
