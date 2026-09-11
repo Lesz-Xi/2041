@@ -64,7 +64,7 @@ else
   RUST_NATIVE_TARGET = x86_64-apple-darwin
 endif
 
-.PHONY: clean all backup-old-iterm restart setup dangerous-setup _setup-main help doctor
+.PHONY: clean all backup-old-iterm restart setup dangerous-setup _setup-main help doctor aurelian_core
 
 help:
 	@echo "iTerm2 — $(VERSION) ($(NATIVE_ARCH))"
@@ -275,6 +275,7 @@ doctor:
 	@printf "  %-18s" "pyobjc:"; ($(HOMEBREW_PREFIX)/bin/python3 -c "import objc; print('installed')" 2>/dev/null) || echo "NOT FOUND"
 	@printf "  %-18s" "rustup:"; (PATH="$(ORIG_PATH):$(HOME)/.cargo/bin" rustup --version 2>/dev/null) || echo "NOT FOUND"
 	@printf "  %-18s" "cbindgen:"; (PATH="$(ORIG_PATH):$(HOME)/.cargo/bin" cbindgen --version 2>/dev/null) || echo "NOT FOUND"
+	@printf "  %-18s" "aurelian_core:"; (test -f ThirdParty/libaurelian_core/lib/libaurelian_core.dylib && echo "installed") || echo "NOT FOUND — run make aurelian_core"
 	@printf "  %-18s" "sf-symbols:"; (PATH="$(ORIG_PATH)" brew list --cask sf-symbols >/dev/null 2>&1 && echo "installed") || echo "NOT FOUND"
 
 TAGS:
@@ -491,6 +492,26 @@ paranoid-NMSSH: force
 	/usr/bin/sandbox-exec -f deps.sb $(MAKE) BUILD_DIR="$(BUILD_DIR)" NMSSH
 
 ifdef UNIVERSAL
+aurelian_core: force
+	$(RUSTUP) target add x86_64-apple-darwin
+	$(RUSTUP) target add aarch64-apple-darwin
+	cd rust_core && MACOSX_DEPLOYMENT_TARGET=$(DEPLOYMENT_TARGET) $(RUSTUP) run stable cargo build --release --target aarch64-apple-darwin
+	cd rust_core && MACOSX_DEPLOYMENT_TARGET=$(DEPLOYMENT_TARGET) $(RUSTUP) run stable cargo build --release --target x86_64-apple-darwin
+	mkdir -p ThirdParty/libaurelian_core/lib ThirdParty/libaurelian_core/include
+	lipo -create rust_core/target/aarch64-apple-darwin/release/libaurelian_core.dylib rust_core/target/x86_64-apple-darwin/release/libaurelian_core.dylib -output ThirdParty/libaurelian_core/lib/libaurelian_core.dylib
+	cp rust_core/include/AurelianCoreBridge.h ThirdParty/libaurelian_core/include/
+	install_name_tool -id @rpath/libaurelian_core.dylib ThirdParty/libaurelian_core/lib/libaurelian_core.dylib
+else
+aurelian_core: force
+	$(RUSTUP) target add $(RUST_NATIVE_TARGET)
+	cd rust_core && MACOSX_DEPLOYMENT_TARGET=$(DEPLOYMENT_TARGET) $(RUSTUP) run stable cargo build --release --target $(RUST_NATIVE_TARGET)
+	mkdir -p ThirdParty/libaurelian_core/lib ThirdParty/libaurelian_core/include
+	cp rust_core/target/$(RUST_NATIVE_TARGET)/release/libaurelian_core.dylib ThirdParty/libaurelian_core/lib/libaurelian_core.dylib
+	cp rust_core/include/AurelianCoreBridge.h ThirdParty/libaurelian_core/include/
+	install_name_tool -id @rpath/libaurelian_core.dylib ThirdParty/libaurelian_core/lib/libaurelian_core.dylib
+endif
+
+ifdef UNIVERSAL
 librailroad_dsl: force
 	$(RUSTUP) target add x86_64-apple-darwin
 	$(RUSTUP) target add aarch64-apple-darwin
@@ -563,7 +584,7 @@ paranoid-pwmadapters: force
 	/usr/bin/sandbox-exec -f deps.sb $(MAKE) BUILD_DIR="$(BUILD_DIR)" pwmadapters
 
 # You probably want make paranoid-deps to avoid depending on Homebrew stuff.
-deps: force fatlibsixel CoreParse NMSSH bindeps libgit2 sparkle librailroad_dsl sfsymbolenum pwmadapters
+deps: force fatlibsixel CoreParse NMSSH bindeps libgit2 sparkle librailroad_dsl aurelian_core sfsymbolenum pwmadapters
 
 sfsymbolenum:
 	cp submodules/SFSymbolEnum/Sources/SFSymbolEnum/* ThirdParty/SFSymbolEnum

@@ -31,6 +31,7 @@ NS_ASSUME_NONNULL_BEGIN
         _date = source->_date;
         _belongsToBlock = source->_belongsToBlock;
         _screenCharLine = [ScreenCharArray emptyLineOfLength:source->_screenCharLine.length];
+        _aurelianCells = nil;
         _selectedIndexSet = [NSIndexSet indexSet];
         _markStyle = @(iTermMarkStyleNone);
         _hoverState = NO;
@@ -53,7 +54,16 @@ NS_ASSUME_NONNULL_BEGIN
         if (timestampsEnabled) {
             _date = [textView drawingHelperTimestampForLine:i];
         }
-        _screenCharLine = [[screen screenCharArrayForLine:i] paddedOrTruncatedToLength:width];
+        NSData *packed = [AurelianMetalBridge packedCellsForLine:i
+                                                          screen:screen
+                                                           width:(int)width];
+        if (packed.length) {
+            _aurelianCells = packed;
+            _screenCharLine = [ScreenCharArray emptyLineOfLength:width];
+        } else {
+            _aurelianCells = nil;
+            _screenCharLine = [[screen screenCharArrayForLine:i] paddedOrTruncatedToLength:width];
+        }
 #if DEBUG
         assert(_screenCharLine != nil);
 #endif

@@ -24,6 +24,7 @@ NS_ASSUME_NONNULL_BEGIN
     BOOL _lineStyleMark;
     int _lineStyleMarkRightInset;
     ScreenCharArray *_screenCharLine;
+    NSData *_aurelianCells;  // packed AurelianCell; nil = LineBuffer path
     NSIndexSet *_selectedIndexSet;
     NSDate *_date;
     BOOL _belongsToBlock;

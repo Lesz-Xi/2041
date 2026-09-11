@@ -10,6 +10,7 @@
 #import "VT100ScreenDelegate.h"
 
 @protocol VT100ScreenConfiguration;
+@class AurelianEngine;
 @class iTermEchoProbe;
 @protocol iTermEchoProbeDelegate;
 @protocol iTermLargeContentProvider;
@@ -31,6 +32,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, readwrite) iTermOrderEnforcer *setWorkingDirectoryOrderEnforcer;
 @property (atomic, weak, nullable) id<VT100ScreenSideEffectPerforming> sideEffectPerformer;
 @property (nonatomic, readonly) iTermTokenExecutor *tokenExecutor;
+@property (atomic, strong, nullable) AurelianEngine *aurelianEngine;
 @property (nonatomic) BOOL exited;
 @property (nonatomic, strong, readonly, nullable) VT100Terminal *terminal;
 @property (nonatomic, strong) iTermEchoProbe *echoProbe;

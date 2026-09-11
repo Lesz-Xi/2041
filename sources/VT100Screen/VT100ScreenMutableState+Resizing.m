@@ -37,6 +37,7 @@
                delegate:delegate
                 hasView:hasView];
     [self.linebuffer endResizing];
+    [self.aurelianEngine resizeWithCols:newSize.width rows:newSize.height];
 
     if (gDebugLogging) {
         DLog(@"Notes after resizing to width=%@", @(self.width));
@@ -82,6 +83,7 @@
 
     [self.primaryGrid markAllCharsDirty:YES updateTimestamps:NO];
     [self.altGrid markAllCharsDirty:YES updateTimestamps:NO];
+    [self.aurelianEngine resizeWithCols:width rows:height];
 }
 
 #pragma mark - Private

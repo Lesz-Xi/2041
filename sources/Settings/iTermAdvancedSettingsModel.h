@@ -181,6 +181,8 @@ extern NSString *const iTermAdvancedSettingsDidChange;
 + (BOOL)addDynamicTagToDynamicProfiles;
 + (double)echoProbeDuration;
 + (void)setEchoProbeDuration:(double)value;
++ (int)aurelianEngineType;
++ (void)setAurelianEngineType:(int)value;
 + (BOOL)enableCharacterAccentMenu;
 + (BOOL)enableCmdClickPromptForShowCommandInfo;
 

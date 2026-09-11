@@ -1,0 +1,13 @@
+[package]
+name = "aurelian_parser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+aurelian_blocks.workspace = true
+aurelian_grid.workspace = true
+memchr.workspace = true
+unicode-width.workspace = true
+vte.workspace = true

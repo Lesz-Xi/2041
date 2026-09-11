@@ -1,0 +1,29 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/aurelian_core",
+    "crates/aurelian_parser",
+    "crates/aurelian_grid",
+    "crates/aurelian_blocks",
+]
+
+[workspace.package]
+edition = "2021"
+license = "GPL-2.0-or-later"
+version = "0.1.0"
+publish = false
+
+[workspace.dependencies]
+memchr = "2.7"
+regex = "1.11"
+unicode-width = "0.2"
+vte = "0.15"
+lz4_flex = "0.11"
+aurelian_blocks = { path = "crates/aurelian_blocks" }
+aurelian_grid = { path = "crates/aurelian_grid" }
+aurelian_parser = { path = "crates/aurelian_parser" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3

@@ -447,10 +447,22 @@ additionalWordCharacters:(NSString *)additionalWordCharacters
 }
 
 - (int)cursorX {
+    if ([AurelianEngine shouldUseRustAsMutator]) {
+        AurelianEngine *engine = self.mutableState.aurelianEngine;
+        if (engine) {
+            return (int)engine.cursorCol + 1;
+        }
+    }
     return _state.cursorX;
 }
 
 - (int)cursorY {
+    if ([AurelianEngine shouldUseRustAsMutator]) {
+        AurelianEngine *engine = self.mutableState.aurelianEngine;
+        if (engine) {
+            return (int)engine.cursorRow + 1;
+        }
+    }
     return _state.cursorY;
 }
 
@@ -459,6 +471,14 @@ additionalWordCharacters:(NSString *)additionalWordCharacters
 }
 
 - (ScreenCharArray *)screenCharArrayForLine:(int)line {
+    if ([AurelianEngine shouldUseRustAsMutator]) {
+        ScreenCharArray *rust = [AurelianMetalBridge screenCharArrayForLine:line
+                                                                     screen:self
+                                                                      width:self.width];
+        if (rust) {
+            return rust;
+        }
+    }
     return [_state screenCharArrayForLine:line];
 }
 

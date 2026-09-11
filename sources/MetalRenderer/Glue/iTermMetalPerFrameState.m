@@ -40,6 +40,7 @@
 #import "PTYTextView.h"
 #import "VT100Screen.h"
 #import "VT100ScreenMark.h"
+#import "AurelianCellConversion.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -1751,6 +1752,70 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
         *datePtr = _rows[row]->_date;
     }
     *belongsToBlockPtr = _rows[row]->_belongsToBlock;
+    *hoverStatePtr =_rows[row]->_hoverState;
+    *markStylePtr = [_rows[row]->_markStyle intValue];
+    *lineStyleMarkPtr = _rows[row]->_lineStyleMark;
+    *lineStyleMarkRightInsetPtr = _rows[row]->_lineStyleMarkRightInset;
+
+    NSData *aurelianCells = _rows[row]->_aurelianCells;
+    if (aurelianCells.length && !VT100GridRangeContains(_linesToSuppressDrawing, row)) {
+        const AurelianCell *cells = (const AurelianCell *)aurelianCells.bytes;
+        const int cellCount = (int)(aurelianCells.length / sizeof(AurelianCell));
+        const int n = MIN(cellCount, width);
+        iTermMetalGlyphKey tmpKeys[MAX(n, 1)];
+        const int filled = AurelianFillGlyphKeysFromCells(cells, n, tmpKeys, MAX(n, 1));
+        int lastDrawable = -1;
+        *hasUnderlineOrStrikethroughPtr = NO;
+        for (int i = 0; i < filled; i++) {
+            iTermCachedGlyphKeysBufferEnsureSize(&buf, i);
+            buf.buffer[i] = tmpKeys[i];
+            if (tmpKeys[i].payload.regular.drawable) {
+                lastDrawable = i;
+            }
+            const uint32_t bgPacked = cells[i].bg_color;
+            const uint32_t fgPacked = cells[i].fg_color;
+            const uint32_t bgMode = bgPacked >> 24;
+            const uint32_t fgMode = fgPacked >> 24;
+            vector_float4 bg = { 0, 0, 0, 1 };
+            vector_float4 fg = { 0.86f, 0.86f, 0.86f, 1 };
+            if (bgMode == 3) {
+                const uint32_t p = bgPacked & 0x00FFFFFFu;
+                bg = (vector_float4){ ((p >> 16) & 0xFF) / 255.f, ((p >> 8) & 0xFF) / 255.f, (p & 0xFF) / 255.f, 1 };
+            }
+            if (fgMode == 3) {
+                const uint32_t p = fgPacked & 0x00FFFFFFu;
+                fg = (vector_float4){ ((p >> 16) & 0xFF) / 255.f, ((p >> 8) & 0xFF) / 255.f, (p & 0xFF) / 255.f, 1 };
+            }
+            if (cells[i].flags & (1 << 5)) {
+                vector_float4 t = fg; fg = bg; bg = t;
+            }
+            attributes[i].backgroundColor = bg;
+            attributes[i].unprocessedBackgroundColor = bg;
+            attributes[i].foregroundColor = fg;
+            if (cells[i].flags & (1 << 3)) {
+                attributes[i].underlineStyle = iTermMetalGlyphAttributesUnderlineSingle;
+                *hasUnderlineOrStrikethroughPtr = YES;
+            }
+            if (cells[i].flags & (1 << 4)) {
+                attributes[i].underlineStyle = iTermMetalGlyphAttributesUnderlineStrikethrough;
+                *hasUnderlineOrStrikethroughPtr = YES;
+            }
+        }
+        if (filled > 0) {
+            backgroundRLE[0].color = attributes[0].backgroundColor;
+            backgroundRLE[0].origin = 0;
+            backgroundRLE[0].logicalOrigin = 0;
+            backgroundRLE[0].count = filled;
+            backgroundRLE[0].isDefault = 1;
+            *rleCount = 1;
+        } else {
+            *rleCount = 0;
+        }
+        *glyphKeyCountPtr = filled;
+        *drawableGlyphsPtr = lastDrawable + 1;
+        return;
+    }
+
     ScreenCharArray *lineData = [_rows[row]->_screenCharLine paddedToAtLeastLength:width];
     ITDebugAssert(lineData != nil);
     NSData *findMatches = _rows[row]->_matches;

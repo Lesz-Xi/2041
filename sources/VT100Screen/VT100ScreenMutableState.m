@@ -5037,6 +5037,33 @@ basedAtAbsoluteLineNumber:(long long)absoluteLineNumber
 
 // WARNING: This is called on PTYTask's thread.
 - (void)threadedReadTask:(char *)buffer length:(int)length {
+    // Optional Rust engine. Default off (AurelianEngineType=legacy).
+    // Type 3 (cutover): Rust is the only mutator — do not feed VT100Parser.
+    if ([AurelianShadowSink shouldShadow]) {
+        VT100GridSize size = self.currentGrid.size;
+        AurelianEngine *engine = self.aurelianEngine;
+        if (!engine) {
+            engine = [[AurelianEngine alloc] initWithCols:size.width
+                                                     rows:size.height
+                                           maxScrollback:(NSInteger)self.maxScrollbackLines];
+            self.aurelianEngine = engine;
+        } else {
+            [engine resizeWithCols:size.width rows:size.height];
+        }
+        NSString *guid = self.config.sessionGuid;
+        if (guid.length) {
+            engine.sessionID = guid;
+        }
+        NSData *copy = [[NSData alloc] initWithBytes:buffer length:length];
+        if ([AurelianEngine ingestAsSoleMutator:copy engine:engine]) {
+            // Type 3: Rust is the only mutator. TokenExecutor never sees PTY
+            // tokens, so we must request the redraw that addTokens would have.
+            [self setNeedsRedraw];
+            return;
+        }
+        [engine feed:copy];
+    }
+
     // Pass the input stream to the parser.
     [self.terminal.parser putStreamData:buffer length:length];
 

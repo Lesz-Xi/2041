@@ -1,0 +1,20 @@
+language = "C"
+pragma_once = true
+include_guard = "AurelianCoreBridge_h"
+header = "/* Generated/maintained for aurelian_core C-ABI. Do not panic across this boundary. */"
+sys_includes = ["stdint.h", "stdbool.h", "stddef.h"]
+no_includes = true
+cpp_compat = true
+documentation = true
+
+[export]
+include = [
+    "AurelianCell",
+    "AurelianRenderBatch",
+    "AurelianBlockEvent",
+    "AurelianStatus",
+]
+exclude = []
+
+[parse]
+parse_deps = false

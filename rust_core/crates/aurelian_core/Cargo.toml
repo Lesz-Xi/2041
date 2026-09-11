@@ -1,0 +1,16 @@
+[package]
+name = "aurelian_core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "aurelian_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+aurelian_blocks.workspace = true
+aurelian_grid.workspace = true
+aurelian_parser.workspace = true
+regex.workspace = true

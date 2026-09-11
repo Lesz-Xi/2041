@@ -2969,6 +2969,12 @@
 		A68BE9432DE41371002DD513 /* SVGSizeEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A68BE9422DE4136F002DD513 /* SVGSizeEstimator.swift */; };
 		A68BE9502DE5142A002DD513 /* librailroad_dsl.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = A68BE93E2DE3BA3D002DD513 /* librailroad_dsl.dylib */; };
 		A68BE9512DE51591002DD513 /* librailroad_dsl.dylib in CopyFiles */ = {isa = PBXBuildFile; fileRef = A68BE93E2DE3BA3D002DD513 /* librailroad_dsl.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		A7E11A010000000000000002 /* AurelianEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E11A010000000000000001 /* AurelianEngine.swift */; };
+		A7E11A010000000000000012 /* AurelianMetalBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E11A010000000000000011 /* AurelianMetalBridge.swift */; };
+		A7E11A010000000000000015 /* AurelianCellConversion.m in Sources */ = {isa = PBXBuildFile; fileRef = A7E11A010000000000000014 /* AurelianCellConversion.m */; };
+		A7E11A010000000000000022 /* AurelianTerminalBlockAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E11A010000000000000021 /* AurelianTerminalBlockAdapter.swift */; };
+		A7E11A010000000000000006 /* libaurelian_core.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = A7E11A010000000000000005 /* libaurelian_core.dylib */; };
+		A7E11A010000000000000007 /* libaurelian_core.dylib in CopyFiles */ = {isa = PBXBuildFile; fileRef = A7E11A010000000000000005 /* libaurelian_core.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		A68CB8592E3FC40E002531F5 /* ReaderModeBrowserTrigger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A68CB8582E3FC40A002531F5 /* ReaderModeBrowserTrigger.swift */; };
 		A68CB85B2E3FD510002531F5 /* triggers.js in Resources */ = {isa = PBXBuildFile; fileRef = A600A93C2E3EDEDD00D05EAD /* triggers.js */; };
 		A68CB85C2E3FD510002531F5 /* triggers.js in Resources */ = {isa = PBXBuildFile; fileRef = A600A93C2E3EDEDD00D05EAD /* triggers.js */; };
@@ -5600,6 +5606,7 @@
 				A69FEECE2E123B8700AFF7A8 /* iTermSwiftPackages.framework in CopyFiles */,
 				A6FB633423DE802900026D52 /* SearchableComboListView.framework in CopyFiles */,
 				A68BE9512DE51591002DD513 /* librailroad_dsl.dylib in CopyFiles */,
+				A7E11A010000000000000007 /* libaurelian_core.dylib in CopyFiles */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -7552,6 +7559,12 @@
 		A65003EA29FDE4410028BC9E /* PasteBuiltInFunction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteBuiltInFunction.swift; sourceTree = "<group>"; };
 		A65003EC29FDE6950028BC9E /* FocusBuiltInFunction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusBuiltInFunction.swift; sourceTree = "<group>"; };
 		A65105A129F24A4200657EB0 /* PromptStateMachine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptStateMachine.swift; sourceTree = "<group>"; };
+		A7E11A010000000000000001 /* AurelianEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AurelianEngine.swift; sourceTree = "<group>"; };
+		A7E11A010000000000000011 /* AurelianMetalBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AurelianMetalBridge.swift; sourceTree = "<group>"; };
+		A7E11A010000000000000013 /* AurelianCellConversion.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AurelianCellConversion.h; sourceTree = "<group>"; };
+		A7E11A010000000000000014 /* AurelianCellConversion.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AurelianCellConversion.m; sourceTree = "<group>"; };
+		A7E11A010000000000000021 /* AurelianTerminalBlockAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AurelianTerminalBlockAdapter.swift; sourceTree = "<group>"; };
+		A7E11A010000000000000005 /* libaurelian_core.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; name = libaurelian_core.dylib; path = ThirdParty/libaurelian_core/lib/libaurelian_core.dylib; sourceTree = "<group>"; };
 		A653B6CC20AD3C4100B481F1 /* iTermSessionNameController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermSessionNameController.h; sourceTree = "<group>"; };
 		A653B6CD20AD3C4100B481F1 /* iTermSessionNameController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermSessionNameController.m; sourceTree = "<group>"; };
 		A653F02E23AB32F800D7979A /* iTermShellIntegrationWindowController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermShellIntegrationWindowController.h; sourceTree = "<group>"; };
@@ -9760,6 +9773,7 @@
 				A6C763D21B45C5B200E3C992 /* libiTerm2Shared.a in Frameworks */,
 				A667195F1DCE36F8000CE608 /* libiTerm2SharedARC.a in Frameworks */,
 				A68BE9502DE5142A002DD513 /* librailroad_dsl.dylib in Frameworks */,
+				A7E11A010000000000000006 /* libaurelian_core.dylib in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9985,6 +9999,7 @@
 				A6CD8B5F2F984850003EA0C1 /* SemanticHistory */,
 				A62A7A7A2F988943007CAA0B /* Services */,
 				A672CC922F984CB200EAC0FB /* SessionCreation */,
+				A7E11A010000000000000009 /* RustCore */,
 				A6CD8B5E2F98481B003EA0C1 /* SessionIcons */,
 				A62A77AA2F9877A8007CAA0B /* SessionNotes */,
 				A6B14FF42F9852CB006C7417 /* Settings */,
@@ -10478,6 +10493,7 @@
 			isa = PBXGroup;
 			children = (
 				A68BE93E2DE3BA3D002DD513 /* librailroad_dsl.dylib */,
+				A7E11A010000000000000005 /* libaurelian_core.dylib */,
 				1D94EAC712D641D3008225A9 /* AddressBook.framework */,
 				A60EAE7C23F9CEB3007536CE /* ApplicationServices.framework */,
 				A6661309225CFF5A00840E89 /* BetterFontPicker.framework */,
@@ -13720,6 +13736,18 @@
 				A6CWFR00000000000010 /* ContextWorkspaceScripts.swift */,
 			);
 			name = ContextWorkflow;
+			sourceTree = "<group>";
+		};
+		A7E11A010000000000000009 /* RustCore */ = {
+			isa = PBXGroup;
+			children = (
+				A7E11A010000000000000001 /* AurelianEngine.swift */,
+				A7E11A010000000000000011 /* AurelianMetalBridge.swift */,
+				A7E11A010000000000000021 /* AurelianTerminalBlockAdapter.swift */,
+				A7E11A010000000000000013 /* AurelianCellConversion.h */,
+				A7E11A010000000000000014 /* AurelianCellConversion.m */,
+			);
+			path = RustCore;
 			sourceTree = "<group>";
 		};
 		A6F1LES0000000000000050 /* Aurelian */ = {
@@ -20657,6 +20685,10 @@
 				A6A62D122EDF4DD30032C953 /* iTermTextReplacementManager.swift in Sources */,
 				A678C50B279B32C600C59927 /* ComplexCharRegistry.swift in Sources */,
 				A65105A229F24A4200657EB0 /* PromptStateMachine.swift in Sources */,
+				A7E11A010000000000000002 /* AurelianEngine.swift in Sources */,
+				A7E11A010000000000000012 /* AurelianMetalBridge.swift in Sources */,
+				A7E11A010000000000000022 /* AurelianTerminalBlockAdapter.swift in Sources */,
+				A7E11A010000000000000015 /* AurelianCellConversion.m in Sources */,
 				A6DCDD212560B410004EA8A1 /* NSAttributedString+PSM.m in Sources */,
 				530AB8B920B3627200D2AA08 /* iTermGrammarProcessor.m in Sources */,
 				A6C93DD5238A447900F21E0D /* iTermLogicalMovementHelper.m in Sources */,
@@ -22176,6 +22208,7 @@
 				LIBRARY_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
 				MARKETING_VERSION = 1.0;
@@ -22262,6 +22295,7 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/libsixel/lib",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				LINK_WITH_STANDARD_LIBRARIES = YES;
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
@@ -22338,6 +22372,7 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/libsixel/lib",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -22411,6 +22446,7 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/libsixel/lib",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -22500,6 +22536,7 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/libsixel/lib",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -22584,6 +22621,7 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/libsixel/lib",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -22667,6 +22705,7 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/libsixel/lib",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -23467,6 +23506,7 @@
 				LIBRARY_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
 				MARKETING_VERSION = 1.0;
@@ -23560,6 +23600,7 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/libsixel/lib",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -23670,6 +23711,7 @@
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/libsixel/lib",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -26223,6 +26265,7 @@
 				LIBRARY_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				LINK_WITH_STANDARD_LIBRARIES = YES;
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
@@ -26321,6 +26364,7 @@
 				LIBRARY_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/ThirdParty/librailroad_dsl/lib",
+					"$(PROJECT_DIR)/ThirdParty/libaurelian_core/lib",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.4;
 				MARKETING_VERSION = 1.0;

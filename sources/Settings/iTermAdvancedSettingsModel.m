@@ -374,6 +374,7 @@ DEFINE_BOOL(threeFingerDragSendsMouseReports, NO, SECTION_MOUSE @"Three-finger d
 
 #define SECTION_TERMINAL @"Terminal: "
 
+DEFINE_SETTABLE_INT(aurelianEngineType, AurelianEngineType, 0, SECTION_TERMINAL @"Aurelian terminal engine: 0=legacy, 1=shadow Rust, 2=hybrid Rust Metal cells, 3=Rust single mutator (opt-in cutover).\n0 keeps VT100Screen as the renderer (compiled default). 1 dual-parses PTY bytes into aurelian_core. 2 also draws visible Metal rows from packed AurelianCell (font shaping stays in AppKit). 3 skips VT100Parser/LineBuffer mutation. Do not ship 3 as the compiled default.");
 DEFINE_BOOL(bounceOnInactiveBell, NO, SECTION_TERMINAL @"Bounce dock icon when the bell rings while another app is active?");
 DEFINE_BOOL(traditionalVisualBell, NO, SECTION_TERMINAL @"Visual bell flashes the whole screen, not just a bell icon.");
 DEFINE_FLOAT(indicatorFlashInitialAlpha, 0.5, SECTION_TERMINAL @"Initial alpha value when flashing the visual bell or search wraparound indicator");

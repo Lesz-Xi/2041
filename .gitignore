@@ -60,6 +60,7 @@ SignPlugin/SignPlugin.xcodeproj/xcuserdata/gnachman.xcuserdatad/xcschemes/xcsche
 WebExtensionsFramework/firefox/
 hudsucker-ffi/target/
 hudsucker-ffi/lib/
+rust_core/target/
 
 iTermBrowserPlugin/iTermBrowserPlugin.xcodeproj/project.xcworkspace/xcuserdata/gnachman.xcuserdatad/
 
