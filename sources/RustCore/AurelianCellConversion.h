@@ -21,4 +21,12 @@ int AurelianFillGlyphKeysFromCells(const AurelianCell *cells,
                                    iTermMetalGlyphKey *outKeys,
                                    int outCapacity);
 
+/// Initialize every destination attribute before the hybrid Metal path adds resolved colors,
+/// semantic-hover state, or annotation state. The destination tail is also cleared so a row
+/// with one real underline cannot turn uninitialized cells into random underline spans.
+void AurelianInitializeMetalGlyphAttributes(const AurelianCell *cells,
+                                            int count,
+                                            iTermMetalGlyphAttributes *outAttributes,
+                                            int outCapacity);
+
 NS_ASSUME_NONNULL_END

@@ -1792,6 +1792,9 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
         const int n = MIN(cellCount, width);
         iTermMetalGlyphKey tmpKeys[MAX(n, 1)];
         const int filled = AurelianFillGlyphKeysFromCells(cells, n, tmpKeys, MAX(n, 1));
+        AurelianInitializeMetalGlyphAttributes(cells, n, attributes, width);
+        const NSRange underlinedRange = _rows[row]->_underlinedRange;
+        NSIndexSet *annotatedIndexes = _rowToAnnotationRanges[@(row)];
         int lastDrawable = -1;
         *hasUnderlineOrStrikethroughPtr = NO;
         for (int i = 0; i < filled; i++) {
@@ -1812,12 +1815,14 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
             attributes[i].backgroundColor = bg;
             attributes[i].unprocessedBackgroundColor = bg;
             attributes[i].foregroundColor = fg;
-            if (cells[i].flags & (1 << 3)) {
-                attributes[i].underlineStyle = iTermMetalGlyphAttributesUnderlineSingle;
-                *hasUnderlineOrStrikethroughPtr = YES;
+
+            const BOOL annotated = [annotatedIndexes containsIndex:i];
+            attributes[i].annotation = annotated;
+            if (annotated || NSLocationInRange(i, underlinedRange)) {
+                const int strikethrough = attributes[i].underlineStyle & iTermMetalGlyphAttributesUnderlineStrikethroughFlag;
+                attributes[i].underlineStyle = iTermMetalGlyphAttributesUnderlineSingle | strikethrough;
             }
-            if (cells[i].flags & (1 << 4)) {
-                attributes[i].underlineStyle = iTermMetalGlyphAttributesUnderlineStrikethrough;
+            if (attributes[i].underlineStyle != iTermMetalGlyphAttributesUnderlineNone) {
                 *hasUnderlineOrStrikethroughPtr = YES;
             }
         }

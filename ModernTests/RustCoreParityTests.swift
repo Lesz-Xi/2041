@@ -45,7 +45,7 @@ final class RustCoreParityTests: XCTestCase {
     }
 
     func testCRLFAndBackspace() {
-        let bytes = Array("abc\x08\x08XY\r\n".utf8)
+        let bytes = Array("abc\u{08}\u{08}XY\r\n".utf8)
         let result = feedBoth(width: 8, height: 2, bytes: bytes)
         XCTAssertEqual(result.legacy, result.rust)
     }
@@ -220,6 +220,56 @@ final class RustCoreParityTests: XCTestCase {
             raw.baseAddress!.assumingMemoryBound(to: iTermMetalGlyphKey.self).pointee.payload.regular.code
         }
         XCTAssertEqual(code, unichar(UnicodeScalar("Q").value))
+    }
+
+    func testPackedCellAttributesClearStaleUnderlineAndAnnotationState() {
+        var cells = [
+            AurelianCell(codepoint: UInt32(UnicodeScalar("U").value),
+                          fg_color: 0,
+                          bg_color: 0,
+                          flags: 1 << 3,
+                          width: 1,
+                          reserved: 0),
+            AurelianCell(codepoint: UInt32(UnicodeScalar("S").value),
+                          fg_color: 0,
+                          bg_color: 0,
+                          flags: 1 << 4,
+                          width: 1,
+                          reserved: 0),
+            AurelianCell(codepoint: UInt32(UnicodeScalar("B").value),
+                          fg_color: 0,
+                          bg_color: 0,
+                          flags: (1 << 3) | (1 << 4),
+                          width: 1,
+                          reserved: 0),
+        ]
+        var attributes = [iTermMetalGlyphAttributes](repeating: iTermMetalGlyphAttributes(), count: 5)
+        for index in attributes.indices {
+            attributes[index].annotation = true
+            attributes[index].hasUnderlineColor = true
+            attributes[index].underlineStyle = iTermMetalGlyphAttributesUnderlineSingle
+            attributes[index].underlineColor = simd_make_float4(1, 1, 0, 1)
+        }
+
+        cells.withUnsafeBufferPointer { cellBuffer in
+            attributes.withUnsafeMutableBufferPointer { attributeBuffer in
+                AurelianInitializeMetalGlyphAttributes(cellBuffer.baseAddress,
+                                                       Int32(cellBuffer.count),
+                                                       attributeBuffer.baseAddress,
+                                                       Int32(attributeBuffer.count))
+            }
+        }
+
+        XCTAssertEqual(attributes[0].underlineStyle, iTermMetalGlyphAttributesUnderlineSingle)
+        XCTAssertEqual(attributes[1].underlineStyle, iTermMetalGlyphAttributesUnderlineStrikethrough)
+        XCTAssertEqual(attributes[2].underlineStyle, iTermMetalGlyphAttributesUnderlineStrikethroughAndSingle)
+        XCTAssertEqual(attributes[3].underlineStyle, iTermMetalGlyphAttributesUnderlineNone)
+        XCTAssertEqual(attributes[4].underlineStyle, iTermMetalGlyphAttributesUnderlineNone)
+        for attribute in attributes {
+            XCTAssertFalse(attribute.annotation)
+            XCTAssertFalse(attribute.hasUnderlineColor)
+            XCTAssert(simd_equal(attribute.underlineColor, simd_make_float4(0, 0, 0, 0)))
+        }
     }
 }
 

@@ -110,8 +110,6 @@ int AurelianFillGlyphKeysFromCells(const AurelianCell *cells,
         return 0;
     }
     const int n = count < outCapacity ? count : outCapacity;
-    static const uint16_t kBold = 1 << 0;
-    static const uint16_t kItalic = 1 << 2;
     for (int i = 0; i < n; i++) {
         const AurelianCell cell = cells[i];
         memset(&outKeys[i], 0, sizeof(outKeys[i]));
@@ -132,15 +130,39 @@ int AurelianFillGlyphKeysFromCells(const AurelianCell *cells,
         outKeys[i].payload.regular.boxDrawing = NO;
         outKeys[i].payload.regular.combiningSuccessor = 0;
         int typeface = 0;
-        if (cell.flags & kBold) {
+        if (cell.flags & kAurelianFlagBold) {
             typeface |= iTermMetalGlyphKeyTypefaceBold;
         }
-        if (cell.flags & kItalic) {
+        if (cell.flags & kAurelianFlagItalic) {
             typeface |= iTermMetalGlyphKeyTypefaceItalic;
         }
         outKeys[i].typeface = (iTermMetalGlyphKeyTypeface)typeface;
     }
     return n;
+}
+
+void AurelianInitializeMetalGlyphAttributes(const AurelianCell *cells,
+                                            int count,
+                                            iTermMetalGlyphAttributes *outAttributes,
+                                            int outCapacity) {
+    if (!outAttributes || outCapacity <= 0) {
+        return;
+    }
+    memset(outAttributes, 0, sizeof(*outAttributes) * outCapacity);
+    if (!cells || count <= 0) {
+        return;
+    }
+    const int n = count < outCapacity ? count : outCapacity;
+    for (int i = 0; i < n; i++) {
+        iTermMetalGlyphAttributesUnderline style = iTermMetalGlyphAttributesUnderlineNone;
+        if (cells[i].flags & kAurelianFlagUnderline) {
+            style = iTermMetalGlyphAttributesUnderlineSingle;
+        }
+        if (cells[i].flags & kAurelianFlagStrikethrough) {
+            style |= iTermMetalGlyphAttributesUnderlineStrikethroughFlag;
+        }
+        outAttributes[i].underlineStyle = style;
+    }
 }
 
 ScreenCharArray *AurelianScreenCharArrayFromCells(const AurelianCell *cells, int count) {
