@@ -97,6 +97,8 @@ static NSString* TAB_ARRANGEMENT_TITLE_OVERRIDE = @"Title Override";
 static NSString* TAB_GUID = @"Tab GUID";
 static NSString* TAB_ARRANGEMENT_PINNED = @"Pinned";
 static NSString* TAB_ARRANGEMENT_PROJECT_IDENTIFIER = @"Project Identifier";
+static NSString* TAB_ARRANGEMENT_AURELIAN_LAUNCH_KIND = @"Aurelian Launch Kind";
+static NSString* TAB_ARRANGEMENT_AURELIAN_AGENT_ID = @"Aurelian Agent ID";
 
 static const BOOL USE_THIN_SPLITTERS = YES;
 
@@ -255,6 +257,9 @@ static void SetAgainstGrainDim(BOOL isVertical, NSSize *dest, CGFloat value) {
 @synthesize isMaximized = isMaximized_;
 @synthesize tabViewItem = tabViewItem_;
 @synthesize lockedSession = lockedSession_;
+@synthesize projectIdentifier = _projectIdentifier;
+@synthesize aurelianLaunchKind = _aurelianLaunchKind;
+@synthesize aurelianAgentID = _aurelianAgentID;
 
 + (NSImage *)bellImage {
     return [NSImage it_imageNamed:@"important" forClass:self.class];
@@ -3450,7 +3455,12 @@ static void SetAgainstGrainDim(BOOL isVertical, NSSize *dest, CGFloat value) {
                                                        options:options]];
     theTab.titleOverride = [arrangement[TAB_ARRANGEMENT_TITLE_OVERRIDE] nilIfNull];
     theTab->_pinned = [arrangement[TAB_ARRANGEMENT_PINNED] boolValue];
-    theTab.projectIdentifier = [arrangement[TAB_ARRANGEMENT_PROJECT_IDENTIFIER] nilIfNull];
+    // Restore directly: these values already came from canonical restorable
+    // state, so scheduling another save while rebuilding the tab is both
+    // redundant and vulnerable to partially reconstructed state.
+    theTab->_projectIdentifier = [[arrangement[TAB_ARRANGEMENT_PROJECT_IDENTIFIER] nilIfNull] copy];
+    theTab->_aurelianLaunchKind = [[arrangement[TAB_ARRANGEMENT_AURELIAN_LAUNCH_KIND] nilIfNull] copy];
+    theTab->_aurelianAgentID = [[arrangement[TAB_ARRANGEMENT_AURELIAN_AGENT_ID] nilIfNull] copy];
     NSString *guid = arrangement[TAB_GUID];
     if (guid) {
         if ([[iTermController sharedInstance] tabWithGUID:guid] ||
@@ -3788,6 +3798,12 @@ NSString *const PTYTabArrangementOptionsPendingJumps = @"PTYTabArrangementOption
     encoder[TAB_ARRANGEMENT_PINNED] = @(self.isPinned);
     if (self.projectIdentifier.length) {
         encoder[TAB_ARRANGEMENT_PROJECT_IDENTIFIER] = self.projectIdentifier;
+    }
+    if (self.aurelianLaunchKind.length) {
+        encoder[TAB_ARRANGEMENT_AURELIAN_LAUNCH_KIND] = self.aurelianLaunchKind;
+    }
+    if (self.aurelianAgentID.length) {
+        encoder[TAB_ARRANGEMENT_AURELIAN_AGENT_ID] = self.aurelianAgentID;
     }
     // If in screenshot mode, encode the live session instead of the synthetic one
     PTYSession *sessionToEncode = self.activeSession;
@@ -5859,6 +5875,33 @@ typedef struct {
     }
     _pinned = pinned;
     [_delegate tab:self didChangePinnedState:pinned];
+    [realParentWindow_ invalidateRestorableState];
+}
+
+- (void)setProjectIdentifier:(NSString *)projectIdentifier {
+    NSString *normalized = projectIdentifier.length ? projectIdentifier : nil;
+    if (_projectIdentifier == normalized || [_projectIdentifier isEqualToString:normalized]) {
+        return;
+    }
+    _projectIdentifier = [normalized copy];
+    [realParentWindow_ invalidateRestorableState];
+}
+
+- (void)setAurelianLaunchKind:(NSString *)aurelianLaunchKind {
+    NSString *normalized = aurelianLaunchKind.length ? aurelianLaunchKind : nil;
+    if (_aurelianLaunchKind == normalized || [_aurelianLaunchKind isEqualToString:normalized]) {
+        return;
+    }
+    _aurelianLaunchKind = [normalized copy];
+    [realParentWindow_ invalidateRestorableState];
+}
+
+- (void)setAurelianAgentID:(NSString *)aurelianAgentID {
+    NSString *normalized = aurelianAgentID.length ? aurelianAgentID : nil;
+    if (_aurelianAgentID == normalized || [_aurelianAgentID isEqualToString:normalized]) {
+        return;
+    }
+    _aurelianAgentID = [normalized copy];
     [realParentWindow_ invalidateRestorableState];
 }
 

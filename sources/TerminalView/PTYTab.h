@@ -91,18 +91,15 @@ extern NSString *const PTYTabArrangementOptionsPendingJumps;
 @property (nonatomic, copy) NSString *titleOverride;
 @property(nonatomic, getter=isPinned) BOOL pinned;
 // Identifier of the sidebar Project this tab belongs to, or nil if unfiled.
-// Persisted alongside isPinned (see TAB_ARRANGEMENT_PROJECT_IDENTIFIER) so it
-// rides the same arrangement-encoding path used by ordinary quit/relaunch
-// state restoration, unlike iTermWorkspaceController's grouping which does not.
+// Persisted alongside isPinned so Project ownership survives native window
+// restoration. Mutating it invalidates the owning window's restorable state.
 @property(nonatomic, copy, nullable) NSString *projectIdentifier;
-// "shell" | "agent", set once at launch by the sidebar's New-menu flow for
-// the Projects sidebar's node-kind filter. Deliberately in-memory only (NOT
-// arrangement-encoded): it is a launch-time classification, not durable
-// state, so a tab restored after quit/relaunch reads as unclassified (nil,
-// treated as "shell") rather than carrying a stale guess forward.
+// "shell" | "agent", set by the sidebar's New-menu flow. This is durable
+// launch intent—not inferred process state—so filters and stopped-session
+// recovery retain their meaning after quit/relaunch.
 @property(nonatomic, copy, nullable) NSString *aurelianLaunchKind;
-// Agent catalog id ("grok" | "tws" | "codex" | "claude") when launch kind is agent.
-// In-memory only, same restoration policy as aurelianLaunchKind.
+// Agent catalog id ("grok" | "tws" | "codex" | "claude") when launch kind is
+// agent. Persisted with aurelianLaunchKind for deterministic restoration.
 @property(nonatomic, copy, nullable) NSString *aurelianAgentID;
 @property(nonatomic, readonly) NSString *title;  // the effective title
 @property (nonatomic, readonly) iTermVariableScope<iTermTabScope> *variablesScope;

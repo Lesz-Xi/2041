@@ -10505,7 +10505,20 @@ static NSString *const kAurelianPinnedSessionGUIDsKey = @"NoSyncAurelianPinnedSe
     for (PTYTab *tab in [self workspaceAllTabs]) {
         NSString *projectID = tab.projectIdentifier;
         NSMutableArray<NSDictionary *> *bucket = projectID.length ? nodeRowsByProjectID[projectID] : nil;
-        NSString *kind = tab.aurelianLaunchKind.length ? tab.aurelianLaunchKind : @"shell";
+        NSString *kind = tab.aurelianLaunchKind;
+        if (!kind.length) {
+            // Older arrangements predate durable launch-kind metadata, but the
+            // agent-session profile marker was already persisted. Promote it
+            // once so restored tabs immediately acquire the new invariant.
+            for (PTYSession *candidateSession in tab.sessions) {
+                if (candidateSession.aurelianAgentSession) {
+                    tab.aurelianLaunchKind = @"agent";
+                    kind = @"agent";
+                    break;
+                }
+            }
+        }
+        kind = kind.length ? kind : @"shell";
         if ([filter isEqualToString:@"shell"] && ![kind isEqualToString:@"shell"]) {
             continue;
         }
@@ -10518,6 +10531,18 @@ static NSString *const kAurelianPinnedSessionGUIDsKey = @"NoSyncAurelianPinnedSe
                 continue;
             }
             NSString *cwd = session.currentLocalWorkingDirectory;
+            // Project agent tabs are durable workspace slots. Normalize
+            // restored/pre-patch sessions too, so an inherited profile-level
+            // auto-close action cannot erase the slot when the agent exits.
+            if ([kind isEqualToString:@"agent"] &&
+                session.endAction != iTermSessionEndActionDefault) {
+                session.endAction = iTermSessionEndActionDefault;
+            }
+            BOOL live = !session.exited;
+            NSString *abbreviatedCwd = cwd.length ? [cwd stringByAbbreviatingWithTildeInPath] : @"";
+            NSString *subtitle = live ? abbreviatedCwd : (abbreviatedCwd.length
+                ? [NSString stringWithFormat:@"Stopped · %@", abbreviatedCwd]
+                : @"Stopped");
             // Prefer this session's tab color (not only activeSession) so every
             // pane in a split keeps its own marker color in the rail.
             NSColor *sessionTabColor = session.tabColor ?: tab.activeSession.tabColor;
@@ -10525,11 +10550,11 @@ static NSString *const kAurelianPinnedSessionGUIDsKey = @"NoSyncAurelianPinnedSe
             NSMutableDictionary *row = [@{
                 @"id": guid,
                 @"title": tab.titleOverride.length ? tab.titleOverride : (session.name ?: @"Session"),
-                @"subtitle": cwd.length ? [cwd stringByAbbreviatingWithTildeInPath] : @"",
+                @"subtitle": subtitle,
                 @"kind": kind ?: @"shell",
                 @"engine": engine ?: @"shell",
-                @"live": @YES,
-                @"attention": @([self workspaceSidebarSessionHasAttention:guid live:YES]),
+                @"live": @(live),
+                @"attention": @([self workspaceSidebarSessionHasAttention:guid live:live]),
                 @"active": @([guid isEqualToString:currentGUID]),
                 @"pinned": @([self workspaceSidebarSessionIsPinned:guid]),
             } mutableCopy];
@@ -11669,6 +11694,13 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     overlaid[KEY_XTERM_MOUSE_REPORTING_ALLOW_CLICKS_AND_DRAGS] = @YES;
     overlaid[KEY_RESTRICT_MOUSE_REPORTING_TO_ALTERNATE_SCREEN_MODE] = @NO;
     overlaid[kAurelianAgentSessionProfileKey] = @YES;
+    // A Project owns the terminal surface; the launched agent only borrows it.
+    // A global "Close Sessions On End" profile must therefore not destroy the
+    // Project tab when Ctrl+Z or /quit cleanly ends the agent process. The
+    // existing wrapper normally hands control to a fallback shell; Default is
+    // the defensive path when that handoff cannot run, leaving the native PTY
+    // stopped and restartable instead of removing it from the rail.
+    overlaid[KEY_SESSION_END_ACTION] = @(iTermSessionEndActionDefault);
     return overlaid;
 }
 

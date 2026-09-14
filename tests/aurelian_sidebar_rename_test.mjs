@@ -3,13 +3,19 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
+class FakeResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 class FakeElement {
   constructor(tagName) {
     this.tagName = tagName.toUpperCase();
     this.className = "";
     this.value = "";
     this.spellcheck = false;
-    this.style = {};
+    this.style = { setProperty() {} };
     this.listeners = new Map();
     this.children = [];
   }
@@ -70,9 +76,11 @@ function loadSidebar() {
   const messages = [];
   const document = {
     activeElement: null,
+    addEventListener() {},
     createElement: (tagName) => new FakeElement(tagName),
     documentElement: new FakeElement("html"),
     getElementById: () => null,
+    querySelectorAll: () => [],
   };
   const window = {
     webkit: {
@@ -87,6 +95,7 @@ function loadSidebar() {
     console,
     document,
     requestAnimationFrame: (callback) => callback(),
+    ResizeObserver: FakeResizeObserver,
     window,
   });
   const source = readFileSync(
@@ -320,4 +329,136 @@ test("native sidebar exposes only sessions owned by its window", () => {
   );
   assert.doesNotMatch(rowClick, /revealSessionWithGUID/);
   assert.match(rowClick, /PTYTab \*tab = session \? \[self tabForSession:session\] : nil/);
+});
+
+test("Project agent exit retains the native terminal and projects stopped state", () => {
+  const source = readFileSync(
+    new URL("../sources/TerminalView/PseudoTerminal.m", import.meta.url),
+    "utf8"
+  );
+  const profileOverlay = objectiveCMethodSource(
+    source,
+    "- (Profile *)workspaceRailAgentProfileByEnablingMouseReporting:(Profile *)profile {",
+    "- (void)workspaceRailLaunchInDirectory:"
+  );
+  assert.match(
+    profileOverlay,
+    /overlaid\[KEY_SESSION_END_ACTION\] = @\(iTermSessionEndActionDefault\)/
+  );
+
+  const projection = objectiveCMethodSource(
+    source,
+    "- (void)updateWorkspaceSidebarLists {",
+    "// Attention = live session"
+  );
+  assert.match(
+    projection,
+    /candidateSession\.aurelianAgentSession[\s\S]*tab\.aurelianLaunchKind = @"agent"/
+  );
+  assert.match(
+    projection,
+    /\[kind isEqualToString:@"agent"\][\s\S]*session\.endAction = iTermSessionEndActionDefault/
+  );
+  assert.match(projection, /BOOL live = !session\.exited/);
+  assert.match(projection, /@"live": @\(live\)/);
+  assert.match(projection, /workspaceSidebarSessionHasAttention:guid live:live/);
+  assert.match(projection, /@"Stopped · %@"/);
+});
+
+test("Twin releases pointer ownership so Aurelian uses XMR in the native TUI view", () => {
+  const sessionSource = readFileSync(
+    new URL("../sources/PTYSession/PTYSession.m", import.meta.url),
+    "utf8"
+  );
+  const pointerShape = objectiveCMethodSource(
+    sessionSource,
+    "- (void)screenSetPointerShape:(NSString *)pointerShape {",
+    "- (void)screenFoldRange:"
+  );
+  assert.match(
+    pointerShape,
+    /if \(shape\.length == 0\) \{[\s\S]*self\.defaultPointer = nil/
+  );
+  assert.match(pointerShape, /\[_textview updateCursor:\[NSApp currentEvent\]\]/);
+
+  const textViewSource = readFileSync(
+    new URL("../sources/TerminalView/PTYTextView+ARC.m", import.meta.url),
+    "utf8"
+  );
+  const updateCursor = objectiveCMethodSource(
+    textViewSource,
+    "- (BOOL)updateCursor:(NSEvent *)event action:(URLAction *)action {",
+    "- (BOOL)setCursor:"
+  );
+  assert.match(
+    updateCursor,
+    /terminalWantsMouseReports[\s\S]*if \(appPointer\)[\s\S]*iTermMouseCursorTypeIBeamWithCircle/
+  );
+
+  const cursorSource = readFileSync(
+    new URL("../sources/MousePointer/iTermMouseCursor.m", import.meta.url),
+    "utf8"
+  );
+  assert.match(
+    cursorSource,
+    /case iTermMouseCursorTypeIBeamWithCircle:[\s\S]*ibeamWithCircleImage/
+  );
+  assert.match(cursorSource, /it_imageNamed:@"IBarCursorXMR"/);
+
+  const settingsSource = readFileSync(
+    new URL("../sources/Settings/iTermAdvancedSettingsModel.m", import.meta.url),
+    "utf8"
+  );
+  const cursorDefault = objectiveCMethodSource(
+    settingsSource,
+    "BOOL UseSystemCursorWhenPossibleDefault(void) {",
+    "#pragma mark - iTermAdvancedSettingsModel"
+  );
+  assert.match(cursorDefault, /return NO/);
+});
+
+test("Project launch identity round-trips through native tab restoration", () => {
+  const source = readFileSync(
+    new URL("../sources/TerminalView/PTYTab.m", import.meta.url),
+    "utf8"
+  );
+  assert.match(
+    source,
+    /TAB_ARRANGEMENT_AURELIAN_LAUNCH_KIND = @"Aurelian Launch Kind"/
+  );
+  assert.match(
+    source,
+    /TAB_ARRANGEMENT_AURELIAN_AGENT_ID = @"Aurelian Agent ID"/
+  );
+  assert.match(
+    source,
+    /theTab->_projectIdentifier = \[\[arrangement\[TAB_ARRANGEMENT_PROJECT_IDENTIFIER\] nilIfNull\] copy\]/
+  );
+  assert.match(
+    source,
+    /theTab->_aurelianLaunchKind = \[\[arrangement\[TAB_ARRANGEMENT_AURELIAN_LAUNCH_KIND\] nilIfNull\] copy\]/
+  );
+  assert.match(
+    source,
+    /theTab->_aurelianAgentID = \[\[arrangement\[TAB_ARRANGEMENT_AURELIAN_AGENT_ID\] nilIfNull\] copy\]/
+  );
+  assert.match(
+    source,
+    /encoder\[TAB_ARRANGEMENT_AURELIAN_LAUNCH_KIND\] = self\.aurelianLaunchKind/
+  );
+  assert.match(
+    source,
+    /encoder\[TAB_ARRANGEMENT_AURELIAN_AGENT_ID\] = self\.aurelianAgentID/
+  );
+
+  for (const setter of [
+    "setProjectIdentifier:",
+    "setAurelianLaunchKind:",
+    "setAurelianAgentID:",
+  ]) {
+    const start = source.indexOf(`- (void)${setter}`);
+    assert.notEqual(start, -1, `missing restorable-state setter: ${setter}`);
+    const body = source.slice(start, source.indexOf("\n}\n", start) + 3);
+    assert.match(body, /invalidateRestorableState/);
+  }
 });
