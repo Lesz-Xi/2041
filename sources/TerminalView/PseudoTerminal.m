@@ -11717,14 +11717,17 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     NSString *dir = directory.length ? directory : (self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory());
     NSString *wrapped = nil;
     if (command.length) {
-        // cd into directory, run agent, then leave a live interactive shell.
-        NSString *inner = [NSString stringWithFormat:@"cd %@ && %@",
+        // Keep the handoff in the single script passed to `-c`. Session launch
+        // parses `wrapped` directly into argv; a semicolon outside that quoted
+        // script would only become an unused positional argument, so the agent
+        // could exit without ever reaching the fallback shell.
+        NSString *inner = [NSString stringWithFormat:@"cd %@ && %@; exec %@ -l -i",
                            [self workspaceRailShellQuoted:dir],
-                           command];
-        wrapped = [NSString stringWithFormat:@"%@ -l -i -c %@; exec %@ -l -i",
-                   shell,
-                   [self workspaceRailShellQuoted:inner],
-                   shell];
+                           command,
+                           [self workspaceRailShellQuoted:shell]];
+        wrapped = [NSString stringWithFormat:@"%@ -l -i -c %@",
+                   [self workspaceRailShellQuoted:shell],
+                   [self workspaceRailShellQuoted:inner]];
     } else if (dir.length) {
         // Interactive shell rooted in the chosen directory.
         NSString *inner = [NSString stringWithFormat:@"cd %@ && exec %@ -l -i",

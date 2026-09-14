@@ -346,6 +346,21 @@ test("Project agent exit retains the native terminal and projects stopped state"
     /overlaid\[KEY_SESSION_END_ACTION\] = @\(iTermSessionEndActionDefault\)/
   );
 
+  const launch = objectiveCMethodSource(
+    source,
+    "- (void)workspaceRailLaunchInDirectory:(NSString *)directory command:(NSString *)command {",
+    "- (void)workspaceRailNewShell {"
+  );
+  assert.match(
+    launch,
+    /@"cd %@ && %@; exec %@ -l -i"[\s\S]*workspaceRailShellQuoted:shell/
+  );
+  assert.match(
+    launch,
+    /wrapped = \[NSString stringWithFormat:@"%@ -l -i -c %@"[\s\S]*workspaceRailShellQuoted:inner/
+  );
+  assert.doesNotMatch(launch, /-c %@; exec/);
+
   const projection = objectiveCMethodSource(
     source,
     "- (void)updateWorkspaceSidebarLists {",
@@ -365,7 +380,7 @@ test("Project agent exit retains the native terminal and projects stopped state"
   assert.match(projection, /@"Stopped · %@"/);
 });
 
-test("Twin releases pointer ownership so Aurelian uses XMR in the native TUI view", () => {
+test("Twin's dedicated OSC 22 request selects XMR in Aurelian's native TUI view", () => {
   const sessionSource = readFileSync(
     new URL("../sources/PTYSession/PTYSession.m", import.meta.url),
     "utf8"
@@ -377,7 +392,12 @@ test("Twin releases pointer ownership so Aurelian uses XMR in the native TUI vie
   );
   assert.match(
     pointerShape,
-    /if \(shape\.length == 0\) \{[\s\S]*self\.defaultPointer = nil/
+    /@"aurelian-xmr": \^\{ return \[iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeamWithCircle\]; \}/
+  );
+  assert.match(pointerShape, /self\.defaultPointer = f\(\)/);
+  assert.match(
+    pointerShape,
+    /\[_view\.scrollview setDocumentCursor:self\.defaultPointer\]/
   );
   assert.match(pointerShape, /\[_textview updateCursor:\[NSApp currentEvent\]\]/);
 
@@ -392,7 +412,7 @@ test("Twin releases pointer ownership so Aurelian uses XMR in the native TUI vie
   );
   assert.match(
     updateCursor,
-    /terminalWantsMouseReports[\s\S]*if \(appPointer\)[\s\S]*iTermMouseCursorTypeIBeamWithCircle/
+    /terminalWantsMouseReports[\s\S]*NSCursor \*appPointer = self\.delegate\.textViewDefaultPointer[\s\S]*\[self setCursor:appPointer\]/
   );
 
   const cursorSource = readFileSync(

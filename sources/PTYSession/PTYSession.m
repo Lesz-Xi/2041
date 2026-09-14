@@ -16698,8 +16698,8 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 }
 
 - (void)screenSetPointerShape:(NSString *)pointerShape {
-    // Normalize OSC 22 payload: CSS names (kitty/foot) and legacy X11 names (xterm).
-    // Twin-Sparrow sends CSS "pointer" for the pointing-hand instrument cursor.
+    // Normalize OSC 22 payload: CSS names (kitty/foot), legacy X11 names
+    // (xterm), and Aurelian-owned semantic extensions used by its native TUI.
     NSString *shape = [[pointerShape stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
     if ([shape hasPrefix:@"="] || [shape hasPrefix:@">"] || [shape hasPrefix:@"?"]) {
         // set / push / query prefixes — only simple set is supported here; take first name
@@ -16737,6 +16737,7 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
         @"default": ^{ return [NSCursor arrowCursor]; },
         @"pointer": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypePixelPointingHand]; },  // Twin-Sparrow pixel hand
         @"text": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeam]; },
+        @"aurelian-xmr": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeamWithCircle]; },
         @"vertical-text": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeam]; },
         @"cell": ^{ return [iTermMouseCursor mouseCursorOfType:iTermMouseCursorTypeIBeam]; },
         @"move": ^{ return [NSCursor openHandCursor]; },
