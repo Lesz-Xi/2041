@@ -11963,6 +11963,20 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     if (pasteboardString.length > 0) {
         [self pasteString:pasteboardString flags:[sender isKindOfClass:NSMenuItem.class] ? [sender tag] : 0];
     } else {
+        // Command-V is a native menu action, not a key delivered to the PTY.
+        // Only the active Twin Agent TUI owns raw screenshot paste. Mouse mode
+        // distinguishes its live input ownership from the shell after it exits.
+        PTYTab *tab = [[_delegate parentWindow] currentTab];
+        if (self.aurelianAgentSession && !self.exited &&
+            [tab.aurelianAgentID isEqualToString:@"tws"] &&
+            _screen.terminal.mouseMode != MOUSE_REPORTING_NONE &&
+            [[NSPasteboard generalPasteboard] hasRawImageData]) {
+            const unsigned char pasteImageKey = 0x16;
+            [self writeLatin1EncodedData:[NSData dataWithBytes:&pasteImageKey length:1]
+                       broadcastAllowed:NO
+                              reporting:NO];
+            return;
+        }
         [self attemptNonTextPaste];
     }
 }
@@ -16917,58 +16931,12 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     _textview.inlineSuggestion = remainder ?: @"";
 }
 
-- (void)clearInlineSuggestionIfNeeded {
-    if (!_inlineSuggestionController) {
-        return;
-    }
-    if (!_inlineSuggestionController.hasPredictedCommand &&
-        _inlineSuggestionController.remainder.length == 0) {
-        return;
-    }
-    [_inlineSuggestionController clear];
-    [self applyInlineSuggestionOverlay:@""];
-}
-
-- (BOOL)foregroundJobLooksLikeShell {
-    NSString *job = self.jobName;
-    if (!job.length) {
-        return YES;
-    }
-    NSString *base = job.lastPathComponent.lowercaseString;
-    if ([base hasPrefix:@"-"] && base.length > 1) {
-        base = [base substringFromIndex:1];
-    }
-    return ([base isEqualToString:@"zsh"] ||
-            [base isEqualToString:@"bash"] ||
-            [base isEqualToString:@"fish"] ||
-            [base isEqualToString:@"sh"] ||
-            [base isEqualToString:@"dash"] ||
-            [base isEqualToString:@"ksh"] ||
-            [base isEqualToString:@"csh"] ||
-            [base isEqualToString:@"tcsh"] ||
-            [base isEqualToString:@"nu"] ||
-            [base isEqualToString:@"pwsh"] ||
-            [base isEqualToString:@"powershell"]);
-}
-
-- (BOOL)shouldComputeInlineSuggestion {
-    if (![iTermPreferences boolForKey:kPreferenceInlineSuggestions]) {
-        return NO;
-    }
-    if (_screen.terminalSoftAlternateScreenMode) {
-        return NO;
-    }
-    if (![self foregroundJobLooksLikeShell]) {
-        return NO;
-    }
-    return YES;
-}
-
 - (void)updateInlineSuggestionWithCommand:(NSString *)command
                                  atPrompt:(BOOL)atPrompt
                               haveCommand:(BOOL)haveCommand {
-    if (![self shouldComputeInlineSuggestion] || !atPrompt) {
-        [self clearInlineSuggestionIfNeeded];
+    if (![iTermPreferences boolForKey:kPreferenceInlineSuggestions] || !atPrompt) {
+        [_inlineSuggestionController clear];
+        [self applyInlineSuggestionOverlay:@""];
         return;
     }
     [[self ensureInlineSuggestionController] updateWithCommand:command ?: @""
@@ -16978,8 +16946,10 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 }
 
 - (void)predictInlineSuggestionFromEvent:(NSEvent *)event {
-    if (![self shouldComputeInlineSuggestion]) {
-        [self clearInlineSuggestionIfNeeded];
+    if (![iTermPreferences boolForKey:kPreferenceInlineSuggestions]) {
+        return;
+    }
+    if (_screen.terminalSoftAlternateScreenMode) {
         return;
     }
     const NSEventModifierFlags mods = event.it_modifierFlags & (NSEventModifierFlagCommand |
@@ -17056,9 +17026,8 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     static NSArray<NSString *> *markers;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        // Do not include "> " — Kimi, Codex, and other TUIs use it as a composer prefix.
         // PTYSession.m is MRC: convenience constructors would dangle after the pool drains.
-        markers = [[NSArray alloc] initWithObjects:@" % ", @" $ ", @" # ", @"% ", @"$ ", @"# ", nil];
+        markers = [[NSArray alloc] initWithObjects:@" % ", @" $ ", @" # ", @"% ", @"$ ", @"# ", @"> ", nil];
     });
     NSInteger best = NSNotFound;
     NSUInteger markerLen = 0;
@@ -17076,21 +17045,16 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
 }
 
 - (void)refreshInlineSuggestionFromScreen {
-    if (![self shouldComputeInlineSuggestion]) {
-        [self clearInlineSuggestionIfNeeded];
+    if (![iTermPreferences boolForKey:kPreferenceInlineSuggestions]) {
         return;
     }
     NSString *command = self.currentCommand;
     BOOL atPrompt = _screen.isAtCommandPrompt || self.isAtShellPrompt;
     if (!command.length) {
         command = [self fallbackCommandAfterPrompt];
-        if (command.length) {
+        if (command) {
             atPrompt = YES;
         }
-    }
-    if (!atPrompt) {
-        [self clearInlineSuggestionIfNeeded];
-        return;
     }
     if (!command.length) {
         // A missed parse must not wipe a live ghost. Enter already clears via command-end.
