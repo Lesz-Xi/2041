@@ -53,6 +53,11 @@ static NSString *const iTermWorkspaceTerminalFontMonaco = @"Monaco";
 static NSString *const iTermWorkspaceTerminalFontCourierNew = @"Courier New";
 static NSString *const iTermWorkspaceTerminalFontFiraCode = @"Fira Code";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
+static NSString *const iTermWorkspaceCursorStylePreferenceKey = @"NoSyncWorkspaceCursorStyle";
+static NSString *const iTermWorkspaceCursorStyleBar = @"bar";
+static NSString *const iTermWorkspaceCursorStyleBlock = @"block";
+static NSString *const iTermWorkspaceCursorStyleUnderline = @"underline";
+static NSString *const iTermWorkspaceCursorStyleDidChangeNotification = @"iTermWorkspaceCursorStyleDidChangeNotification";
 
 static NSString *const kFileItemNameKey = @"name";
 static NSString *const kFileItemPathKey = @"path";
@@ -157,6 +162,23 @@ static void iTermWorkspaceMainViewSetCurrentTheme(NSString *theme) {
     NSString *validTheme = iTermWorkspaceMainViewThemeIsValid(theme) ? theme : iTermWorkspaceMainViewThemeMercury;
     [NSUserDefaults.standardUserDefaults setObject:validTheme forKey:iTermWorkspaceMainViewThemePreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
+}
+
+static BOOL iTermWorkspaceCursorStyleIsValid(NSString *style) {
+    return [style isEqualToString:iTermWorkspaceCursorStyleBar] ||
+           [style isEqualToString:iTermWorkspaceCursorStyleBlock] ||
+           [style isEqualToString:iTermWorkspaceCursorStyleUnderline];
+}
+
+static NSString *iTermWorkspaceCursorStyleCurrent(void) {
+    NSString *style = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceCursorStylePreferenceKey];
+    return iTermWorkspaceCursorStyleIsValid(style) ? style : iTermWorkspaceCursorStyleUnderline;
+}
+
+static void iTermWorkspaceSetCurrentCursorStyle(NSString *style) {
+    NSString *validStyle = iTermWorkspaceCursorStyleIsValid(style) ? style : iTermWorkspaceCursorStyleUnderline;
+    [NSUserDefaults.standardUserDefaults setObject:validStyle forKey:iTermWorkspaceCursorStylePreferenceKey];
+    [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceCursorStyleDidChangeNotification object:nil];
 }
 
 static double iTermWorkspaceTransparencyPercent(void) {
@@ -2291,6 +2313,20 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     }
 }
 
+- (NSMenuItem *)workspaceCursorStyleMenuItemWithTitle:(NSString *)title style:(NSString *)style {
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(workspaceCursorStyleMenuItemDidClick:) keyEquivalent:@""];
+    item.target = self;
+    item.representedObject = style;
+    item.state = [iTermWorkspaceCursorStyleCurrent() isEqualToString:style] ? NSControlStateValueOn : NSControlStateValueOff;
+    return item;
+}
+
+- (void)workspaceCursorStyleMenuItemDidClick:(NSMenuItem *)sender {
+    if ([sender.representedObject isKindOfClass:NSString.class]) {
+        iTermWorkspaceSetCurrentCursorStyle(sender.representedObject);
+    }
+}
+
 - (void)workspaceTerminalFontMenuItemDidClick:(NSMenuItem *)sender {
     if ([sender.representedObject isKindOfClass:NSString.class]) {
         iTermWorkspaceSetTerminalFontFamily(sender.representedObject);
@@ -2424,6 +2460,11 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         item.state = [currentFont isEqualToString:name] ? NSControlStateValueOn : NSControlStateValueOff;
         [menu addItem:item];
     }
+    [menu addItem:[NSMenuItem separatorItem]];
+    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Cursor"]];
+    [menu addItem:[self workspaceCursorStyleMenuItemWithTitle:@"Bar" style:iTermWorkspaceCursorStyleBar]];
+    [menu addItem:[self workspaceCursorStyleMenuItemWithTitle:@"Block" style:iTermWorkspaceCursorStyleBlock]];
+    [menu addItem:[self workspaceCursorStyleMenuItemWithTitle:@"Underline" style:iTermWorkspaceCursorStyleUnderline]];
     [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal tab style"]];
     [menu addItem:[self workspaceTerminalTabStyleMenuItemWithTitle:@"Minimal" style:TAB_STYLE_MINIMAL]];

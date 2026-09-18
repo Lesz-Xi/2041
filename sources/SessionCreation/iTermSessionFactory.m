@@ -39,6 +39,11 @@ static NSString *const iTermWorkspaceMainViewThemeTungsten = @"tungsten";
 static NSString *const iTermWorkspaceMainViewThemeBlack = @"black";
 static NSString *const iTermAurelianTerminalMainViewThemeEnvironmentKey = @"AURELIAN_TERMINAL_MAIN_VIEW_THEME";
 static NSString *const iTermAurelianWorkspaceChromeThemeEnvironmentKey = @"AURELIAN_WORKSPACE_CHROME_THEME";
+static NSString *const iTermWorkspaceCursorStylePreferenceKey = @"NoSyncWorkspaceCursorStyle";
+static NSString *const iTermWorkspaceCursorStyleBar = @"bar";
+static NSString *const iTermWorkspaceCursorStyleBlock = @"block";
+static NSString *const iTermWorkspaceCursorStyleUnderline = @"underline";
+static NSString *const iTermAurelianCursorStyleEnvironmentKey = @"AURELIAN_CURSOR_STYLE";
 
 static BOOL iTermWorkspaceChromeThemeIsValidForEnvironment(NSString *theme) {
     return [theme isEqualToString:iTermWorkspaceChromeThemeAuto] ||
@@ -74,10 +79,22 @@ static NSString *iTermWorkspaceMainViewThemeForEnvironment(void) {
     return iTermWorkspaceMainViewThemeMercury;
 }
 
+static BOOL iTermWorkspaceCursorStyleIsValidForEnvironment(NSString *style) {
+    return [style isEqualToString:iTermWorkspaceCursorStyleBar] ||
+           [style isEqualToString:iTermWorkspaceCursorStyleBlock] ||
+           [style isEqualToString:iTermWorkspaceCursorStyleUnderline];
+}
+
+static NSString *iTermWorkspaceCursorStyleForEnvironment(void) {
+    NSString *style = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceCursorStylePreferenceKey];
+    return iTermWorkspaceCursorStyleIsValidForEnvironment(style) ? style : iTermWorkspaceCursorStyleUnderline;
+}
+
 static NSDictionary *iTermEnvironmentByAddingWorkspaceTheme(NSDictionary * _Nullable environment) {
     NSMutableDictionary *result = [NSMutableDictionary dictionaryWithDictionary:environment ?: @{}];
     result[iTermAurelianTerminalMainViewThemeEnvironmentKey] = iTermWorkspaceMainViewThemeForEnvironment();
     result[iTermAurelianWorkspaceChromeThemeEnvironmentKey] = iTermWorkspaceChromeThemeForEnvironment();
+    result[iTermAurelianCursorStyleEnvironmentKey] = iTermWorkspaceCursorStyleForEnvironment();
     return result;
 }
 

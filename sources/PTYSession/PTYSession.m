@@ -107,6 +107,7 @@
 #import "iTermCommandRunnerPool.h"
 #import "iTermComposerManager.h"
 #import "iTermController.h"
+#import "iTermCursor.h"
 #import "iTermCopyModeHandler.h"
 #import "iTermCopyModeState.h"
 #import "iTermDisclosableView.h"
@@ -246,6 +247,11 @@ static NSString *const iTermWorkspaceMainViewThemeTungsten = @"tungsten";
 static NSString *const iTermWorkspaceMainViewThemeBlack = @"black";
 static NSString *const iTermWorkspaceTransparencyPreferenceKey = @"NoSyncWorkspaceTransparency";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
+static NSString *const iTermWorkspaceCursorStylePreferenceKey = @"NoSyncWorkspaceCursorStyle";
+static NSString *const iTermWorkspaceCursorStyleBar = @"bar";
+static NSString *const iTermWorkspaceCursorStyleBlock = @"block";
+static NSString *const iTermWorkspaceCursorStyleUnderline = @"underline";
+static NSString *const iTermWorkspaceCursorStyleDidChangeNotification = @"iTermWorkspaceCursorStyleDidChangeNotification";
 static NSString *const iTermWorkspaceTerminalFontPreferenceKey = @"NoSyncWorkspaceTerminalFont";
 static NSString *const iTermWorkspaceTerminalFontMenlo = @"Menlo";
 
@@ -274,6 +280,27 @@ static BOOL iTermWorkspaceMainViewThemeIsLight(void) {
     NSString *theme = iTermWorkspaceMainViewCurrentTheme();
     return !([theme isEqualToString:iTermWorkspaceMainViewThemeTungsten] ||
              [theme isEqualToString:iTermWorkspaceMainViewThemeBlack]);
+}
+
+static NSString *iTermWorkspaceCurrentCursorStyle(void) {
+    NSString *style = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceCursorStylePreferenceKey];
+    if ([style isEqualToString:iTermWorkspaceCursorStyleBar] ||
+        [style isEqualToString:iTermWorkspaceCursorStyleBlock] ||
+        [style isEqualToString:iTermWorkspaceCursorStyleUnderline]) {
+        return style;
+    }
+    return iTermWorkspaceCursorStyleUnderline;
+}
+
+static ITermCursorType iTermWorkspaceCursorTypeForCurrentStyle(void) {
+    NSString *style = iTermWorkspaceCurrentCursorStyle();
+    if ([style isEqualToString:iTermWorkspaceCursorStyleBar]) {
+        return CURSOR_VERTICAL;
+    }
+    if ([style isEqualToString:iTermWorkspaceCursorStyleBlock]) {
+        return CURSOR_BOX;
+    }
+    return CURSOR_UNDERLINE;
 }
 
 static double iTermWorkspaceTransparencyPercent(void) {
@@ -1048,6 +1075,10 @@ typedef NS_ENUM(NSUInteger, PTYSessionTurdType) {
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(workspaceMainViewThemeDidChange:)
                                                      name:iTermWorkspaceChromeThemeDidChangeNotification
+                                                   object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(workspaceCursorStyleDidChange:)
+                                                     name:iTermWorkspaceCursorStyleDidChangeNotification
                                                    object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(metalClipViewWillScroll:)
@@ -2481,6 +2512,9 @@ ITERM_WEAKLY_REFERENCEABLE
               horizontalSpacing:[iTermProfilePreferences doubleForKey:KEY_HORIZONTAL_SPACING inProfile:_profile]
                 verticalSpacing:[iTermProfilePreferences doubleForKey:KEY_VERTICAL_SPACING inProfile:_profile]];
         [self applyWorkspaceTerminalFontIfNeeded];
+        if (!_cursorTypeOverride) {
+            [self applyWorkspaceCursorStyle];
+        }
     }
     if (@available(macOS 11, *)) {
         _view.browserViewController.zoom = [iTermProfilePreferences doubleForKey:KEY_BROWSER_ZOOM inProfile:_profile];
@@ -11969,7 +12003,7 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
         PTYTab *tab = [[_delegate parentWindow] currentTab];
         if (self.aurelianAgentSession && !self.exited &&
             [tab.aurelianAgentID isEqualToString:@"tws"] &&
-            _screen.terminal.mouseMode != MOUSE_REPORTING_NONE &&
+            _screen.terminalMouseMode != MOUSE_REPORTING_NONE &&
             [[NSPasteboard generalPasteboard] hasRawImageData]) {
             const unsigned char pasteImageKey = 0x16;
             [self writeLatin1EncodedData:[NSData dataWithBytes:&pasteImageKey length:1]
@@ -13129,6 +13163,18 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     [_textview requestDelegateRedraw];
     [_textview refresh];
     [self backgroundColorDidChangeJigglingIfNeeded:YES];
+}
+
+- (void)applyWorkspaceCursorStyle {
+    if (self.isBrowserSession) {
+        return;
+    }
+    self.cursorTypeOverride = @(iTermWorkspaceCursorTypeForCurrentStyle());
+    self.textview.blinkingCursor = NO;
+}
+
+- (void)workspaceCursorStyleDidChange:(NSNotification *)notification {
+    [self applyWorkspaceCursorStyle];
 }
 
 - (void)updateAppearanceForMinimalTheme {
