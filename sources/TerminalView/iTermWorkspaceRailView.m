@@ -58,6 +58,7 @@ static NSString *const iTermWorkspaceCursorStyleBar = @"bar";
 static NSString *const iTermWorkspaceCursorStyleBlock = @"block";
 static NSString *const iTermWorkspaceCursorStyleUnderline = @"underline";
 static NSString *const iTermWorkspaceCursorStyleDidChangeNotification = @"iTermWorkspaceCursorStyleDidChangeNotification";
+static NSString *const iTermWorkspaceScrollLinesPreferenceKey = @"NoSyncWorkspaceScrollLines";
 
 static NSString *const kFileItemNameKey = @"name";
 static NSString *const kFileItemPathKey = @"path";
@@ -179,6 +180,19 @@ static void iTermWorkspaceSetCurrentCursorStyle(NSString *style) {
     NSString *validStyle = iTermWorkspaceCursorStyleIsValid(style) ? style : iTermWorkspaceCursorStyleUnderline;
     [NSUserDefaults.standardUserDefaults setObject:validStyle forKey:iTermWorkspaceCursorStylePreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceCursorStyleDidChangeNotification object:nil];
+}
+
+static NSInteger iTermWorkspaceScrollLines(void) {
+    id stored = [NSUserDefaults.standardUserDefaults objectForKey:iTermWorkspaceScrollLinesPreferenceKey];
+    if (![stored isKindOfClass:NSNumber.class]) {
+        return 3;
+    }
+    return MIN(10, MAX(1, [stored integerValue]));
+}
+
+static void iTermWorkspaceSetScrollLines(NSInteger lines) {
+    [NSUserDefaults.standardUserDefaults setInteger:MIN(10, MAX(1, lines))
+                                             forKey:iTermWorkspaceScrollLinesPreferenceKey];
 }
 
 static double iTermWorkspaceTransparencyPercent(void) {
@@ -2423,6 +2437,46 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     }
 }
 
+- (NSMenuItem *)workspaceScrollSpeedMenuItem {
+    NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 54)];
+    NSTextField *label = [NSTextField newLabelStyledTextField];
+    label.frame = NSMakeRect(14, 31, 154, 17);
+    label.stringValue = @"Scroll speed";
+    label.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
+    [view addSubview:label];
+    NSTextField *valueLabel = [NSTextField newLabelStyledTextField];
+    valueLabel.frame = NSMakeRect(190, 31, 58, 17);
+    valueLabel.alignment = NSTextAlignmentRight;
+    valueLabel.stringValue = [NSString stringWithFormat:@"%ld lines", (long)iTermWorkspaceScrollLines()];
+    valueLabel.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightRegular];
+    valueLabel.textColor = NSColor.secondaryLabelColor;
+    valueLabel.tag = 1;
+    [view addSubview:valueLabel];
+    NSSlider *slider = [[NSSlider alloc] initWithFrame:NSMakeRect(12, 7, 236, 22)];
+    slider.minValue = 1;
+    slider.maxValue = 10;
+    slider.integerValue = iTermWorkspaceScrollLines();
+    slider.continuous = YES;
+    slider.target = self;
+    slider.action = @selector(workspaceScrollSpeedSliderDidChange:);
+    [view addSubview:slider];
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Scroll speed" action:nil keyEquivalent:@""];
+    item.view = view;
+    return item;
+}
+
+- (void)workspaceScrollSpeedSliderDidChange:(NSSlider *)sender {
+    const NSInteger lines = (NSInteger)llround(sender.doubleValue);
+    sender.integerValue = lines;
+    iTermWorkspaceSetScrollLines(lines);
+    for (NSView *subview in sender.superview.subviews) {
+        if ([subview isKindOfClass:NSTextField.class] && subview.tag == 1) {
+            ((NSTextField *)subview).stringValue = [NSString stringWithFormat:@"%ld lines", (long)iTermWorkspaceScrollLines()];
+            break;
+        }
+    }
+}
+
 - (NSMenuItem *)workspaceSettingsSectionItemWithTitle:(NSString *)title {
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
     item.enabled = NO;
@@ -2465,6 +2519,9 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     [menu addItem:[self workspaceCursorStyleMenuItemWithTitle:@"Bar" style:iTermWorkspaceCursorStyleBar]];
     [menu addItem:[self workspaceCursorStyleMenuItemWithTitle:@"Block" style:iTermWorkspaceCursorStyleBlock]];
     [menu addItem:[self workspaceCursorStyleMenuItemWithTitle:@"Underline" style:iTermWorkspaceCursorStyleUnderline]];
+    [menu addItem:[NSMenuItem separatorItem]];
+    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Scroll speed"]];
+    [menu addItem:[self workspaceScrollSpeedMenuItem]];
     [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal tab style"]];
     [menu addItem:[self workspaceTerminalTabStyleMenuItemWithTitle:@"Minimal" style:TAB_STYLE_MINIMAL]];

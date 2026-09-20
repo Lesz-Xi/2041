@@ -44,6 +44,8 @@ static NSString *const iTermWorkspaceCursorStyleBar = @"bar";
 static NSString *const iTermWorkspaceCursorStyleBlock = @"block";
 static NSString *const iTermWorkspaceCursorStyleUnderline = @"underline";
 static NSString *const iTermAurelianCursorStyleEnvironmentKey = @"AURELIAN_CURSOR_STYLE";
+static NSString *const iTermWorkspaceScrollLinesPreferenceKey = @"NoSyncWorkspaceScrollLines";
+static NSString *const iTermAurelianTuiMouseScrollLinesEnvironmentKey = @"PI_TUI_MOUSE_SCROLL_LINES";
 
 static BOOL iTermWorkspaceChromeThemeIsValidForEnvironment(NSString *theme) {
     return [theme isEqualToString:iTermWorkspaceChromeThemeAuto] ||
@@ -90,11 +92,20 @@ static NSString *iTermWorkspaceCursorStyleForEnvironment(void) {
     return iTermWorkspaceCursorStyleIsValidForEnvironment(style) ? style : iTermWorkspaceCursorStyleUnderline;
 }
 
+static NSInteger iTermWorkspaceScrollLinesForEnvironment(void) {
+    id stored = [NSUserDefaults.standardUserDefaults objectForKey:iTermWorkspaceScrollLinesPreferenceKey];
+    if (![stored isKindOfClass:NSNumber.class]) {
+        return 3;
+    }
+    return MIN(10, MAX(1, [stored integerValue]));
+}
+
 static NSDictionary *iTermEnvironmentByAddingWorkspaceTheme(NSDictionary * _Nullable environment) {
     NSMutableDictionary *result = [NSMutableDictionary dictionaryWithDictionary:environment ?: @{}];
     result[iTermAurelianTerminalMainViewThemeEnvironmentKey] = iTermWorkspaceMainViewThemeForEnvironment();
     result[iTermAurelianWorkspaceChromeThemeEnvironmentKey] = iTermWorkspaceChromeThemeForEnvironment();
     result[iTermAurelianCursorStyleEnvironmentKey] = iTermWorkspaceCursorStyleForEnvironment();
+    result[iTermAurelianTuiMouseScrollLinesEnvironmentKey] = [NSString stringWithFormat:@"%ld", (long)iTermWorkspaceScrollLinesForEnvironment()];
     return result;
 }
 
