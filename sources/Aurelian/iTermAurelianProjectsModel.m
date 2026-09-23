@@ -15,6 +15,14 @@ NSString *const iTermAurelianProjectsDidChangeNotification =
 static NSString *const kProjectsDefaultsKey = @"NoSyncAurelianPinnedProjects";
 static const NSUInteger kProjectsSoftCap = 50;
 
+static BOOL iTermAurelianValidColorHex(NSString *value) {
+    if (value.length != 7 || ![value hasPrefix:@"#"]) {
+        return NO;
+    }
+    NSCharacterSet *nonHex = [[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"] invertedSet];
+    return [[value substringFromIndex:1] rangeOfCharacterFromSet:nonHex].location == NSNotFound;
+}
+
 @implementation iTermAurelianProject
 
 + (nullable instancetype)fromDictionary:(NSDictionary *)dict {
@@ -29,6 +37,8 @@ static const NSUInteger kProjectsSoftCap = 50;
     project.path = path;
     project.identifier = [dict[@"identifier"] isKindOfClass:NSString.class] ? dict[@"identifier"] : [[NSUUID UUID] UUIDString];
     project.title = [dict[@"title"] isKindOfClass:NSString.class] ? dict[@"title"] : nil;
+    NSString *colorHex = [dict[@"colorHex"] isKindOfClass:NSString.class] ? dict[@"colorHex"] : nil;
+    project.colorHex = iTermAurelianValidColorHex(colorHex) ? colorHex.lowercaseString : nil;
     project.createdAt = [dict[@"pinnedAt"] isKindOfClass:NSNumber.class] ? [dict[@"pinnedAt"] doubleValue] : 0;
     project.kind = [dict[@"kind"] isKindOfClass:NSString.class] ? dict[@"kind"] : @"local";
     project.githubOwner = [dict[@"githubOwner"] isKindOfClass:NSString.class] ? dict[@"githubOwner"] : nil;
@@ -52,6 +62,9 @@ static const NSUInteger kProjectsSoftCap = 50;
     dict[@"path"] = self.path ?: @"";
     if (self.title.length) {
         dict[@"title"] = self.title;
+    }
+    if (self.colorHex.length) {
+        dict[@"colorHex"] = self.colorHex;
     }
     dict[@"pinnedAt"] = @(self.createdAt);
     dict[@"kind"] = self.kind.length ? self.kind : @"local";
@@ -168,6 +181,19 @@ static const NSUInteger kProjectsSoftCap = 50;
     }
     NSString *trimmed = [title stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     project.title = trimmed.length ? trimmed : nil;
+    [self save];
+}
+
+- (void)setColorHex:(nullable NSString *)colorHex forIdentifier:(NSString *)identifier {
+    iTermAurelianProject *project = [self projectForIdentifier:identifier];
+    if (!project || (colorHex && !iTermAurelianValidColorHex(colorHex))) {
+        return;
+    }
+    NSString *normalized = colorHex.lowercaseString;
+    if (project.colorHex == normalized || [project.colorHex isEqualToString:normalized]) {
+        return;
+    }
+    project.colorHex = normalized;
     [self save];
 }
 

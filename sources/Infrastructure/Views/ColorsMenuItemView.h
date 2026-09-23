@@ -34,6 +34,7 @@
 
 @interface ColorsMenuItemView : NSView
 @property(nonatomic, strong) NSColor *currentColor;
+@property(nonatomic, copy) NSString *labelTitle; // defaults to "Tab Color:"
 @property(nonatomic, readonly) NSColor *color;
 @property(nonatomic, weak) id<ColorsMenuItemViewDelegate> delegate;
 

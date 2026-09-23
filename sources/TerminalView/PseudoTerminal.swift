@@ -49,14 +49,17 @@ extension PseudoTerminal {
     var popover: CPKPopover?
     var debounceTimer: Timer?
     var pendingRecentColor: NSColor?
+    var projectPickerIdentifier: String?
 
     func invalidate() {
         debounceTimer?.invalidate()
         debounceTimer = nil
         pendingRecentColor = nil
+        let hadProjectPicker = projectPickerIdentifier != nil
+        projectPickerIdentifier = nil
         if NSColorPanel.sharedColorPanelExists {
             let panel = NSColorPanel.shared
-            if panel.accessoryView?.identifier == kTabColorAccessoryViewID {
+            if hadProjectPicker || panel.accessoryView?.identifier == kTabColorAccessoryViewID {
                 panel.accessoryView = nil
                 panel.setTarget(nil)
                 panel.setAction(nil)
@@ -88,6 +91,12 @@ extension PseudoTerminal: ColorsMenuItemViewDelegate {
     // MARK: - ColorsMenuItemViewDelegate
 
     public func colorsMenuItemViewDidRequestColorPicker(_ view: ColorsMenuItemView!) {
+        if let payload = view.enclosingMenuItem?.representedObject as? [String: String],
+           let identifier = payload["project"] {
+            showProjectColorPicker(identifier: identifier, initialColor: view.currentColor)
+            return
+        }
+        pickerState.projectPickerIdentifier = nil
         if UserDefaults.standard.bool(forKey: kUseSystemColorPickerKey) {
             showSystemTabColorPicker()
         } else {
@@ -100,6 +109,58 @@ extension PseudoTerminal: ColorsMenuItemViewDelegate {
     /// Called from ObjC dealloc to clean up color picker state.
     @objc func cleanUpTabColorPicker() {
         pickerState.invalidate()
+    }
+
+    // MARK: - Project color (independent of session Tab Color)
+
+    private func applyProjectColor(_ color: NSColor, identifier: String) {
+        iTermAurelianProjectsModel.sharedInstance().setColorHex(
+            color.srgbHexString(), forIdentifier: identifier)
+    }
+
+    private func showProjectColorPicker(identifier: String, initialColor: NSColor?) {
+        pickerState.projectPickerIdentifier = identifier
+        if UserDefaults.standard.bool(forKey: kUseSystemColorPickerKey) {
+            showSystemProjectColorPicker(identifier: identifier, initialColor: initialColor)
+            return
+        }
+        let (anchorView, anchorRect) = colorPickerAnchor()
+        guard let anchorView else { return }
+        pickerState.popover = CPKPopover.presentRelative(
+            to: anchorRect,
+            of: anchorView,
+            preferredEdge: .maxY,
+            initialColor: initialColor ?? NSColor.gray,
+            colorSpace: NSColorSpace.it_default(),
+            options: [],
+            selectionDidChange: { [weak self] (color: NSColor?) in
+                guard let self, let color else { return }
+                self.applyProjectColor(color, identifier: identifier)
+            },
+            useSystemColorPicker: { [weak self] in
+                guard let self else { return }
+                self.pickerState.popover?.close()
+                self.pickerState.popover = nil
+                UserDefaults.standard.set(true, forKey: kUseSystemColorPickerKey)
+                self.showSystemProjectColorPicker(identifier: identifier, initialColor: initialColor)
+            }
+        )
+    }
+
+    private func showSystemProjectColorPicker(identifier: String, initialColor: NSColor?) {
+        pickerState.projectPickerIdentifier = identifier
+        let panel = NSColorPanel.shared
+        panel.showsAlpha = false
+        panel.accessoryView = nil
+        panel.color = initialColor ?? NSColor.gray
+        panel.setTarget(self)
+        panel.setAction(#selector(projectColorPanelDidSelectColor(_:)))
+        panel.orderFront(nil)
+    }
+
+    @objc private func projectColorPanelDidSelectColor(_ panel: NSColorPanel) {
+        guard let identifier = pickerState.projectPickerIdentifier else { return }
+        applyProjectColor(panel.color, identifier: identifier)
     }
 
     // MARK: - Custom Picker (CPKPopover)

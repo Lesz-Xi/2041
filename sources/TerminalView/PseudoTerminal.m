@@ -10583,6 +10583,9 @@ static NSString *const kAurelianPinnedSessionGUIDsKey = @"NoSyncAurelianPinnedSe
             @"kind": project.kind ?: @"local",
             @"items": nodeRowsByProjectID[project.identifier] ?: @[],
         } mutableCopy];
+        if (project.colorHex.length) {
+            row[@"color"] = project.colorHex;
+        }
         if ([project.kind isEqualToString:@"github"] && project.githubOwner.length && project.githubRepo.length) {
             row[@"subtitle"] = [NSString stringWithFormat:@"%@/%@", project.githubOwner, project.githubRepo];
         } else {
@@ -10887,6 +10890,20 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
                                                   keyChar:@""
                                                    action:@selector(workspaceSidebarOpenProjectTerminal:)
                                             representedObj:identifier]];
+    NSSize colorSize = [ColorsMenuItemView preferredSize];
+    ColorsMenuItemView *colorView = [[[ColorsMenuItemView alloc]
+        initWithFrame:NSMakeRect(0, 0, colorSize.width, colorSize.height)] autorelease];
+    colorView.currentColor = project.colorHex.length ? [NSColor colorFromHexString:project.colorHex] : nil;
+    colorView.labelTitle = @"Project Color:";
+    colorView.delegate = self;
+    NSMenuItem *colorItem = [[[NSMenuItem alloc] initWithTitle:@"Project Color"
+                                                       action:@selector(workspaceSidebarChangeProjectColor:)
+                                                keyEquivalent:@""] autorelease];
+    colorItem.view = colorView;
+    colorItem.representedObject = @{ @"project": identifier };
+    colorItem.target = self;
+    [menu addItem:colorItem];
+    menu.minimumWidth = colorSize.width;
     [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Move Up"
                                                   keyChar:@""
@@ -11083,6 +11100,17 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     [self refreshWorkspaceSidebarListsForAllTerminals];
 }
 
+- (void)workspaceSidebarChangeProjectColor:(NSMenuItem *)sender {
+    NSDictionary *payload = [sender.representedObject isKindOfClass:NSDictionary.class] ? sender.representedObject : nil;
+    NSString *identifier = [payload[@"project"] isKindOfClass:NSString.class] ? payload[@"project"] : nil;
+    if (!identifier.length || ![sender.view isKindOfClass:ColorsMenuItemView.class]) {
+        return;
+    }
+    NSColor *color = ((ColorsMenuItemView *)sender.view).color;
+    NSString *hex = color ? [color srgbHexString] : nil;
+    [[iTermAurelianProjectsModel sharedInstance] setColorHex:hex forIdentifier:identifier];
+}
+
 - (void)workspaceSidebarTogglePinNode:(NSMenuItem *)sender {
     NSString *guid = sender.representedObject;
     if (![guid isKindOfClass:NSString.class] || !guid.length) {
@@ -11263,6 +11291,74 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 
 - (BOOL)commitActiveSidebarRenameAndRequestNewSessionIfNeeded {
     return [_contentView.workspaceRailView commitActiveSidebarRenameAndRequestNewSession];
+}
+
+- (BOOL)newShellTabInCurrentContextAtIndex:(NSNumber *)index {
+    // Resolve from this window's selected tab, not the globally shared Project
+    // catalog or whichever sidebar row happened to receive pointer focus.
+    PTYTab *sourceTab = self.currentTab;
+    PTYSession *sourceSession = self.currentSession;
+    if (!sourceTab || !sourceSession || sourceSession.isTmuxClient || sourceSession.isBrowserSession) {
+        return NO;
+    }
+
+    NSString *projectID = sourceTab.projectIdentifier;
+    iTermAurelianProject *project = projectID.length
+        ? [[iTermAurelianProjectsModel sharedInstance] projectForIdentifier:projectID]
+        : nil;
+    // A removed Project is not permission to inherit a stale membership or
+    // guess from a session's possibly unrelated last directory.
+    if (projectID.length && !project) {
+        return NO;
+    }
+    NSString *candidate = project ? project.path : sourceSession.currentLocalWorkingDirectory;
+    NSString *directory = [[candidate stringByExpandingTildeInPath] stringByStandardizingPath];
+    BOOL isDirectory = NO;
+    if (!directory.isAbsolutePath ||
+        ![NSFileManager.defaultManager fileExistsAtPath:directory isDirectory:&isDirectory] ||
+        !isDirectory) {
+        return NO;
+    }
+    Profile *profile = [[ProfileModel sharedInstance] defaultBookmark];
+    if (!profile) {
+        return NO;
+    }
+
+    NSString *shell = [NSProcessInfo processInfo].environment[@"SHELL"] ?: @"/bin/zsh";
+    NSString *inner = [NSString stringWithFormat:@"cd %@ && exec %@ -l -i",
+                       [self workspaceRailShellQuoted:directory],
+                       [self workspaceRailShellQuoted:shell]];
+    NSString *command = [NSString stringWithFormat:@"%@ -l -i -c %@",
+                         [self workspaceRailShellQuoted:shell],
+                         [self workspaceRailShellQuoted:inner]];
+    __weak __typeof(self) weakSelf = self;
+    PTYSession *created = [self createTabWithProfile:profile
+                                        withCommand:command
+                                        environment:nil
+                                           tabIndex:index
+                                  previousDirectory:directory
+                                             parent:sourceSession
+                                         completion:^(PTYSession *newSession, BOOL ok) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!ok || !strongSelf || !newSession) {
+            return;
+        }
+        PTYTab *newTab = [strongSelf tabForSession:newSession];
+        if (!newTab) {
+            return;
+        }
+        newTab.aurelianLaunchKind = @"shell";
+        // The Project may have been removed while the PTY launch completed.
+        newTab.projectIdentifier = projectID.length &&
+            [[iTermAurelianProjectsModel sharedInstance] projectForIdentifier:projectID]
+            ? projectID : nil;
+        [strongSelf updateWorkspaceFilesRailIfNeeded];
+        [strongSelf updateWorkspaceSidebarLists];
+    }];
+    if (created) {
+        [self updateWorkspaceRail];
+    }
+    return created != nil;
 }
 
 - (void)workspaceRailViewDidRequestNewSessionShortcut:(iTermWorkspaceRailView *)railView {
@@ -17006,7 +17102,8 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
         iTermTabColorMenuItem *colorMenuItem = [iTermTabColorMenuItem castFrom:item];
         colorMenuItem.colorsView.currentColor = self.currentSession.tabColor;
         return self.currentSession != nil;
-    } else if (item.action == @selector(workspaceSidebarChangeTerminalNodeColor:)) {
+    } else if (item.action == @selector(workspaceSidebarChangeProjectColor:) ||
+               item.action == @selector(workspaceSidebarChangeTerminalNodeColor:)) {
         // Custom ColorsMenuItemView swatches invoke performActionForItemAtIndex;
         // keep the item enabled so mouseUp is accepted.
         return YES;

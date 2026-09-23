@@ -301,6 +301,42 @@ function railTitle(title) {
     const trimmed = (title || "").replace(/\s+\([^)]*zsh\)\s*$/i, "").trim();
     return trimmed || title || "";
 }
+// The rail is translucent. These are conservative backgrounds for its
+// selected/hovered rows, which are harder to read against than the canvas.
+// Preserve the chosen hue while moving only as far toward white/black as a
+// 3.2:1 icon contrast floor requires in either appearance.
+function markerColorForTheme(hex, theme) {
+    const rgb = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
+    const surface = theme === "dark" ? [66, 66, 66] : [207, 207, 207];
+    const target = theme === "dark" ? 255 : 0;
+    const luminance = (channels) => {
+        const linear = channels.map((value) => {
+            const s = value / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    const background = luminance(surface);
+    const contrast = (channels) => {
+        const foreground = luminance(channels);
+        return (Math.max(foreground, background) + 0.05) /
+            (Math.min(foreground, background) + 0.05);
+    };
+    if (contrast(rgb) >= 3.2)
+        return hex;
+    let low = 0;
+    let high = 1;
+    for (let i = 0; i < 16; i++) {
+        const middle = (low + high) / 2;
+        const candidate = rgb.map((channel) => Math.round(channel + (target - channel) * middle));
+        if (contrast(candidate) >= 3.2)
+            high = middle;
+        else
+            low = middle;
+    }
+    return `#${rgb.map((channel) => Math.round(channel + (target - channel) * high)
+        .toString(16).padStart(2, "0")).join("")}`;
+}
 function makeTerminalNodeRow(row, nested = false) {
     const node = el("div", `row recent${row.active ? " active" : ""}${nested ? " nested" : ""}`);
     if (row.editing) {
@@ -313,7 +349,8 @@ function makeTerminalNodeRow(row, nested = false) {
         return node;
     }
     // Leading square mark — Phosphor dots-nine (aurelian_icon/dots-nine.svg).
-    const color = typeof row.color === "string" && row.color.trim() ? row.color.trim() : "";
+    const rawColor = typeof row.color === "string" ? row.color.trim() : "";
+    const color = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : "";
     const markerClasses = ["marker"];
     if (color) {
         markerClasses.push("custom");
@@ -332,9 +369,9 @@ function makeTerminalNodeRow(row, nested = false) {
     const marker = el("span", markerClasses.join(" "));
     marker.innerHTML = GLYPHS.dotsNine;
     if (color) {
-        marker.style.color = color;
+        marker.style.setProperty("--marker-color", markerColorForTheme(color, current.theme));
         marker.setAttribute("data-color", color);
-        marker.title = `Color ${color}`;
+        marker.title = `Tab color ${color}`;
     }
     node.appendChild(marker);
     const text = el("div", "rtext");
@@ -368,8 +405,14 @@ function makeTerminalNodeRow(row, nested = false) {
 function makeProjectSection(project) {
     const section = el("div", "section group");
     const header = el("div", "project-header");
-    const chevron = el("span", `chevron${project.collapsed ? " collapsed" : ""}`);
+    const rawProjectColor = typeof project.color === "string" ? project.color.trim() : "";
+    const projectColor = /^#[0-9a-fA-F]{6}$/.test(rawProjectColor) ? rawProjectColor : "";
+    const chevron = el("span", `chevron${project.collapsed ? " collapsed" : ""}${projectColor ? " custom" : ""}`);
     chevron.innerHTML = GLYPHS.chevron;
+    if (projectColor) {
+        chevron.style.setProperty("--project-color", markerColorForTheme(projectColor, current.theme));
+        chevron.setAttribute("data-color", projectColor);
+    }
     chevron.addEventListener("click", (e) => {
         e.stopPropagation();
         post({ action: "toggleProjectCollapse", id: project.id });

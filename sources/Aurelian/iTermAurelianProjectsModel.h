@@ -22,6 +22,7 @@ extern NSString *const iTermAurelianProjectsDidChangeNotification;
 @property(nonatomic, copy) NSString *identifier;
 @property(nonatomic, copy) NSString *path;             // standardized absolute dir
 @property(nonatomic, copy, nullable) NSString *title;  // nil → lastPathComponent
+@property(nonatomic, copy, nullable) NSString *colorHex; // independent Project mark color, #rrggbb
 @property(nonatomic) NSTimeInterval createdAt;
 @property(nonatomic, copy) NSString *kind;              // @"local" | @"github" | @"quickstart"
 @property(nonatomic, copy, nullable) NSString *githubOwner;
@@ -51,6 +52,7 @@ extern NSString *const iTermAurelianProjectsDidChangeNotification;
                                           githubRepo:(nullable NSString *)githubRepo;
 - (void)removeProjectWithIdentifier:(NSString *)identifier;
 - (void)setTitle:(nullable NSString *)title forIdentifier:(NSString *)identifier;
+- (void)setColorHex:(nullable NSString *)colorHex forIdentifier:(NSString *)identifier;
 - (void)setCollapsed:(BOOL)collapsed forIdentifier:(NSString *)identifier;
 - (void)setPinned:(BOOL)pinned forIdentifier:(NSString *)identifier;
 // Moves a project up (delta<0) or down (delta>0) within the ordered list.

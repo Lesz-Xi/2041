@@ -2639,6 +2639,10 @@ static iTermKeyEventReplayer *gReplayer;
         DLog(@"Cancel");
         return;
     }
+    PseudoTerminal *term = [[iTermController sharedInstance] currentTerminal];
+    if (!tmux && [term newShellTabInCurrentContextAtIndex:index]) {
+        return;
+    }
     [[iTermController sharedInstance] newSession:nil possiblyTmux:tmux index:index];
 }
 
