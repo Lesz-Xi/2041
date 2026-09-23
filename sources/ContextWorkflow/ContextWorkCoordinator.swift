@@ -236,6 +236,9 @@ final class iTermContextWorkCoordinator: NSObject {
 
     private func decorate(_ snapshot: ContextSnapshot) -> ContextSnapshot {
         var snap = snapshot
+        if !lastDirectory.isEmpty {
+            snap.workspaceLocator = (lastDirectory as NSString).standardizingPath
+        }
         snap.activityLines = ContextSessionActivityLog.shared.lines(sessionID: lastSessionGUID)
         snap.canReset = selectedWorkID != nil || pinnedWorkID != nil
         let scripts = ContextWorkspaceScripts.load(directory: lastDirectory)

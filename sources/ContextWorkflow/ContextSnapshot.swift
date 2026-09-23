@@ -7,6 +7,102 @@
 
 import Foundation
 
+enum ContextTaskRunVisibleState: String, Equatable {
+    case noTaskRun
+    case working
+    case checkingEvidence
+    case needsApproval
+    case blocked
+    case failed
+    case cancelled
+    case complete
+    case dataUnavailable
+    case couldNotUpdate
+
+    var label: String {
+        switch self {
+        case .noTaskRun: return "No Task Run for this conversation"
+        case .working: return "Working"
+        case .checkingEvidence: return "Checking evidence"
+        case .needsApproval: return "Needs your approval"
+        case .blocked: return "Blocked"
+        case .failed: return "Failed"
+        case .cancelled: return "Cancelled"
+        case .complete: return "Complete"
+        case .dataUnavailable: return "Data unavailable"
+        case .couldNotUpdate: return "Could not update this view"
+        }
+    }
+}
+
+enum ContextTaskRunSectionKind: String, Equatable, CaseIterable {
+    case context = "context"
+    case artifacts = "artifacts"
+    case verification = "verification"
+    case risks = "risks"
+    case memory = "memory"
+
+    var title: String {
+        switch self {
+        case .context: return "Context & provenance"
+        case .artifacts: return "Artifacts"
+        case .verification: return "Verification"
+        case .risks: return "Risks & corrections"
+        case .memory: return "Memory decision"
+        }
+    }
+}
+
+struct ContextTaskRunSectionItem: Equatable {
+    var title: String
+    var detail: String?
+    var locator: String?
+    var evidenceIdentifier: String?
+    var runIdentifier: String? = nil
+}
+
+struct ContextTaskRunSection: Equatable {
+    var kind: ContextTaskRunSectionKind
+    var items: [ContextTaskRunSectionItem]
+}
+
+struct ContextTaskRunProjection: Equatable {
+    var objective: String?
+    var state: ContextTaskRunVisibleState
+    var stateDetail: String?
+    var blocker: String?
+    var blockerResolver: String?
+    var approval: String?
+    var nextAction: String
+    var nextOwner: String
+    var sections: [ContextTaskRunSection]
+
+    static func lightweight(errorText: String? = nil) -> ContextTaskRunProjection {
+        if let errorText, !errorText.isEmpty {
+            return ContextTaskRunProjection(
+                objective: nil,
+                state: .dataUnavailable,
+                stateDetail: errorText,
+                blocker: errorText,
+                blockerResolver: "source",
+                approval: nil,
+                nextAction: "Reconnect the source or continue in the terminal",
+                nextOwner: "Chief",
+                sections: [])
+        }
+        return ContextTaskRunProjection(
+            objective: nil,
+            state: .noTaskRun,
+            stateDetail: "This conversation remains lightweight",
+            blocker: nil,
+            blockerResolver: nil,
+            approval: nil,
+            nextAction: "Continue in the terminal; consequential producer data will open a reviewable run",
+            nextOwner: "Chief",
+            sections: [])
+    }
+}
+
 struct ContextSnapshot: Equatable {
     var workID: ContextWorkID
     var title: String
@@ -26,6 +122,8 @@ struct ContextSnapshot: Equatable {
     var canReset: Bool
     var setupScript: String? = nil
     var runScript: String? = nil
+    var workspaceLocator: String? = nil
+    var taskRun: ContextTaskRunProjection = .lightweight()
 }
 
 struct ContextSnapshotActivityLine: Equatable {
@@ -113,7 +211,9 @@ enum ContextSnapshotFactory {
             followingFolder: followingFolder,
             pinnedWork: false,
             activityLines: [],
-            canReset: false)
+            canReset: false,
+            workspaceLocator: directory.isEmpty ? nil : directory,
+            taskRun: .lightweight(errorText: errorText))
     }
 
     static func fromReduced(_ reduced: ContextReducedWork,
@@ -136,7 +236,7 @@ enum ContextSnapshotFactory {
             return ContextSnapshotRun(
                 runID: run.runID,
                 label: run.label,
-                executionLabel: evaluationOrExecution(run),
+                executionLabel: evaluationOrExecution(run, evidence: reduced.evidence),
                 durationLabel: run.durationSeconds.map { String(format: "%.3gs", $0) },
                 policyLine: policyLine(run),
                 metricsLine: metricsLine(run, steps: reduced.stepsByRun[run.runID] ?? []),
@@ -209,11 +309,19 @@ enum ContextSnapshotFactory {
             case .sourceObservation:
                 return nil
             case .liveProducer:
-                return reduced.runs.first?.freshness.rawValue
+                return reduced.runs.last?.freshness.rawValue
             case .manual:
                 return "historical"
             }
         }()
+
+        let taskRun = taskRunProjection(
+            reduced: reduced,
+            originLabel: originLabel,
+            freshness: freshness,
+            runs: runs,
+            evidence: evidence,
+            limitations: limitations)
 
         return ContextSnapshot(
             workID: reduced.record.workID,
@@ -231,7 +339,211 @@ enum ContextSnapshotFactory {
             followingFolder: followingFolder,
             pinnedWork: pinnedWork,
             activityLines: [],
-            canReset: false)
+            canReset: false,
+            workspaceLocator: reduced.record.projectLocator,
+            taskRun: taskRun)
+    }
+
+    private static func taskRunProjection(reduced: ContextReducedWork,
+                                          originLabel: String,
+                                          freshness: String?,
+                                          runs: [ContextSnapshotRun],
+                                          evidence: [ContextSnapshotEvidence],
+                                          limitations: [String]) -> ContextTaskRunProjection {
+        // Run order is first-observed order. Only the newest run (or its explicit
+        // comparison group) can determine the resting state; older runs remain trace.
+        let currentRuns: [ContextWorkflowRun]
+        if let latest = reduced.runs.last {
+            if let group = latest.comparisonGroupID {
+                currentRuns = reduced.runs.filter { $0.comparisonGroupID == group }
+            } else {
+                currentRuns = [latest]
+            }
+        } else {
+            currentRuns = []
+        }
+        let disconnected = currentRuns.contains { $0.freshness == .disconnected || $0.freshness == .unavailable }
+        let failed = currentRuns.contains { $0.execution == .failed || $0.evaluation?.result == .fail }
+        let inconclusive = currentRuns.contains { $0.evaluation?.result == .inconclusive }
+        let interrupted = currentRuns.contains { $0.execution == .interrupted }
+        let cancelled = currentRuns.contains { $0.execution == .cancelled }
+        let active = currentRuns.contains { $0.execution == .planned || $0.execution == .running || $0.execution == .waiting }
+        let unknown = currentRuns.contains { $0.execution == .unknown }
+        let verified = !currentRuns.isEmpty && currentRuns.allSatisfy {
+            $0.execution == .succeeded && $0.evaluation?.result == .pass &&
+                verificationEvidence(for: $0, in: reduced.evidence) != nil
+        }
+
+        let state: ContextTaskRunVisibleState
+        let blocker: String?
+        let blockerResolver: String?
+        let nextAction: String
+        let nextOwner: String
+        if currentRuns.isEmpty {
+            let live = reduced.record.origin == .liveProducer
+            state = live ? .working : .blocked
+            blocker = live ? nil : "No run was recorded for this work"
+            blockerResolver = live ? nil : "source"
+            nextAction = live ? "Await the first observed run; continue in the terminal"
+                : "Inspect or import the source run data"
+            nextOwner = live ? "Assistant" : "Chief"
+        } else if disconnected {
+            state = .dataUnavailable
+            blocker = "The current producer is disconnected or unavailable"
+            blockerResolver = "source"
+            nextAction = "Reconnect the producer or inspect the last known evidence"
+            nextOwner = "Chief"
+        } else if failed {
+            state = .failed
+            blocker = nil
+            blockerResolver = nil
+            nextAction = "Inspect Session evidence, then retry or revise the operation"
+            nextOwner = "Chief"
+        } else if inconclusive || interrupted {
+            state = .blocked
+            blocker = inconclusive ? "Verification evidence is inconsistent" : "The current operation was interrupted"
+            blockerResolver = inconclusive ? "review" : "assistant or source"
+            nextAction = "Inspect the evidence and choose whether to retry, revise, or stop"
+            nextOwner = "Chief"
+        } else if cancelled {
+            state = .cancelled
+            blocker = nil
+            blockerResolver = nil
+            nextAction = "Resume from the preserved trace or stop"
+            nextOwner = "Chief"
+        } else if active {
+            state = .working
+            blocker = nil
+            blockerResolver = nil
+            nextAction = "Continue the bounded operation and capture claim-specific evidence"
+            nextOwner = "Assistant"
+        } else if verified {
+            state = .complete
+            blocker = nil
+            blockerResolver = nil
+            nextAction = "Review the evidence and decide whether another bounded action is needed"
+            nextOwner = "Chief"
+        } else {
+            state = .blocked
+            if unknown {
+                blocker = "The current run outcome is unknown"
+            } else if currentRuns.contains(where: { $0.evaluation?.result != .pass }) {
+                blocker = "Verification has not been recorded"
+            } else {
+                blocker = "Verification lacks addressable source evidence"
+            }
+            blockerResolver = "source or review"
+            nextAction = "Inspect the recorded outcome and its evidence before marking work complete"
+            nextOwner = "Chief"
+        }
+
+        var contextItems = [ContextTaskRunSectionItem(
+            title: "Origin",
+            detail: originLabel,
+            locator: nil,
+            evidenceIdentifier: nil)]
+        if let freshness, !freshness.isEmpty {
+            contextItems.append(ContextTaskRunSectionItem(
+                title: "Freshness",
+                detail: freshness,
+                locator: nil,
+                evidenceIdentifier: nil))
+        }
+
+        let artifactItems = evidence.map { item in
+            var details: [String] = [item.kind, item.availability]
+            if let digest = item.digestShort, !digest.isEmpty {
+                let scope = item.digestScopeLabel.map { " · \($0)" } ?? ""
+                details.append("\(digest)\(scope)")
+            }
+            if let summary = item.summary, !summary.isEmpty {
+                details.append(summary)
+            }
+            return ContextTaskRunSectionItem(
+                title: item.title,
+                detail: details.joined(separator: " · "),
+                locator: item.locator,
+                evidenceIdentifier: item.identifier)
+        }
+
+        let runsByID = Dictionary(uniqueKeysWithValues: reduced.runs.map { ($0.runID, $0) })
+        let verificationItems = runs.map { run in
+            let recorded = runsByID[run.runID]
+            let sources = recorded?.evaluation?.sourceEvidenceIDs.compactMap { id in
+                reduced.evidence.first { $0.evidenceID == id }
+            } ?? []
+            var details: [String] = [run.executionLabel]
+            if recorded?.evaluation != nil {
+                if sources.isEmpty {
+                    details.append("No addressable verification evidence")
+                } else {
+                    details.append("Source: " + sources.map {
+                        "\($0.title) (\($0.availability.rawValue), \($0.trust.rawValue))"
+                    }.joined(separator: "; "))
+                    if let recorded, verificationEvidence(for: recorded, in: reduced.evidence) == nil {
+                        details.append("Verification source incomplete or unavailable")
+                    }
+                }
+            } else {
+                details.append("Verification not recorded")
+            }
+            if let duration = run.durationLabel { details.append(duration) }
+            if let policy = run.policyLine { details.append(policy) }
+            if let metrics = run.metricsLine { details.append(metrics) }
+            if !run.limitations.isEmpty { details.append(run.limitations.joined(separator: "; ")) }
+            let addressable = recorded.flatMap { verificationEvidence(for: $0, in: reduced.evidence) }?.first
+            return ContextTaskRunSectionItem(
+                title: run.label,
+                detail: details.joined(separator: " · "),
+                locator: addressable?.locator ?? run.inspectLocator,
+                evidenceIdentifier: addressable?.evidenceID.rawValue,
+                runIdentifier: run.runID.rawValue)
+        }
+
+        let recordedRisks = unique(limitations + runs.flatMap(\.limitations))
+        let riskItems: [ContextTaskRunSectionItem]
+        if recordedRisks.isEmpty {
+            riskItems = [ContextTaskRunSectionItem(
+                title: "No recorded risks or corrections",
+                detail: "The current producer does not expose correction history",
+                locator: nil,
+                evidenceIdentifier: nil)]
+        } else {
+            riskItems = recordedRisks.map {
+                ContextTaskRunSectionItem(
+                    title: $0,
+                    detail: "Recorded limitation",
+                    locator: nil,
+                    evidenceIdentifier: nil)
+            }
+        }
+
+        var sections = [ContextTaskRunSection(kind: .context, items: contextItems)]
+        if !artifactItems.isEmpty {
+            sections.append(ContextTaskRunSection(kind: .artifacts, items: artifactItems))
+        }
+        if !verificationItems.isEmpty {
+            sections.append(ContextTaskRunSection(kind: .verification, items: verificationItems))
+        }
+        sections.append(ContextTaskRunSection(kind: .risks, items: riskItems))
+        sections.append(ContextTaskRunSection(
+            kind: .memory,
+            items: [ContextTaskRunSectionItem(
+                title: "Not considered",
+                detail: "Context records are evidence, not durable-memory authority",
+                locator: nil,
+                evidenceIdentifier: nil)]))
+
+        return ContextTaskRunProjection(
+            objective: reduced.record.title,
+            state: state,
+            stateDetail: currentRuns.isEmpty ? "No observed run yet" : nil,
+            blocker: blocker,
+            blockerResolver: blockerResolver,
+            approval: nil,
+            nextAction: nextAction,
+            nextOwner: nextOwner,
+            sections: sections)
     }
 
     private static func executionWord(_ state: ContextExecutionState) -> String {
@@ -247,12 +559,28 @@ enum ContextSnapshotFactory {
         }
     }
 
-    private static func evaluationOrExecution(_ run: ContextWorkflowRun) -> String {
+    private static func verificationEvidence(for run: ContextWorkflowRun,
+                                             in evidence: [ContextEvidenceReference]) -> [ContextEvidenceReference]? {
+        guard let evaluation = run.evaluation,
+              !evaluation.attributedClaimOnly,
+              !evaluation.sourceEvidenceIDs.isEmpty else { return nil }
+        let sources = evaluation.sourceEvidenceIDs.compactMap { id in
+            evidence.first { $0.evidenceID == id }
+        }
+        guard sources.count == evaluation.sourceEvidenceIDs.count,
+              sources.allSatisfy({ !$0.locator.isEmpty && $0.availability == .current &&
+                  ($0.trust == .host || $0.trust == .imported) }) else { return nil }
+        return sources
+    }
+
+    private static func evaluationOrExecution(_ run: ContextWorkflowRun,
+                                               evidence: [ContextEvidenceReference]) -> String {
         if run.evaluation?.result == .inconclusive {
             return "Inconsistent"
         }
         if run.evaluation?.result == .pass {
-            return "Passed"
+            return verificationEvidence(for: run, in: evidence) == nil
+                ? "Reported pass · evidence unavailable" : "Passed"
         }
         if run.evaluation?.result == .fail {
             return "Failed check"

@@ -2,8 +2,8 @@
 //  iTermContextWorkView.swift
 //  iTerm2SharedARC
 //
-//  Context inner surface: Setup | Run | Session. Provenance header owns
-//  identity. Companion writes .aurelian/workspace.toml; this view observes.
+//  Context surface: Task Run review above Setup | Run | Session operations.
+//  Provenance remains authoritative; this view projects and observes.
 //
 
 import AppKit
@@ -27,11 +27,33 @@ final class iTermContextWorkView: NSView {
     private var snapshot: ContextSnapshot?
     private var pane: Pane = .setup
     private var editing = false
+    private let reviewView = ContextTaskRunReviewView()
+    private let dividerView = ContextTaskRunDividerView()
+    private let operationsView = FlippedContainer()
+    private let operationsTitleField = NSTextField(labelWithString: "OPERATIONS")
+    private let operationsPaneField = NSTextField(labelWithString: "SETUP")
+    private let operationsCollapseButton = ContextTaskRunButton(title: "", target: nil, action: nil)
     private let tabs = NSSegmentedControl()
     private let scrollView = NSScrollView()
     private let stack = NSStackView()
     private let wellView = ContextScriptWellView()
     private let editorView = ContextScriptEditorView()
+    private var operationsFraction: CGFloat = 0.36
+    private var lastExpandedOperationsFraction: CGFloat = 0.36
+    private var operationsCollapsed = false
+    private var effectiveOperationsCollapsed = false
+    private var shortHeightOperationsExpanded = false
+    private var currentOperationsHeight: CGFloat = 0
+    private var dragStartOperationsHeight: CGFloat = 0
+    private var dividerDragShouldCollapse = false
+    private var showsScriptWell = false
+    private var showsScriptEditor = false
+    private var showsSessionScroll = false
+    private var persistenceLocator: String?
+    private weak var priorOperationsFirstResponder: NSResponder?
+
+    private static let defaultOperationsFraction: CGFloat = 0.36
+    private static let layoutPreferenceKey = "NoSyncContextTaskRunSplitByWorkspace"
 
     private enum Pane: Int {
         case setup = 0
@@ -45,6 +67,14 @@ final class iTermContextWorkView: NSView {
             case .session: return "session"
             }
         }
+
+        var title: String {
+            switch self {
+            case .setup: return "SETUP"
+            case .run: return "RUN"
+            case .session: return "SESSION"
+            }
+        }
     }
 
     override var isFlipped: Bool { true }
@@ -52,6 +82,58 @@ final class iTermContextWorkView: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
+
+        reviewView.onInspect = { [weak self] item in
+            guard let self else { return }
+            if let locator = item.locator, !locator.isEmpty {
+                self.workDelegate?.contextWorkView(self, didRequestInspectLocator: locator)
+            } else if let identifier = item.evidenceIdentifier, !identifier.isEmpty {
+                self.workDelegate?.contextWorkView(self, didSelectEvidenceIdentifier: identifier)
+            }
+        }
+        addSubview(reviewView)
+
+        dividerView.onBeginDrag = { [weak self] in
+            guard let self else { return }
+            self.dragStartOperationsHeight = self.currentOperationsHeight
+            self.dividerDragShouldCollapse = false
+        }
+        dividerView.onDrag = { [weak self] delta in
+            guard let self else { return }
+            let requested = self.dragStartOperationsHeight + delta
+            self.dividerDragShouldCollapse = requested <= self.scaled(36 + 24)
+            if !self.dividerDragShouldCollapse {
+                self.setOperationsHeight(requested)
+            }
+        }
+        dividerView.onFinishDrag = { [weak self] in self?.finishDividerDrag() }
+        dividerView.onKeyboardStep = { [weak self] delta in self?.adjustOperationsHeight(by: delta) }
+        dividerView.onToggleCollapse = { [weak self] in self?.toggleOperationsCollapse() }
+        dividerView.onReset = { [weak self] in self?.resetOperationsSplit() }
+        addSubview(dividerView)
+
+        operationsView.setAccessibilityElement(true)
+        operationsView.setAccessibilityRole(.group)
+        operationsView.setAccessibilityLabel("Operations")
+        addSubview(operationsView)
+
+        operationsTitleField.font = .systemFont(ofSize: 9, weight: .semibold)
+        operationsTitleField.textColor = .secondaryLabelColor
+        operationsTitleField.setAccessibilityLabel("Operations heading")
+        operationsView.addSubview(operationsTitleField)
+
+        operationsPaneField.font = .systemFont(ofSize: 9, weight: .medium)
+        operationsPaneField.textColor = .tertiaryLabelColor
+        operationsPaneField.setAccessibilityLabel("Selected operations pane")
+        operationsView.addSubview(operationsPaneField)
+
+        operationsCollapseButton.bezelStyle = .inline
+        operationsCollapseButton.isBordered = false
+        operationsCollapseButton.imagePosition = .imageOnly
+        operationsCollapseButton.target = self
+        operationsCollapseButton.action = #selector(toggleOperationsCollapseFromButton(_:))
+        operationsView.addSubview(operationsCollapseButton)
+        updateOperationsCollapseButton()
 
         tabs.segmentCount = 3
         tabs.segmentStyle = .rounded
@@ -62,13 +144,13 @@ final class iTermContextWorkView: NSView {
         tabs.selectedSegment = 0
         tabs.target = self
         tabs.action = #selector(paneChanged(_:))
-        tabs.setAccessibilityLabel("Context panes")
-        addSubview(tabs)
+        tabs.setAccessibilityLabel("Operations panes")
+        operationsView.addSubview(tabs)
 
         wellView.isHidden = true
         wellView.onPrompt = { [weak self] in self?.promptCompanion() }
         wellView.onEdit = { [weak self] in self?.beginEdit() }
-        addSubview(wellView)
+        operationsView.addSubview(wellView)
         editorView.isHidden = true
         editorView.onPrompt = { [weak self] in self?.promptCompanion() }
         editorView.onSave = { [weak self] body in self?.saveScript(body) }
@@ -78,7 +160,7 @@ final class iTermContextWorkView: NSView {
             self.workDelegate?.contextWorkView(self, didRequestSaveScript: self.pane.kind, body: body)
             self.workDelegate?.contextWorkView(self, didRequestRunScript: self.pane.kind)
         }
-        addSubview(editorView)
+        operationsView.addSubview(editorView)
 
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
@@ -101,7 +183,7 @@ final class iTermContextWorkView: NSView {
         scrollView.documentView = document
         scrollView.scrollerStyle = .overlay
         scrollView.verticalScroller = ContextWorkMicroScroller(frame: .zero)
-        addSubview(scrollView)
+        operationsView.addSubview(scrollView)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel("Context")
@@ -113,12 +195,83 @@ final class iTermContextWorkView: NSView {
 
     override func layout() {
         super.layout()
-        let width = bounds.width
-        let tabH: CGFloat = 24
+        let dividerHeight = dividerThickness
+        let available = max(0, bounds.height - dividerHeight)
+        let operationsHeight = resolvedOperationsHeight(available: available)
+        currentOperationsHeight = operationsHeight
+        updateOperationsCollapseButton()
+        let reviewHeight = max(0, available - operationsHeight)
+
+        reviewView.frame = NSRect(x: 0, y: 0, width: bounds.width, height: reviewHeight)
+        dividerView.frame = NSRect(x: 0, y: reviewHeight, width: bounds.width, height: dividerHeight)
+        operationsView.frame = NSRect(
+            x: 0,
+            y: reviewHeight + dividerHeight,
+            width: bounds.width,
+            height: operationsHeight)
+        layoutOperations(collapsed: effectiveOperationsCollapsed)
+        dividerView.updateAccessibility(
+            reviewFraction: available > 0 ? reviewHeight / available : 1,
+            operationsFraction: available > 0 ? operationsHeight / available : 0)
+    }
+
+    private func resolvedOperationsHeight(available: CGFloat) -> CGFloat {
+        let collapsedHeight = min(scaled(36), available)
+        guard available > 0 else {
+            effectiveOperationsCollapsed = true
+            return 0
+        }
+        if operationsCollapsed {
+            effectiveOperationsCollapsed = true
+            return collapsedHeight
+        }
+
+        let reviewMinimum = scaled(200)
+        let operationsMinimum = scaled(152)
+        if available >= reviewMinimum + operationsMinimum {
+            effectiveOperationsCollapsed = false
+            let maximum = min(available * 0.52, available - reviewMinimum)
+            return min(maximum, max(operationsMinimum, available * operationsFraction))
+        }
+
+        if shortHeightOperationsExpanded || operationsHasFocus {
+            effectiveOperationsCollapsed = false
+            let compactReview = min(scaled(84), max(0, available - min(scaled(36), available)))
+            let maximum = max(0, available - compactReview)
+            let minimum = min(operationsMinimum, maximum)
+            return min(maximum, max(minimum, available * operationsFraction))
+        }
+
+        effectiveOperationsCollapsed = true
+        return collapsedHeight
+    }
+
+    private func layoutOperations(collapsed: Bool) {
+        let width = operationsView.bounds.width
+        let headerHeight = min(scaled(36), operationsView.bounds.height)
+        let controlSize = max(28, scaled(28))
+        let labelY = max(0, floor((headerHeight - 13) / 2))
+        operationsTitleField.frame = NSRect(x: 0, y: labelY, width: min(78, width), height: 13)
+        operationsPaneField.frame = NSRect(x: min(82, width), y: labelY, width: max(0, width - 118), height: 13)
+        operationsCollapseButton.frame = NSRect(
+            x: max(0, width - controlSize),
+            y: max(0, floor((headerHeight - controlSize) / 2)),
+            width: controlSize,
+            height: controlSize)
+
+        tabs.isHidden = collapsed
+        wellView.isHidden = collapsed || !showsScriptWell
+        editorView.isHidden = collapsed || !showsScriptEditor
+        scrollView.isHidden = collapsed || !showsSessionScroll
+        guard !collapsed else { return }
+
+        let tabHeight = scaled(24)
+        let tabY = headerHeight + scaled(2)
         tabs.sizeToFit()
-        let tabW = min(max(tabs.fittingSize.width + 8, 216), width)
-        tabs.frame = NSRect(x: 0, y: 0, width: tabW, height: tabH)
-        let body = NSRect(x: 0, y: tabH + 10, width: width, height: max(0, bounds.height - tabH - 10))
+        let tabWidth = min(max(tabs.fittingSize.width + 8, scaled(216)), width)
+        tabs.frame = NSRect(x: 0, y: tabY, width: tabWidth, height: tabHeight)
+        let bodyY = tabY + tabHeight + scaled(8)
+        let body = NSRect(x: 0, y: bodyY, width: width, height: max(0, operationsView.bounds.height - bodyY))
         let well = body.insetBy(dx: 2, dy: 2)
         wellView.frame = well
         if editorView.isHidden {
@@ -136,13 +289,197 @@ final class iTermContextWorkView: NSView {
         }
     }
 
+    private func scaled(_ value: CGFloat) -> CGFloat {
+        iTermWorkspaceChromeSize(value)
+    }
+
+    private var dividerThickness: CGFloat {
+        max(10, scaled(10))
+    }
+
+    private var operationsHasFocus: Bool {
+        guard let focusedView = window?.firstResponder as? NSView else { return false }
+        return focusedView === operationsView || focusedView.isDescendant(of: operationsView)
+    }
+
+    private func applyOperationVisibility() {
+        wellView.isHidden = effectiveOperationsCollapsed || !showsScriptWell
+        editorView.isHidden = effectiveOperationsCollapsed || !showsScriptEditor
+        scrollView.isHidden = effectiveOperationsCollapsed || !showsSessionScroll
+        tabs.isHidden = effectiveOperationsCollapsed
+    }
+
+    private func setOperationsHeight(_ height: CGFloat) {
+        let available = max(0, bounds.height - dividerThickness)
+        guard available > 0 else { return }
+        let reviewMinimum = scaled(200)
+        let operationsMinimum = scaled(152)
+        let hasRoomForBothMinima = available >= reviewMinimum + operationsMinimum
+        let compactReview = min(scaled(84), max(0, available - min(scaled(36), available)))
+        let maximum = hasRoomForBothMinima
+            ? min(available * 0.52, available - reviewMinimum)
+            : max(0, available - compactReview)
+        let minimum = min(operationsMinimum, maximum)
+        let clamped = min(maximum, max(minimum, height))
+        operationsCollapsed = false
+        shortHeightOperationsExpanded = true
+        operationsFraction = min(1, max(0, clamped / available))
+        if operationsFraction > 0 {
+            lastExpandedOperationsFraction = operationsFraction
+        }
+        updateOperationsCollapseButton()
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+    }
+
+    private func adjustOperationsHeight(by delta: CGFloat) {
+        if operationsCollapsed {
+            operationsCollapsed = false
+            operationsFraction = lastExpandedOperationsFraction
+        }
+        setOperationsHeight(currentOperationsHeight + delta)
+        persistLayoutState()
+    }
+
+    private func finishDividerDrag() {
+        let shouldCollapse = dividerDragShouldCollapse
+        dividerDragShouldCollapse = false
+        if shouldCollapse {
+            collapseOperations()
+        } else {
+            persistLayoutState()
+        }
+    }
+
+    private func toggleOperationsCollapse() {
+        if operationsCollapsed {
+            restoreOperations()
+        } else if effectiveOperationsCollapsed {
+            shortHeightOperationsExpanded = true
+            needsLayout = true
+            layoutSubtreeIfNeeded()
+            window?.makeFirstResponder(tabs)
+        } else {
+            collapseOperations()
+        }
+    }
+
+    @objc private func toggleOperationsCollapseFromButton(_ sender: Any) {
+        toggleOperationsCollapse()
+    }
+
+    private func collapseOperations() {
+        guard !operationsCollapsed else { return }
+        if let responder = window?.firstResponder as? NSView,
+           responder !== operationsCollapseButton,
+           responder.isDescendant(of: operationsView) {
+            priorOperationsFirstResponder = responder
+        }
+        if operationsFraction > 0 {
+            lastExpandedOperationsFraction = operationsFraction
+        }
+        shortHeightOperationsExpanded = false
+        operationsCollapsed = true
+        updateOperationsCollapseButton()
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        window?.makeFirstResponder(operationsCollapseButton)
+        persistLayoutState()
+    }
+
+    private func restoreOperations() {
+        guard operationsCollapsed else { return }
+        operationsCollapsed = false
+        shortHeightOperationsExpanded = true
+        operationsFraction = min(1, max(0.01, lastExpandedOperationsFraction))
+        updateOperationsCollapseButton()
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        if let responder = priorOperationsFirstResponder,
+           let responderView = responder as? NSView,
+           responderView.window === window,
+           !responderView.isHidden {
+            window?.makeFirstResponder(responder)
+        } else {
+            window?.makeFirstResponder(tabs)
+        }
+        persistLayoutState()
+    }
+
+    private func resetOperationsSplit() {
+        operationsCollapsed = false
+        shortHeightOperationsExpanded = false
+        operationsFraction = Self.defaultOperationsFraction
+        lastExpandedOperationsFraction = Self.defaultOperationsFraction
+        updateOperationsCollapseButton()
+        needsLayout = true
+        persistLayoutState()
+    }
+
+    private func updateOperationsCollapseButton() {
+        let collapsed = operationsCollapsed || effectiveOperationsCollapsed
+        let label = collapsed ? "Restore operations" : "Collapse operations"
+        let symbol = collapsed ? "chevron.up" : "chevron.down"
+        let configuration = NSImage.SymbolConfiguration(pointSize: 10, weight: .medium)
+        operationsCollapseButton.image = NSImage(
+            systemSymbolName: symbol,
+            accessibilityDescription: label)?.withSymbolConfiguration(configuration)
+        operationsCollapseButton.setAccessibilityLabel(label)
+        operationsCollapseButton.toolTip = label
+        operationsCollapseButton.contentTintColor = .secondaryLabelColor
+    }
+
+    private func loadLayoutState(for locator: String?) {
+        persistenceLocator = locator
+        operationsFraction = Self.defaultOperationsFraction
+        lastExpandedOperationsFraction = Self.defaultOperationsFraction
+        operationsCollapsed = false
+        shortHeightOperationsExpanded = false
+        guard let locator, !locator.isEmpty else {
+            updateOperationsCollapseButton()
+            return
+        }
+        guard let all = UserDefaults.standard.dictionary(forKey: Self.layoutPreferenceKey),
+              let entry = all[locator] as? [String: Any] else {
+            updateOperationsCollapseButton()
+            return
+        }
+        if let savedFraction = entry["operationsFraction"] as? NSNumber {
+            operationsFraction = min(1, max(0.01, CGFloat(savedFraction.doubleValue)))
+            lastExpandedOperationsFraction = operationsFraction
+        }
+        if let savedCollapsed = entry["collapsed"] as? NSNumber {
+            operationsCollapsed = savedCollapsed.boolValue
+        }
+        updateOperationsCollapseButton()
+    }
+
+    private func persistLayoutState() {
+        guard let locator = persistenceLocator, !locator.isEmpty else { return }
+        var all = UserDefaults.standard.dictionary(forKey: Self.layoutPreferenceKey) ?? [:]
+        all[locator] = [
+            "operationsFraction": Double(lastExpandedOperationsFraction),
+            "collapsed": operationsCollapsed
+        ]
+        UserDefaults.standard.set(all, forKey: Self.layoutPreferenceKey)
+    }
+
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
+        reviewView.refreshAppearance()
         rebuild()
     }
 
     @objc func apply(_ objcSnapshot: iTermContextSnapshot) {
-        snapshot = objcSnapshot.snapshot
+        let next = objcSnapshot.snapshot
+        if persistenceLocator != next.workspaceLocator {
+            loadLayoutState(for: next.workspaceLocator)
+        }
+        if let current = snapshot, current.workID != next.workID {
+            reviewView.resetForNewWork()
+        }
+        snapshot = next
+        reviewView.apply(next.taskRun)
         rebuild()
     }
 
@@ -165,12 +502,20 @@ final class iTermContextWorkView: NSView {
             activityLines: [],
             canReset: false)
         empty.errorText = message
+        empty.taskRun.state = .couldNotUpdate
+        empty.taskRun.stateDetail = message
+        empty.taskRun.blocker = message
+        empty.taskRun.blockerResolver = "source"
+        empty.taskRun.nextAction = "Retry the projection update or continue with the last known evidence"
+        empty.taskRun.nextOwner = "Chief"
         snapshot = empty
+        reviewView.apply(empty.taskRun)
         rebuild()
     }
 
     @objc private func paneChanged(_ sender: NSSegmentedControl) {
         pane = Pane(rawValue: sender.selectedSegment) ?? .setup
+        operationsPaneField.stringValue = pane.title
         editing = false
         rebuild()
     }
@@ -181,9 +526,10 @@ final class iTermContextWorkView: NSView {
             $0.removeFromSuperview()
         }
         guard let snapshot else {
-            wellView.isHidden = true
-            editorView.isHidden = true
-            scrollView.isHidden = true
+            showsScriptWell = false
+            showsScriptEditor = false
+            showsSessionScroll = false
+            applyOperationVisibility()
             return
         }
         switch pane {
@@ -200,9 +546,10 @@ final class iTermContextWorkView: NSView {
                            purpose: "The command you repeat here — tests, a server, a trial.",
                            script: snapshot.runScript)
         case .session:
-            wellView.isHidden = true
-            editorView.isHidden = true
-            scrollView.isHidden = false
+            showsScriptWell = false
+            showsScriptEditor = false
+            showsSessionScroll = true
+            applyOperationVisibility()
             rebuildSession(snapshot)
         }
         needsLayout = true
@@ -215,20 +562,21 @@ final class iTermContextWorkView: NSView {
                                 script: String?) {
         let hasScript = script?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
         if hasScript || editing {
-            wellView.isHidden = true
-            scrollView.isHidden = true
-            editorView.isHidden = false
+            showsScriptWell = false
+            showsSessionScroll = false
+            showsScriptEditor = true
             editorView.configure(title: editorTitle,
                                  purpose: purpose,
                                  body: script ?? "",
                                  kind: kind,
                                  light: usesLight)
         } else {
-            editorView.isHidden = true
-            scrollView.isHidden = true
-            wellView.isHidden = false
+            showsScriptEditor = false
+            showsSessionScroll = false
+            showsScriptWell = true
             wellView.configure(title: addTitle, purpose: purpose, light: usesLight)
         }
+        applyOperationVisibility()
     }
 
     private func beginEdit() {
@@ -360,6 +708,12 @@ final class iTermContextWorkView: NSView {
         if let inspect = run.inspectLocator, let inspectTitle = run.inspectTitle {
             rows.append(button(inspectTitle, locator: inspect, action: #selector(inspect(_:))))
         }
+        let reviewButton = ContextTaskRunButton(title: "Review evidence", target: self, action: #selector(reviewRun(_:)))
+        reviewButton.bezelStyle = .recessed
+        reviewButton.controlSize = .small
+        reviewButton.identifier = NSUserInterfaceItemIdentifier(run.runID.rawValue)
+        reviewButton.setAccessibilityLabel("Review evidence for \(run.label)")
+        rows.append(reviewButton)
         return card(rows)
     }
 
@@ -378,7 +732,6 @@ final class iTermContextWorkView: NSView {
         button.bezelStyle = .recessed
         button.controlSize = .small
         button.imagePosition = .imageOnly
-        button.refusesFirstResponder = true
         let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .medium)
         button.image = NSImage(systemSymbolName: "arrow.counterclockwise", accessibilityDescription: "Reset to source")?.withSymbolConfiguration(config)
         button.isEnabled = enabled
@@ -454,7 +807,6 @@ final class iTermContextWorkView: NSView {
         let button = NSButton(title: title, target: self, action: action)
         button.bezelStyle = .recessed
         button.controlSize = .small
-        button.refusesFirstResponder = true
         button.identifier = NSUserInterfaceItemIdentifier(locator ?? workID ?? title)
         button.setAccessibilityLabel(title)
         return button
@@ -491,8 +843,498 @@ final class iTermContextWorkView: NSView {
         workDelegate?.contextWorkView(self, didRequestInspectLocator: sender.identifier?.rawValue ?? "")
     }
 
+    @objc private func reviewRun(_ sender: NSButton) {
+        guard let identifier = sender.identifier?.rawValue else { return }
+        reviewView.revealVerification(for: identifier)
+    }
+
     @objc private func selectWork(_ sender: NSButton) {
         workDelegate?.contextWorkView(self, didSelectWorkID: sender.identifier?.rawValue ?? "")
+    }
+}
+
+private final class ContextTaskRunReviewView: NSView {
+    var onInspect: ((ContextTaskRunSectionItem) -> Void)?
+
+    private let scrollView = NSScrollView()
+    private let stack = NSStackView()
+    private var projection = ContextTaskRunProjection.lightweight()
+    private var expandedKind: ContextTaskRunSectionKind?
+    private var selectedRunIdentifier: String?
+    private weak var selectedRunRow: NSView?
+
+    override var isFlipped: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel("Task Run review")
+
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.autohidesScrollers = true
+        scrollView.borderType = .noBorder
+        scrollView.drawsBackground = false
+        scrollView.scrollerStyle = .overlay
+        scrollView.verticalScroller = ContextWorkMicroScroller(frame: .zero)
+
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.distribution = .fill
+        stack.spacing = 7
+        stack.edgeInsets = NSEdgeInsets(top: 4, left: 0, bottom: 12, right: 0)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let document = FlippedContainer(frame: .zero)
+        document.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: document.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: document.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: document.topAnchor)
+        ])
+        scrollView.documentView = document
+        addSubview(scrollView)
+        rebuild()
+    }
+
+    required init?(coder: NSCoder) {
+        it_fatalError("init(coder:) is unused")
+    }
+
+    override func layout() {
+        super.layout()
+        scrollView.frame = bounds
+        updatePreferredWidths(bounds.width)
+        if let document = scrollView.documentView {
+            stack.layoutSubtreeIfNeeded()
+            let contentHeight = stack.fittingSize.height + stack.edgeInsets.bottom
+            document.frame = NSRect(x: 0, y: 0, width: bounds.width, height: max(contentHeight, bounds.height))
+        }
+    }
+
+    func apply(_ next: ContextTaskRunProjection) {
+        let previousState = projection.state
+        let changed = next != projection
+        projection = next
+        if let expandedKind,
+           !next.sections.contains(where: { $0.kind == expandedKind }) {
+            self.expandedKind = nil
+        }
+        if let selectedRunIdentifier,
+           !next.sections.contains(where: { $0.kind == .verification &&
+               $0.items.contains(where: { $0.runIdentifier == selectedRunIdentifier }) }) {
+            self.selectedRunIdentifier = nil
+        }
+        if changed { rebuild() }
+        if previousState != next.state, shouldAnnounce(next.state) {
+            NSAccessibility.post(
+                element: self,
+                notification: .announcementRequested,
+                userInfo: [
+                    .announcement: next.state.label,
+                    .priority: NSAccessibilityPriorityLevel.medium.rawValue
+                ])
+        }
+    }
+
+    func refreshAppearance() {
+        rebuild()
+    }
+
+    func resetForNewWork() {
+        expandedKind = nil
+        selectedRunIdentifier = nil
+        scrollView.contentView.scroll(to: .zero)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        rebuild()
+    }
+
+    func revealVerification(for runIdentifier: String) {
+        guard projection.sections.contains(where: { $0.kind == .verification &&
+            $0.items.contains(where: { $0.runIdentifier == runIdentifier }) }) else { return }
+        selectedRunIdentifier = runIdentifier
+        if expandedKind != .verification {
+            expandedKind = .verification
+            rebuild()
+        }
+        layoutSubtreeIfNeeded()
+        if let row = selectedRunRow, let document = scrollView.documentView {
+            document.scrollToVisible(row.convert(row.bounds, to: document))
+        }
+    }
+
+    private func shouldAnnounce(_ state: ContextTaskRunVisibleState) -> Bool {
+        switch state {
+        case .needsApproval, .blocked, .failed, .complete, .dataUnavailable, .couldNotUpdate:
+            return true
+        case .noTaskRun, .working, .checkingEvidence, .cancelled:
+            return false
+        }
+    }
+
+    private func rebuild() {
+        let focusedView = window?.firstResponder as? NSView
+        let focusedIdentifier = focusedView?.isDescendant(of: self) == true
+            ? focusedView?.identifier : nil
+        let scrollOrigin = scrollView.contentView.bounds.origin
+        selectedRunRow = nil
+        stack.arrangedSubviews.forEach {
+            stack.removeArrangedSubview($0)
+            $0.removeFromSuperview()
+        }
+
+        addFullWidth(line(
+            "TASK RUN",
+            font: .systemFont(ofSize: 9, weight: .semibold),
+            color: .secondaryLabelColor,
+            accessibilityLabel: "Task Run review"))
+
+        if let objective = projection.objective, !objective.isEmpty {
+            let objectiveField = line(
+                objective,
+                font: .systemFont(ofSize: 13, weight: .semibold),
+                color: .labelColor,
+                accessibilityLabel: "Objective")
+            objectiveField.maximumNumberOfLines = 2
+            objectiveField.toolTip = objective
+            addFullWidth(objectiveField)
+        }
+
+        let stateField = line(
+            projection.state.label,
+            font: .systemFont(ofSize: 11, weight: .medium),
+            color: stateColor,
+            accessibilityLabel: "State")
+        addFullWidth(stateField)
+        if let detail = projection.stateDetail,
+           !detail.isEmpty,
+           detail != projection.state.label {
+            addFullWidth(line(
+                detail,
+                font: .systemFont(ofSize: 10),
+                color: .secondaryLabelColor,
+                accessibilityLabel: "State detail"))
+        }
+
+        if let blocker = projection.blocker, !blocker.isEmpty {
+            let resolver = projection.blockerResolver.map { " · Needed from \($0)" } ?? ""
+            addFullWidth(factRow(label: "Blocker", value: blocker + resolver, emphasized: true))
+        }
+        if let approval = projection.approval, !approval.isEmpty {
+            addFullWidth(factRow(label: "Approval", value: approval, emphasized: true))
+        }
+        addFullWidth(factRow(
+            label: "Next",
+            value: "\(projection.nextAction) · \(projection.nextOwner)",
+            emphasized: false))
+
+        for section in projection.sections {
+            addFullWidth(disclosureButton(section))
+            if expandedKind == section.kind {
+                for item in section.items {
+                    let row = itemRow(item)
+                    if section.kind == .verification && item.runIdentifier == selectedRunIdentifier {
+                        selectedRunRow = row
+                    }
+                    addFullWidth(row)
+                }
+            }
+        }
+        needsLayout = true
+        if let focusedIdentifier, let replacement = descendant(with: focusedIdentifier, in: stack) {
+            window?.makeFirstResponder(replacement)
+        }
+        if scrollOrigin.y > 0 {
+            layoutSubtreeIfNeeded()
+            scrollView.contentView.scroll(to: scrollOrigin)
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+        }
+    }
+
+    private func descendant(with identifier: NSUserInterfaceItemIdentifier, in view: NSView) -> NSView? {
+        if view.identifier == identifier { return view }
+        for child in view.subviews {
+            if let match = descendant(with: identifier, in: child) { return match }
+        }
+        return nil
+    }
+
+    private var stateColor: NSColor {
+        switch projection.state {
+        case .needsApproval:
+            return ContextWorkChrome.brass
+        case .blocked, .dataUnavailable, .couldNotUpdate:
+            return .systemOrange
+        case .failed:
+            return .systemRed
+        case .complete:
+            return usesLight
+                ? NSColor(calibratedRed: 0.24, green: 0.52, blue: 0.30, alpha: 1)
+                : NSColor(calibratedRed: 0.52, green: 0.78, blue: 0.55, alpha: 1)
+        case .cancelled, .noTaskRun, .working, .checkingEvidence:
+            return .labelColor
+        }
+    }
+
+    private func factRow(label: String, value: String, emphasized: Bool) -> NSView {
+        let row = NSStackView()
+        row.orientation = .horizontal
+        row.alignment = .firstBaseline
+        row.spacing = 8
+        let name = line(
+            label,
+            font: .systemFont(ofSize: 9, weight: .semibold),
+            color: emphasized ? stateColor : .secondaryLabelColor,
+            accessibilityLabel: label)
+        name.setContentHuggingPriority(.required, for: .horizontal)
+        name.widthAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+        let content = line(
+            value,
+            font: .systemFont(ofSize: 10.5),
+            color: .labelColor,
+            accessibilityLabel: label)
+        row.addArrangedSubview(name)
+        row.addArrangedSubview(content)
+        row.setAccessibilityElement(true)
+        row.setAccessibilityRole(.group)
+        row.setAccessibilityLabel(label)
+        row.setAccessibilityValue(value)
+        return row
+    }
+
+    private func disclosureButton(_ section: ContextTaskRunSection) -> NSButton {
+        let expanded = expandedKind == section.kind
+        let button = ContextTaskRunButton(title: section.kind.title, target: self, action: #selector(toggleDisclosure(_:)))
+        button.identifier = NSUserInterfaceItemIdentifier(section.kind.rawValue)
+        button.bezelStyle = .inline
+        button.isBordered = false
+        button.alignment = .left
+        button.font = .systemFont(ofSize: 10.5, weight: .medium)
+        button.contentTintColor = .secondaryLabelColor
+        button.imagePosition = .imageLeading
+        button.image = NSImage(
+            systemSymbolName: expanded ? "chevron.down" : "chevron.right",
+            accessibilityDescription: nil)?.withSymbolConfiguration(
+                NSImage.SymbolConfiguration(pointSize: 8, weight: .medium))
+        button.setAccessibilityLabel("\(expanded ? "Hide" : "Show") \(section.kind.title)")
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
+        return button
+    }
+
+    private func itemRow(_ item: ContextTaskRunSectionItem) -> NSView {
+        let row = NSStackView()
+        row.orientation = .vertical
+        row.alignment = .leading
+        row.spacing = 2
+        row.edgeInsets = NSEdgeInsets(top: 3, left: 16, bottom: 4, right: 2)
+        if let runIdentifier = item.runIdentifier {
+            row.identifier = NSUserInterfaceItemIdentifier("verification:\(runIdentifier)")
+        }
+        if item.locator != nil || item.evidenceIdentifier != nil {
+            let button = ContextTaskRunItemButton(title: item.title, target: self, action: #selector(inspectItem(_:)))
+            button.item = item
+            let key = item.runIdentifier ?? item.evidenceIdentifier ?? item.locator ?? item.title
+            button.identifier = NSUserInterfaceItemIdentifier("evidence:\(key)")
+            button.bezelStyle = .inline
+            button.isBordered = false
+            button.alignment = .left
+            button.font = .systemFont(ofSize: 10.5, weight: .medium)
+            button.contentTintColor = .labelColor
+            button.setAccessibilityLabel("Inspect \(item.title)")
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
+            row.addArrangedSubview(button)
+        } else {
+            row.addArrangedSubview(line(
+                item.title,
+                font: .systemFont(ofSize: 10.5, weight: .medium),
+                color: .labelColor,
+                accessibilityLabel: item.title))
+        }
+        if let detail = item.detail, !detail.isEmpty {
+            let detailField = line(
+                detail,
+                font: .systemFont(ofSize: 9.5),
+                color: .secondaryLabelColor,
+                accessibilityLabel: "\(item.title) detail")
+            detailField.toolTip = item.locator ?? detail
+            row.addArrangedSubview(detailField)
+        }
+        return row
+    }
+
+    private func line(_ text: String,
+                      font: NSFont,
+                      color: NSColor,
+                      accessibilityLabel: String) -> NSTextField {
+        let field = NSTextField(wrappingLabelWithString: text)
+        field.font = font
+        field.textColor = color
+        field.lineBreakMode = .byWordWrapping
+        field.maximumNumberOfLines = 0
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.setAccessibilityLabel(accessibilityLabel)
+        field.setAccessibilityValue(text)
+        return field
+    }
+
+    private func addFullWidth(_ view: NSView) {
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        stack.addArrangedSubview(view)
+        view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+    }
+
+    private func updatePreferredWidths(_ width: CGFloat) {
+        let maxWidth = max(40, width - 4)
+        func walk(_ view: NSView) {
+            if let field = view as? NSTextField {
+                field.preferredMaxLayoutWidth = maxWidth
+            }
+            view.subviews.forEach(walk)
+        }
+        walk(stack)
+    }
+
+    private var usesLight: Bool {
+        !effectiveAppearance.it_isDark
+    }
+
+    @objc private func toggleDisclosure(_ sender: NSButton) {
+        guard let rawValue = sender.identifier?.rawValue,
+              let kind = ContextTaskRunSectionKind(rawValue: rawValue) else { return }
+        expandedKind = expandedKind == kind ? nil : kind
+        rebuild()
+    }
+
+    @objc private func inspectItem(_ sender: ContextTaskRunItemButton) {
+        guard let item = sender.item else { return }
+        onInspect?(item)
+    }
+}
+
+private class ContextTaskRunButton: NSButton {
+    override var acceptsFirstResponder: Bool { true }
+}
+
+private final class ContextTaskRunItemButton: ContextTaskRunButton {
+    var item: ContextTaskRunSectionItem?
+}
+
+private final class ContextTaskRunDividerView: NSView {
+    var onBeginDrag: (() -> Void)?
+    var onDrag: ((CGFloat) -> Void)?
+    var onFinishDrag: (() -> Void)?
+    var onKeyboardStep: ((CGFloat) -> Void)?
+    var onToggleCollapse: (() -> Void)?
+    var onReset: (() -> Void)?
+
+    private var dragOriginY: CGFloat?
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        focusRingType = .exterior
+        setAccessibilityElement(true)
+        setAccessibilityRole(.splitter)
+        setAccessibilityOrientation(.horizontal)
+        setAccessibilityLabel("Review and operations divider")
+        setAccessibilityMinValue(NSNumber(value: 0))
+        setAccessibilityMaxValue(NSNumber(value: 100))
+    }
+
+    required init?(coder: NSCoder) {
+        it_fatalError("init(coder:) is unused")
+    }
+
+    override var focusRingMaskBounds: NSRect {
+        bounds.insetBy(dx: 1, dy: 1)
+    }
+
+    override func drawFocusRingMask() {
+        NSBezierPath(roundedRect: focusRingMaskBounds, xRadius: 3, yRadius: 3).fill()
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        needsDisplay = true
+        return accepted
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let accepted = super.resignFirstResponder()
+        needsDisplay = true
+        return accepted
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        addCursorRect(bounds, cursor: .resizeUpDown)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        if event.clickCount == 2 {
+            onReset?()
+            return
+        }
+        dragOriginY = event.locationInWindow.y
+        onBeginDrag?()
+        NSCursor.resizeUpDown.set()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let dragOriginY else { return }
+        onDrag?(event.locationInWindow.y - dragOriginY)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard dragOriginY != nil else { return }
+        dragOriginY = nil
+        onFinishDrag?()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        let step: CGFloat = event.modifierFlags.contains(.shift) ? 32 : 8
+        switch event.keyCode {
+        case 126: // Up enlarges review.
+            onKeyboardStep?(-step)
+        case 125: // Down enlarges operations.
+            onKeyboardStep?(step)
+        case 36, 76:
+            onToggleCollapse?()
+        default:
+            super.keyDown(with: event)
+        }
+    }
+
+    override func accessibilityPerformIncrement() -> Bool {
+        onKeyboardStep?(-8)
+        return true
+    }
+
+    override func accessibilityPerformDecrement() -> Bool {
+        onKeyboardStep?(8)
+        return true
+    }
+
+    func updateAccessibility(reviewFraction: CGFloat, operationsFraction: CGFloat) {
+        let reviewPercent = Int(round(reviewFraction * 100))
+        let operationsPercent = Int(round(operationsFraction * 100))
+        setAccessibilityValue("Review \(reviewPercent)%, Operations \(operationsPercent)%")
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        let scale = max(1, window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1)
+        let height = 1 / scale
+        NSColor.separatorColor.setFill()
+        NSBezierPath(rect: NSRect(
+            x: 0,
+            y: floor((bounds.height - height) / 2),
+            width: bounds.width,
+            height: height)).fill()
     }
 }
 
@@ -629,7 +1471,6 @@ private final class ContextScriptEditorView: NSView, NSTextViewDelegate {
         collapseButton.bezelStyle = .inline
         collapseButton.isBordered = false
         collapseButton.imagePosition = .imageOnly
-        collapseButton.refusesFirstResponder = true
         collapseButton.target = self
         collapseButton.action = #selector(collapseTapped)
         gutter.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
