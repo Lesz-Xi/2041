@@ -946,6 +946,9 @@ NSString *const SessionViewWasSelectedForInspectionNotification = @"SessionViewW
     (void)[iTermMTKView layerClass];
 #if ENABLE_TRANSPARENT_METAL_WINDOWS
     if (iTermTextIsMonochrome()) {
+        // The background shader writes fractional alpha for transparent sessions.
+        // An opaque clear would make every pixel opaque before it is drawn.
+        _metalView.clearColor = MTLClearColorMake(0, 0, 0, 0);
         _metalView.layer.opaque = NO;
     } else {
         _metalView.layer.opaque = YES;

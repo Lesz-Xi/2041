@@ -197,11 +197,11 @@ static void iTermWorkspaceSetScrollLines(NSInteger lines) {
 
 static double iTermWorkspaceTransparencyPercent(void) {
     double value = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceTransparencyPreferenceKey];
-    return MIN(40.0, MAX(0.0, value));
+    return MIN(100.0, MAX(0.0, value));
 }
 
 static void iTermWorkspaceSetTransparencyPercent(double value) {
-    [NSUserDefaults.standardUserDefaults setDouble:MIN(40.0, MAX(0.0, value))
+    [NSUserDefaults.standardUserDefaults setDouble:MIN(100.0, MAX(0.0, value))
                                             forKey:iTermWorkspaceTransparencyPreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
@@ -2378,7 +2378,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     [view addSubview:valueLabel];
     NSSlider *slider = [[NSSlider alloc] initWithFrame:NSMakeRect(12, 7, 236, 22)];
     slider.minValue = 0;
-    slider.maxValue = 40;
+    slider.maxValue = 100;
     slider.doubleValue = iTermWorkspaceTransparencyPercent();
     slider.continuous = YES;
     slider.target = self;

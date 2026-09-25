@@ -2122,8 +2122,7 @@ static NSString *iTermStringForEventPhase(NSEventPhase eventPhase) {
 }
 
 - (NSColor *)defaultBackgroundColor {
-    CGFloat alpha = [self useTransparency] ? 1 - _transparency : 1;
-    return [[_colorMap processedBackgroundColorForBackgroundColor:[_colorMap colorForKey:kColorMapBackground]] colorWithAlphaComponent:alpha];
+    return [[_colorMap processedBackgroundColorForBackgroundColor:[_colorMap colorForKey:kColorMapBackground]] colorWithAlphaComponent:self.transparencyAlpha];
 }
 
 - (NSColor *)defaultTextColor {
@@ -2596,15 +2595,24 @@ static NSString *iTermStringForEventPhase(NSEventPhase eventPhase) {
     _drawingHelper.minimumContrast = value;
 }
 
+- (double)workspaceTransparency {
+    if (!self.window || (self.window.styleMask & NSWindowStyleMaskFullScreen)) {
+        return 0;
+    }
+    return MIN(1.0, MAX(0.0, [NSUserDefaults.standardUserDefaults doubleForKey:@"NoSyncWorkspaceTransparency"] / 100.0));
+}
+
 - (BOOL)useTransparency {
-    return [_delegate textViewWindowUsesTransparency];
+    return [_delegate textViewWindowUsesTransparency] || [self workspaceTransparency] > 0;
 }
 
 - (double)transparencyAlpha {
     if (self.window.isKeyWindow && [iTermPreferences boolForKey:kPreferenceKeyDisableTransparencyForKeyWindow]) {
         return 1;
     }
-    return [self useTransparency] ? 1.0 - _transparency : 1.0;
+    // The workspace setting is a floor on transparency, not a replacement for
+    // the profile value. Keep foreground glyphs opaque in the drawing helpers.
+    return [self useTransparency] ? 1.0 - MAX(_transparency, [self workspaceTransparency]) : 1.0;
 }
 
 #pragma mark - Focus

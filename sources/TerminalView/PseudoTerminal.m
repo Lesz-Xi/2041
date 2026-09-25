@@ -849,7 +849,8 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
     self.window.opaque = NO;
 
     [normalBackgroundColor release];
-    normalBackgroundColor = [[_contentView color] copy];
+    // Cache the opaque base, not the current slider-adjusted backing.
+    normalBackgroundColor = [[[_contentView color] colorWithAlphaComponent:1] copy];
 
     _resizeInProgressFlag = NO;
 
@@ -8486,10 +8487,10 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
                 newTabColor) {
                 [self setBackgroundColor:newTabColor];
 
-                [_contentView setColor:[[newTabColor copy] autorelease]];
+                [_contentView setWorkspaceBackingColor:newTabColor];
             } else {
                 [self setBackgroundColor:nil];
-                [_contentView setColor:normalBackgroundColor];
+                [_contentView setWorkspaceBackingColor:normalBackgroundColor];
             }
             for (PTYSession *session in aTab.sessions) {
                 [session.view tabColorDidChange];

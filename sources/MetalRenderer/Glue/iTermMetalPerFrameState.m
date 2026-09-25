@@ -1809,9 +1809,17 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
                                                      foreground:NO];
             vector_float4 fg = [self aurelianVectorForPackedColor:fgPacked
                                                      foreground:YES];
-            if (cells[i].flags & (1 << 5)) {
+            const BOOL inverse = (cells[i].flags & (1 << 5)) != 0;
+            if (inverse) {
                 vector_float4 t = fg; fg = bg; bg = t;
             }
+            // Packed cells bypass the normal background-color path. Apply the
+            // same alpha semantics after inversion so foreground glyphs stay opaque.
+            const uint32_t backgroundMode = bgPacked >> 24;
+            const BOOL defaultBackground = !inverse && backgroundMode != 1 && backgroundMode != 3;
+            bg.w = defaultBackground ? 0 : (_configuration->_transparencyAffectsOnlyDefaultBackgroundColor
+                                             ? 1 : _configuration->_transparencyAlpha);
+            fg.w = 1;
             attributes[i].backgroundColor = bg;
             attributes[i].unprocessedBackgroundColor = bg;
             attributes[i].foregroundColor = fg;
