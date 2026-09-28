@@ -173,6 +173,8 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 // Display name for the identity row (current workspace). Legacy name kept.
 @property(nonatomic, copy, nullable) NSString *sidebarProfileName;
 @property(nonatomic, copy, nullable) NSString *sidebarWorkspaceName;
+// Directory of this window's active session; only used to read its .mcp.json.
+@property(nonatomic, copy, nullable) NSString *sidebarMcpDirectory;
 
 // Replaces the complete dynamic sidebar model and performs one bridge push.
 // Prefer this over independent property assignment when all values are known.

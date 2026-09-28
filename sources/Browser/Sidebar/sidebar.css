@@ -770,6 +770,75 @@ body {
   letter-spacing: 0;
 }
 
+/* Plugins: a config ledger, not a live-connection dashboard. */
+.mcp-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mcp-heading .eyebrow {
+  min-width: 0;
+}
+.mcp-refresh {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sb-ink-secondary);
+  font: inherit;
+  font-size: var(--sb-size-xs);
+  cursor: default;
+}
+.mcp-refresh:hover,
+.mcp-row[type="button"]:hover {
+  background: var(--sb-hover);
+}
+.mcp-refresh:focus-visible,
+.mcp-row[type="button"]:focus-visible {
+  outline: 1px solid var(--sb-ink-secondary);
+  outline-offset: -1px;
+}
+.mcp-note,
+.mcp-issue {
+  margin: 2px 8px 8px;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-xs);
+  line-height: 1.45;
+  white-space: normal;
+}
+.mcp-issue {
+  color: var(--sb-ink-secondary);
+}
+.mcp-row {
+  width: 100%;
+  min-height: calc(40px * var(--sb-zoom));
+  border: 0;
+  background: transparent;
+  color: var(--sb-ink);
+  font: inherit;
+  text-align: left;
+}
+.mcp-row .rsub {
+  color: var(--sb-ink-secondary);
+}
+.mcp-row:not([type="button"]):hover,
+.mcp-row:not([type="button"]):active {
+  background: transparent;
+}
+.mcp-row .meta {
+  color: var(--sb-ink-secondary);
+  max-width: 84px;
+  white-space: normal;
+  text-align: right;
+}
+.integration-section,
+.script-section {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--sb-hairline);
+}
+
 /* Sidecar marks are 12×12 with a 0.7 stroke. Keep every rail SVG on that
    optical size so mixed viewBoxes cannot inflate a glyph past the chrome. */
 .iconbtn svg,
