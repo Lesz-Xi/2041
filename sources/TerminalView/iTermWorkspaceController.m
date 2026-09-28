@@ -72,6 +72,17 @@ static NSString *iTermWorkspaceControllerNormalizedSummary(NSString *summary) {
         self.currentWorkspaceIdentifier = nil;
     }
     [self reconcileWithTabs:tabs preservingEmptyWorkspaces:YES];
+    // The saved selection may have contained only tmux tabs, which are excluded
+    // from window restoration. Keep its empty workspace, but reveal a restored
+    // tab instead of projecting every tab out of the window.
+    if (self.currentWorkspace.orderedTabGUIDs.count == 0) {
+        for (iTermWorkspace *workspace in _mutableWorkspaces) {
+            if (workspace.orderedTabGUIDs.count > 0) {
+                self.currentWorkspaceIdentifier = workspace.identifier;
+                break;
+            }
+        }
+    }
 }
 
 - (NSDictionary *)arrangementDictionaryForTabs:(NSArray<PTYTab *> *)tabs {
