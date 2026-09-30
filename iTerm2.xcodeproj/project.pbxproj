@@ -1134,6 +1134,11 @@
 		A6CWFR00000000000015 /* ContextWorkValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000005 /* ContextWorkValidation.swift */; };
 		A6CWFR00000000000016 /* ContextWorkReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000006 /* ContextWorkReducer.swift */; };
 		A6CWFR00000000000017 /* ContextWorkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000007 /* ContextWorkStore.swift */; };
+		AE2041000000000000000011 /* ContextAuthoredWork.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000001 /* ContextAuthoredWork.swift */; };
+		AE2041000000000000000012 /* ContextAuthoredWorkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000002 /* ContextAuthoredWorkStore.swift */; };
+		AE2041000000000000000013 /* ContextObservationAdmission.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000003 /* ContextObservationAdmission.swift */; };
+		AE2041000000000000000014 /* ContextAuthoredWindowSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000004 /* ContextAuthoredWindowSelection.swift */; };
+		AE2041000000000000000015 /* ContextDurableObservationAdmission.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000005 /* ContextDurableObservationAdmission.swift */; };
 		A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000008 /* ContextSnapshot.swift */; };
 		A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000009 /* SourceObservationAdapter.swift */; };
 		A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000A /* HOEGSTrialReportAdapter.swift */; };
@@ -8595,6 +8600,11 @@
 		A6CWFR00000000000005 /* ContextWorkValidation.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkValidation.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR00000000000006 /* ContextWorkReducer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkReducer.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR00000000000007 /* ContextWorkStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextWorkStore.swift"; sourceTree = SOURCE_ROOT; };
+		AE2041000000000000000001 /* ContextAuthoredWork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextAuthoredWork.swift"; sourceTree = SOURCE_ROOT; };
+		AE2041000000000000000002 /* ContextAuthoredWorkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"; sourceTree = SOURCE_ROOT; };
+		AE2041000000000000000003 /* ContextObservationAdmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextObservationAdmission.swift"; sourceTree = SOURCE_ROOT; };
+		AE2041000000000000000004 /* ContextAuthoredWindowSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift"; sourceTree = SOURCE_ROOT; };
+		AE2041000000000000000005 /* ContextDurableObservationAdmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextDurableObservationAdmission.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR00000000000008 /* ContextSnapshot.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextSnapshot.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR00000000000009 /* SourceObservationAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/Adapters/SourceObservationAdapter.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR0000000000000A /* HOEGSTrialReportAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/Adapters/HOEGSTrialReportAdapter.swift"; sourceTree = SOURCE_ROOT; };
@@ -13735,6 +13745,11 @@
 				A6CWFR00000000000005 /* ContextWorkValidation.swift */,
 				A6CWFR00000000000006 /* ContextWorkReducer.swift */,
 				A6CWFR00000000000007 /* ContextWorkStore.swift */,
+				AE2041000000000000000001 /* ContextAuthoredWork.swift */,
+				AE2041000000000000000002 /* ContextAuthoredWorkStore.swift */,
+				AE2041000000000000000003 /* ContextObservationAdmission.swift */,
+				AE2041000000000000000004 /* ContextAuthoredWindowSelection.swift */,
+				AE2041000000000000000005 /* ContextDurableObservationAdmission.swift */,
 				A6CWFR00000000000008 /* ContextSnapshot.swift */,
 				A6CWFR0000000000000C /* ContextWorkCoordinator.swift */,
 				A6CWFR0000000000000D /* iTermContextWorkView.swift */,
@@ -20566,6 +20581,11 @@
 				A6CWFR00000000000015 /* ContextWorkValidation.swift in Sources */,
 				A6CWFR00000000000016 /* ContextWorkReducer.swift in Sources */,
 				A6CWFR00000000000017 /* ContextWorkStore.swift in Sources */,
+				AE2041000000000000000011 /* ContextAuthoredWork.swift in Sources */,
+				AE2041000000000000000012 /* ContextAuthoredWorkStore.swift in Sources */,
+				AE2041000000000000000013 /* ContextObservationAdmission.swift in Sources */,
+				AE2041000000000000000014 /* ContextAuthoredWindowSelection.swift in Sources */,
+				AE2041000000000000000015 /* ContextDurableObservationAdmission.swift in Sources */,
 				A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */,
 				A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */,
 				A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */,
@@ -25530,7 +25550,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/iTerm2.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/iTerm2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/2O41.app/Contents/MacOS/2O41";
 				USER_HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/ThirdParty",
 					"$(PROJECT_DIR)/ThirdParty/adblock-rust/include",
@@ -25617,7 +25637,7 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/iTerm2.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/iTerm2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/2O41.app/Contents/MacOS/2O41";
 				USER_HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/ThirdParty",
 					"$(PROJECT_DIR)/ThirdParty/adblock-rust/include",
@@ -25704,7 +25724,7 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/iTerm2.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/iTerm2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/2O41.app/Contents/MacOS/2O41";
 				USER_HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/ThirdParty",
 					"$(PROJECT_DIR)/ThirdParty/adblock-rust/include",
@@ -25791,7 +25811,7 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/iTerm2.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/iTerm2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/2O41.app/Contents/MacOS/2O41";
 				USER_HEADER_SEARCH_PATHS = (
 					"$(SRCROOT)/ThirdParty",
 					"$(PROJECT_DIR)/ThirdParty/adblock-rust/include",

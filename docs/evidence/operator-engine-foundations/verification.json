@@ -1,0 +1,204 @@
+{
+  "schema": "aurelian.operator-engine.foundation-evidence.v1",
+  "task_date": "2026-09-29",
+  "observed_local_test_date": "2026-09-30",
+  "head": "2ca67c24612d5a94075078509234374e51d85150",
+  "scope": "Native foundations and selected regressions. Not the complete integration or full ModernTests suite.",
+  "standalone": {
+    "swift_tests": 56,
+    "objc_tests": 3,
+    "failures": 0,
+    "command": "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash tools/test_authored_work.sh"
+  },
+  "sidebar": {
+    "tests": 19,
+    "failures": 0,
+    "command": "node --test tests/aurelian_sidebar_rename_test.mjs",
+    "strict_regeneration": "byte-identical",
+    "typescript": "5.9.2; existing xi_pro_lab installation, no package install"
+  },
+  "hosted": {
+    "exit": 0,
+    "tests": 122,
+    "failing_test_cases": 0,
+    "status": "passed",
+    "command": "xcodebuild test -project iTerm2.xcodeproj -scheme ModernTests -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -destination platform=macOS,arch=arm64 -parallel-testing-enabled NO -derivedDataPath /tmp/aurelian-operator-engine-eS5iW4/DerivedData -resultBundlePath /tmp/aurelian-operator-engine-durable-k5grvv/Durable-Final.xcresult -only-testing:ModernTests/ContextAuthoredWorkTests -only-testing:ModernTests/iTermAurelianProjectIdentityTests -only-testing:ModernTests/ContextWorkStoreTests -only-testing:ModernTests/HOEGSTrialReportAdapterTests -only-testing:ModernTests/RustCoreParityTests -only-testing:ModernTests/RustCoreFuzzTests CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= -only-testing:ModernTests/WorkspaceFilesTreeTests -only-testing:ModernTests/ContextWorkReducerTests -only-testing:ModernTests/ContextWorkLiveIngestTests -only-testing:ModernTests/SourceObservationAdapterTests -only-testing:ModernTests/ContextSnapshotFactoryTests",
+    "suites": {
+      "ContextAuthoredWorkTests": {
+        "status": "passed",
+        "tests": 56,
+        "failures": 0
+      },
+      "ContextWorkLiveIngestTests": {
+        "status": "passed",
+        "tests": 12,
+        "failures": 0
+      },
+      "ContextWorkReducerTests": {
+        "status": "passed",
+        "tests": 6,
+        "failures": 0
+      },
+      "ContextWorkStoreTests": {
+        "status": "passed",
+        "tests": 5,
+        "failures": 0
+      },
+      "HOEGSTrialReportAdapterTests": {
+        "status": "passed",
+        "tests": 9,
+        "failures": 0
+      },
+      "RustCoreFuzzTests": {
+        "status": "passed",
+        "tests": 2,
+        "failures": 0
+      },
+      "RustCoreParityTests": {
+        "status": "passed",
+        "tests": 17,
+        "failures": 0
+      },
+      "SourceObservationAdapterTests": {
+        "status": "passed",
+        "tests": 3,
+        "failures": 0
+      },
+      "WorkspaceFilesTreeTests": {
+        "status": "passed",
+        "tests": 9,
+        "failures": 0
+      },
+      "iTermAurelianProjectIdentityTests": {
+        "status": "passed",
+        "tests": 3,
+        "failures": 0
+      },
+      "ModernTests.xctest": {
+        "status": "passed",
+        "tests": 122,
+        "failures": 0
+      },
+      "Selected tests": {
+        "status": "passed",
+        "tests": 122,
+        "failures": 0
+      }
+    },
+    "remaining_failure": null,
+    "full_suite_run": false,
+    "test_profile": "-suite iterm2-tests from ModernTests.xctestplan",
+    "elapsed_seconds": 30.9341721534729
+  },
+  "build_identity": {
+    "app_path": "/tmp/aurelian-operator-engine-eS5iW4/DerivedData/Build/Products/Variant-ASan/Development/2O41.app",
+    "payloads": {
+      "2O41": {
+        "size": 39744,
+        "sha256": "179c9910d380985487691744db27f278a04eff515a1e16efc130d9e55a80dd85"
+      },
+      "2O41.debug.dylib": {
+        "size": 198252208,
+        "sha256": "03f0df35240a62e580999dfd5eab77701ead9e07b717da403d95012261482532"
+      },
+      "sidebar.js": {
+        "sha256": "021931ceb704a982866846f4a92ee93523b5facb944851c7b39bdb1a9c1d9f01",
+        "source_equal": true
+      },
+      "sidebar.html": {
+        "sha256": "ddd3f7cd63896e0b8d54e6026796ad4531fb5d70f09af9eb5ddaa2894ef23c73",
+        "source_equal": true
+      },
+      "sidebar.css": {
+        "sha256": "1663e176630d4bfe22dcd9e5d9f86e86a80d74f5588531b2c7fc725673e94dd5",
+        "source_equal": true
+      }
+    }
+  },
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "4c6bda998f2b22e203e1c7be1e3f6ea6a02b1c4bb39ff441f988089c73798778",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "f26b3b6425da360b3ae04cd13d4139ee7e58b0a3b42ab740dc4a0192fd5706d5",
+    "sources/ContextWorkflow/ContextWorkStore.swift": "b6af18af2bd401db83c4501f6a31b5bedab9543ede4a4d43819b5856c3885f8c",
+    "sources/Aurelian/iTermAurelianProjectsModel.h": "611ac42da780c33b12dcc19d1472607127917b2abec469c554e1f6de487af37c",
+    "sources/Aurelian/iTermAurelianProjectsModel.m": "8ec4a6bc8ea87d451438d20d39a1b5052eb5d61a0ff37cbbbf55ac4fb3eff40d",
+    "ModernTests/ContextAuthoredWorkTests.swift": "3871ee93ecda2c3ba8064e7c7af33d26596c0a9cbb07cdec206fcbf3e19ad631",
+    "ModernTests/iTermAurelianProjectIdentityTests.m": "b669f669cfe6ae058fb9eba6b141cde8ee83df2e9fed7d88c16390387c7d2a9f",
+    "ModernTests/ContextWorkStoreTests.swift": "a92a129b9bb001bce7ac6f2338b0be32d8874e02e9d3dd06f4de03a65df894ec",
+    "ModernTests/HOEGSTrialReportAdapterTests.swift": "788c1367bed3a3fb79ce18a6cf4a6e1fb2c2ce93a9602bde454a3a878d8baaf1",
+    "ModernTests/RustCoreParityTests.swift": "300afa82526fee65799199e35f64e3e623bd715ba99b1d1bb953be2af2845fd4",
+    "ModernTests/WorkspaceFilesTreeTests.swift": "61e3b7b27f138be0e00a53e10562a5e4e1b9d893570a272111a59d0bcdf8fc65",
+    "sources/Browser/Sidebar/tsconfig.json": "4ac6b3afceddf5966e11fc49230126e99ee2ccc3e8b8a9022d553cf3394e1596",
+    "tools/test_authored_work.sh": "dad6ebf094044df7b63f125b8f1c2810ba7cde6e1675532b211631b1bb3b8ef0",
+    "iTerm2.xcodeproj/project.pbxproj": "0cfaff743cbe6648a72fb8ac73b3017f85b50fc76039968c1ae119b6ea7eb75b",
+    "tools/authored-storage-probe/main.swift": "a8edd9c043fe3530e580c560683ae6f113c1d64762835ef23ca98d0ef591089d",
+    "tools/characterize_authored_storage.py": "a24845a99537c8b1a45b7dae9740e160f342e96ff3cb42e6dfb2c4f438f56674",
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "615c65930642b04a5bb0436d0707a177868af321d220238dcb17dbf0e8f50698",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "a4530729009aced780730a949797e5d534245bd84457e800407fc303b14cbd22",
+    "tools/qualified-observation-probe/main.swift": "ea9b8ef221ebd45b669bd6bd5cd27bb901db23602a19676577be8935fd6f3e72",
+    "tools/characterize_qualified_observations.py": "16eca92220471132deb8bbc6d6e7807f3eaa7bc8416e2aeed844f19bad1083fb"
+  },
+  "raw_evidence_directory": "/tmp/aurelian-operator-engine-durable-k5grvv",
+  "boundaries": {
+    "live_authored_writes": false,
+    "migration": false,
+    "human_experiment": false,
+    "new_ui_connected": false,
+    "C12_live_capacity_proved": false,
+    "backend_finalized": false,
+    "feature_enabled": false,
+    "commit_made": false
+  },
+  "previous_checkpoint": {
+    "artifact": "verification-identity-checkpoint.json",
+    "sha256": "f76caff4d3ebbc3f6f3ae16497a99e290d15afb81e2774f9c5ee2074308bb970",
+    "hosted": {
+      "status": "passed",
+      "tests": 113
+    },
+    "note": "Immutable full prior verification record preserves the 95-test passing and earlier failed checkpoints."
+  },
+  "parity_diagnosis": {
+    "control": "testParityFeedCompletesWithoutAsyncExecutorDrain failed with old helper under a global executor pause",
+    "fix": "Test-only synchronous parser/token transitions; no production terminal change",
+    "stress_tests": 190,
+    "stress_failures": 0,
+    "command": "xcodebuild test -project iTerm2.xcodeproj -scheme ModernTests -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -destination platform=macOS,arch=arm64 -parallel-testing-enabled NO -derivedDataPath /tmp/aurelian-operator-engine-eS5iW4/DerivedData -resultBundlePath /tmp/aurelian-operator-engine-storage-QI0fih/Parity-Fixed.xcresult CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= -only-testing:ModernTests/RustCoreParityTests -only-testing:ModernTests/RustCoreFuzzTests -test-iterations 10",
+    "artifact": "Parity-Fixed.xcresult"
+  },
+  "storage_characterization": {
+    "artifact": "storage-process.json",
+    "owned_SIGKILL_cases": 12,
+    "boundaries": [
+      "beforeCommit",
+      "afterCommit"
+    ],
+    "bundle_ENOSPC": "Injected syscall after a real partial write; not a physically filled volume",
+    "sqlite_full": "Real SQLITE_FULL from a four-page quota; not device-level ENOSPC",
+    "permission_denial": "Real chmod on disposable fixture files/directories",
+    "power_loss_tested": false,
+    "latest_identity_checkpoint": {
+      "artifact": "identity-storage-process.json",
+      "cases": 12,
+      "status": "passed"
+    },
+    "durable_namespace_checkpoint": {
+      "artifact": "durable-namespace-workload.json",
+      "namespace_crash_cases": 12,
+      "workload_rebuild_profiles": 12,
+      "authored_crash_evidence": "durable-authored-storage-process.json",
+      "backend_finalized": false
+    }
+  },
+  "identity_selection": {
+    "artifact": "identity-selection.json",
+    "status": "partial_native_not_integrated"
+  },
+  "durable_namespace": {
+    "artifact": "durable-namespace.json",
+    "status": "partial_native_not_integrated"
+  }
+}

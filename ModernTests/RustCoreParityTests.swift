@@ -17,9 +17,28 @@ final class RustCoreParityTests: XCTestCase {
     }
 
     private func feedLegacy(_ screen: VT100Screen, _ bytes: [UInt8]) {
-        let data = Data(bytes)
-        screen.performBlock(joinedThreads: { _, mutableState, _ in
-            mutableState.inject(data)
+        // Parity compares completed parser/terminal transitions, not executor scheduling.
+        // Joining pauses the executor; it does not guarantee its token queue is drained.
+        screen.performBlock(joinedThreads: { terminal, _, _ in
+            guard let terminal = terminal else { return XCTFail("Missing fixture terminal") }
+            let parser = VT100Parser()
+            parser.encoding = terminal.encoding
+            bytes.withUnsafeBufferPointer { buffer in
+                parser.putStreamData(buffer.baseAddress, length: Int32(buffer.count))
+            }
+            var vector = CVector()
+            CVectorCreate(&vector, 16)
+            defer {
+                CVectorReleaseObjects(&vector)
+                CVectorDestroy(&vector)
+            }
+            _ = parser.addParsedTokens(to: &vector)
+            for index in 0..<CVectorCount(&vector) {
+                guard let token = CVectorGetObject(&vector, index) as? VT100Token else {
+                    return XCTFail("Unexpected parser fixture token")
+                }
+                terminal.execute(token)
+            }
         })
     }
 
@@ -28,13 +47,22 @@ final class RustCoreParityTests: XCTestCase {
         feedLegacy(screen, bytes)
         let legacy = screen.compactLineDump() ?? ""
 
-        let rust = AurelianEngine(cols: Int(width), rows: Int(height), maxScrollback: 10_000)
+        // Legacy clamps the viewport to its minimum dimensions; compare equal grids.
+        let rust = AurelianEngine(cols: Int(screen.width()), rows: Int(screen.height()), maxScrollback: 10_000)
         rust.feed(Data(bytes))
         var col: UInt32 = 0
         var row: UInt32 = 0
         var visible = false
         rust.cursor(&col, row: &row, visible: &visible)
         return (legacy, rust.compactLineDump(), (col, row))
+    }
+
+    func testParityFeedCompletesWithoutAsyncExecutorDrain() {
+        let screen = makeScreen(width: 4, height: 2)
+        let unpauser = TokenExecutor.globalPause()
+        defer { unpauser.unpause() }
+        feedLegacy(screen, Array("Hi".utf8))
+        XCTAssertEqual(screen.compactLineDump(), "Hi..\n....")
     }
 
     func testAsciiWrapMatchesLegacy() {
@@ -60,7 +88,7 @@ final class RustCoreParityTests: XCTestCase {
         let bytes = Array("\u{1b}[1;31mHi\u{1b}[0m".utf8)
         let result = feedBoth(width: 4, height: 1, bytes: bytes)
         XCTAssertEqual(result.legacy, result.rust)
-        XCTAssertEqual(result.rust, "Hi..")
+        XCTAssertEqual(result.rust, "Hi..\n....")
     }
 
     func testAltScreenRoundTrip() {
@@ -83,7 +111,7 @@ final class RustCoreParityTests: XCTestCase {
     func testPartialCSIAcrossFeeds() {
         let rust = AurelianEngine(cols: 4, rows: 1)
         rust.feed(Data([0x1b, 0x5b])) // ESC [
-        rust.feed(Array("2CHi".utf8))
+        rust.feed(Data("2CHi".utf8))
         XCTAssertEqual(rust.compactLineDump(), "..Hi")
     }
 
@@ -196,9 +224,9 @@ final class RustCoreParityTests: XCTestCase {
             screen.mutableState.threadedReadTask(ptr, length: Int32(data.count))
         }
         XCTAssertNotNil(screen.mutableState.aurelianEngine)
-        XCTAssertEqual(Int(screen.cursorX), Int(screen.mutableState.aurelianEngine!.cursorCol) + 1)
-        XCTAssertEqual(screen.cursorX, 3)
-        XCTAssertEqual(screen.cursorY, 1)
+        XCTAssertEqual(Int(screen.cursorX()), Int(screen.mutableState.aurelianEngine!.cursorCol) + 1)
+        XCTAssertEqual(screen.cursorX(), 3)
+        XCTAssertEqual(screen.cursorY(), 1)
     }
 
     func testGlyphKeysFromPackedCellsSkipScreenChar() {
@@ -253,9 +281,14 @@ final class RustCoreParityTests: XCTestCase {
 
         cells.withUnsafeBufferPointer { cellBuffer in
             attributes.withUnsafeMutableBufferPointer { attributeBuffer in
-                AurelianInitializeMetalGlyphAttributes(cellBuffer.baseAddress,
+                guard let cells = cellBuffer.baseAddress,
+                      let attributes = attributeBuffer.baseAddress else {
+                    XCTFail("Nonempty fixture buffers must have storage")
+                    return
+                }
+                AurelianInitializeMetalGlyphAttributes(cells,
                                                        Int32(cellBuffer.count),
-                                                       attributeBuffer.baseAddress,
+                                                       attributes,
                                                        Int32(attributeBuffer.count))
             }
         }
@@ -266,8 +299,8 @@ final class RustCoreParityTests: XCTestCase {
         XCTAssertEqual(attributes[3].underlineStyle, iTermMetalGlyphAttributesUnderlineNone)
         XCTAssertEqual(attributes[4].underlineStyle, iTermMetalGlyphAttributesUnderlineNone)
         for attribute in attributes {
-            XCTAssertFalse(attribute.annotation)
-            XCTAssertFalse(attribute.hasUnderlineColor)
+            XCTAssertFalse(attribute.annotation.boolValue)
+            XCTAssertFalse(attribute.hasUnderlineColor.boolValue)
             XCTAssert(simd_equal(attribute.underlineColor, simd_make_float4(0, 0, 0, 0)))
         }
     }
