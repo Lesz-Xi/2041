@@ -1791,7 +1791,11 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
         const int cellCount = (int)(aurelianCells.length / sizeof(AurelianCell));
         const int n = MIN(cellCount, width);
         iTermMetalGlyphKey tmpKeys[MAX(n, 1)];
-        const int filled = AurelianFillGlyphKeysFromCells(cells, n, tmpKeys, MAX(n, 1));
+        const int filled = AurelianFillGlyphKeysFromCellsWithNativePowerline(cells,
+                                                                          n,
+                                                                          tmpKeys,
+                                                                          MAX(n, 1),
+                                                                          _configuration->_useNativePowerlineGlyphs);
         AurelianInitializeMetalGlyphAttributes(cells, n, attributes, width);
         const NSRange underlinedRange = _rows[row]->_underlinedRange;
         NSIndexSet *annotatedIndexes = _rowToAnnotationRanges[@(row)];
@@ -1834,16 +1838,11 @@ static int iTermEmitGlyphsAndSetAttributes(iTermMetalPerFrameState *self,
                 *hasUnderlineOrStrikethroughPtr = YES;
             }
         }
-        if (filled > 0) {
-            backgroundRLE[0].color = attributes[0].backgroundColor;
-            backgroundRLE[0].origin = 0;
-            backgroundRLE[0].logicalOrigin = 0;
-            backgroundRLE[0].count = filled;
-            backgroundRLE[0].isDefault = 1;
-            *rleCount = 1;
-        } else {
-            *rleCount = 0;
-        }
+        *rleCount = AurelianBuildMetalBackgroundRLEs(cells,
+                                                    filled,
+                                                    attributes,
+                                                    backgroundRLE,
+                                                    width);
         *glyphKeyCountPtr = filled;
         *drawableGlyphsPtr = lastDrawable + 1;
         return;

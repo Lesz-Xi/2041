@@ -1,4 +1,5 @@
 #import "AurelianCellConversion.h"
+#import "iTermBoxDrawingBezierCurveFactory.h"
 #import "iTermMalloc.h"
 #import "iTermMetadata.h"
 #import "ScreenCharArray.h"
@@ -106,9 +107,19 @@ int AurelianFillGlyphKeysFromCells(const AurelianCell *cells,
                                    int count,
                                    iTermMetalGlyphKey *outKeys,
                                    int outCapacity) {
+    return AurelianFillGlyphKeysFromCellsWithNativePowerline(cells, count, outKeys, outCapacity, NO);
+}
+
+int AurelianFillGlyphKeysFromCellsWithNativePowerline(const AurelianCell *cells,
+                                                      int count,
+                                                      iTermMetalGlyphKey *outKeys,
+                                                      int outCapacity,
+                                                      BOOL useNativePowerlineGlyphs) {
     if (!cells || !outKeys || count <= 0 || outCapacity <= 0) {
         return 0;
     }
+    NSCharacterSet *boxCharacters = [iTermBoxDrawingBezierCurveFactory
+        boxDrawingCharactersWithBezierPathsIncludingPowerline:useNativePowerlineGlyphs];
     const int n = count < outCapacity ? count : outCapacity;
     for (int i = 0; i < n; i++) {
         const AurelianCell cell = cells[i];
@@ -127,7 +138,11 @@ int AurelianFillGlyphKeysFromCells(const AurelianCell *cells,
             outKeys[i].payload.regular.drawable = YES;
         }
         outKeys[i].payload.regular.isComplex = NO;
-        outKeys[i].payload.regular.boxDrawing = NO;
+        // Only classify retained BMP glyphs. Continuations/empty cells and the
+        // supplementary-plane replacement must not acquire custom geometry.
+        outKeys[i].payload.regular.boxDrawing = outKeys[i].payload.regular.drawable &&
+            cell.codepoint > 127 && cell.codepoint <= 0xFFFF &&
+            [boxCharacters characterIsMember:(unichar)cell.codepoint];
         outKeys[i].payload.regular.combiningSuccessor = 0;
         int typeface = 0;
         if (cell.flags & kAurelianFlagBold) {
@@ -139,6 +154,42 @@ int AurelianFillGlyphKeysFromCells(const AurelianCell *cells,
         outKeys[i].typeface = (iTermMetalGlyphKeyTypeface)typeface;
     }
     return n;
+}
+
+int AurelianBuildMetalBackgroundRLEs(const AurelianCell *cells,
+                                     int count,
+                                     const iTermMetalGlyphAttributes *attributes,
+                                     iTermMetalBackgroundColorRLE *outRuns,
+                                     int outCapacity) {
+    if (!cells || !attributes || !outRuns || count <= 0 || outCapacity <= 0 ||
+        count > (int)UINT16_MAX + 1) {
+        return 0;
+    }
+    int runs = 0;
+    for (int i = 0; i < count; i++) {
+        const uint32_t mode = cells[i].bg_color >> 24;
+        const BOOL inverse = (cells[i].flags & kAurelianFlagInverse) != 0;
+        // Match the packed path's existing post-inversion alpha semantics.
+        const BOOL isDefault = !inverse && mode != 1 && mode != 3;
+        const vector_float4 color = attributes[i].backgroundColor;
+        if (runs > 0 && outRuns[runs - 1].isDefault == isDefault &&
+            simd_all(outRuns[runs - 1].color == color) &&
+            outRuns[runs - 1].count < UINT16_MAX) {
+            outRuns[runs - 1].count++;
+        } else {
+            if (runs == outCapacity) {
+                return 0;
+            }
+            outRuns[runs++] = (iTermMetalBackgroundColorRLE){
+                .color = color,
+                .origin = (unsigned short)i,
+                .logicalOrigin = (unsigned short)i,
+                .count = 1,
+                .isDefault = isDefault
+            };
+        }
+    }
+    return runs;
 }
 
 void AurelianInitializeMetalGlyphAttributes(const AurelianCell *cells,

@@ -3,6 +3,7 @@
 #import <Foundation/Foundation.h>
 #import "ScreenChar.h"
 #import "iTermMetalGlyphKey.h"
+#import "iTermTextRendererCommon.h"
 #import "libaurelian_core/include/AurelianCoreBridge.h"
 
 @class ScreenCharArray;
@@ -20,6 +21,25 @@ int AurelianFillGlyphKeysFromCells(const AurelianCell *cells,
                                    int count,
                                    iTermMetalGlyphKey *outKeys,
                                    int outCapacity);
+
+/// Same glyph fill, using the legacy renderer's custom-drawing character set and
+/// native-powerline option. The four-argument entry point excludes powerline.
+int AurelianFillGlyphKeysFromCellsWithNativePowerline(const AurelianCell *cells,
+                                                      int count,
+                                                      iTermMetalGlyphKey *outKeys,
+                                                      int outCapacity,
+                                                      BOOL useNativePowerlineGlyphs);
+
+/// Build contiguous runs from resolved background RGBA plus packed-cell default
+/// semantics (including inverse). Covers exactly count cells, not an unfilled row
+/// tail. No allocation. Returns 0 for invalid input or insufficient run capacity;
+/// in the latter case, partial output must not be consumed. Origins/counts must
+/// fit the renderer's 16-bit fields (at most UINT16_MAX + 1 cells).
+int AurelianBuildMetalBackgroundRLEs(const AurelianCell *cells,
+                                     int count,
+                                     const iTermMetalGlyphAttributes *attributes,
+                                     iTermMetalBackgroundColorRLE *outRuns,
+                                     int outCapacity);
 
 /// Initialize every destination attribute before the hybrid Metal path adds resolved colors,
 /// semantic-hover state, or annotation state. The destination tail is also cleared so a row
