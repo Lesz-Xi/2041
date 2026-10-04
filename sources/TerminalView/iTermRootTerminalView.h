@@ -197,6 +197,9 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 // Update the division view's frame and set it visible/hidden per |shouldBeVisible|.
 - (void)updateDivisionViewAndWindowNumberLabel;
 
+// Apply a tab or window backing color without masking the terminal's transparency.
+- (void)setWorkspaceBackingColor:(NSColor *)color;
+
 // Perform a layout pass on the toolbelt, and hide/show it as needed.
 - (void)updateToolbeltFrameForWindow:(NSWindow *)thisWindow;
 - (void)updateToolbeltForWindow:(NSWindow *)thisWindow;

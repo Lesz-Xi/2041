@@ -245,7 +245,6 @@ static NSString *const iTermWorkspaceMainViewThemeMercury = @"mercury";
 static NSString *const iTermWorkspaceMainViewThemeSilver = @"silver";
 static NSString *const iTermWorkspaceMainViewThemeTungsten = @"tungsten";
 static NSString *const iTermWorkspaceMainViewThemeBlack = @"black";
-static NSString *const iTermWorkspaceTransparencyPreferenceKey = @"NoSyncWorkspaceTransparency";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 static NSString *const iTermWorkspaceCursorStylePreferenceKey = @"NoSyncWorkspaceCursorStyle";
 static NSString *const iTermWorkspaceCursorStyleBar = @"bar";
@@ -303,13 +302,10 @@ static ITermCursorType iTermWorkspaceCursorTypeForCurrentStyle(void) {
     return CURSOR_UNDERLINE;
 }
 
-static double iTermWorkspaceTransparencyPercent(void) {
-    double value = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceTransparencyPreferenceKey];
-    return MIN(40.0, MAX(0.0, value));
-}
-
 static CGFloat iTermWorkspaceContentAlpha(void) {
-    return MAX(0.0, MIN(1.0, 1.0 - (CGFloat)iTermWorkspaceTransparencyPercent() / 100.0));
+    // Opacity is applied by the terminal renderer. Tinting the color table as
+    // well would compound alpha over the window and hide the wallpaper.
+    return 1.0;
 }
 
 static NSColor *iTermWorkspaceMainViewBackgroundColor(void) {
@@ -13159,6 +13155,7 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     [self updateAppearanceForMinimalTheme];
     [self loadColorsFromProfile:self.profile];
     [self applyWorkspaceTerminalFontIfNeeded];
+    [self useTransparencyDidChange];
     [_textview updateScrollerForBackgroundColor];
     [_textview requestDelegateRedraw];
     [_textview refresh];
@@ -21166,7 +21163,7 @@ static const NSTimeInterval PTYSessionFocusReportBellSquelchTimeIntervalThreshol
 }
 
 - (CGFloat)backgroundDrawingHelperTransparency {
-    return _textview.transparency;
+    return 1.0 - _textview.transparencyAlpha;
 }
 
 - (iTermBackgroundImageMode)backgroundDrawingHelperBackgroundImageMode {

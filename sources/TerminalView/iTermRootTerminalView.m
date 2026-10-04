@@ -166,7 +166,7 @@ static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
 
 static double iTermWorkspaceTransparencyPercent(void) {
     double value = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceTransparencyPreferenceKey];
-    return MIN(40.0, MAX(0.0, value));
+    return MIN(100.0, MAX(0.0, value));
 }
 
 static CGFloat iTermWorkspaceAlphaForBaseAlpha(CGFloat baseAlpha) {
@@ -10470,8 +10470,20 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self setNeedsLayout:YES];
 }
 
+- (void)setWorkspaceBackingColor:(NSColor *)color {
+    // Tab-color changes must not repaint an opaque plate behind the terminal.
+    // The terminal renderer owns the visible background alpha; this view only
+    // fills the canvas when transparency is off (or in native fullscreen).
+    const BOOL revealDesktop = iTermWorkspaceTransparencyPercent() > 0 &&
+                               !(self.window.styleMask & NSWindowStyleMaskFullScreen);
+    self.color = revealDesktop ? [color colorWithAlphaComponent:0] : color;
+    if (_workspaceChromeLiveFill) {
+        _workspaceChromeLiveFill.color = self.color;
+    }
+}
+
 - (void)updateWorkspaceMainViewTheme {
-    self.color = iTermWorkspaceMainViewBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(1));
+    [self setWorkspaceBackingColor:iTermWorkspaceMainViewBackgroundColorForView(self, 1)];
     NSAppearance *appearance = iTermWorkspaceMainViewAppearanceForCurrentTheme();
     if (appearance) {
         self.appearance = appearance;
