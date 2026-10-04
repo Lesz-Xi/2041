@@ -55,11 +55,13 @@ final class PathTests: XCTestCase {
             path!.hasPrefix(homedir),
             "Path should be under home directory"
         )
-        // Should contain iterm2 somewhere in the path
-        let lowercasePath = path!.lowercased()
+        // The runner's custom suite replaces the default base name. Accept
+        // the native .config, dot-directory and writable fallback variants.
+        let expected = (iTermUserDefaults.customSuiteName() as String?) ?? "iterm2"
+        let component = (path! as NSString).lastPathComponent
         XCTAssertTrue(
-            lowercasePath.contains("iterm2") || lowercasePath.contains(".iterm2"),
-            "Path should contain 'iterm2'"
+            [expected, ".\(expected)", ".\(expected)-1"].contains(component),
+            "Path \(path!) should use the active suite base name \(expected)"
         )
     }
 

@@ -1,0 +1,118 @@
+{
+  "schema": "aurelian.clean-build-ci.verification.v1",
+  "base_commit": "fd7d3df135030844f9c0cd9d2d51debc245f3490",
+  "tested_candidate_tree": "8390f3827e797bbafa97e0d0c35a46d94a2ebd3e",
+  "implementation_sources_sha256": {
+    ".github/workflows/test.yml": "0d59f4520ba29d4b17d3aee685d1db8de55b1d86fd1550054c58d749c70b9ca1",
+    "ModernTests/PathTests.swift": "0c0268b44165fa2794a5e8e80ab78c8249f02fc52d1c14f29933d1ed397b2443",
+    "ModernTests/iTermGitClientTests.m": "8de2d60c6849852632608d91a9999cf937893068ad484fcb430c2b4385e642b3",
+    "iTerm2.xcodeproj/project.pbxproj": "729f05bbbe34d6b208e287346782fbd3c416008fe4abf67aa55f46b6a8dcf260",
+    "tests/aurelian_build_ci_contract_test.mjs": "a0febf1584b5f0e544c026ac611185bc61f50bf205cb5a2b999c8289c1485ca5"
+  },
+  "cold_build": {
+    "command": [
+      "xcodebuild",
+      "build-for-testing",
+      "-project",
+      "iTerm2.xcodeproj",
+      "-scheme",
+      "ModernTests",
+      "-configuration",
+      "Development",
+      "-derivedDataPath",
+      "$EVIDENCE_ROOT/DerivedData",
+      "-disableAutomaticPackageResolution",
+      "-skipPackageUpdates",
+      "CODE_SIGN_IDENTITY=-",
+      "CODE_SIGN_STYLE=Manual",
+      "CODE_SIGNING_REQUIRED=NO",
+      "CODE_SIGNING_ALLOWED=YES",
+      "DEVELOPMENT_TEAM=",
+      "PROVISIONING_PROFILE_SPECIFIER=",
+      "ARCHS=arm64",
+      "ONLY_ACTIVE_ARCH=YES"
+    ],
+    "returncode": 0,
+    "timed_out": false,
+    "seconds": 141.3266322920099,
+    "local_asset_supplements": false
+  },
+  "native_tests": {
+    "reported_tests": 2598,
+    "skipped": 72,
+    "failures": 0,
+    "command": [
+      "xcodebuild",
+      "test-without-building",
+      "-xctestrun",
+      "$EVIDENCE_ROOT/DerivedData/Build/Products/CleanBuildAudit.xctestrun",
+      "-destination",
+      "platform=macOS,arch=arm64",
+      "-parallel-testing-enabled",
+      "NO",
+      "-test-timeouts-enabled",
+      "YES",
+      "-default-test-execution-time-allowance",
+      "30",
+      "-maximum-test-execution-time-allowance",
+      "90",
+      "-resultBundlePath",
+      "$EVIDENCE_ROOT/NativeTests.xcresult"
+    ],
+    "returncode": 0,
+    "timed_out": false,
+    "seconds": 111.50090350001119,
+    "local_asset_supplements": false
+  },
+  "native_harness": {
+    "suite": "dev.aurelian.ci.7a6b171457f44b8d9614ed7b5d3c61a9",
+    "home": "$EVIDENCE_ROOT/fixture-home",
+    "stock_allocator_debugging_retained": true,
+    "asan_retained": true,
+    "no_skip_list": true,
+    "no_app_install_or_relaunch": true
+  },
+  "fixture_controls": [
+    {
+      "variant": "intact",
+      "returncode": 0,
+      "executions": 2,
+      "failures": 0,
+      "asan": true,
+      "malloc_stack_logging": true
+    },
+    {
+      "variant": "stderr-contamination",
+      "returncode": 1,
+      "executions": 2,
+      "failures": 2,
+      "asan": true,
+      "malloc_stack_logging": true
+    }
+  ],
+  "source_tests": {
+    "tests": 24,
+    "failures": 0
+  },
+  "static_checks": [
+    "strict TypeScript",
+    "generated JavaScript exact equality",
+    "Xcode project plist",
+    "workflow YAML parse",
+    "embedded Bash syntax",
+    "task diff whitespace"
+  ],
+  "logs_sha256": {
+    "cold-build.log": "00ea6b23260eb150d03aed179555c2e6e970464330ff4f5504f0618b71d4178a",
+    "native-tests.log": "99ea3e1b6cfb9f51cc278bee85e81830e544fade9a58e878015e71354ad38a61",
+    "source-tests.log": "65a48ee533c8dac40d39aabe945cc7e741fa56e4db8543fdfb03540ceaa72e60",
+    "intact-fixture.log": "119a0c127d08862a1727bfe4e3b2ef22cac7b594202b9ceeddf1b79015996cc7",
+    "stderr-contamination-fixture.log": "4ddc7f89b6c0a8424048a6668d91cf007e3d3758d0ab6342bcfbac68993db6f1"
+  },
+  "limits": [
+    "Local provisioned macOS/Xcode result, not hosted CI or dependency installation proof.",
+    "No separate legacy iTerm2XCTests suite or live UI acceptance.",
+    "Private-repository branch protection blocked by current GitHub plan.",
+    "Unpublished; no commit, push, PR, merge or provider/recovery enablement."
+  ]
+}
