@@ -135,8 +135,10 @@ final class ContextWorkStore {
 
     private func loadManifest() -> ContextWorkManifest {
         let url = manifestURL()
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
         guard let data = try? Data(contentsOf: url),
-              let decoded = try? JSONDecoder().decode(ContextWorkManifest.self, from: data) else {
+              let decoded = try? decoder.decode(ContextWorkManifest.self, from: data) else {
             return .empty
         }
         return decoded

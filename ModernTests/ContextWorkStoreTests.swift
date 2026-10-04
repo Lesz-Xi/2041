@@ -33,6 +33,55 @@ final class ContextWorkStoreTests: XCTestCase {
         XCTAssertEqual(store.loadAllEvents(workID: work).count, 1)
     }
 
+    func testLegacyRawIDCollisionIsCharacterizedNotAnIsolationProof() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ContextWorkStore(rootURL: root)
+        let work = ContextWorkID(rawValue: "legacy:reused-external-id")
+        for (index, project) in ["/fixture/project-A", "/fixture/project-B"].enumerated() {
+            let event = ContextWorkflowEvent.make(kind: .workDeclared, workID: work,
+                producerID: "reused-producer", producerEpoch: "same-epoch", producerSeq: index + 1,
+                payload: ContextEventPayload(title: "Legacy fixture", origin: .liveProducer,
+                                             projectLocator: project, sessionID: "session-\(index)"))
+            try store.append(events: [event], title: "Legacy fixture", origin: .liveProducer,
+                             projectLocator: project, sourceID: .init(rawValue: "source-\(index)"),
+                             sessionID: "session-\(index)")
+        }
+        let reopened = ContextWorkStore(rootURL: root)
+        // Documents a compatibility limitation, NOT the new namespace acceptance contract.
+        // A qualified authored alias must not turn this already mixed history into evidence.
+        XCTAssertEqual(reopened.allWorks().count, 1)
+        XCTAssertEqual(Set(reopened.loadAllEvents(workID: work).compactMap { $0.payload.projectLocator }),
+                       Set(["/fixture/project-A", "/fixture/project-B"]))
+    }
+
+    func testManifestPreservesLiveSessionAssociationAfterReopen() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ContextWorkStore(rootURL: root)
+        let work = ContextWorkID(rawValue: "live:manifest-reopen")
+        let observedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let event = ContextWorkflowEvent.make(
+            kind: .workDeclared,
+            workID: work,
+            producerID: "p",
+            producerEpoch: "e",
+            producerSeq: 1,
+            receivedAt: observedAt,
+            payload: ContextEventPayload(title: "Live", origin: .liveProducer,
+                                         projectLocator: "/fixture", sessionID: "fixture-session"))
+        try store.append(events: [event], title: "Live", origin: .liveProducer,
+                         projectLocator: "/fixture", sourceID: ContextSourceID(rawValue: "p"),
+                         sessionID: "fixture-session")
+
+        let reopened = ContextWorkStore(rootURL: root)
+        let entry = try XCTUnwrap(reopened.liveWorks(sessionID: "fixture-session").first)
+        XCTAssertEqual(entry.workID, work.rawValue)
+        XCTAssertEqual(entry.projectLocator, "/fixture")
+        XCTAssertEqual(entry.lastObservedAt, observedAt)
+        XCTAssertEqual(reopened.loadAllEvents(workID: work).count, 1)
+    }
+
     func testForgetRemovesJSONL() throws {
         let root = try tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }

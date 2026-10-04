@@ -1,0 +1,1725 @@
+{
+  "artifact_kind": "research_source_and_retrieval_index",
+  "report_date": "2026-09-29",
+  "report_file": "AURELIAN_OPERATOR_ENGINE_ARCHITECTURE_RESEARCH_2026-09-29.md",
+  "research_only_not_specification": true,
+  "source_count": 31,
+  "cache_location": "/tmp/aurelian-architecture-research-GuMMix",
+  "cache_is_temporary_not_a_durable_product_archive": true,
+  "provenance_limit": "Hashes identify retrieved byte snapshots, not source correctness, semantic support, authenticated authority, exhaustive source reading, or application verification. Exa/Firecrawl tool responses are separately described and are not falsely assigned original-byte hashes.",
+  "scope_limit": "31 selected primary/official sources across architecture themes; not an exhaustive systematic review. Report recommendations and product effects remain hypotheses where stated.",
+  "sources": [
+    {
+      "id": "S01",
+      "bibliographic_declaration": "- **S01 — Jun, Seo, Heer, Just (2022), _Tisane: Authoring Statistical Models via Formal Reasoning from Conceptual and Data Relationships_.** CHI 2022. DOI [10.1145/3491102.3501888](https://doi.org/10.1145/3491102.3501888); [publisher article](https://dl.acm.org/doi/fullHtml/10.1145/3491102.3501888). Scope: metadata/abstract and targeted publisher quotes, including analyst revision and limited causal-model guidance.",
+      "primary_urls": [
+        "https://doi.org/10.1145/3491102.3501888",
+        "https://dl.acm.org/doi/fullHtml/10.1145/3491102.3501888"
+      ],
+      "reading_scope": "primary metadata/abstract plus targeted direct quotes",
+      "cached_retrieval_ids": [
+        "R01_tisane",
+        "R35_tisane",
+        "R37_tisane_acm"
+      ],
+      "access_and_scope_notes": "Direct ar5iv returned a No content available page; arXiv HTML returned 404; direct ACM returned 403. Actual primary metadata/targeted quotes were obtained via Exa and Firecrawl tools; those tool responses were not archived as original byte snapshots.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S02",
+      "bibliographic_declaration": "- **S02 — Bielicke et al., _PLanet: Formalizing and Analyzing Assignment Procedures in the Design of Experiments_.** [arXiv 2505.09094v3](https://arxiv.org/html/2505.09094v3), revised 2026-04-14. Full HTML relevant design, analysis, evaluation and limitations reviewed. Earlier [v1](https://arxiv.org/html/2505.09094v1) read to compare capability evolution; no venue/peer-review status beyond retrieved metadata asserted.",
+      "primary_urls": [
+        "https://arxiv.org/html/2505.09094v3",
+        "https://arxiv.org/html/2505.09094v1"
+      ],
+      "reading_scope": "full HTML relevant design, static analysis, user evaluation and limitations; v1/v3 comparison",
+      "cached_retrieval_ids": [
+        "R02_planet",
+        "R39_planet_v3"
+      ],
+      "access_and_scope_notes": "v1 was inspected before discovering v3. Current capability claims use v3. The April 14, 2026 revision date was checked through arXiv metadata; cached HTML itself does not establish peer-review status.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S03",
+      "bibliographic_declaration": "- **S03 — Michael Simon (2026), _Towards Bidirectional Human–AI Scientific Reasoning: From Concept-Role Graphs to Negotiated Interpretation_.** UCLA thesis, advisor Eunice Jun. [Primary record](https://escholarship.org/uc/item/46p5h47f). Scope: abstract only; full thesis not reviewed.",
+      "primary_urls": [
+        "https://escholarship.org/uc/item/46p5h47f"
+      ],
+      "reading_scope": "primary thesis abstract only",
+      "cached_retrieval_ids": [
+        "R03_syrup"
+      ],
+      "access_and_scope_notes": "Direct request returned a 202 challenge/minimal page. Actual primary thesis abstract was read through Exa; no full-thesis review or original abstract-byte snapshot is claimed.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S04",
+      "bibliographic_declaration": "- **S04 — Gao, Yen, Yu, Chen (2023), _Enabling Large Language Models to Generate Text with Citations_.** EMNLP. [ACL record](https://aclanthology.org/2023.emnlp-main.398/); [full HTML](https://arxiv.org/html/2305.14627). Main methods, citation metrics and limitations reviewed.",
+      "primary_urls": [
+        "https://aclanthology.org/2023.emnlp-main.398/",
+        "https://arxiv.org/html/2305.14627"
+      ],
+      "reading_scope": "full HTML main methods, citation metrics, limitations",
+      "cached_retrieval_ids": [
+        "R06_alce"
+      ],
+      "access_and_scope_notes": "Initial ar5iv timeout; successful arXiv HTML fallback. ACL venue/title/author metadata additionally rechecked through Exa.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S05",
+      "bibliographic_declaration": "- **S05 — Liu et al. (2024), _Lost in the Middle: How Language Models Use Long Contexts_.** TACL 12:157–173. [ACL record](https://aclanthology.org/2024.tacl-1.9/); [HTML](https://ar5iv.labs.arxiv.org/html/2307.03172). Controlled tasks and scope reviewed.",
+      "primary_urls": [
+        "https://aclanthology.org/2024.tacl-1.9/",
+        "https://ar5iv.labs.arxiv.org/html/2307.03172"
+      ],
+      "reading_scope": "full HTML controlled experiments and scope",
+      "cached_retrieval_ids": [
+        "R07_lost_middle"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S06",
+      "bibliographic_declaration": "- **S06 — Wu et al. (2025), _LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory_.** ICLR 2025. [Proceedings record](https://proceedings.iclr.cc/paper_files/paper/2025/hash/d813d324dbf0598bbdc9c8e79740ed01-Abstract-Conference.html); [full HTML](https://arxiv.org/html/2410.10813). Memory abilities, architecture controls and relevant findings reviewed.",
+      "primary_urls": [
+        "https://proceedings.iclr.cc/paper_files/paper/2025/hash/d813d324dbf0598bbdc9c8e79740ed01-Abstract-Conference.html",
+        "https://arxiv.org/html/2410.10813"
+      ],
+      "reading_scope": "full HTML benchmark, memory architecture controls, results and limitations",
+      "cached_retrieval_ids": [
+        "R08_longmemeval"
+      ],
+      "access_and_scope_notes": "Primary full HTML inspected. ICLR proceedings abstract and author/venue metadata separately checked through Exa; proceedings response not stored as original bytes.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S07",
+      "bibliographic_declaration": "- **S07 — Packer et al., _MemGPT: Towards LLMs as Operating Systems_ (2023).** Preprint. [arXiv 2310.08560](https://arxiv.org/abs/2310.08560); [HTML](https://ar5iv.labs.arxiv.org/html/2310.08560). Architecture and main evaluation scope reviewed; no unrestricted learning guarantee inherited.",
+      "primary_urls": [
+        "https://arxiv.org/abs/2310.08560",
+        "https://ar5iv.labs.arxiv.org/html/2310.08560"
+      ],
+      "reading_scope": "full HTML architecture and main evaluation scope",
+      "cached_retrieval_ids": [
+        "R09_memgpt"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S08",
+      "bibliographic_declaration": "- **S08 — Yao et al., _ReAct: Synergizing Reasoning and Acting in Language Models_ (ICLR 2023).** [arXiv 2210.03629](https://arxiv.org/abs/2210.03629); [full HTML](https://arxiv.org/html/2210.03629). Method/main benchmark setting reviewed; not treated as a security mechanism.",
+      "primary_urls": [
+        "https://arxiv.org/abs/2210.03629",
+        "https://arxiv.org/html/2210.03629"
+      ],
+      "reading_scope": "full HTML main method and benchmark scope",
+      "cached_retrieval_ids": [
+        "R15_react"
+      ],
+      "access_and_scope_notes": "Initial ar5iv timeout replaced by successful arXiv HTML.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S09",
+      "bibliographic_declaration": "- **S09 — Yang et al., _SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering_ (NeurIPS 2024).** [Proceedings record](https://proceedings.neurips.cc/paper_files/paper/2024/hash/5a7c947568c1b1328ccc5230172e1e7c-Abstract.html); [full HTML v2](https://arxiv.org/html/2405.15793v2). ACI principles and benchmark/ablation scope reviewed.",
+      "primary_urls": [
+        "https://proceedings.neurips.cc/paper_files/paper/2024/hash/5a7c947568c1b1328ccc5230172e1e7c-Abstract.html",
+        "https://arxiv.org/html/2405.15793v2"
+      ],
+      "reading_scope": "full HTML ACI design, evaluation/ablations and scope",
+      "cached_retrieval_ids": [
+        "R16_swe_agent"
+      ],
+      "access_and_scope_notes": "Primary full HTML inspected; NeurIPS proceedings URL/title independently rechecked through Exa.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S10",
+      "bibliographic_declaration": "- **S10 — Debenedetti et al., _Defeating Prompt Injections by Design_ / CaMeL (2025), preprint v2.** [Full HTML](https://arxiv.org/html/2503.18813v2). Design, trusted-prompt/memory assumptions, non-goals and tool-boundary mechanism reviewed. Its formal/empirical guarantees are attributed to its setting, not asserted for Aurelian.",
+      "primary_urls": [
+        "https://arxiv.org/html/2503.18813v2"
+      ],
+      "reading_scope": "full HTML design, threat model, tool policy, non-goals, reported utility",
+      "cached_retrieval_ids": [
+        "R10_camel"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S11",
+      "bibliographic_declaration": "- **S11 — Debenedetti et al., _AgentDojo: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses for LLM Agents_ (2024).** [Full HTML](https://arxiv.org/html/2406.13352); [official project](https://agentdojo.spylab.ai/). Benchmark design/main limitations reviewed.",
+      "primary_urls": [
+        "https://arxiv.org/html/2406.13352",
+        "https://agentdojo.spylab.ai/"
+      ],
+      "reading_scope": "full HTML benchmark construction, main results and limitations",
+      "cached_retrieval_ids": [
+        "R11_agentdojo"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S12",
+      "bibliographic_declaration": "- **S12 — Amershi et al. (2019), _Guidelines for Human–AI Interaction_.** CHI. DOI [10.1145/3290605.3300233](https://doi.org/10.1145/3290605.3300233); [official research page](https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/). Abstract/validation scope reviewed, not full paper methods.",
+      "primary_urls": [
+        "https://doi.org/10.1145/3290605.3300233",
+        "https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/"
+      ],
+      "reading_scope": "official abstract/validation metadata only",
+      "cached_retrieval_ids": [
+        "R12_hai"
+      ],
+      "access_and_scope_notes": "Official research abstract/metadata only; not full-paper methods.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S13",
+      "bibliographic_declaration": "- **S13 — Buçinca, Malaya, Gajos (2021), _To Trust or to Think: Cognitive Forcing Functions Can Reduce Overreliance on AI in AI-assisted Decision-making_.** CSCW research paper. [Full HTML](https://arxiv.org/html/2102.09692). Experimental setting, tradeoffs and cognitive-motivation limitation reviewed.",
+      "primary_urls": [
+        "https://arxiv.org/html/2102.09692"
+      ],
+      "reading_scope": "full HTML setting, results, burden and cognitive-motivation limits",
+      "cached_retrieval_ids": [
+        "R13_forcing"
+      ],
+      "access_and_scope_notes": "Initial ar5iv timeout replaced by successful arXiv HTML.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S14",
+      "bibliographic_declaration": "- **S14 — Becker, Rush, Barnes, Rein / METR (2025), _Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity_.** [Original team report](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/). Historical RCT summary, limits, and current out-of-date notice reviewed.",
+      "primary_urls": [
+        "https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/"
+      ],
+      "reading_scope": "original team historical-study report and out-of-date notice",
+      "cached_retrieval_ids": [
+        "R14_metr"
+      ],
+      "access_and_scope_notes": "Historical 2025 study, now marked outdated by its team. Do not report 19% slowdown as current universal effect.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S15",
+      "bibliographic_declaration": "- **S15 — Becker et al. / METR (2026-02-24), _We are Changing our Developer Productivity Experiment Design_.** [Original follow-up](https://metr.org/blog/2026-02-24-uplift-update/). Selection/concurrent-work measurement issues reviewed; effect estimates not used as reliable current uplift.",
+      "primary_urls": [
+        "https://metr.org/blog/2026-02-24-uplift-update/"
+      ],
+      "reading_scope": "original team follow-up, selection and concurrent-work measurement problems",
+      "cached_retrieval_ids": [
+        "R36_metr_2026"
+      ],
+      "access_and_scope_notes": "Current follow-up says selection/concurrent-work issues make effect estimates unreliable. Included as contrary/measurement evidence.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S16",
+      "bibliographic_declaration": "- **S16 — Kleppmann, Wiggins, van Hardenberg, McGranaghan (2019), _Local-first software: You own your data, in spite of the cloud_.** [Original author/project publication](https://www.inkandswitch.com/essay/local-first/). Ownership/offline/collaboration tradeoffs reviewed; conceptual evidence.",
+      "primary_urls": [
+        "https://www.inkandswitch.com/essay/local-first/"
+      ],
+      "reading_scope": "original publication ownership/offline/collaboration mechanisms and tradeoffs",
+      "cached_retrieval_ids": [
+        "R22_local_first"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S17",
+      "bibliographic_declaration": "- **S17 — Saltzer and Schroeder (1975), _The Protection of Information in Computer Systems_.** [Author-hosted original text](https://web.mit.edu/Saltzer/www/publications/protection/Basic.html). Targeted complete-mediation, fail-safe, least-privilege and separation principles reviewed; not an Aurelian security proof.",
+      "primary_urls": [
+        "https://web.mit.edu/Saltzer/www/publications/protection/Basic.html"
+      ],
+      "reading_scope": "targeted original principles of complete mediation, fail-safe defaults and least privilege",
+      "cached_retrieval_ids": [
+        "R34_saltzer"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S18",
+      "bibliographic_declaration": "- **S18 — Birgisson et al. (2014), _Macaroons: Cookies with Contextual Caveats for Decentralized Authorization in the Cloud_.** NDSS. [Official venue record](https://www.ndss-symposium.org/ndss2014/ndss-2014-programme/macaroons-cookies-contextual-caveats-decentralized-authorization-cloud/). Abstract/metadata only; no cryptographic implementation selected.",
+      "primary_urls": [
+        "https://www.ndss-symposium.org/ndss2014/ndss-2014-programme/macaroons-cookies-contextual-caveats-decentralized-authorization-cloud/"
+      ],
+      "reading_scope": "official venue abstract/metadata only",
+      "cached_retrieval_ids": [
+        "R23_macaroons"
+      ],
+      "access_and_scope_notes": "Official venue abstract/metadata only; algorithm/proof not fully reviewed.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S19",
+      "bibliographic_declaration": "| S19 | [W3C PROV-O](https://www.w3.org/TR/prov-o/) | W3C Recommendation, 2013; entity/activity/agent and qualified derivation/revision relationships | Provenance semantics, not evidence truth or authorization |",
+      "primary_urls": [
+        "https://www.w3.org/TR/prov-o/"
+      ],
+      "reading_scope": "selected provenance semantics and relationship definitions",
+      "cached_retrieval_ids": [
+        "R04_provo"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S20",
+      "bibliographic_declaration": "| S20 | [W3C PROV-DM](https://www.w3.org/TR/prov-dm/) | W3C Recommendation, 2013; model retrieved with PROV-O used for detailed semantics | Compatible vocabulary, not a mandate to store RDF |",
+      "primary_urls": [
+        "https://www.w3.org/TR/prov-dm/"
+      ],
+      "reading_scope": "model overview retrieved; PROV-O is principal detailed-semantics source",
+      "cached_retrieval_ids": [
+        "R28_provdm"
+      ],
+      "access_and_scope_notes": "Official standard retrieved; detailed provenance claims were principally checked in PROV-O.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S21",
+      "bibliographic_declaration": "| S21 | [W3C Web Annotation Data Model](https://www.w3.org/TR/annotation-model/) | W3C Recommendation, 2017; fragment/quote/position and normalization semantics | Anchoring does not establish support; native/string-coordinate differences matter |",
+      "primary_urls": [
+        "https://www.w3.org/TR/annotation-model/"
+      ],
+      "reading_scope": "selected quote/position/normalization definitions",
+      "cached_retrieval_ids": [
+        "R05_annotation"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S22",
+      "bibliographic_declaration": "| S22 | [SQLite Atomic Commit](https://sqlite.org/atomiccommit.html) | Official documentation; transaction/flush/recovery assumptions | Hardware/OS conditions and configuration still matter |",
+      "primary_urls": [
+        "https://sqlite.org/atomiccommit.html"
+      ],
+      "reading_scope": "atomic commit, flush/recovery assumptions",
+      "cached_retrieval_ids": [
+        "R20_sqlite_atomic"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S23",
+      "bibliographic_declaration": "| S23 | [SQLite WAL](https://sqlite.org/wal.html) | Official documentation; one writer, readers, checkpoints, synchronous/durability tradeoff | Not an external-effects transaction or a network-filesystem solution |",
+      "primary_urls": [
+        "https://sqlite.org/wal.html"
+      ],
+      "reading_scope": "WAL concurrency, checkpoints and durability settings",
+      "cached_retrieval_ids": [
+        "R21_sqlite_wal"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S24",
+      "bibliographic_declaration": "| S24 | [LangGraph Persistence](https://docs.langchain.com/oss/python/langgraph/persistence) | Official current redirected page; thread checkpoints vs cross-thread stores | Framework pattern, not admission/authority semantics |",
+      "primary_urls": [
+        "https://docs.langchain.com/oss/python/langgraph/persistence"
+      ],
+      "reading_scope": "current Persistence checkpoint/store distinctions, official Markdown fallback",
+      "cached_retrieval_ids": [
+        "R17_langgraph_durable",
+        "R33_langgraph_markdown"
+      ],
+      "access_and_scope_notes": "Durable-execution route redirected to Persistence; Markdown version additionally retrieved. Checkpoint/store distinction belongs to current page, not inferred deleted text.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S25",
+      "bibliographic_declaration": "| S25 | [LangGraph Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) | Official docs; node restart/resume and idempotent/separated effects | UI pause alone does not establish safe exactly-once execution |",
+      "primary_urls": [
+        "https://docs.langchain.com/oss/python/langgraph/interrupts"
+      ],
+      "reading_scope": "interrupt/resume node restart and side-effect/idempotency requirements",
+      "cached_retrieval_ids": [
+        "R18_langgraph_interrupts"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S26",
+      "bibliographic_declaration": "| S26 | [Temporal Workflow Execution](https://docs.temporal.io/workflow-execution) | Official docs; event history and command replay | Service architecture reference, not a recommendation to deploy Temporal now |",
+      "primary_urls": [
+        "https://docs.temporal.io/workflow-execution"
+      ],
+      "reading_scope": "workflow event history, replay and command consistency",
+      "cached_retrieval_ids": [
+        "R19_temporal"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S27",
+      "bibliographic_declaration": "| S27 | [MCP Security Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices) | Official resolved 2026-07-28 path; confused deputy/token-passthrough guidance | Protocol connection is not application-level enforcement |",
+      "primary_urls": [
+        "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices"
+      ],
+      "reading_scope": "confused-deputy, token-passthrough and client consent guidance",
+      "cached_retrieval_ids": [
+        "R29_mcp_security"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S28",
+      "bibliographic_declaration": "| S28 | [MCP Authorization Security Considerations](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations) | Official versioned specification; recipient/audience and token boundary requirements | Authentication scopes still differ from work-specific authorization |",
+      "primary_urls": [
+        "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations"
+      ],
+      "reading_scope": "recipient/audience and authorization-security requirements",
+      "cached_retrieval_ids": [
+        "R30_mcp_auth"
+      ],
+      "access_and_scope_notes": "Source read at stated scope; no experiment, proof or implementation independently replicated.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S29",
+      "bibliographic_declaration": "| S29 | [Apple WKUserContentController](https://developer.apple.com/documentation/webkit/wkusercontentcontroller) | Official overview/API excerpt; JavaScript/native bridge | No automatic permission policy implied by the bridge |",
+      "primary_urls": [
+        "https://developer.apple.com/documentation/webkit/wkusercontentcontroller"
+      ],
+      "reading_scope": "official bridge overview/API excerpt, not native runtime verification",
+      "cached_retrieval_ids": [
+        "R31_apple_webkit"
+      ],
+      "access_and_scope_notes": "Direct Apple page is a JavaScript shell with minimal overview; relevant official overview/API excerpt read via Exa. Full API/entitlement behavior not tested.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S30",
+      "bibliographic_declaration": "| S30 | [Apple App Sandbox](https://developer.apple.com/documentation/security/app-sandbox) | Official overview; entitlement-based resource restrictions | No inspected app/child-process coverage proof; not automatically suitable for arbitrary shell work |",
+      "primary_urls": [
+        "https://developer.apple.com/documentation/security/app-sandbox"
+      ],
+      "reading_scope": "official sandbox overview, not app entitlement/child-process inspection",
+      "cached_retrieval_ids": [
+        "R25_apple_sandbox"
+      ],
+      "access_and_scope_notes": "Direct Apple page is a JavaScript shell with minimal overview; relevant official overview read via Exa. Aurelian sandbox/child-process coverage not inspected.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    },
+    {
+      "id": "S31",
+      "bibliographic_declaration": "| S31 | [OpenTelemetry GenAI spans, current official repository](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md) | Development status; caller-observed logical operations and opt-in sensitive content | Evolving semantics; telemetry is not truth/authority; version-pin any future adapter |",
+      "primary_urls": [
+        "https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md"
+      ],
+      "reading_scope": "current Markdown logical spans, Development status, sensitive-content capture guidance",
+      "cached_retrieval_ids": [
+        "R24_otel",
+        "R32_otel_markdown",
+        "R38_otel_current"
+      ],
+      "access_and_scope_notes": "Former docs and raw file are move stubs. Actual reviewed content is R38_otel_current.md in the separate semantic-conventions-genai repository, marked Development. Raw main-branch snapshot is hash-bound, not an asserted immutable release.",
+      "claims_are_source_attributed_not_aurelian_validation": true
+    }
+  ],
+  "direct_retrieval_attempts": [
+    {
+      "id": "R01_tisane",
+      "requested_url": "https://ar5iv.labs.arxiv.org/html/2201.02705",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "final_url": "https://ar5iv.labs.arxiv.org/html/2201.02705",
+      "status": 200,
+      "bytes": 6020,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "17be8d6c291f46c88dcec8e2b3abe5be6d01c78a72f0a9e3e061cc0ec0323236",
+      "title": "No content available",
+      "text_lines": 1,
+      "text_bytes": 80,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S01"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R01_tisane.html",
+          "sha256": "17be8d6c291f46c88dcec8e2b3abe5be6d01c78a72f0a9e3e061cc0ec0323236",
+          "bytes": 6020,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R01_tisane.txt",
+          "sha256": "89b549d20f1c2902e51e7e43460c7e9bc5cf87085bcd20490b7ee430b790f229",
+          "bytes": 80,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "content_warning": "Placeholder/challenge/move stub, not substantive source text.",
+      "evidence_status": "non_substantive_page_not_evidence"
+    },
+    {
+      "id": "R02_planet",
+      "requested_url": "https://arxiv.org/html/2505.09094v1",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "final_url": "https://arxiv.org/html/2505.09094v1",
+      "status": 200,
+      "bytes": 347456,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "777246797043e3f10e632833c039a3b75054032c8a3d82ee572c567df5609544",
+      "title": "PLanet: Formalizing Experimental Design",
+      "text_lines": 244,
+      "text_bytes": 81246,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S02"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R02_planet.html",
+          "sha256": "777246797043e3f10e632833c039a3b75054032c8a3d82ee572c567df5609544",
+          "bytes": 347456,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R02_planet.txt",
+          "sha256": "8e6f68835ab5e5898cd2525d1f5134c6c094ab2e497ba675af44368ccdaefa5e",
+          "bytes": 81246,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R03_syrup",
+      "requested_url": "https://escholarship.org/uc/item/46p5h47f",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "final_url": "https://escholarship.org/uc/item/46p5h47f",
+      "status": 202,
+      "bytes": 2015,
+      "content_type": "text/html; charset=UTF-8",
+      "sha256": "2542004a8a2981bde13e120438fc0a34800a1ce366190a4b5dd48a454b23d8fb",
+      "title": "",
+      "text_lines": 1,
+      "text_bytes": 79,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S03"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R03_syrup.html",
+          "sha256": "2542004a8a2981bde13e120438fc0a34800a1ce366190a4b5dd48a454b23d8fb",
+          "bytes": 2015,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R03_syrup.txt",
+          "sha256": "2e63ae4014bbb20e35bc94e9bd062fc44359890345ad6966d2a39eaad16f002f",
+          "bytes": 79,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "content_warning": "Placeholder/challenge/move stub, not substantive source text.",
+      "evidence_status": "non_substantive_page_not_evidence"
+    },
+    {
+      "id": "R04_provo",
+      "requested_url": "https://www.w3.org/TR/prov-o/",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "final_url": "https://www.w3.org/TR/prov-o/",
+      "status": 200,
+      "bytes": 464179,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "6b96671ab84faf12ce3f041aca12c3f93a6df2ed242348810743179a68e69555",
+      "title": "PROV-O: The PROV Ontology",
+      "text_lines": 1765,
+      "text_bytes": 194794,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S19"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R04_provo.html",
+          "sha256": "6b96671ab84faf12ce3f041aca12c3f93a6df2ed242348810743179a68e69555",
+          "bytes": 464179,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R04_provo.txt",
+          "sha256": "95c9cd55f764d9dbbed5d2c10ea51d6fdfbc769541175d41cf1a3ca8a083df38",
+          "bytes": 194794,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R05_annotation",
+      "requested_url": "https://www.w3.org/TR/annotation-model/",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "final_url": "https://www.w3.org/TR/annotation-model/",
+      "status": 200,
+      "bytes": 284185,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "a7513e022f56c0a6f4e99ac11aec03f3451d1ff1ce14054780b3ccfb38fa7980",
+      "title": "Web Annotation Data Model",
+      "text_lines": 564,
+      "text_bytes": 111692,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S21"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R05_annotation.html",
+          "sha256": "a7513e022f56c0a6f4e99ac11aec03f3451d1ff1ce14054780b3ccfb38fa7980",
+          "bytes": 284185,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R05_annotation.txt",
+          "sha256": "cdba9343e81c94455d952222ec68b09797647a801eabbab3729ce02293c11df0",
+          "bytes": 111692,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R06_alce",
+      "requested_url": "https://ar5iv.labs.arxiv.org/html/2305.14627",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "error": "TimeoutError: The read operation timed out",
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S04"
+      ],
+      "available_cache_snapshots": [],
+      "original_byte_hash_rechecked": false,
+      "evidence_status": "retrieval_failed_not_evidence"
+    },
+    {
+      "id": "R07_lost_middle",
+      "requested_url": "https://ar5iv.labs.arxiv.org/html/2307.03172",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "final_url": "https://ar5iv.labs.arxiv.org/html/2307.03172",
+      "status": 200,
+      "bytes": 150420,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "bb146a38205202e335ea136e49af9bd132bb2e82617211e1ef4a4c8373fd4673",
+      "title": "[2307.03172] Lost in the Middle: How Language Models Use Long Contexts",
+      "text_lines": 157,
+      "text_bytes": 55684,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S05"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R07_lost_middle.html",
+          "sha256": "bb146a38205202e335ea136e49af9bd132bb2e82617211e1ef4a4c8373fd4673",
+          "bytes": 150420,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R07_lost_middle.txt",
+          "sha256": "e45ea3403aff5403f2a2300de763758f3272b5bfbef81d7532f50f7b712060d3",
+          "bytes": 55684,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R08_longmemeval",
+      "requested_url": "https://arxiv.org/html/2410.10813",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "final_url": "https://arxiv.org/html/2410.10813",
+      "status": 200,
+      "bytes": 405796,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "da4c3fa52b22496cb9b13b5a4e41b01a44f4542256a0e21a5bef094f18111053",
+      "title": "LongMemEval: Benchmarking Chat Assist-ants on Long-Term Interactive Memory",
+      "text_lines": 225,
+      "text_bytes": 91183,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S06"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R08_longmemeval.html",
+          "sha256": "da4c3fa52b22496cb9b13b5a4e41b01a44f4542256a0e21a5bef094f18111053",
+          "bytes": 405796,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R08_longmemeval.txt",
+          "sha256": "bc1720e279d78be691e11011628311f2f0bda92688985ae16a490ce14b8a6d90",
+          "bytes": 91183,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R09_memgpt",
+      "requested_url": "https://ar5iv.labs.arxiv.org/html/2310.08560",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "final_url": "https://ar5iv.labs.arxiv.org/html/2310.08560",
+      "status": 200,
+      "bytes": 114504,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "46d595b855569c021ca69623d5597b68666788f5739fb1c4ad8cbee88a67d3b2",
+      "title": "[2310.08560] MemGPT: Towards LLMs as Operating Systems",
+      "text_lines": 114,
+      "text_bytes": 41733,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S07"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R09_memgpt.html",
+          "sha256": "46d595b855569c021ca69623d5597b68666788f5739fb1c4ad8cbee88a67d3b2",
+          "bytes": 114504,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R09_memgpt.txt",
+          "sha256": "4d9ba43f43aeda8f1aee122398ab0f3d9608dd958ba08a6d8e471cde72e027b6",
+          "bytes": 41733,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R10_camel",
+      "requested_url": "https://arxiv.org/html/2503.18813v2",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "final_url": "https://arxiv.org/html/2503.18813v2",
+      "status": 200,
+      "bytes": 2554718,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "b5cd7970e905f1504439c3eddb3855ab18d951d10bf806ec2f5f3baa02ca8a51",
+      "title": "Defeating Prompt Injections by Design",
+      "text_lines": 669,
+      "text_bytes": 144157,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S10"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R10_camel.html",
+          "sha256": "b5cd7970e905f1504439c3eddb3855ab18d951d10bf806ec2f5f3baa02ca8a51",
+          "bytes": 2554718,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R10_camel.txt",
+          "sha256": "da02bade9024323bea1fcaa4768071105e7c307aff7056117504246041ed58d1",
+          "bytes": 144157,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R11_agentdojo",
+      "requested_url": "https://arxiv.org/html/2406.13352",
+      "retrieved_at_utc": "2026-09-29T22:15:01Z",
+      "final_url": "https://arxiv.org/html/2406.13352",
+      "status": 200,
+      "bytes": 309875,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "7b6e97faaedcf0e1b5f3635b92a0da33afbe8529699d54a5c44ad58ce2fa8b02",
+      "title": "AgentDojo: A Dynamic Environment to EvaluatePrompt Injection Attacks and Defensesfor LLM Agents",
+      "text_lines": 455,
+      "text_bytes": 82017,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S11"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R11_agentdojo.html",
+          "sha256": "7b6e97faaedcf0e1b5f3635b92a0da33afbe8529699d54a5c44ad58ce2fa8b02",
+          "bytes": 309875,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R11_agentdojo.txt",
+          "sha256": "9aab6ba2da7773ac90d6c78816bf53ef92fb47a0ca286dfdc9f7510038818b22",
+          "bytes": 82017,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R12_hai",
+      "requested_url": "https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/",
+      "retrieved_at_utc": "2026-09-29T22:15:02Z",
+      "final_url": "https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/",
+      "status": 200,
+      "bytes": 185600,
+      "content_type": "text/html; charset=UTF-8",
+      "sha256": "c95abcb8665d3a152dbce5d85cb622e54cdf09e3a431ff9b9980f6f369d21b93",
+      "title": "Guidelines for Human-AI Interaction - Microsoft Research",
+      "text_lines": 41,
+      "text_bytes": 3758,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S12"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R12_hai.html",
+          "sha256": "c95abcb8665d3a152dbce5d85cb622e54cdf09e3a431ff9b9980f6f369d21b93",
+          "bytes": 185600,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R12_hai.txt",
+          "sha256": "ce2125447ec6198e12f448b09d45cfccff63ba66d30dfc3c32d323390e73f506",
+          "bytes": 3758,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R13_forcing",
+      "requested_url": "https://ar5iv.labs.arxiv.org/html/2102.09692",
+      "retrieved_at_utc": "2026-09-29T22:15:02Z",
+      "error": "TimeoutError: The read operation timed out",
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S13"
+      ],
+      "available_cache_snapshots": [],
+      "original_byte_hash_rechecked": false,
+      "evidence_status": "retrieval_failed_not_evidence"
+    },
+    {
+      "id": "R14_metr",
+      "requested_url": "https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/",
+      "retrieved_at_utc": "2026-09-29T22:15:02Z",
+      "final_url": "https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/",
+      "status": 200,
+      "bytes": 81907,
+      "content_type": "text/html; charset=UTF-8",
+      "sha256": "d379d691d83db1d37b132f13d1f3f61fc215e6dcf0317dc1442fd321da02f03a",
+      "title": "Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity - METR",
+      "text_lines": 74,
+      "text_bytes": 16695,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S14"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R14_metr.html",
+          "sha256": "d379d691d83db1d37b132f13d1f3f61fc215e6dcf0317dc1442fd321da02f03a",
+          "bytes": 81907,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R14_metr.txt",
+          "sha256": "2ee19b1359a4b99d55d7f897f0f4b4712df46341e79c6c08a895a8ae003f3e41",
+          "bytes": 16695,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R15_react",
+      "requested_url": "https://ar5iv.labs.arxiv.org/html/2210.03629",
+      "retrieved_at_utc": "2026-09-29T22:15:02Z",
+      "error": "TimeoutError: The read operation timed out",
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S08"
+      ],
+      "available_cache_snapshots": [],
+      "original_byte_hash_rechecked": false,
+      "evidence_status": "retrieval_failed_not_evidence"
+    },
+    {
+      "id": "R16_swe_agent",
+      "requested_url": "https://arxiv.org/html/2405.15793v2",
+      "retrieved_at_utc": "2026-09-29T22:15:02Z",
+      "final_url": "https://arxiv.org/html/2405.15793v2",
+      "status": 200,
+      "bytes": 2550759,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "292851046de7b677153686ae4ae9aa2716d509f5d812a602921429c02f34c432",
+      "title": "SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering",
+      "text_lines": 386,
+      "text_bytes": 136936,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S09"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R16_swe_agent.html",
+          "sha256": "292851046de7b677153686ae4ae9aa2716d509f5d812a602921429c02f34c432",
+          "bytes": 2550759,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R16_swe_agent.txt",
+          "sha256": "78aa53c3af42a0de8fccf9b95372e5ce57c7721b27c35b89e8857cbee8bff0c9",
+          "bytes": 136936,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R17_langgraph_durable",
+      "requested_url": "https://docs.langchain.com/oss/python/langgraph/durable-execution",
+      "retrieved_at_utc": "2026-09-29T22:15:03Z",
+      "final_url": "https://docs.langchain.com/oss/python/langgraph/persistence",
+      "status": 200,
+      "bytes": 841631,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "cf7e07237c40e03f2ed15a6f689b14dc840663fa813b89478bd28d458d65a77f",
+      "title": "Persistence - Docs by LangChain",
+      "text_lines": 19,
+      "text_bytes": 2171,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S24"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R17_langgraph_durable.html",
+          "sha256": "cf7e07237c40e03f2ed15a6f689b14dc840663fa813b89478bd28d458d65a77f",
+          "bytes": 841631,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R17_langgraph_durable.txt",
+          "sha256": "aaf0f8f830e539d551a46ed2731f0ae6d24e061b8d2c480b942ced4101aac110",
+          "bytes": 2171,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R18_langgraph_interrupts",
+      "requested_url": "https://docs.langchain.com/oss/python/langgraph/interrupts",
+      "retrieved_at_utc": "2026-09-29T22:15:04Z",
+      "final_url": "https://docs.langchain.com/oss/python/langgraph/interrupts",
+      "status": 200,
+      "bytes": 1600915,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "fa3377d7b3fd65d5b7a3d64e512b775bc9b5f72a9937281ba1e41680fb965a6f",
+      "title": "Interrupts - Docs by LangChain",
+      "text_lines": 118,
+      "text_bytes": 26582,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S25"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R18_langgraph_interrupts.html",
+          "sha256": "fa3377d7b3fd65d5b7a3d64e512b775bc9b5f72a9937281ba1e41680fb965a6f",
+          "bytes": 1600915,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R18_langgraph_interrupts.txt",
+          "sha256": "ad9a4caff866ce36cbd845e66f3bc7d58aa79cde8d9eb6b650cf392335fa7667",
+          "bytes": 26582,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R19_temporal",
+      "requested_url": "https://docs.temporal.io/workflow-execution",
+      "retrieved_at_utc": "2026-09-29T22:15:04Z",
+      "final_url": "https://docs.temporal.io/workflow-execution",
+      "status": 200,
+      "bytes": 70649,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "c341533316fb707e3437ed1c971a1f5800734215fd149af34d034906bb8ccaf1",
+      "title": "Temporal Workflow Execution overview | Temporal Documentation",
+      "text_lines": 105,
+      "text_bytes": 10126,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S26"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R19_temporal.html",
+          "sha256": "c341533316fb707e3437ed1c971a1f5800734215fd149af34d034906bb8ccaf1",
+          "bytes": 70649,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R19_temporal.txt",
+          "sha256": "00f0d0df126069520c22c5c865d5f35ea27322e9f045d3463cefd160d29b51b9",
+          "bytes": 10126,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R20_sqlite_atomic",
+      "requested_url": "https://sqlite.org/atomiccommit.html",
+      "retrieved_at_utc": "2026-09-29T22:15:04Z",
+      "final_url": "https://sqlite.org/atomiccommit.html",
+      "status": 200,
+      "bytes": 77968,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "5a5be7b660217c9408c8a81eaf2faa2d08832ed3790f895a0a713916ad856ea1",
+      "title": "Atomic Commit In SQLite",
+      "text_lines": 196,
+      "text_bytes": 61107,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S22"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R20_sqlite_atomic.html",
+          "sha256": "5a5be7b660217c9408c8a81eaf2faa2d08832ed3790f895a0a713916ad856ea1",
+          "bytes": 77968,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R20_sqlite_atomic.txt",
+          "sha256": "8c55808f386dd856187c4be9392eff7327b214f1a794a595982dee341c8a1594",
+          "bytes": 61107,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R21_sqlite_wal",
+      "requested_url": "https://sqlite.org/wal.html",
+      "retrieved_at_utc": "2026-09-29T22:15:04Z",
+      "final_url": "https://sqlite.org/wal.html",
+      "status": 200,
+      "bytes": 42143,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "f3467b530b883d4a00574fe1a898b3d121ed72764ae28cf66941080ac0badb9e",
+      "title": "Write-Ahead Logging",
+      "text_lines": 135,
+      "text_bytes": 36915,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S23"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R21_sqlite_wal.html",
+          "sha256": "f3467b530b883d4a00574fe1a898b3d121ed72764ae28cf66941080ac0badb9e",
+          "bytes": 42143,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R21_sqlite_wal.txt",
+          "sha256": "d9560197c794d8d6c36ef6fd7da17b4cdf16ce9ac5cb7f34376c738484ed959b",
+          "bytes": 36915,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R22_local_first",
+      "requested_url": "https://www.inkandswitch.com/essay/local-first/",
+      "retrieved_at_utc": "2026-09-29T22:15:04Z",
+      "final_url": "https://www.inkandswitch.com/essay/local-first/",
+      "status": 200,
+      "bytes": 111169,
+      "content_type": "text/html; charset=UTF-8",
+      "sha256": "48ae8cd816b3fbe37b85af7e552abf674d14c84936ae9842af747fc0bf595bd5",
+      "title": "Local-first software: You own your data, in spite of the cloud",
+      "text_lines": 283,
+      "text_bytes": 73392,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S16"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R22_local_first.html",
+          "sha256": "48ae8cd816b3fbe37b85af7e552abf674d14c84936ae9842af747fc0bf595bd5",
+          "bytes": 111169,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R22_local_first.txt",
+          "sha256": "24d2f97a2409d778bef0a1d47fe998782809fe3396b0c8b3522d1f7e7cd28b40",
+          "bytes": 73392,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R23_macaroons",
+      "requested_url": "https://www.ndss-symposium.org/ndss2014/ndss-2014-programme/macaroons-cookies-contextual-caveats-decentralized-authorization-cloud/",
+      "retrieved_at_utc": "2026-09-29T22:15:05Z",
+      "final_url": "https://www.ndss-symposium.org/ndss2014/ndss-2014-programme/macaroons-cookies-contextual-caveats-decentralized-authorization-cloud/",
+      "status": 200,
+      "bytes": 66322,
+      "content_type": "text/html; charset=UTF-8",
+      "sha256": "3c953dc9c8ce27f827d1951e5c1649a3e37edee513a76ef74532d96d292149bf",
+      "title": "Macaroons: Cookies with Contextual Caveats for Decentralized Authorization in the Cloud - NDSS Symposium",
+      "text_lines": 9,
+      "text_bytes": 1020,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S18"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R23_macaroons.html",
+          "sha256": "3c953dc9c8ce27f827d1951e5c1649a3e37edee513a76ef74532d96d292149bf",
+          "bytes": 66322,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R23_macaroons.txt",
+          "sha256": "b73be5504f0276ff2aa5343cc424b0ef61fac7e83578165fafc762420573712f",
+          "bytes": 1020,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R24_otel",
+      "requested_url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-spans/",
+      "retrieved_at_utc": "2026-09-29T22:15:06Z",
+      "final_url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-spans/",
+      "status": 200,
+      "bytes": 171648,
+      "content_type": "text/html; charset=UTF-8",
+      "sha256": "39508a00ccbe216804e48752ffb3ba329ac384ef2d8dacbff041df89fe8912a2",
+      "title": "Moved: Generative AI semantic conventions | OpenTelemetry",
+      "text_lines": 6,
+      "text_bytes": 498,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S31"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R24_otel.html",
+          "sha256": "39508a00ccbe216804e48752ffb3ba329ac384ef2d8dacbff041df89fe8912a2",
+          "bytes": 171648,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R24_otel.txt",
+          "sha256": "0e3829be301cafdac63851d17764fcd6cd4b3d9bb981f218c11f9a8c45d311a6",
+          "bytes": 498,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "content_warning": "Placeholder/challenge/move stub, not substantive source text.",
+      "evidence_status": "non_substantive_page_not_evidence"
+    },
+    {
+      "id": "R25_apple_sandbox",
+      "requested_url": "https://developer.apple.com/library/archive/documentation/Security/Conceptual/AppSandboxDesignGuide/DesigningYourSandbox/DesigningYourSandbox.html",
+      "retrieved_at_utc": "2026-09-29T22:15:06Z",
+      "final_url": "https://developer.apple.com/documentation/security/app-sandbox",
+      "status": 200,
+      "bytes": 18508,
+      "content_type": "text/html",
+      "sha256": "c38c45da384b07422ddeb0aa1f429c142ac585cbea1b886fe394fbb31b337fb5",
+      "title": "App Sandbox | Apple Developer Documentation",
+      "text_lines": 4,
+      "text_bytes": 339,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S30"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R25_apple_sandbox.html",
+          "sha256": "c38c45da384b07422ddeb0aa1f429c142ac585cbea1b886fe394fbb31b337fb5",
+          "bytes": 18508,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R25_apple_sandbox.txt",
+          "sha256": "fa09e5a94372721bdd4033df3a3052bede92ed5f50004925d60aeb4f45b3d67a",
+          "bytes": 339,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "content_warning": "JavaScript shell/minimal overview, not a full API documentation snapshot.",
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R26_whatif",
+      "requested_url": "https://miguelhernan.org/whatifbook",
+      "retrieved_at_utc": "2026-09-29T22:15:06Z",
+      "final_url": "https://miguelhernan.org/whatifbook",
+      "status": 200,
+      "bytes": 189227,
+      "content_type": "text/html;charset=utf-8",
+      "sha256": "b03426c7c3c0c4b2fbdf495096caaea93445f3c8750df0264fe7efcf899b345b",
+      "title": "Causal Inference: What If (the book) — Miguel Hernán",
+      "text_lines": 26,
+      "text_bytes": 1617,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R26_whatif.html",
+          "sha256": "b03426c7c3c0c4b2fbdf495096caaea93445f3c8750df0264fe7efcf899b345b",
+          "bytes": 189227,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R26_whatif.txt",
+          "sha256": "973b89448ebb489ece2c362f45c35b98fc71030bad5c369c79ab16ad0fa5f9a2",
+          "bytes": 1617,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "additional_lead_not_used_for_report_claims"
+    },
+    {
+      "id": "R27_neurips_checklist",
+      "requested_url": "https://neurips.cc/public/Guides/PaperChecklist",
+      "retrieved_at_utc": "2026-09-29T22:15:07Z",
+      "error": "HTTPError: HTTP Error 404: Not Found",
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [],
+      "available_cache_snapshots": [],
+      "original_byte_hash_rechecked": false,
+      "evidence_status": "retrieval_failed_not_evidence"
+    },
+    {
+      "id": "R28_provdm",
+      "requested_url": "https://www.w3.org/TR/prov-dm/",
+      "retrieved_at_utc": "2026-09-29T22:15:07Z",
+      "final_url": "https://www.w3.org/TR/prov-dm/",
+      "status": 200,
+      "bytes": 271572,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "5c925c21bc96c285b25017c3b90d82cf74251d07713b71fcb81ca60f873c9e88",
+      "title": "PROV-DM: The PROV Data Model",
+      "text_lines": 779,
+      "text_bytes": 113663,
+      "manifest_file": "retrieval_manifest.json",
+      "report_source_ids": [
+        "S20"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R28_provdm.html",
+          "sha256": "5c925c21bc96c285b25017c3b90d82cf74251d07713b71fcb81ca60f873c9e88",
+          "bytes": 271572,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R28_provdm.txt",
+          "sha256": "f9096f2fd80e5d104c04a27371327be1f9a58d9da6654b2d49f5e9f12ca5c35c",
+          "bytes": 113663,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R06_alce",
+      "requested_url": "https://arxiv.org/html/2305.14627",
+      "retrieved_at_utc": "2026-09-29T22:16:34Z",
+      "final_url": "https://arxiv.org/html/2305.14627",
+      "status": 200,
+      "bytes": 513147,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "a1856b81504f0c5878260da6794a347decb1ae7745dba031051772f73a0f7f06",
+      "title": "Enabling Large Language Models to Generate Text with Citations",
+      "text_lines": 268,
+      "text_bytes": 94709,
+      "manifest_file": "retrieval_manifest_additional.json",
+      "report_source_ids": [
+        "S04"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R06_alce.html",
+          "sha256": "a1856b81504f0c5878260da6794a347decb1ae7745dba031051772f73a0f7f06",
+          "bytes": 513147,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R06_alce.txt",
+          "sha256": "6c4a5b9f92c58f352de8899604904fb1539c56fa17cbe0e2096eb771c44589e6",
+          "bytes": 94709,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R13_forcing",
+      "requested_url": "https://arxiv.org/html/2102.09692",
+      "retrieved_at_utc": "2026-09-29T22:16:34Z",
+      "final_url": "https://arxiv.org/html/2102.09692",
+      "status": 200,
+      "bytes": 407619,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "45fc7ee2914fda53138c42ae9872fd41854f1f6ee28c300f8e3bf70d2897dfe8",
+      "title": "To Trust or to Think: Cognitive Forcing Functions Can Reduce Overreliance on AI in AI-assisted Decision-making",
+      "text_lines": 222,
+      "text_bytes": 80317,
+      "manifest_file": "retrieval_manifest_additional.json",
+      "report_source_ids": [
+        "S13"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R13_forcing.html",
+          "sha256": "45fc7ee2914fda53138c42ae9872fd41854f1f6ee28c300f8e3bf70d2897dfe8",
+          "bytes": 407619,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R13_forcing.txt",
+          "sha256": "a57ee474e3da35dcdfb3c2f63189031247ed07f021ca41e3a2021fcec0845302",
+          "bytes": 80317,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R15_react",
+      "requested_url": "https://arxiv.org/html/2210.03629",
+      "retrieved_at_utc": "2026-09-29T22:16:34Z",
+      "final_url": "https://arxiv.org/html/2210.03629",
+      "status": 200,
+      "bytes": 546946,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "196e152afc40784aac059e66a7ceb06d5e1dcef21fe15ae33d9be5a85474d391",
+      "title": "ReAct: Synergizing Reasoning and Acting in Language Models",
+      "text_lines": 171,
+      "text_bytes": 100497,
+      "manifest_file": "retrieval_manifest_additional.json",
+      "report_source_ids": [
+        "S08"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R15_react.html",
+          "sha256": "196e152afc40784aac059e66a7ceb06d5e1dcef21fe15ae33d9be5a85474d391",
+          "bytes": 546946,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R15_react.txt",
+          "sha256": "7cebd0aa28ea7903b876e66fba0bcc8b12d2513be52c6f843fd747b31bd97791",
+          "bytes": 100497,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R29_mcp_security",
+      "requested_url": "https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices",
+      "retrieved_at_utc": "2026-09-29T22:16:34Z",
+      "final_url": "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices",
+      "status": 200,
+      "bytes": 577504,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "4c3257467f7b7bbeafd25857820b04951cfda6500af90a115a779c854dc797a0",
+      "title": "Security Best Practices - Model Context Protocol",
+      "text_lines": 231,
+      "text_bytes": 20616,
+      "manifest_file": "retrieval_manifest_additional.json",
+      "report_source_ids": [
+        "S27"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R29_mcp_security.html",
+          "sha256": "4c3257467f7b7bbeafd25857820b04951cfda6500af90a115a779c854dc797a0",
+          "bytes": 577504,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R29_mcp_security.txt",
+          "sha256": "9edc3103c2fa18054af57bcddcbb5144bff6bf8e07f198c983f8a7d91d2ac757",
+          "bytes": 20616,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R30_mcp_auth",
+      "requested_url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations",
+      "retrieved_at_utc": "2026-09-29T22:16:34Z",
+      "final_url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations",
+      "status": 200,
+      "bytes": 338648,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "3667488e32147d34a688227e0ae6d6fec774f5565e1f9d3f548136f6baedfc45",
+      "title": "Authorization Security Considerations - Model Context Protocol",
+      "text_lines": 22,
+      "text_bytes": 1640,
+      "manifest_file": "retrieval_manifest_additional.json",
+      "report_source_ids": [
+        "S28"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R30_mcp_auth.html",
+          "sha256": "3667488e32147d34a688227e0ae6d6fec774f5565e1f9d3f548136f6baedfc45",
+          "bytes": 338648,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R30_mcp_auth.txt",
+          "sha256": "349830a8e789b305e252f4655cf9453a3c7f7652b4ace79ab57679592c84923d",
+          "bytes": 1640,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R31_apple_webkit",
+      "requested_url": "https://developer.apple.com/documentation/webkit/wkusercontentcontroller",
+      "retrieved_at_utc": "2026-09-29T22:16:34Z",
+      "final_url": "https://developer.apple.com/documentation/webkit/wkusercontentcontroller",
+      "status": 200,
+      "bytes": 18714,
+      "content_type": "text/html",
+      "sha256": "1734a39aff6f566824398196ba82cee428ba7a07b46d9e5d20c4f917f7bb4287",
+      "title": "WKUserContentController | Apple Developer Documentation",
+      "text_lines": 4,
+      "text_bytes": 361,
+      "manifest_file": "retrieval_manifest_additional.json",
+      "report_source_ids": [
+        "S29"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R31_apple_webkit.html",
+          "sha256": "1734a39aff6f566824398196ba82cee428ba7a07b46d9e5d20c4f917f7bb4287",
+          "bytes": 18714,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R31_apple_webkit.txt",
+          "sha256": "b336524ce9685fbe585e297b39091ab1b37e0e814797e794dcb230b10afd123a",
+          "bytes": 361,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "content_warning": "JavaScript shell/minimal overview, not a full API documentation snapshot.",
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R32_otel_markdown",
+      "requested_url": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions/main/docs/gen-ai/gen-ai-spans.md",
+      "retrieved_at_utc": "2026-09-29T22:16:34Z",
+      "final_url": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions/main/docs/gen-ai/gen-ai-spans.md",
+      "status": 200,
+      "bytes": 396,
+      "content_type": "text/plain; charset=utf-8",
+      "sha256": "a9898757b05a1c3e0aaa18d54140171d575717c8f7a59a07780e825e17847e99",
+      "title": "R32_otel_markdown",
+      "text_lines": 1,
+      "text_bytes": 431,
+      "manifest_file": "retrieval_manifest_additional.json",
+      "report_source_ids": [
+        "S31"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R32_otel_markdown.html",
+          "sha256": "a9898757b05a1c3e0aaa18d54140171d575717c8f7a59a07780e825e17847e99",
+          "bytes": 396,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R32_otel_markdown.md",
+          "sha256": "a9898757b05a1c3e0aaa18d54140171d575717c8f7a59a07780e825e17847e99",
+          "bytes": 396,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R32_otel_markdown.txt",
+          "sha256": "50a5c18e0e5ca6d54abf058578f2587508dae6275049646ff46f62b6e00751e7",
+          "bytes": 431,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "content_warning": "Placeholder/challenge/move stub, not substantive source text.",
+      "evidence_status": "non_substantive_page_not_evidence"
+    },
+    {
+      "id": "R33_langgraph_markdown",
+      "requested_url": "https://docs.langchain.com/oss/python/langgraph/durable-execution.md",
+      "retrieved_at_utc": "2026-09-29T22:16:34Z",
+      "final_url": "https://docs.langchain.com/oss/python/langgraph/persistence.md",
+      "status": 200,
+      "bytes": 5265,
+      "content_type": "text/markdown; charset=utf-8",
+      "sha256": "eb1eaceb1fd817a2cbb4546c6fa4f4a8cd8a13a9c037138c6dda54efb235c1d7",
+      "title": "R33_langgraph_markdown",
+      "text_lines": 1,
+      "text_bytes": 5012,
+      "manifest_file": "retrieval_manifest_additional.json",
+      "report_source_ids": [
+        "S24"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R33_langgraph_markdown.html",
+          "sha256": "eb1eaceb1fd817a2cbb4546c6fa4f4a8cd8a13a9c037138c6dda54efb235c1d7",
+          "bytes": 5265,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R33_langgraph_markdown.md",
+          "sha256": "eb1eaceb1fd817a2cbb4546c6fa4f4a8cd8a13a9c037138c6dda54efb235c1d7",
+          "bytes": 5265,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R33_langgraph_markdown.txt",
+          "sha256": "47e7ebf776c88adbca737e34ffb19f24400388de89eb91e43712c4bdaa95cc91",
+          "bytes": 5012,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R34_saltzer",
+      "requested_url": "https://web.mit.edu/Saltzer/www/publications/protection/Basic.html",
+      "retrieved_at_utc": "2026-09-29T22:16:34Z",
+      "final_url": "https://web.mit.edu/Saltzer/www/publications/protection/Basic.html",
+      "status": 200,
+      "bytes": 69447,
+      "content_type": "text/html",
+      "sha256": "6bc487bbfb454e3bade962e769a6e7d87dff0d81c5d2b35b9ffaadc9beb3a61e",
+      "title": "Basic Principles Of Information Protection",
+      "text_lines": 107,
+      "text_bytes": 3203434,
+      "manifest_file": "retrieval_manifest_additional.json",
+      "report_source_ids": [
+        "S17"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R34_saltzer.html",
+          "sha256": "6bc487bbfb454e3bade962e769a6e7d87dff0d81c5d2b35b9ffaadc9beb3a61e",
+          "bytes": 69447,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R34_saltzer.txt",
+          "sha256": "c6c28b538bfa04c69757dafaf0299a04c9091c0cc48d8c13b3efcba91e7e4f9e",
+          "bytes": 3203434,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R35_tisane",
+      "requested_url": "https://arxiv.org/html/2201.02705",
+      "retrieved_at_utc": "2026-09-29T22:16:34Z",
+      "error": "HTTPError: HTTP Error 404: Not Found",
+      "manifest_file": "retrieval_manifest_additional.json",
+      "report_source_ids": [
+        "S01"
+      ],
+      "available_cache_snapshots": [],
+      "original_byte_hash_rechecked": false,
+      "evidence_status": "retrieval_failed_not_evidence"
+    },
+    {
+      "id": "R36_metr_2026",
+      "requested_url": "https://metr.org/blog/2026-02-24-uplift-update/",
+      "retrieved_at_utc": "2026-09-29T22:17:43Z",
+      "final_url": "https://metr.org/blog/2026-02-24-uplift-update/",
+      "status": 200,
+      "bytes": 61338,
+      "content_type": "text/html; charset=UTF-8",
+      "sha256": "c5d1dca31d412b1d0abd606c06016e01e8ca5c1d6ac485c799d4b6b58605a67a",
+      "title": "We are Changing our Developer Productivity Experiment Design - METR",
+      "text_lines": 78,
+      "text_bytes": 14939,
+      "manifest_file": "retrieval_manifest_followup.json",
+      "report_source_ids": [
+        "S15"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R36_metr_2026.html",
+          "sha256": "c5d1dca31d412b1d0abd606c06016e01e8ca5c1d6ac485c799d4b6b58605a67a",
+          "bytes": 61338,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R36_metr_2026.txt",
+          "sha256": "5ec31c1523579cccb96a2f115114d3e7b5817b2f48769b4529545ab84968f615",
+          "bytes": 14939,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R37_tisane_acm",
+      "requested_url": "https://dl.acm.org/doi/fullHtml/10.1145/3491102.3501888",
+      "retrieved_at_utc": "2026-09-29T22:17:43Z",
+      "error": "HTTPError: HTTP Error 403: Forbidden",
+      "manifest_file": "retrieval_manifest_followup.json",
+      "report_source_ids": [
+        "S01"
+      ],
+      "available_cache_snapshots": [],
+      "original_byte_hash_rechecked": false,
+      "evidence_status": "retrieval_failed_not_evidence"
+    },
+    {
+      "id": "R38_otel_current",
+      "requested_url": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/main/docs/gen-ai/gen-ai-spans.md",
+      "retrieved_at_utc": "2026-09-29T22:19:44Z",
+      "final_url": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/main/docs/gen-ai/gen-ai-spans.md",
+      "status": 200,
+      "bytes": 122749,
+      "content_type": "text/plain; charset=utf-8",
+      "sha256": "db42085c764154463704bee823fc578c5595cdb4eae2234d23603e91ec72de53",
+      "title": "R38_otel_current",
+      "text_lines": 1,
+      "text_bytes": 115162,
+      "manifest_file": "retrieval_manifest_otel.json",
+      "report_source_ids": [
+        "S31"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R38_otel_current.html",
+          "sha256": "db42085c764154463704bee823fc578c5595cdb4eae2234d23603e91ec72de53",
+          "bytes": 122749,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R38_otel_current.md",
+          "sha256": "db42085c764154463704bee823fc578c5595cdb4eae2234d23603e91ec72de53",
+          "bytes": 122749,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R38_otel_current.txt",
+          "sha256": "e84c6da6fb285cae982c35c8289cf6cdb533129cb7bfacb2da0e0819cba558ce",
+          "bytes": 115162,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    },
+    {
+      "id": "R39_planet_v3",
+      "requested_url": "https://arxiv.org/html/2505.09094v3",
+      "retrieved_at_utc": "2026-09-29T22:20:53Z",
+      "final_url": "https://arxiv.org/html/2505.09094v3",
+      "status": 200,
+      "bytes": 345902,
+      "content_type": "text/html; charset=utf-8",
+      "sha256": "76af0d43e11346f04958535fdff59857abbca28e98ffd6d035cce6b6ff0e08a8",
+      "title": "PLanet: Formalizing and Analyzing Assignment Procedures in the Design of Experiments",
+      "text_lines": 264,
+      "text_bytes": 93118,
+      "manifest_file": "retrieval_manifest_planet_v3.json",
+      "report_source_ids": [
+        "S02"
+      ],
+      "available_cache_snapshots": [
+        {
+          "cache_file": "R39_planet_v3.html",
+          "sha256": "76af0d43e11346f04958535fdff59857abbca28e98ffd6d035cce6b6ff0e08a8",
+          "bytes": 345902,
+          "kind": "retrieved_original_bytes"
+        },
+        {
+          "cache_file": "R39_planet_v3.txt",
+          "sha256": "fb6dde269c11d502856a2008ef29dfd36f047bce037721197278ce64d04e9fec",
+          "bytes": 93118,
+          "kind": "extracted_text_with_url_title"
+        }
+      ],
+      "original_byte_hash_rechecked": true,
+      "evidence_status": "retrieved_source_at_declared_reading_scope"
+    }
+  ],
+  "verification": {
+    "manifest_original_byte_hashes_rechecked": 36,
+    "source_id_declarations_complete_and_unique": true,
+    "checks_do_not_validate_all_external_links_or_reproduce_paper_results": true
+  }
+}

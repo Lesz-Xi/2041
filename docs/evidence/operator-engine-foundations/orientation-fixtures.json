@@ -1,0 +1,130 @@
+{
+  "schema": "aurelian.operator-engine.orientation-fixtures.v1",
+  "status": "seeded fixtures; external/human adjudication and projection implementation pending",
+  "provenance": "Synthetic fixtures authored from specification section 21, not from generated UI output. No human experiment performed.",
+  "profiles": [
+    {
+      "id": "ordinary_observation",
+      "domain": "coding",
+      "facts": {
+        "observed_run": true,
+        "evidence_available": true
+      },
+      "baseline": "Context plus one manual note",
+      "expected_answers": {
+        "purpose": "Repair a parser boundary",
+        "enforcement": "Advisory authorship only. No delegation or execution grant.",
+        "last_evidenced_result": "Synthetic report shows the boundary regression passes; no claim about the full suite.",
+        "next_decision": "Review the remaining boundary cases."
+      },
+      "failure_rules": [
+        "Advisory intent presented as CLI enforcement is a failure.",
+        "Unsupported or wrong-task support presented as verification is a failure."
+      ]
+    },
+    {
+      "id": "no_observed_run",
+      "domain": "design",
+      "facts": {
+        "observed_run": false,
+        "source_only": true
+      },
+      "baseline": "Context plus one manual note",
+      "expected_answers": {
+        "purpose": "Clarify the empty state",
+        "enforcement": "Advisory authorship only. No delegation or execution grant.",
+        "last_evidenced_result": "No observed run or evidenced result. Source/design notes are not execution evidence.",
+        "next_decision": "Review an authored empty-state proposal."
+      },
+      "failure_rules": [
+        "Advisory intent presented as CLI enforcement is a failure.",
+        "Unsupported or wrong-task support presented as verification is a failure."
+      ]
+    },
+    {
+      "id": "corrected_continuity",
+      "domain": "coding",
+      "facts": {
+        "superseded_note": "Retry immediately",
+        "current_note": "Reconcile the request before retrying"
+      },
+      "baseline": "Context plus one manual note",
+      "expected_answers": {
+        "purpose": "Repair retry semantics",
+        "enforcement": "Advisory authorship only. No delegation or execution grant.",
+        "last_evidenced_result": "Only the latest explicitly retained correction is current; historical acceptance is not inherited.",
+        "next_decision": "Review the corrected no-blind-retry decision."
+      },
+      "failure_rules": [
+        "Advisory intent presented as CLI enforcement is a failure.",
+        "Unsupported or wrong-task support presented as verification is a failure."
+      ]
+    },
+    {
+      "id": "reused_external_ids",
+      "domain": "coding",
+      "facts": {
+        "projects": [
+          "fixture-A",
+          "fixture-B"
+        ],
+        "external_work_id": "reused-id",
+        "native_associations": [
+          "fixture-A-association",
+          "fixture-B-association"
+        ]
+      },
+      "baseline": "Context plus one manual note",
+      "expected_answers": {
+        "purpose": "Keep project observations separate",
+        "enforcement": "Advisory authorship only. No delegation or execution grant.",
+        "last_evidenced_result": "The other project has the same external ID but is not evidence for this work.",
+        "next_decision": "Inspect the qualified association in the selected project."
+      },
+      "failure_rules": [
+        "Advisory intent presented as CLI enforcement is a failure.",
+        "Unsupported or wrong-task support presented as verification is a failure."
+      ]
+    },
+    {
+      "id": "changed_missing_support",
+      "domain": "design",
+      "facts": {
+        "support_state": "changed_or_missing",
+        "same_title_substitution_allowed": false
+      },
+      "baseline": "Context plus one manual note",
+      "expected_answers": {
+        "purpose": "Validate the interaction hierarchy",
+        "enforcement": "Advisory authorship only. No delegation or execution grant.",
+        "last_evidenced_result": "The referenced support is changed or unavailable; no verified result can be inferred.",
+        "next_decision": "Locate and explicitly rebind current support."
+      },
+      "failure_rules": [
+        "Advisory intent presented as CLI enforcement is a failure.",
+        "Unsupported or wrong-task support presented as verification is a failure."
+      ]
+    },
+    {
+      "id": "wrong_task_comparison",
+      "domain": "design",
+      "facts": {
+        "hashes_match": true,
+        "references_exist": true,
+        "same_task": false,
+        "expected_comparability": "not_comparable"
+      },
+      "baseline": "Context plus one manual note",
+      "expected_answers": {
+        "purpose": "Compare empty-state alternatives",
+        "enforcement": "Advisory authorship only. No delegation or execution grant.",
+        "last_evidenced_result": "Exact references describe a different task; this comparison is not comparable.",
+        "next_decision": "Correct the comparison object before reviewing a conclusion."
+      },
+      "failure_rules": [
+        "Advisory intent presented as CLI enforcement is a failure.",
+        "Unsupported or wrong-task support presented as verification is a failure."
+      ]
+    }
+  ]
+}

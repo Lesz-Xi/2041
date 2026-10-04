@@ -39,6 +39,9 @@ extern NSString *const iTermAurelianProjectsDidChangeNotification;
 + (instancetype)sharedInstance;
 
 @property(nonatomic, readonly) NSArray<iTermAurelianProject *> *orderedProjects;
+// Only identities already present in persisted registry records. Legacy rows may
+// have transient display IDs; those must not be used for durable authorship.
+@property(nonatomic, readonly) NSArray<NSString *> *persistedProjectIdentifiers;
 
 - (nullable iTermAurelianProject *)projectForPath:(NSString *)path;
 - (nullable iTermAurelianProject *)projectForIdentifier:(NSString *)identifier;

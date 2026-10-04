@@ -18,7 +18,7 @@ final class WorkspaceFilesTreeTests: XCTestCase {
 
     private func makeTree() -> iTermWorkspaceFilesTreeModel {
         let model = iTermWorkspaceFilesTreeModel()
-        model.setRootPath(root)
+        model.rootPath = root
         return model
     }
 
@@ -70,13 +70,11 @@ final class WorkspaceFilesTreeTests: XCTestCase {
         FileManager.default.createFile(atPath: source, contents: Data("copied".utf8))
 
         let model = makeTree()
-        XCTAssertTrue(model.pasteURLs([URL(fileURLWithPath: source)], intoDirectory: dest, error: nil))
+        XCTAssertNoThrow(try model.paste([URL(fileURLWithPath: source)], intoDirectory: dest))
         XCTAssertTrue(FileManager.default.fileExists(atPath: (dest as NSString).appendingPathComponent("note.txt")))
 
-        var error: NSError?
         let outside = "/tmp"
-        XCTAssertFalse(model.pasteURLs([URL(fileURLWithPath: source)], intoDirectory: outside, error: &error))
-        XCTAssertNotNil(error)
+        XCTAssertThrowsError(try model.paste([URL(fileURLWithPath: source)], intoDirectory: outside))
     }
 
     func testPasteImageWritesPNG() {
@@ -87,7 +85,7 @@ final class WorkspaceFilesTreeTests: XCTestCase {
         NSBezierPath(rect: NSRect(x: 0, y: 0, width: 8, height: 8)).fill()
         image.unlockFocus()
         let model = makeTree()
-        XCTAssertTrue(model.pasteImage(image, intoDirectory: dest, error: nil))
+        XCTAssertNoThrow(try model.paste(image, intoDirectory: dest))
         let written = (dest as NSString).appendingPathComponent("pasted-image.png")
         XCTAssertTrue(FileManager.default.fileExists(atPath: written))
     }
@@ -123,7 +121,7 @@ final class WorkspaceFilesTreeTests: XCTestCase {
         first.persistUIState()
 
         let second = iTermWorkspaceFilesTreeModel()
-        second.setRootPath(root)
+        second.rootPath = root
         XCTAssertTrue(second.expandedPaths.contains((nested as NSString).standardizingPath))
         XCTAssertEqual((second.selectedPath as NSString?)?.standardizingPath,
                        (nested as NSString).standardizingPath)
@@ -133,7 +131,7 @@ final class WorkspaceFilesTreeTests: XCTestCase {
         let model = makeTree()
         XCTAssertFalse(model.canMovePath(toTrash: root))
         XCTAssertFalse(model.canMovePath(toTrash: "/tmp"))
-        XCTAssertFalse(model.movePath(toTrash: root, error: nil))
+        XCTAssertThrowsError(try model.movePath(toTrash: root))
     }
 
     func testMoveFileToTrashRemovesIt() {
@@ -142,7 +140,7 @@ final class WorkspaceFilesTreeTests: XCTestCase {
         FileManager.default.createFile(atPath: file, contents: Data("bye".utf8))
         let model = makeTree()
         XCTAssertTrue(model.canMovePath(toTrash: file))
-        XCTAssertTrue(model.movePath(toTrash: file, error: nil))
+        XCTAssertNoThrow(try model.movePath(toTrash: file))
         XCTAssertFalse(FileManager.default.fileExists(atPath: file))
     }
 }

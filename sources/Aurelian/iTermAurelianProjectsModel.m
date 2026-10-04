@@ -232,6 +232,26 @@ static BOOL iTermAurelianValidColorHex(NSString *value) {
 
 #pragma mark - Persistence
 
+- (NSArray<NSString *> *)persistedProjectIdentifiers {
+    NSArray *stored = [[NSUserDefaults standardUserDefaults] objectForKey:kProjectsDefaultsKey];
+    if (![stored isKindOfClass:NSArray.class]) {
+        return @[];
+    }
+    NSMutableOrderedSet<NSString *> *identifiers = [NSMutableOrderedSet orderedSet];
+    for (id value in stored) {
+        if (![value isKindOfClass:NSDictionary.class]) {
+            continue;
+        }
+        NSDictionary *dict = value;
+        NSString *identifier = [dict[@"identifier"] isKindOfClass:NSString.class] ? dict[@"identifier"] : nil;
+        NSString *path = [dict[@"path"] isKindOfClass:NSString.class] ? dict[@"path"] : nil;
+        if (identifier.length && path.length) {
+            [identifiers addObject:identifier];
+        }
+    }
+    return identifiers.array;
+}
+
 - (void)load {
     [_projects removeAllObjects];
     NSArray *stored = [[NSUserDefaults standardUserDefaults] objectForKey:kProjectsDefaultsKey];

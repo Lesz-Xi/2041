@@ -1,0 +1,1348 @@
+{
+  "schema": "aurelian.operator-engine.conformance.v1",
+  "scope": "Approved plan execution; foundation checkpoint, not release acceptance",
+  "requirements": [
+    {
+      "requirement": "R01",
+      "contract": "One selected logical work MUST be shared by all three surfaces within a window; independent windows may select different work.",
+      "tests": [
+        "T01"
+      ],
+      "phases": [
+        "P2",
+        "P5"
+      ],
+      "modules": [
+        "ModernTests",
+        "human evaluation (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m",
+        "tests/aurelian_sidebar_rename_test.mjs"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testTwoWindowSelectionBookmarksStayIndependentAcrossReopen"
+      ],
+      "evidence": "identity-selection.json",
+      "closure": "Foundation tests only. Live ingress/storage namespace admission, window restoration, shared surfaces/bridge and applicable release gates remain unproved."
+    },
+    {
+      "requirement": "R02",
+      "contract": "Intent acceptance MUST NOT create external execution authority or trigger legacy script/plugin/terminal actions.",
+      "tests": [
+        "T02"
+      ],
+      "phases": [
+        "P1B",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R03",
+      "contract": "Execution state, observation freshness, evidence availability, attribution, and human disposition MUST remain independently represented.",
+      "tests": [
+        "T03"
+      ],
+      "phases": [
+        "P2",
+        "P4"
+      ],
+      "modules": [
+        "native comparison editor/projection (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R04",
+      "contract": "Missing observations, measurements, support, or capabilities MUST remain explicit; never synthesize them from prose, elapsed time, cwd, or clean Git state.",
+      "tests": [
+        "T03"
+      ],
+      "phases": [
+        "P2",
+        "P4"
+      ],
+      "modules": [
+        "native comparison editor/projection (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R05",
+      "contract": "Authored records MUST be project-scoped; raw producer IDs, titles, paths, model names, and timestamps MUST NOT be authoritative merge keys.",
+      "tests": [
+        "T04"
+      ],
+      "phases": [
+        "P1A"
+      ],
+      "modules": [
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift",
+        "sources/ContextWorkflow/ContextObservationAdmission.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testAliasStorageKeyRoundtripAndCorruptionBounds",
+        "testCorruptAliasCannotAcknowledgeAnotherProject",
+        "testProjectMembershipAndTitleBounds",
+        "testQualifiedAliasEncodingCannotCollideAtDelimiters",
+        "testQualifiedAliasesAcrossTwelveSyntheticSessions",
+        "testQualifiedNamespaceNotCwdControlsNewHistoryMembership"
+      ],
+      "evidence": "identity-selection.json",
+      "closure": "Foundation tests only. Live ingress/storage namespace admission, window restoration, shared surfaces/bridge and applicable release gates remain unproved."
+    },
+    {
+      "requirement": "R06",
+      "contract": "Saved revisions and human dispositions MUST bind exact content and preserve correction history, subject to explicit privacy deletion.",
+      "tests": [
+        "T05"
+      ],
+      "phases": [
+        "P1A",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testAcceptedIntentAndNewDraftDoesNotInheritAcceptance",
+        "testStaleWritesAndWrongTargetKindsReject"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R07",
+      "contract": "Ordinary terminal/session use MUST remain available without creating a mandate, comparison, or continuity entry.",
+      "tests": [
+        "T01"
+      ],
+      "phases": [
+        "P2",
+        "P5"
+      ],
+      "modules": [
+        "ModernTests",
+        "human evaluation (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m",
+        "tests/aurelian_sidebar_rename_test.mjs"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R08",
+      "contract": "Operator MUST prioritize intent and human decision, not session identity or a memory feed.",
+      "tests": [
+        "T05"
+      ],
+      "phases": [
+        "P1A",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testAcceptedIntentAndNewDraftDoesNotInheritAcceptance",
+        "testStaleWritesAndWrongTargetKindsReject"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R09",
+      "contract": "Mandate editing MUST distinguish local draft, saved draft, accepted intent, and historical review; every visible mandate remains advisory.",
+      "tests": [
+        "T05"
+      ],
+      "phases": [
+        "P1A",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testAcceptedIntentAndNewDraftDoesNotInheritAcceptance",
+        "testStaleWritesAndWrongTargetKindsReject"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R10",
+      "contract": "Save intent MUST publish its revision/disposition/receipt together, or not acknowledge success.",
+      "tests": [
+        "T02"
+      ],
+      "phases": [
+        "P1B",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R11",
+      "contract": "Review MUST bind the exact current revision; edited content requires a new review rather than inherited acceptance.",
+      "tests": [
+        "T05"
+      ],
+      "phases": [
+        "P1A",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testAcceptedIntentAndNewDraftDoesNotInheritAcceptance",
+        "testStaleWritesAndWrongTargetKindsReject"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R12",
+      "contract": "Continuity MUST require explicit native authorship/retention; imported or suggested text is never admitted automatically.",
+      "tests": [
+        "T06"
+      ],
+      "phases": [
+        "P1A",
+        "P1B",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testCorrectionReplacesActiveEntryWithoutInventingNextDecision",
+        "testTamperedRevisionAndCyclicHistoryReject"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R13",
+      "contract": "Corrections MUST preserve lineage, replace active retrieval correctly, and prevent cycles/cross-work supersession.",
+      "tests": [
+        "T06"
+      ],
+      "phases": [
+        "P1A",
+        "P1B",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testCorrectionReplacesActiveEntryWithoutInventingNextDecision",
+        "testTamperedRevisionAndCyclicHistoryReject"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R14",
+      "contract": "Next-decision selection and dirty-editor handling MUST be explicit and must not silently discard or retarget content.",
+      "tests": [
+        "T07"
+      ],
+      "phases": [
+        "P1A",
+        "P1B",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testDirtyEditorBlocksSelectionUntilExplicitDiscardOrSavedReceipt",
+        "testIndependentWritersCannotLoseAnUpdate",
+        "testMembershipLossPreservesDirtyEditorButInvalidatesSelection",
+        "testStaleWritesAndWrongTargetKindsReject"
+      ],
+      "evidence": "identity-selection.json",
+      "closure": "Foundation tests only. Live ingress/storage namespace admission, window restoration, shared surfaces/bridge and applicable release gates remain unproved."
+    },
+    {
+      "requirement": "R15",
+      "contract": "Engine MUST display only native-supported operations; no future controls advertised as working or inferred from observation flags.",
+      "tests": [
+        "T08"
+      ],
+      "phases": [
+        "P4"
+      ],
+      "modules": [
+        "native comparison editor/projection (pending)"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R16",
+      "contract": "Run summaries MUST preserve outcome, attribution, and freshness separately; unknown/disconnected is not failure/cancellation.",
+      "tests": [
+        "T03"
+      ],
+      "phases": [
+        "P2",
+        "P4"
+      ],
+      "modules": [
+        "native comparison editor/projection (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R17",
+      "contract": "Engine MUST direct detailed evidence inspection to Context, not duplicate a results surface.",
+      "tests": [
+        "T09"
+      ],
+      "phases": [
+        "P2",
+        "P4"
+      ],
+      "modules": [
+        "native comparison editor/projection (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R18",
+      "contract": "Comparisons MUST preserve baseline, variant, conditions, exact support, and authored limitations; reference integrity is not comparability.",
+      "tests": [
+        "T10"
+      ],
+      "phases": [
+        "P1A",
+        "P4"
+      ],
+      "modules": [
+        "native comparison editor/projection (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testComparisonReviewRequiresCompleteExactReferences"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R19",
+      "contract": "Comparison conclusion MUST not imply scientific identification, automated measurement, or automatic continuity admission.",
+      "tests": [
+        "T10"
+      ],
+      "phases": [
+        "P1A",
+        "P4"
+      ],
+      "modules": [
+        "native comparison editor/projection (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testComparisonReviewRequiresCompleteExactReferences"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R20",
+      "contract": "Native canonical identity and project membership MUST be checked before any authored read/write or observation association.",
+      "tests": [
+        "T04"
+      ],
+      "phases": [
+        "P1A"
+      ],
+      "modules": [
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift",
+        "sources/ContextWorkflow/ContextDurableObservationAdmission.swift",
+        "sources/ContextWorkflow/ContextObservationAdmission.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testAssociationWithoutNativeAdmissionFailsClosed",
+        "testDurableNamespacesReopenBeforeAssociationWithExactOriginalBytes",
+        "testDurableRevocationAndCorruptIngressSurviveIndependentReopen",
+        "testProjectMembershipAndTitleBounds",
+        "testQualifiedAliasEncodingCannotCollideAtDelimiters",
+        "testQualifiedAliasesAcrossTwelveSyntheticSessions",
+        "testSelectionRequiresNativeMembershipNotAuthoredPrefix",
+        "testUnknownForeignAndRevokedSourcesCannotJoinAuthoredWork"
+      ],
+      "evidence": "durable-namespace.json",
+      "closure": "Isolated native/owned-process and quiescent fixture rebuild proof only. Live ingress, production backup/retention, indexed projections and applicable release gates remain unproved."
+    },
+    {
+      "requirement": "R21",
+      "contract": "Producer aliases MUST be qualified by native association and project; collisions/ambiguous legacy histories MUST not become automatic joins.",
+      "tests": [
+        "T04"
+      ],
+      "phases": [
+        "P1A"
+      ],
+      "modules": [
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift",
+        "sources/ContextWorkflow/ContextDurableObservationAdmission.swift",
+        "sources/ContextWorkflow/ContextObservationAdmission.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testAdmissionCannotBeRevokedBetweenCheckAndPublication",
+        "testDurableLegacyRecordsCannotBecomeFreshNamespaces",
+        "testDurableNamespacesReopenBeforeAssociationWithExactOriginalBytes",
+        "testIndependentNamespaceWriterCannotRevokeDuringAuthoredPublication",
+        "testLegacyHistoryCannotBeAdmittedByQualifiedRelabeling",
+        "testProjectMembershipAndTitleBounds",
+        "testQualifiedAliasEncodingCannotCollideAtDelimiters",
+        "testQualifiedAliasesAcrossTwelveSyntheticSessions",
+        "testReceiptReplayDoesNotReadmitUnavailableObservations"
+      ],
+      "evidence": "durable-namespace.json",
+      "closure": "Isolated native/owned-process and quiescent fixture rebuild proof only. Live ingress, production backup/retention, indexed projections and applicable release gates remain unproved.",
+      "legacy_characterization": "ContextWorkStoreTests.testLegacyRawIDCollisionIsCharacterizedNotAnIsolationProof demonstrates mixed legacy histories; no association admission is implemented."
+    },
+    {
+      "requirement": "R22",
+      "contract": "Revision references MUST identify the exact record and saved revision; server/native-owned fields cannot be supplied as authority by the caller.",
+      "tests": [
+        "T05"
+      ],
+      "phases": [
+        "P1A",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testAcceptedIntentAndNewDraftDoesNotInheritAcceptance",
+        "testStaleWritesAndWrongTargetKindsReject"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R23",
+      "contract": "Work/source selection MUST survive restart according to explicit persisted identity rules; missing project identity MUST fail closed for authorship rather than fall back to cwd.",
+      "tests": [
+        "T04"
+      ],
+      "phases": [
+        "P1A"
+      ],
+      "modules": [
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testBookmarkCorruptionAndMissingRootFailClosed",
+        "testProjectMembershipAndTitleBounds",
+        "testQualifiedAliasEncodingCannotCollideAtDelimiters",
+        "testQualifiedAliasesAcrossTwelveSyntheticSessions",
+        "testSelectionRequiresNativeMembershipNotAuthoredPrefix",
+        "testTwoWindowSelectionBookmarksStayIndependentAcrossReopen"
+      ],
+      "evidence": "identity-selection.json",
+      "closure": "Foundation tests only. Live ingress/storage namespace admission, window restoration, shared surfaces/bridge and applicable release gates remain unproved."
+    },
+    {
+      "requirement": "R24",
+      "contract": "Multi-window reads, editor saves, and asynchronous projections MUST respect selection generations and conflict detection.",
+      "tests": [
+        "T07"
+      ],
+      "phases": [
+        "P1A",
+        "P1B",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testIndependentWritersCannotLoseAnUpdate",
+        "testSharedVersionConflictDoesNotMutateEitherWindowSelection",
+        "testStaleAndForeignWindowEditorBindingsCannotRetarget",
+        "testStaleWritesAndWrongTargetKindsReject",
+        "testWindowSelectionCannotChangeDuringEditorPublication"
+      ],
+      "evidence": "identity-selection.json",
+      "closure": "Foundation tests only. Live ingress/storage namespace admission, window restoration, shared surfaces/bridge and applicable release gates remain unproved."
+    },
+    {
+      "requirement": "R25",
+      "contract": "Manually authored metadata MUST not create synthetic run observations, evaluation passes, or observation timestamps.",
+      "tests": [
+        "T03"
+      ],
+      "phases": [
+        "P2",
+        "P4"
+      ],
+      "modules": [
+        "native comparison editor/projection (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R26",
+      "contract": "Writes MUST use optimistic concurrency on the expected per-work version and exact target head; no timestamp-based last-writer-wins.",
+      "tests": [
+        "T07"
+      ],
+      "phases": [
+        "P1A",
+        "P1B",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testIndependentWritersCannotLoseAnUpdate",
+        "testStaleWritesAndWrongTargetKindsReject"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R27",
+      "contract": "Frozen bytes, revision identities, and applicable dispositions MUST remain consistent across restart/export/rebuild.",
+      "tests": [
+        "T14"
+      ],
+      "phases": [
+        "P1B"
+      ],
+      "modules": [
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testExportIsProjectScopedAndBytesRoundTrip"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R28",
+      "contract": "Correcting/withdrawing/deleting continuity MUST invalidate active projections and derived context packs; historical use must be explicitly requested/labeled.",
+      "tests": [
+        "T06"
+      ],
+      "phases": [
+        "P1A",
+        "P1B",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Aurelian/iTermAurelianProjectsModel.m",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWork.swift",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testCorrectionReplacesActiveEntryWithoutInventingNextDecision",
+        "testTamperedRevisionAndCyclicHistoryReject"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R29",
+      "contract": "Support changes MUST be displayed independently of saved authorship/review state; no changed source is silently substituted or treated as current support.",
+      "tests": [
+        "T09"
+      ],
+      "phases": [
+        "P2",
+        "P4"
+      ],
+      "modules": [
+        "native comparison editor/projection (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R30",
+      "contract": "New intents MUST originate from the verified app-owned document/main-frame boundary; remote Web content cannot access this authoring route.",
+      "tests": [
+        "T11"
+      ],
+      "phases": [
+        "P2"
+      ],
+      "modules": [
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R31",
+      "contract": "Transport/schema/command/payload fields MUST be allowlisted and size-bounded, with runtime narrowing; no new TypeScript `any` escape.",
+      "tests": [
+        "T11"
+      ],
+      "phases": [
+        "P2"
+      ],
+      "modules": [
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R32",
+      "contract": "Native scope/selection/head validation MUST precede effects; arbitrary locators, stale editor contexts, or foreign IDs cannot choose a write destination.",
+      "tests": [
+        "T11"
+      ],
+      "phases": [
+        "P2"
+      ],
+      "modules": [
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testWindowBoundSubmissionRejectsStaleOrWrongKindAndReconcilesUnknownCommit",
+        "testWindowSelectionCannotChangeDuringEditorPublication"
+      ],
+      "evidence": "identity-selection.json",
+      "closure": "Foundation tests only. Live ingress/storage namespace admission, window restoration, shared surfaces/bridge and applicable release gates remain unproved."
+    },
+    {
+      "requirement": "R33",
+      "contract": "Authoring results MUST distinguish durable success, rejection with no commit, and unknown commit status; no optimistic Saved acknowledgment.",
+      "tests": [
+        "T12"
+      ],
+      "phases": [
+        "P1B"
+      ],
+      "modules": [
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testBundlePartialENOSPCDoesNotPublishReceipt",
+        "testBundleReopenRemovesOnlyOwnedPreparedPayloads",
+        "testBundleRetriesInterruptedAndPartialWrites",
+        "testCorruptReceiptCannotAcknowledgeAnotherWork",
+        "testExactReplayAndChangedBodyRejection",
+        "testFilesystemPermissionDenialDoesNotAcknowledgeSave",
+        "testOversizedBundlePayloadFailsBeforeAllocation",
+        "testSQLiteEffectiveDurabilityConfiguration",
+        "testSQLitePageQuotaFullRollsBackWithoutReceipt",
+        "testUnknownCommitReconcilesByRequestID"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests.",
+      "process_evidence": "storage-process.json"
+    },
+    {
+      "requirement": "R34",
+      "contract": "Duplicate internal requests MUST be idempotent for the same exact scope/content; reused IDs with different content MUST be rejected.",
+      "tests": [
+        "T12"
+      ],
+      "phases": [
+        "P1B"
+      ],
+      "modules": [
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testCorruptReceiptCannotAcknowledgeAnotherWork",
+        "testExactReplayAndChangedBodyRejection",
+        "testUnknownCommitReconcilesByRequestID"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R35",
+      "contract": "A new authored revision, affected head/disposition/supersession links, workVersion, and request receipt MUST become visible as one committed authored change.",
+      "tests": [
+        "T13"
+      ],
+      "phases": [
+        "P1B"
+      ],
+      "modules": [
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testBeforeCommitFailureDoesNotPublishOrCache",
+        "testBundlePartialENOSPCDoesNotPublishReceipt",
+        "testBundleReopenRemovesOnlyOwnedPreparedPayloads",
+        "testBundleRetriesInterruptedAndPartialWrites",
+        "testFilesystemPermissionDenialDoesNotAcknowledgeSave",
+        "testMissingCommittedPayloadFailsClosedOnReopen",
+        "testOversizedBundlePayloadFailsBeforeAllocation",
+        "testSQLiteEffectiveDurabilityConfiguration",
+        "testSQLitePageQuotaFullRollsBackWithoutReceipt",
+        "testUnknownSchemaAndCorruptPayloadFailClosed"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests.",
+      "process_evidence": "storage-process.json"
+    },
+    {
+      "requirement": "R36",
+      "contract": "Success MUST be acknowledged only after the chosen backend's documented durability boundary; failed/unknown writes cannot publish phantom cache success.",
+      "tests": [
+        "T13"
+      ],
+      "phases": [
+        "P1B"
+      ],
+      "modules": [
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testBeforeCommitFailureDoesNotPublishOrCache",
+        "testBundlePartialENOSPCDoesNotPublishReceipt",
+        "testBundleReopenRemovesOnlyOwnedPreparedPayloads",
+        "testBundleRetriesInterruptedAndPartialWrites",
+        "testFilesystemPermissionDenialDoesNotAcknowledgeSave",
+        "testMissingCommittedPayloadFailsClosedOnReopen",
+        "testOversizedBundlePayloadFailsBeforeAllocation",
+        "testSQLiteEffectiveDurabilityConfiguration",
+        "testSQLitePageQuotaFullRollsBackWithoutReceipt",
+        "testUnknownSchemaAndCorruptPayloadFailClosed"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests.",
+      "process_evidence": "storage-process.json"
+    },
+    {
+      "requirement": "R37",
+      "contract": "Recovery MUST reconcile incomplete publication, duplicate requests, corruption, missing payloads, and concurrent revision conflicts without silently returning an empty successful history.",
+      "tests": [
+        "T13"
+      ],
+      "phases": [
+        "P1B"
+      ],
+      "modules": [
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testBeforeCommitFailureDoesNotPublishOrCache",
+        "testBundlePartialENOSPCDoesNotPublishReceipt",
+        "testBundleReopenRemovesOnlyOwnedPreparedPayloads",
+        "testBundleRetriesInterruptedAndPartialWrites",
+        "testFilesystemPermissionDenialDoesNotAcknowledgeSave",
+        "testMissingCommittedPayloadFailsClosedOnReopen",
+        "testOversizedBundlePayloadFailsBeforeAllocation",
+        "testSQLiteEffectiveDurabilityConfiguration",
+        "testSQLitePageQuotaFullRollsBackWithoutReceipt",
+        "testUnknownSchemaAndCorruptPayloadFailClosed"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests.",
+      "process_evidence": "storage-process.json"
+    },
+    {
+      "requirement": "R38",
+      "contract": "Versioned export/import validation and rebuild MUST preserve identities, exact revision bytes, dispositions, and corrections, while keeping imported material non-authoritative until explicitly admitted/associated.",
+      "tests": [
+        "T14"
+      ],
+      "phases": [
+        "P1B"
+      ],
+      "modules": [
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift",
+        "sources/ContextWorkflow/ContextDurableObservationAdmission.swift"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testDurableCorruptEnvelopeFailsClosedAndArchiveIsNotAdmission",
+        "testDurableOwnedSnapshotRebuildKeepsScopeButNotOldHandles",
+        "testExportIsProjectScopedAndBytesRoundTrip",
+        "testNamespaceExportIsProjectScopedWithoutAdmittingArchive"
+      ],
+      "evidence": "durable-namespace.json",
+      "closure": "Isolated native/owned-process and quiescent fixture rebuild proof only. Live ingress, production backup/retention, indexed projections and applicable release gates remain unproved."
+    },
+    {
+      "requirement": "R39",
+      "contract": "Default capture MUST exclude raw transcripts, prompts, credentials, full source copies, and external content telemetry; explicitly selected references/content are reviewed by the user.",
+      "tests": [
+        "T15"
+      ],
+      "phases": [
+        "P1B",
+        "P2",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testDeletionRemovesPayloadAndInvalidatesOldReplay",
+        "testSupportScopeAndUTF8Limits"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R40",
+      "contract": "Reads/retrieval/exports MUST obey project scope and retention state; no default cross-project context pack or home-directory crawl.",
+      "tests": [
+        "T15"
+      ],
+      "phases": [
+        "P1B",
+        "P2",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testDeletionRemovesPayloadAndInvalidatesOldReplay",
+        "testSupportScopeAndUTF8Limits"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R41",
+      "contract": "Deleting authored payload MUST remove its active/derived retrieval copies and prevent old requests or stale context packs from resurrecting it; external originals are not implicitly deleted.",
+      "tests": [
+        "T15"
+      ],
+      "phases": [
+        "P1B",
+        "P2",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testBundleReopenRemovesOnlyOwnedPreparedPayloads",
+        "testDeletionRemovesPayloadAndInvalidatesOldReplay",
+        "testSupportScopeAndUTF8Limits"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R42",
+      "contract": "Export MUST be explicit, preview scope/sensitive content, use a native destination picker, and preserve lineage without pretending imported authorship is a current local grant.",
+      "tests": [
+        "T15"
+      ],
+      "phases": [
+        "P1B",
+        "P2",
+        "P3"
+      ],
+      "modules": [
+        "native editors (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextAuthoredWorkStore.swift",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m"
+      ],
+      "status": "partial_native",
+      "foundation_tests": [
+        "testDeletionRemovesPayloadAndInvalidatesOldReplay",
+        "testSupportScopeAndUTF8Limits"
+      ],
+      "evidence": "verification.json",
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R43",
+      "contract": "Visible Engine naming MUST preserve the Slice 1 legacy `create` facet wire/persisted value; `engine` is not silently accepted as a second canonical value in v1.",
+      "tests": [
+        "T16"
+      ],
+      "phases": [
+        "P2",
+        "P5"
+      ],
+      "modules": [
+        "ModernTests",
+        "human evaluation (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m",
+        "tests/aurelian_sidebar_rename_test.mjs"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R44",
+      "contract": "Work-loop enablement MUST be gated and must not silently enable/alter existing Context flags, script actions, plugins, or terminal behavior.",
+      "tests": [
+        "T16"
+      ],
+      "phases": [
+        "P2",
+        "P5"
+      ],
+      "modules": [
+        "ModernTests",
+        "human evaluation (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m",
+        "tests/aurelian_sidebar_rename_test.mjs"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R45",
+      "contract": "Disabling/rolling back the new feature MUST restore legacy navigation without deleting authored records or corrupting existing observations.",
+      "tests": [
+        "T16"
+      ],
+      "phases": [
+        "P2",
+        "P5"
+      ],
+      "modules": [
+        "ModernTests",
+        "human evaluation (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m",
+        "tests/aurelian_sidebar_rename_test.mjs"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R46",
+      "contract": "Interactive controls MUST support keyboard navigation, focus return, meaningful accessibility roles/labels, and non-color state distinctions; native dialogs announce errors/conflicts.",
+      "tests": [
+        "T17"
+      ],
+      "phases": [
+        "P2",
+        "P3",
+        "P4",
+        "P5"
+      ],
+      "modules": [
+        "ModernTests",
+        "human evaluation (pending)",
+        "native comparison editor/projection (pending)",
+        "native editors (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m",
+        "tests/aurelian_sidebar_rename_test.mjs"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    },
+    {
+      "requirement": "R47",
+      "contract": "Source I/O, hashing, persistence, and large projection assembly MUST not block the main thread; requests/results must be bounded, cancelable where appropriate, and generation-checked.",
+      "tests": [
+        "T17"
+      ],
+      "phases": [
+        "P2",
+        "P3",
+        "P4",
+        "P5"
+      ],
+      "modules": [
+        "ModernTests",
+        "human evaluation (pending)",
+        "native comparison editor/projection (pending)",
+        "native editors (pending)",
+        "sources/Browser/Sidebar/sidebar.ts",
+        "sources/ContextWorkflow/ContextWorkCoordinator.swift",
+        "sources/TerminalView/iTermWorkspaceRailView.m",
+        "tests/aurelian_sidebar_rename_test.mjs"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests.",
+      "bounded_read_evidence": "testOversizedBundlePayloadFailsBeforeAllocation; allocation bound is not UI-thread or cancellation proof.",
+      "measurement_evidence": "durable-namespace-workload.json",
+      "remaining_boundary": "Whole-ledger selected-work lookup cost gates production wiring. No main-thread placement, cancellation, queue/UI latency or indexed native read acceptance proof."
+    },
+    {
+      "requirement": "R48",
+      "contract": "Release acceptance MUST include correct comprehension and burden evaluation against the plain-note baseline, not only implementation presence or screenshot polish.",
+      "tests": [
+        "T18"
+      ],
+      "phases": [
+        "P5"
+      ],
+      "modules": [
+        "ModernTests",
+        "human evaluation (pending)",
+        "tests/aurelian_sidebar_rename_test.mjs"
+      ],
+      "status": "pending",
+      "foundation_tests": [],
+      "evidence": null,
+      "closure": "No requirement is declared fully passed by foundation-only tests."
+    }
+  ],
+  "test_groups": {
+    "T01": {
+      "name": "Shared selection and ordinary terminal",
+      "requirements": [
+        "R01",
+        "R07"
+      ],
+      "acceptance": "Three surfaces agree per window; ordinary shell works with no authored records"
+    },
+    "T02": {
+      "name": "Acceptance is not dispatch",
+      "requirements": [
+        "R02",
+        "R10"
+      ],
+      "acceptance": "Save/accept records invokes zero terminal/script/plugin/tool actions; one durable authoring receipt"
+    },
+    "T03": {
+      "name": "Orthogonal observation states",
+      "requirements": [
+        "R03",
+        "R04",
+        "R16",
+        "R25"
+      ],
+      "acceptance": "Producer claim, disconnected run, no run, and attributed-only evaluation remain distinguishable"
+    },
+    "T04": {
+      "name": "Project/ID isolation",
+      "requirements": [
+        "R05",
+        "R20",
+        "R21",
+        "R23"
+      ],
+      "acceptance": "Stable native project/work IDs; duplicate external IDs across projects/adapters cannot cross-bind"
+    },
+    "T05": {
+      "name": "Operator authoring/review",
+      "requirements": [
+        "R06",
+        "R08",
+        "R09",
+        "R11",
+        "R22"
+      ],
+      "acceptance": "Saved draft/intent distinction, exact review binding, old acceptance becomes historical after edit"
+    },
+    "T06": {
+      "name": "Explicit continuity admission",
+      "requirements": [
+        "R12",
+        "R13",
+        "R28"
+      ],
+      "acceptance": "Suggestions not retained; correction/resolution lineage, cycle rejection, active/historical retrieval"
+    },
+    "T07": {
+      "name": "Dirty editors and window conflicts",
+      "requirements": [
+        "R14",
+        "R24",
+        "R26"
+      ],
+      "acceptance": "Save/Discard/Stay; stale context/version conflict; no retarget/lost update"
+    },
+    "T08": {
+      "name": "Supported operations only",
+      "requirements": [
+        "R15"
+      ],
+      "acceptance": "Observation capability flags cannot enable Run/Retry/Cancel or generic method dispatch"
+    },
+    "T09": {
+      "name": "Context evidence navigation",
+      "requirements": [
+        "R17",
+        "R29"
+      ],
+      "acceptance": "Exact selected work/run/evidence retained; missing/changed source is not replaced"
+    },
+    "T10": {
+      "name": "Comparison adequacy and admission",
+      "requirements": [
+        "R18",
+        "R19"
+      ],
+      "acceptance": "Well-cited wrong task marked not comparable; exact revision-bound comparison disposition; qualitative authorship; Retain opens editor without auto-admission"
+    },
+    "T11": {
+      "name": "Bridge validation",
+      "requirements": [
+        "R30",
+        "R31",
+        "R32"
+      ],
+      "acceptance": "Wrong view/frame/navigation/schema, unknown fields/actions, UTF-8 boundary/size and version-precision cases, invalid cursors, foreign IDs rejected before effects"
+    },
+    "T12": {
+      "name": "Acknowledgment/idempotency",
+      "requirements": [
+        "R33",
+        "R34"
+      ],
+      "acceptance": "Duplicate exact request one effect; changed-body reuse rejects; unknown status reconciles rather than blind retry"
+    },
+    "T13": {
+      "name": "Authored storage faults",
+      "requirements": [
+        "R35",
+        "R36",
+        "R37"
+      ],
+      "acceptance": "Same fault suite across candidates; no partial/phantom commits; recovery agrees with receipt/head"
+    },
+    "T14": {
+      "name": "Exact revision export/rebuild",
+      "requirements": [
+        "R27",
+        "R38"
+      ],
+      "acceptance": "Frozen byte digests, review and correction lineage, unknown schema handling; imports not current grants"
+    },
+    "T15": {
+      "name": "Scope/privacy/deletion",
+      "requirements": [
+        "R39",
+        "R40",
+        "R41",
+        "R42"
+      ],
+      "acceptance": "No default transcript/content capture; explicit export; deleted payload/derived packs do not resurrect"
+    },
+    "T16": {
+      "name": "Naming/feature compatibility",
+      "requirements": [
+        "R43",
+        "R44",
+        "R45"
+      ],
+      "acceptance": "`create` persists; Engine visible only in enabled path; legacy actions and observations remain unaffected"
+    },
+    "T17": {
+      "name": "Accessibility/responsiveness",
+      "requirements": [
+        "R46",
+        "R47"
+      ],
+      "acceptance": "Keyboard/VoiceOver/error focus; non-color labels; no main-thread file/hash/write work; obsolete results discarded"
+    },
+    "T18": {
+      "name": "Human comprehension/burden",
+      "requirements": [
+        "R48"
+      ],
+      "acceptance": "Frozen comparison protocol, four orientation answers, correction/error detection, attention and repair cost"
+    }
+  },
+  "proof_gates": {
+    "G-IDENTITY": "pending",
+    "G-STORAGE": "pending",
+    "G-BRIDGE": "pending",
+    "G-RETENTION": "pending",
+    "G-UX": "pending",
+    "G-COMPAT": "pending"
+  },
+  "C12": {
+    "status": "pending",
+    "synthetic_associations": 12,
+    "live_sessions_proved": 0,
+    "windows_proved": 0
+  },
+  "baseline_regression": {
+    "status": "passed",
+    "selected_tests": 122,
+    "full_suite": false,
+    "parity_stress_executions": 190,
+    "failure_control_preserved": true,
+    "identity_negative_control_preserved": true,
+    "persistent_snapshot_negative_control_preserved": true
+  }
+}

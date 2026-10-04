@@ -1,0 +1,72 @@
+{
+  "schema": "aurelian.operator-engine.identity-selection.v1",
+  "task_date": "2026-09-29",
+  "observed_local_test_date": "2026-09-30",
+  "status": "partial_native_not_integrated",
+  "head": "2ca67c24612d5a94075078509234374e51d85150",
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "4c6bda998f2b22e203e1c7be1e3f6ea6a02b1c4bb39ff441f988089c73798778",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "99644f1d395023dbedf507b6980d65a41ba03c7d890f7535f8db6273f48b42d1",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "1bc44516574da73ccf277099e5ea46edc01f6b739acc97db02c96ae201ab735c",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "615c65930642b04a5bb0436d0707a177868af321d220238dcb17dbf0e8f50698",
+    "ModernTests/ContextAuthoredWorkTests.swift": "7a8c54e9f6af64c596ed917cae85295d55dc12953b832328fb730d139232b5a6",
+    "tools/test_authored_work.sh": "267ef456c41410e08a4482176d9f65b5eba0c85eb877c671f5144b88cbbfb059",
+    "iTerm2.xcodeproj/project.pbxproj": "c3f8feda2e499e18d49034789045c6a44512aa994e0b6fff7e769c5d4a02a804"
+  },
+  "implemented": [
+    "Association publication and lookup default-deny without a native admission provider; source snapshot lock covers publication/lookup. Exact replay acknowledges an existing receipt without readmitting observations.",
+    "Canonical length-prefixed alias decode and same-project work membership are validated on checkpoint load.",
+    "A bounded native catalog wraps original v1 event bytes under a registered project/association/adapter namespace before fixture merging. Handles are not producer-decodable; missing, legacy, mixed, corrupt, revoked and over-limit cases fail closed.",
+    "Window-local project/work/pin/follow preferences and opaque UUID generations remain independent of shared authored workVersion. Preference files contain no editor body or authority.",
+    "Immutable native editor bindings, explicit discard/receipt completion and one locked window-bound submit prevent dirty/stale retargeting and selection/check/publication races. Exact unknown-commit replay remains fingerprint-bound."
+  ],
+  "verification": {
+    "standalone_authored_tests": 47,
+    "standalone_project_tests": 3,
+    "selected_hosted_tests": 113,
+    "failures": 0,
+    "hosted": {
+      "command": "xcodebuild test -project iTerm2.xcodeproj -scheme ModernTests -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -destination platform=macOS,arch=arm64 -parallel-testing-enabled NO -derivedDataPath /tmp/aurelian-operator-engine-eS5iW4/DerivedData -resultBundlePath /tmp/aurelian-operator-engine-identity-LlSs8g/Identity-Regression.xcresult -only-testing:ModernTests/ContextAuthoredWorkTests -only-testing:ModernTests/iTermAurelianProjectIdentityTests -only-testing:ModernTests/ContextWorkStoreTests -only-testing:ModernTests/HOEGSTrialReportAdapterTests -only-testing:ModernTests/RustCoreParityTests -only-testing:ModernTests/RustCoreFuzzTests CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= -only-testing:ModernTests/WorkspaceFilesTreeTests -only-testing:ModernTests/ContextWorkReducerTests -only-testing:ModernTests/ContextWorkLiveIngestTests -only-testing:ModernTests/SourceObservationAdapterTests -only-testing:ModernTests/ContextSnapshotFactoryTests",
+      "exit": 0,
+      "elapsed_seconds": 58.55954885482788
+    },
+    "storage_process_cases": 12,
+    "storage_evidence": "identity-storage-process.json",
+    "sidebar_tests": 19,
+    "strict_typescript_byte_identical": true
+  },
+  "negative_control": {
+    "purpose": "Remove only the association-admission branch from a disposable copy of the current store. Do not modify repository source.",
+    "test": "testAssociationWithoutNativeAdmissionFailsClosed",
+    "executions": 1,
+    "candidate_backends": 2,
+    "assertion_failures": 6,
+    "expected_exit": 1,
+    "observed_exit": 1,
+    "mutated_source_sha256": "eef7677e4542cfb565db3d7d3ee11805551ff9e12b5bf698c7cf1f913fd8883a",
+    "log_sha256": "061bcc29db9d734a5b73175645c7e9088d904ce8a326b03b8ec0869dc76d1d11",
+    "observed_failure": "Both backends published a receipt and advanced version to 2 instead of rejecting at version 1. Guard-present run rejects with no receipt/version change.",
+    "mutation_recipe": "Delete text from the unique `if case .associate(let alias) = request.mutation {` through immediately before the following `return try publish()`; compile a temp copy with the same source/test list and run only the named test."
+  },
+  "limits": [
+    "No running-app factory/coordinator/bridge/editor/legacy-ingestion wiring; default factory still supplies no admission provider.",
+    "Catalog is bounded in-memory fixture infrastructure, not durable/indexed observation storage or authenticated producer identity. Native ingress must distinguish fresh input from already merged legacy history before capture; the parser cannot infer input provenance from event bytes.",
+    "All unqualified legacy histories remain denied, including apparently single-project histories. Explicit historical repair/import admission is not implemented; legacy inspection is preserved.",
+    "Twelve synthetic source scopes and two window-state instances are not live C12/session-isolation/multi-window UI capacity proof.",
+    "Bookmark persistence is preference atomic replacement, tested with fresh native instances and fixture files; not an authored receipt, application window restoration, process restart or power-loss promise.",
+    "Holding source/window locks through commit is an integrity decision, not proof of UI responsiveness. P1B/P2 must place blocking work off the main thread and measure budgets/backpressure.",
+    "All six release gates pending; P0/P1 partial and P2-P5 pending. Storage workload/restore/backend selection and live admission/restoration remain outstanding.",
+    "No ordinary-user enablement, live migration/authored writes, external execution, human experiment or commit."
+  ],
+  "raw_evidence_directory": "/tmp/aurelian-operator-engine-identity-LlSs8g",
+  "log_sha256": {
+    "standalone-final.log": "0db28819163cc511b687a2f57f3582e84d639320ad07e0ee76f5c4c99790ec89",
+    "hosted.log": "4750e5b40e8f921c8c2861c6a3bc21af0c4c5ff502fb525f7f8cadbc11cee2fe",
+    "sidebar.log": "ea7f35ee1ac6a2b5393414a03ccadfc02c61e3ac808c4299f70681df38b48af5",
+    "storage-process.log": "c9adaede452076b9782c8869182624227b547f1a6e41bbbc3ce6aa91f8e9d234",
+    "xcresult-summary.json": "bbc49014bfee59b217fbd8b96c1f43cd13374a473cc4ffc87c349dbdb39c6c31"
+  }
+}
