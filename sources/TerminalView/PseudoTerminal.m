@@ -18042,16 +18042,6 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
     }
 }
 
-- (BOOL)allTabsAreTmuxTabs
-{
-    for (PTYTab *aTab in [self tabs]) {
-        if (![aTab isTmuxTab]) {
-            return NO;
-        }
-    }
-    return YES;
-}
-
 - (BOOL)windowRestorationEnabled {
     if (self.isHotKeyWindow) {
         // Hotkey windows are restored unconditionally. See -application:didDecodeRestorableState:.
@@ -18082,8 +18072,9 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
         return NO;
     }
 
-    // Don't restore tmux windows since their canonical state is on the server.
-    if ([self allTabsAreTmuxTabs]) {
+    // Tmux tabs are owned by the server, but non-tmux tabs in other workspaces
+    // still belong to this window's restorable state.
+    if ([self tabsToEncodeExcludingTmux:YES].count == 0) {
         [[self ptyWindow] setRestoreState:nil];
         return NO;
     }
@@ -19016,9 +19007,16 @@ backgroundColor:(NSColor *)backgroundColor {
     const BOOL commit = [self populateArrangementWithTabs:tabs
                                         includingContents:includeContents
                                                   encoder:adapter];
+    if (!commit) {
+        return NO;
+    }
+    NSDictionary *workspaceArrangement = [_workspaceController arrangementDictionaryForTabs:tabs];
+    if (workspaceArrangement) {
+        adapter[TERMINAL_ARRANGEMENT_WORKSPACES] = workspaceArrangement;
+    }
     [encoder encodeNumber:@(self.window.miniaturized) forKey:TERMINAL_ARRANGEMENT_MINIATURIZED];
     [encoder encodeNumber:@(_sizeLocked) forKey:TERMINAL_ARRANGEMENT_SIZE_LOCKED];
-    return commit;
+    return YES;
 }
 
 #pragma mark - iTermUniquelyIdentifiable
