@@ -10,6 +10,7 @@
 #import "NSSavePanel+iTerm.h"
 #import "ObjCExceptions.h"
 #import "iTermAdvancedSettingsModel.h"
+#import "iTermAurelianProjectsModel.h"
 #import "iTermApplication.h"
 #import "iTermBijection.h"
 #import "iTermBuiltInFunctions.h"

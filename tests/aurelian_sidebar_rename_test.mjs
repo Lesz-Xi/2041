@@ -15,7 +15,10 @@ class FakeElement {
     this.className = "";
     this.value = "";
     this.spellcheck = false;
-    this.style = { setProperty() {} };
+    this.style = {
+      values: new Map(),
+      setProperty(name, value) { this.values.set(name, value); },
+    };
     this.listeners = new Map();
     this.children = [];
   }
@@ -106,6 +109,100 @@ function loadSidebar() {
   messages.length = 0; // discard the initial ready handshake
   return { context, messages };
 }
+
+function colorContrast(a, b) {
+  const luminance = (hex) => {
+    const channels = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255);
+    const linear = channels.map((value) => value <= 0.04045
+      ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  };
+  const [bright, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (bright + 0.05) / (dark + 0.05);
+}
+
+const colorSwatches = ["#fb6b62", "#f6ac47", "#f0dc4f", "#b5d749", "#5fa3f8", "#c18ed9", "#787878", "#000000", "#ffffff"];
+
+test("Tab Color drives the nine-dot marker with readable contrast in both appearances", () => {
+  const { context } = loadSidebar();
+  for (const [theme, surface] of [["dark", "#424242"], ["light", "#cfcfcf"]]) {
+    vm.runInContext(`current.theme = ${JSON.stringify(theme)}`, context);
+    for (const swatch of colorSwatches) {
+      context.swatch = swatch;
+      const row = vm.runInContext('makeTerminalNodeRow({ id: "one", title: "Session", color: swatch, active: true })', context);
+      const marker = row.children[0];
+      const rendered = marker.style.values.get("--marker-color");
+      assert.equal(marker.getAttribute?.("data-color") ?? marker.title, `Tab color ${swatch}`);
+      assert.ok(/^#[0-9a-fA-F]{6}$/.test(rendered), `${theme} ${swatch}: ${rendered}`);
+      assert.ok(colorContrast(rendered, surface) >= 3.19, `${theme} ${swatch} rendered ${rendered}`);
+      assert.match(marker.className, /custom/);
+    }
+  }
+  const neutral = vm.runInContext('makeTerminalNodeRow({ id: "two", title: "Session", active: true })', context);
+  assert.equal(neutral.children[0].style.values.has("--marker-color"), false);
+});
+
+test("Project Color independently tints the >_ tile across dark and light", () => {
+  const { context } = loadSidebar();
+  for (const [theme, surface] of [["dark", "#424242"], ["light", "#cfcfcf"]]) {
+    vm.runInContext(`current.theme = ${JSON.stringify(theme)}`, context);
+    for (const swatch of colorSwatches) {
+      context.swatch = swatch;
+      const section = vm.runInContext('makeProjectSection({ id: "project", title: "Twin-Sparrow", items: [], color: swatch })', context);
+      const tile = section.children[0].children[0];
+      const rendered = tile.style.values.get("--project-color");
+      assert.match(tile.className, /custom/);
+      assert.ok(colorContrast(rendered, surface) >= 3.19, `${theme} ${swatch} rendered ${rendered}`);
+    }
+  }
+  const neutral = vm.runInContext('makeProjectSection({ id: "project", title: "Twin-Sparrow", items: [] })', context);
+  assert.equal(neutral.children[0].children[0].style.values.has("--project-color"), false);
+});
+
+test("Project Color is persisted separately from session Tab Color", () => {
+  const model = readFileSync(new URL("../sources/Aurelian/iTermAurelianProjectsModel.m", import.meta.url), "utf8");
+  assert.match(model, /project\.colorHex = iTermAurelianValidColorHex\(colorHex\)/);
+  assert.match(model, /dict\[@"colorHex"\] = self\.colorHex/);
+  assert.match(model, /- \(void\)setColorHex:[\s\S]*?project\.colorHex = normalized;\s*\[self save\]/);
+  const native = readFileSync(new URL("../sources/TerminalView/PseudoTerminal.m", import.meta.url), "utf8");
+  const projection = objectiveCMethodSource(native, "- (void)updateWorkspaceSidebarLists {", "// Attention = live session");
+  assert.match(projection, /row\[@"color"\] = project\.colorHex/);
+  const menu = objectiveCMethodSource(native, "- (NSMenu *)workspaceSidebarProjectMenuForIdentifier:", "- (NSMenu *)workspaceSidebarNodeMenuForIdentifier:");
+  assert.match(menu, /colorView\.labelTitle = @"Project Color:"/);
+  assert.match(menu, /initWithTitle:@"Project Color"[\s\S]*?workspaceSidebarChangeProjectColor:/);
+  const swatchView = readFileSync(new URL("../sources/Infrastructure/Views/ColorsMenuItemView.m", import.meta.url), "utf8");
+  assert.match(swatchView, /self\.labelTitle \?: @"Tab Color:"/);
+  const action = objectiveCMethodSource(native, "- (void)workspaceSidebarChangeProjectColor:(NSMenuItem *)sender {", "- (void)workspaceSidebarTogglePinNode:");
+  assert.match(action, /setColorHex:hex forIdentifier:identifier/);
+  assert.doesNotMatch(action, /setTabColor:/);
+  const picker = readFileSync(new URL("../sources/TerminalView/PseudoTerminal.swift", import.meta.url), "utf8");
+  assert.match(picker, /payload\["project"\][\s\S]*?showProjectColorPicker/);
+  assert.match(picker, /showSystemProjectColorPicker/);
+  assert.match(picker, /applyProjectColor\(panel\.color, identifier: identifier\)/);
+});
+
+test("native Tab Color stays the single source for the sidebar mark", () => {
+  const source = readFileSync(
+    new URL("../sources/TerminalView/PseudoTerminal.m", import.meta.url),
+    "utf8"
+  );
+  const projection = objectiveCMethodSource(
+    source,
+    "- (void)updateWorkspaceSidebarLists {",
+    "// Attention = live session"
+  );
+  assert.match(projection, /session\.tabColor \?: tab\.activeSession\.tabColor/);
+  assert.match(projection, /\[sessionTabColor srgbHexString\]/);
+  assert.match(projection, /row\[@"color"\] = hex/);
+  const action = objectiveCMethodSource(
+    source,
+    "- (void)workspaceSidebarChangeTerminalNodeColor:(NSMenuItem *)sender {",
+    "- (void)workspaceSidebarMakeNodeAProject:"
+  );
+  assert.match(action, /for \(PTYSession \*aSession in targets\) \{\s*\[aSession setTabColor:color\]/);
+  assert.match(action, /\[owner updateTabColors\]/);
+  assert.match(action, /\[terminal updateWorkspaceSidebarLists\]/);
+});
 
 test("rename draft survives native rerenders and Command-T commits once before New Tab", () => {
   const { context, messages } = loadSidebar();
@@ -303,6 +400,46 @@ test("AppKit New Tab defers to an active native sidebar rename", () => {
   assert.match(handoff, /sidebarRenameShortcutPending/);
   assert.match(handoff, /commitActiveRenameAndNewSession/);
   assert.match(handoff, /workspaceRailViewDidRequestNewSessionShortcut/);
+});
+
+test("Command-T and alternate New Tab resolve selected window context before default launch", () => {
+  const delegate = readFileSync(
+    new URL("../sources/AppKit/iTermApplicationDelegate.m", import.meta.url),
+    "utf8"
+  );
+  const newTab = objectiveCMethodSource(
+    delegate,
+    "- (void)newTabAtIndex:(NSNumber *)index {",
+    "- (IBAction)arrangeHorizontally:"
+  );
+  assert.match(newTab, /possiblyTmuxValueForWindow:NO cancel:&cancel/);
+  assert.match(newTab, /if \(cancel\) \{[\s\S]*?return;/);
+  assert.match(newTab, /if \(!tmux && \[term newShellTabInCurrentContextAtIndex:index\]\) \{\s*return;\s*\}/);
+  assert.match(newTab, /newSession:nil possiblyTmux:tmux index:index/);
+
+  const source = readFileSync(
+    new URL("../sources/TerminalView/PseudoTerminal.m", import.meta.url),
+    "utf8"
+  );
+  const contextual = objectiveCMethodSource(
+    source,
+    "- (BOOL)newShellTabInCurrentContextAtIndex:(NSNumber *)index {",
+    "- (void)workspaceRailViewDidRequestNewSessionShortcut:"
+  );
+  assert.match(contextual, /PTYTab \*sourceTab = self\.currentTab/);
+  assert.match(contextual, /PTYSession \*sourceSession = self\.currentSession/);
+  assert.match(contextual, /sourceSession\.isTmuxClient \|\| sourceSession\.isBrowserSession/);
+  assert.match(contextual, /projectForIdentifier:projectID/);
+  assert.match(contextual, /if \(projectID\.length && !project\) \{\s*return NO;/);
+  assert.match(contextual, /project \? project\.path : sourceSession\.currentLocalWorkingDirectory/);
+  assert.match(contextual, /directory\.isAbsolutePath/);
+  assert.match(contextual, /fileExistsAtPath:directory isDirectory:&isDirectory/);
+  assert.match(contextual, /withCommand:command[\s\S]*?tabIndex:index[\s\S]*?parent:sourceSession/);
+  assert.match(contextual, /if \(!ok \|\| !strongSelf \|\| !newSession\)/);
+  assert.match(contextual, /newTab\.projectIdentifier = projectID\.length &&[\s\S]*?projectForIdentifier:projectID[\s\S]*?\? projectID : nil/);
+  assert.match(contextual, /\[strongSelf updateWorkspaceFilesRailIfNeeded\]/);
+  assert.match(contextual, /\[self updateWorkspaceRail\]/);
+  assert.doesNotMatch(contextual, /pendingNewTabProjectIdentifier/);
 });
 
 test("native sidebar exposes only sessions owned by its window", () => {

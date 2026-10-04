@@ -458,6 +458,10 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 // an active inline rename through its WebKit bridge.
 - (BOOL)commitActiveSidebarRenameAndRequestNewSessionIfNeeded;
 
+// Opens a shell in the selected tab's Project root or unfiled local directory.
+// Returns NO when no valid local context exists, so New Tab can use its usual path.
+- (BOOL)newShellTabInCurrentContextAtIndex:(nullable NSNumber *)index;
+
 #pragma mark - Web
 
 // Both still called from PTYSession+Browser.swift's iTermBrowserViewControllerDelegate

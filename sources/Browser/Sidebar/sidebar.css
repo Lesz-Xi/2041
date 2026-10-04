@@ -19,8 +19,8 @@
   --sb-field-bg: rgba(0, 0, 0, 0.045);
   --sb-field-ink: rgba(20, 20, 20, 0.86);
   --sb-avatar-bg: rgba(0, 0, 0, 0.08);
-  --sb-attention: rgba(58, 122, 210, 0.95);
-  --sb-live: rgba(20, 20, 20, 0.36);
+  --sb-attention: rgba(38, 96, 172, 0.98);
+  --sb-live: rgba(20, 20, 20, 0.72);
   --sb-accent-bar: rgba(20, 20, 20, 0.55);
 
   --sb-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
@@ -64,7 +64,7 @@
   --sb-field-ink: rgba(231, 226, 216, 0.88);
   --sb-avatar-bg: rgba(255, 255, 255, 0.10);
   --sb-attention: rgba(120, 165, 220, 0.95);
-  --sb-live: rgba(231, 226, 216, 0.34);
+  --sb-live: rgba(231, 226, 216, 0.74);
   --sb-accent-bar: rgba(231, 226, 216, 0.55);
   --sb-ink-tertiary: rgba(231, 226, 216, 0.36);
 }
@@ -493,6 +493,9 @@ body {
   background: var(--sb-avatar-bg);
   color: var(--sb-ink-secondary);
 }
+.project-header .chevron.custom {
+  color: var(--project-color, var(--sb-ink-secondary));
+}
 .project-header .chevron svg {
   width: var(--sb-mark);
   height: var(--sb-mark);
@@ -615,7 +618,8 @@ body {
   flex: 0 0 var(--sb-mark);
 }
 .row .marker.live {
-  opacity: 0.55;
+  /* One translucency layer, not token alpha multiplied by element opacity. */
+  opacity: 1;
   color: var(--sb-live);
 }
 .row .marker.active {
@@ -626,12 +630,14 @@ body {
   opacity: 1;
   color: var(--sb-attention);
 }
+/* Tab Color remains the source hue; JS derives this mark's legible display
+   lightness separately for each appearance and selected/hovered surface. */
 .row .marker.custom,
 .row .marker.custom.active,
 .row .marker.custom.live,
 .row .marker.custom.attention,
 .row.active .marker.custom {
-  opacity: 1 !important;
+  opacity: 1;
   color: var(--marker-color, var(--sb-ink));
 }
 .row.active .marker {
