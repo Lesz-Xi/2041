@@ -20,6 +20,7 @@
 
 #import <CoreText/CoreText.h>
 #import <QuartzCore/QuartzCore.h>
+#import <Security/Security.h>
 #import <WebKit/WebKit.h>
 
 NSString * const iTermWorkspaceRailChooseFolderPath = @"__aurelian_choose_folder__";
@@ -81,6 +82,73 @@ static NSString *const kFilesRailChangesExpandedKey = @"NoSyncFilesRailChangesEx
 static NSString *const kFilesRailProjectExpandedKey = @"NoSyncFilesRailProjectExpanded";
 static NSString *const kAurelianRailFacetKey = @"NoSyncAurelianRailFacet";
 static NSString *const kAurelianRailDestinationKey = @"NoSyncAurelianRailDestination";
+static NSString *const kFirecrawlKeychainService = @"dev.twin-sparrow.mcp.firecrawl";
+static NSString *const kFirecrawlKeychainAccount = @"default";
+
+static NSDictionary *iTermFirecrawlKeychainQuery(void) {
+    return @{
+        (id)kSecClass: (id)kSecClassGenericPassword,
+        (id)kSecAttrService: kFirecrawlKeychainService,
+        (id)kSecAttrAccount: kFirecrawlKeychainAccount,
+        (id)kSecAttrSynchronizable: @NO,
+    };
+}
+
+static OSStatus iTermFirecrawlKeychainStatus(void) {
+    NSMutableDictionary *query = [iTermFirecrawlKeychainQuery() mutableCopy];
+    query[(id)kSecReturnAttributes] = @YES;
+    query[(id)kSecMatchLimit] = (id)kSecMatchLimitOne;
+    CFTypeRef result = NULL;
+    const OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &result);
+    if (result) CFRelease(result);
+    return status;
+}
+
+static OSStatus iTermFirecrawlKeychainSave(NSData *rawKey) {
+    NSMutableDictionary *item = [iTermFirecrawlKeychainQuery() mutableCopy];
+    item[(id)kSecValueData] = rawKey;
+    OSStatus status = SecItemAdd((__bridge CFDictionaryRef)item, NULL);
+    if (status == errSecDuplicateItem) {
+        status = SecItemUpdate((__bridge CFDictionaryRef)iTermFirecrawlKeychainQuery(),
+                               (__bridge CFDictionaryRef)@{ (id)kSecValueData: rawKey });
+    }
+    return status;
+}
+
+// Read-only config inventory. Never bridge the raw MCP object (URLs, headers,
+// tokens, and environment references all stay on the native side).
+static void iTermMcpMergeConfigAtPath(NSString *path,
+                                      NSString *scope,
+                                      NSMutableDictionary<NSString *, NSDictionary *> *entries,
+                                      NSMutableArray<NSString *> *order,
+                                      NSMutableArray<NSString *> *issues) {
+    if (![NSFileManager.defaultManager fileExistsAtPath:path]) return;
+    NSString *label = [scope isEqualToString:@"user"] ? @"User" : @"Directory";
+    NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+    if (!attributes || [attributes fileSize] > 1024 * 1024) {
+        [issues addObject:[NSString stringWithFormat:@"%@ MCP configuration could not be read.", label]];
+        return;
+    }
+    NSData *data = [NSData dataWithContentsOfFile:path options:0 error:nil];
+    id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    NSDictionary *servers = [json isKindOfClass:NSDictionary.class] &&
+        [json[@"mcpServers"] isKindOfClass:NSDictionary.class] ? json[@"mcpServers"] : nil;
+    if (!servers) {
+        [issues addObject:[NSString stringWithFormat:@"%@ MCP configuration is unreadable or invalid.", label]];
+        return;
+    }
+    if (servers.count > 256) {
+        [issues addObject:[NSString stringWithFormat:@"%@ MCP configuration has too many entries to display.", label]];
+        return;
+    }
+    for (NSString *name in [[servers allKeys] sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)]) {
+        if (!entries[name]) [order addObject:name];
+        id value = servers[name];
+        NSString *state = ![value isKindOfClass:NSDictionary.class] ? @"invalid"
+            : [value[@"disabled"] isEqual:@YES] ? @"disabled" : @"listed";
+        entries[name] = @{ @"id": name, @"title": name, @"scope": scope, @"state": state };
+    }
+}
 
 static NSString *iTermSidebarCurrentFacet(void) {
     NSString *facet = [NSUserDefaults.standardUserDefaults stringForKey:kAurelianRailFacetKey];
@@ -1057,6 +1125,9 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 @property(nonatomic, strong) WKWebView *filesWebView;
 @property(nonatomic) BOOL filesRailReady;
 @property(nonatomic) NSUInteger sidebarStateRevision;
+@property(nonatomic, copy) NSString *firecrawlConnectionState;
+@property(nonatomic, copy) NSArray<NSDictionary *> *mcpConnectionRows;
+@property(nonatomic, copy) NSString *mcpInventoryIssue;
 @property(nonatomic) BOOL sidebarRenameShortcutPending;
 // Screen-space anchor for the New menu popover when presented from a web row.
 @property(nonatomic) NSRect sidebarNewMenuAnchorScreenRect;
@@ -1350,6 +1421,106 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     return out;
 }
 
+- (void)invalidateMcpInventory {
+    self.mcpConnectionRows = nil;
+    self.mcpInventoryIssue = nil;
+    self.firecrawlConnectionState = nil;
+}
+
+- (NSArray<NSDictionary *> *)sidebarMcpConnections {
+    if (![self sidebarPluginsSelected]) return @[];
+    if (self.mcpConnectionRows) return self.mcpConnectionRows;
+
+    NSMutableDictionary<NSString *, NSDictionary *> *entries = [NSMutableDictionary dictionary];
+    NSMutableArray<NSString *> *order = [NSMutableArray array];
+    NSMutableArray<NSString *> *issues = [NSMutableArray array];
+    NSString *agentDir = NSProcessInfo.processInfo.environment[@"TWIN-SPARROW_CODING_AGENT_DIR"];
+    if (!agentDir.length) agentDir = [NSHomeDirectory() stringByAppendingPathComponent:@".twin-sparrow/agent"];
+    agentDir = [agentDir stringByExpandingTildeInPath];
+    if ([agentDir isAbsolutePath]) {
+        iTermMcpMergeConfigAtPath([agentDir stringByAppendingPathComponent:@".mcp.json"],
+                                 @"user", entries, order, issues);
+    } else {
+        [issues addObject:@"Relative user MCP directory cannot be inspected here."];
+    }
+    NSString *directory = [self.sidebarMcpDirectory stringByStandardizingPath];
+    if (directory.length && [directory isAbsolutePath]) {
+        iTermMcpMergeConfigAtPath([directory stringByAppendingPathComponent:@".mcp.json"],
+                                 @"directory", entries, order, issues);
+    }
+    const OSStatus keychain = iTermFirecrawlKeychainStatus();
+    self.firecrawlConnectionState = keychain == errSecSuccess ? @"saved"
+        : keychain == errSecItemNotFound ? @"missing" : @"unavailable";
+    if (!entries[@"firecrawl"]) {
+        entries[@"firecrawl"] = @{ @"id": @"firecrawl", @"title": @"firecrawl",
+                                  @"scope": @"setup", @"state": @"setup" };
+        [order addObject:@"firecrawl"];
+    }
+    NSMutableArray<NSDictionary *> *rows = [NSMutableArray arrayWithCapacity:order.count];
+    for (NSString *name in order) {
+        NSDictionary *entry = entries[name];
+        if ([name isEqualToString:@"firecrawl"]) {
+            NSMutableDictionary *firecrawl = [entry mutableCopy];
+            firecrawl[@"credential"] = self.firecrawlConnectionState;
+            [rows addObject:firecrawl];
+        } else {
+            [rows addObject:entry];
+        }
+    }
+    self.mcpInventoryIssue = [issues componentsJoinedByString:@" · "];
+    self.mcpConnectionRows = rows;
+    return self.mcpConnectionRows;
+}
+
+- (void)showFirecrawlConnectionError:(NSString *)message {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = @"Firecrawl connection not changed";
+    alert.informativeText = message;
+    [alert addButtonWithTitle:@"OK"];
+    [alert runModal];
+}
+
+- (void)editFirecrawlConnection {
+    const BOOL saved = iTermFirecrawlKeychainStatus() == errSecSuccess;
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = saved ? @"Manage Firecrawl credential" : @"Add Firecrawl credential";
+    alert.informativeText = @"Paste the raw API key, without Bearer. It is stored in macOS Keychain and used by new Twin-Sparrow sessions. This is not a script plugin.";
+    [alert addButtonWithTitle:saved ? @"Replace Key" : @"Save Key"];
+    if (saved) [alert addButtonWithTitle:@"Remove Key"];
+    [alert addButtonWithTitle:@"Cancel"];
+    NSSecureTextField *field = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 0, 360, 26)];
+    field.placeholderString = @"Raw Firecrawl API key";
+    alert.accessoryView = field;
+    const NSModalResponse choice = [alert runModal];
+    if (saved && choice == NSAlertSecondButtonReturn) {
+        const OSStatus status = SecItemDelete((__bridge CFDictionaryRef)iTermFirecrawlKeychainQuery());
+        if (status != errSecSuccess && status != errSecItemNotFound) {
+            [self showFirecrawlConnectionError:@"Keychain could not remove the credential. Check that your login Keychain is unlocked."];
+        }
+        [self invalidateMcpInventory];
+        [self pushSidebarState];
+        return;
+    }
+    if (choice != NSAlertFirstButtonReturn) return;
+    NSString *rawKey = field.stringValue ?: @"";
+    if (!rawKey.length || [rawKey hasPrefix:@"Bearer "] ||
+        [rawKey rangeOfCharacterFromSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].location != NSNotFound) {
+        [self showFirecrawlConnectionError:@"Enter only the raw API key, without spaces, line breaks, or Bearer."];
+        return;
+    }
+    NSData *data = [rawKey dataUsingEncoding:NSUTF8StringEncoding];
+    if (!data.length || data.length > 4096) {
+        [self showFirecrawlConnectionError:@"The API key must be nonempty and at most 4096 bytes."];
+        return;
+    }
+    const OSStatus status = iTermFirecrawlKeychainSave(data);
+    if (status != errSecSuccess) {
+        [self showFirecrawlConnectionError:@"Keychain could not save the credential. Check that your login Keychain is unlocked."];
+    }
+    [self invalidateMcpInventory];
+    [self pushSidebarState];
+}
+
 - (void)selectSidebarFacet:(NSString *)facet {
     if (![facet isEqualToString:@"workspace"] &&
         ![facet isEqualToString:@"operator"] &&
@@ -1363,6 +1534,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 - (void)selectSidebarPlugins {
     [NSUserDefaults.standardUserDefaults setObject:@"plugins" forKey:kAurelianRailDestinationKey];
+    [self invalidateMcpInventory];
     [self pushSidebarState];
 }
 
@@ -1394,6 +1566,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     }
     NSString *workspaceName = self.sidebarWorkspaceName.length ? self.sidebarWorkspaceName
         : (self.sidebarProfileName.length ? self.sidebarProfileName : @"Aurelian");
+    NSArray<NSDictionary *> *mcpConnections = [self sidebarMcpConnections];
     NSDictionary *state = @{
         @"revision": @(revision),
         @"theme": [self filesRailThemeToken],
@@ -1405,6 +1578,9 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         @"unfiled": [self sidebarNormalizedItems:self.sidebarUnfiledItems],
         @"operators": [self sidebarDerivedOperators],
         @"plugins": [self sidebarDerivedPlugins],
+        @"mcpConnections": mcpConnections,
+        @"mcpInventoryIssue": self.mcpInventoryIssue ?: @"",
+        @"mcpDirectoryAvailable": @(self.sidebarMcpDirectory.length > 0),
         @"nodesFilter": self.sidebarNodesFilter ?: @"all",
         @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
         @"zoom": @(iTermWorkspaceChromeScale()),
@@ -1555,6 +1731,21 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         NSString *destination = [msg[@"destination"] isKindOfClass:NSString.class] ? msg[@"destination"] : @"";
         if ([destination isEqualToString:@"plugins"] || [destination isEqualToString:@"index"]) {
             [NSUserDefaults.standardUserDefaults setObject:destination forKey:kAurelianRailDestinationKey];
+            if ([destination isEqualToString:@"plugins"]) {
+                [self invalidateMcpInventory];
+                [self pushSidebarState];
+            }
+        }
+        return;
+    }
+    if ([action isEqualToString:@"refreshMcpConnections"]) {
+        [self invalidateMcpInventory];
+        [self pushSidebarState];
+        return;
+    }
+    if ([action isEqualToString:@"mcpConnectionClick"]) {
+        if ([identifier isEqualToString:@"firecrawl"]) {
+            [self editFirecrawlConnection];
         }
         return;
     }
@@ -1760,6 +1951,15 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 - (void)setSidebarWorkspaceName:(NSString *)sidebarWorkspaceName {
     _sidebarWorkspaceName = [sidebarWorkspaceName copy];
+    [self pushSidebarState];
+}
+
+- (void)setSidebarMcpDirectory:(NSString *)sidebarMcpDirectory {
+    NSString *directory = [[sidebarMcpDirectory stringByExpandingTildeInPath] stringByStandardizingPath];
+    if ((_sidebarMcpDirectory == nil && directory == nil) ||
+        [_sidebarMcpDirectory isEqualToString:directory]) return;
+    _sidebarMcpDirectory = [directory copy];
+    [self invalidateMcpInventory];
     [self pushSidebarState];
 }
 

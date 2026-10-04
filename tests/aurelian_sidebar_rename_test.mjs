@@ -15,12 +15,15 @@ class FakeElement {
     this.className = "";
     this.value = "";
     this.spellcheck = false;
+    this.dataset = {};
     this.style = {
       values: new Map(),
       setProperty(name, value) { this.values.set(name, value); },
     };
     this.listeners = new Map();
     this.children = [];
+    this.clientWidth = 0;
+    this.attributes = new Map();
   }
 
   addEventListener(type, listener) {
@@ -42,7 +45,8 @@ class FakeElement {
 
   focus() {}
   select() {}
-  setAttribute() {}
+  setAttribute(name, value) { this.attributes.set(name, value); }
+  getAttribute(name) { return this.attributes.get(name) ?? null; }
   getBoundingClientRect() {
     return { left: 0, top: 0, width: 10, height: 10 };
   }
@@ -132,7 +136,8 @@ test("Tab Color drives the nine-dot marker with readable contrast in both appear
       const row = vm.runInContext('makeTerminalNodeRow({ id: "one", title: "Session", color: swatch, active: true })', context);
       const marker = row.children[0];
       const rendered = marker.style.values.get("--marker-color");
-      assert.equal(marker.getAttribute?.("data-color") ?? marker.title, `Tab color ${swatch}`);
+      assert.equal(marker.getAttribute("data-color"), swatch);
+      assert.equal(marker.title, `Tab color ${swatch}`);
       assert.ok(/^#[0-9a-fA-F]{6}$/.test(rendered), `${theme} ${swatch}: ${rendered}`);
       assert.ok(colorContrast(rendered, surface) >= 3.19, `${theme} ${swatch} rendered ${rendered}`);
       assert.match(marker.className, /custom/);
@@ -618,4 +623,94 @@ test("Project launch identity round-trips through native tab restoration", () =>
     const body = source.slice(start, source.indexOf("\n}\n", start) + 3);
     assert.match(body, /invalidateRestorableState/);
   }
+});
+
+test("MCP inventory shows scope and disabled overrides without implying live connectivity", () => {
+  const { context, messages } = loadSidebar();
+  const scroll = new FakeElement("div");
+  context.testScroll = scroll;
+  vm.runInContext(`current.mcpDirectoryAvailable = true; current.mcpConnections = [
+    { id: "exa", title: "exa", scope: "user", state: "listed" },
+    { id: "paper", title: "paper", scope: "directory", state: "disabled" },
+    { id: "firecrawl", title: "firecrawl", scope: "user", state: "listed", credential: "saved" }
+  ]; current.plugins = []; renderPluginsIndex(testScroll)`, context);
+  const section = scroll.children[0];
+  const [heading, note, exa, paper, firecrawl] = section.children;
+  assert.match(note.textContent, /current directory configuration.*\/mcp status/);
+  assert.equal(exa.tagName, "DIV");
+  assert.equal(exa.children[1].children[0].textContent, "exa");
+  assert.equal(exa.children[1].children[1].textContent, "User-wide");
+  assert.equal(exa.children[2].textContent, "listed");
+  exa.dispatch("click");
+  assert.equal(messages.length, 0);
+  assert.equal(paper.children[1].children[1].textContent, "This directory");
+  assert.equal(paper.children[2].textContent, "disabled");
+  assert.equal(firecrawl.tagName, "BUTTON");
+  assert.equal(firecrawl.children[2].textContent, "key saved");
+  assert.equal(firecrawl.getAttribute("aria-label"), "Manage Firecrawl credential");
+  firecrawl.dispatch("click");
+  assert.equal(messages.at(-1).action, "mcpConnectionClick");
+  assert.equal(messages.at(-1).id, "firecrawl");
+  heading.children[1].dispatch("click");
+  assert.equal(messages.at(-1).action, "refreshMcpConnections");
+  assert.equal(JSON.stringify(messages).includes("API key"), false);
+
+  const native = readFileSync(
+    new URL("../sources/TerminalView/iTermWorkspaceRailView.m", import.meta.url),
+    "utf8"
+  );
+  const state = objectiveCMethodSource(native, "- (void)pushSidebarState {", "- (void)" );
+  assert.match(state, /@"mcpConnections": mcpConnections/);
+  assert.doesNotMatch(state, /kSecValueData|FIRECRAWL_AUTHORIZATION/);
+  const inventory = objectiveCMethodSource(native, "- (NSArray<NSDictionary *> *)sidebarMcpConnections {", "- (void)showFirecrawlConnectionError:");
+  assert.doesNotMatch(inventory, /@"headers"|@"url"|kSecValueData/);
+  assert.match(native, /if \(\[action isEqualToString:@"mcpConnectionClick"\]\)/);
+  assert.match(native, /NSSecureTextField/);
+  assert.match(inventory, /iTermMcpMergeConfigAtPath\([\s\S]*@"user"[\s\S]*iTermMcpMergeConfigAtPath\([\s\S]*@"directory"/);
+  const terminal = readFileSync(
+    new URL("../sources/TerminalView/PseudoTerminal.m", import.meta.url), "utf8"
+  );
+  assert.match(terminal, /rail\.sidebarMcpDirectory = self\.currentSession\.currentLocalWorkingDirectory/);
+});
+
+test("Pinterest is a separate TUI integration, not an MCP or a connection claim", () => {
+  const { context, messages } = loadSidebar();
+  const scroll = new FakeElement("div");
+  context.testScroll = scroll;
+  vm.runInContext(`current.mcpConnections = [{ id: "exa", title: "exa", scope: "user", state: "listed" }];
+    current.plugins = []; renderPluginsIndex(testScroll)`, context);
+  assert.equal(scroll.children.length, 3);
+  const [mcp, integrations, scripts] = scroll.children;
+  assert.equal(mcp.children.some((child) => child.children?.[1]?.children?.[0]?.textContent === "Pinterest"), false);
+  assert.equal(integrations.children[0].children[0].textContent, "TUI Integrations");
+  const row = integrations.children[1];
+  assert.equal(row.tagName, "DIV");
+  assert.equal(row.children[1].children[0].textContent, "Pinterest");
+  assert.equal(row.children[1].children[1].textContent, "Read-only boards + Pins");
+  assert.equal(row.children[2].textContent, "TUI");
+  assert.match(integrations.children[2].textContent, /\/pinterest status/);
+  assert.doesNotMatch(JSON.stringify(integrations), /connected|authorized|enabled|APP_SECRET|access_token/);
+  row.dispatch("click");
+  assert.equal(messages.length, 0);
+  assert.equal(scripts.children[0].children[0].textContent, "Script Plugins");
+});
+
+test("MCP setup and config errors are explicit, not a false connected status", () => {
+  const { context, messages } = loadSidebar();
+  const scroll = new FakeElement("div");
+  context.testScroll = scroll;
+  vm.runInContext(`current.mcpDirectoryAvailable = false;
+    current.mcpInventoryIssue = "User MCP configuration is unreadable or invalid.";
+    current.mcpConnections = [{ id: "firecrawl", title: "firecrawl", scope: "setup", state: "setup", credential: "missing" }];
+    current.plugins = []; renderPluginsIndex(testScroll)`, context);
+  const [heading, note, issue, row] = scroll.children[0].children;
+  assert.match(note.textContent, /^User configuration/);
+  assert.match(issue.textContent, /unreadable or invalid/);
+  assert.equal(issue.getAttribute("role"), "status");
+  assert.equal(row.children[1].children[1].textContent, "Not in MCP config · Search + Scrape");
+  assert.equal(row.children[2].textContent, "not listed");
+  row.dispatch("click");
+  assert.equal(messages.at(-1).action, "mcpConnectionClick");
+  heading.children[1].dispatch("click");
+  assert.equal(messages.at(-1).action, "refreshMcpConnections");
 });

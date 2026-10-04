@@ -132,6 +132,9 @@ let current = {
     operators: [],
     engines: [],
     plugins: [],
+    mcpConnections: [],
+    mcpInventoryIssue: "",
+    mcpDirectoryAvailable: false,
     destination: "index",
     nodesFilter: "all",
     zoom: 1,
@@ -573,16 +576,92 @@ function renderWorkspaceIndex(scroll) {
     }
 }
 function renderPluginsIndex(scroll) {
-    const section = el("div", "section");
-    section.appendChild(makeEyebrow("Installed"));
+    const connections = el("div", "section mcp-section");
+    const heading = el("div", "mcp-heading");
+    heading.appendChild(makeEyebrow("MCP Connections"));
+    const refresh = el("button", "mcp-refresh");
+    refresh.type = "button";
+    refresh.textContent = "Refresh";
+    refresh.setAttribute("aria-label", "Refresh MCP configuration inventory");
+    refresh.addEventListener("click", () => post({ action: "refreshMcpConnections" }));
+    heading.appendChild(refresh);
+    connections.appendChild(heading);
+    const note = el("p", "mcp-note");
+    note.textContent = current.mcpDirectoryAvailable
+        ? "User + current directory configuration · /mcp status checks the live session"
+        : "User configuration · /mcp status checks the live session";
+    connections.appendChild(note);
+    if (current.mcpInventoryIssue) {
+        const issue = el("p", "mcp-issue");
+        issue.setAttribute("role", "status");
+        issue.textContent = current.mcpInventoryIssue;
+        connections.appendChild(issue);
+    }
+    for (const connection of current.mcpConnections || []) {
+        const isFirecrawl = connection.id === "firecrawl";
+        const node = el(isFirecrawl ? "button" : "div", "row mcp-row");
+        if (isFirecrawl) {
+            node.setAttribute("type", "button");
+            node.setAttribute("aria-label", "Manage Firecrawl credential");
+            node.addEventListener("click", () => post({ action: "mcpConnectionClick", id: connection.id }));
+        }
+        const marker = el("span", "marker");
+        marker.innerHTML = GLYPHS.plugins;
+        node.appendChild(marker);
+        const text = el("div", "rtext");
+        const name = el("div", "rtitle");
+        name.textContent = connection.title;
+        text.appendChild(name);
+        const sub = el("div", "rsub");
+        const scope = connection.scope === "directory" ? "This directory"
+            : connection.scope === "user" ? "User-wide" : "Not in MCP config";
+        fillSubtitle(sub, isFirecrawl ? `${scope} · Search + Scrape` : scope);
+        subtitleObserver.observe(sub);
+        text.appendChild(sub);
+        node.appendChild(text);
+        const meta = el("span", "meta");
+        meta.textContent = connection.state === "disabled" ? "disabled"
+            : connection.state === "invalid" ? "invalid"
+                : connection.state === "setup" ? "not listed"
+                    : isFirecrawl && connection.credential === "saved" ? "key saved"
+                        : isFirecrawl && connection.credential === "missing" ? "no saved key"
+                            : isFirecrawl ? "key unavailable" : "listed";
+        node.appendChild(meta);
+        connections.appendChild(node);
+    }
+    scroll.appendChild(connections);
+    const integrations = el("div", "section integration-section");
+    integrations.appendChild(makeEyebrow("TUI Integrations"));
+    const pinterest = el("div", "row mcp-row");
+    const pinterestMarker = el("span", "marker");
+    pinterestMarker.innerHTML = GLYPHS.plugins;
+    pinterest.appendChild(pinterestMarker);
+    const pinterestText = el("div", "rtext");
+    const pinterestName = el("div", "rtitle");
+    pinterestName.textContent = "Pinterest";
+    pinterestText.appendChild(pinterestName);
+    const pinterestSub = el("div", "rsub");
+    pinterestSub.textContent = "Read-only boards + Pins";
+    pinterestText.appendChild(pinterestSub);
+    pinterest.appendChild(pinterestText);
+    const pinterestMeta = el("span", "meta");
+    pinterestMeta.textContent = "TUI";
+    pinterest.appendChild(pinterestMeta);
+    integrations.appendChild(pinterest);
+    const integrationNote = el("p", "mcp-note");
+    integrationNote.textContent = "Use /pinterest status in Twin-Sparrow for app, account, and read-gate status.";
+    integrations.appendChild(integrationNote);
+    scroll.appendChild(integrations);
+    const section = el("div", "section script-section");
+    section.appendChild(makeEyebrow("Script Plugins"));
     scroll.appendChild(section);
     const plugins = current.plugins || [];
     if (!plugins.length) {
         const hint = el("div", "empty-hint");
         const lead = el("span", "empty-lead");
-        lead.textContent = "No plugins installed.";
+        lead.textContent = "No script plugins installed.";
         const sub = el("span", "empty-sub");
-        sub.textContent = "Scripts and browser extensions you add appear here.";
+        sub.textContent = "Scripts you add appear here.";
         hint.appendChild(lead);
         hint.appendChild(sub);
         section.appendChild(hint);
@@ -792,6 +871,9 @@ function setState(state) {
         operators: Array.isArray(state.operators) ? state.operators : [],
         engines: Array.isArray(state.engines) ? state.engines : [],
         plugins: Array.isArray(state.plugins) ? state.plugins : [],
+        mcpConnections: Array.isArray(state.mcpConnections) ? state.mcpConnections : [],
+        mcpInventoryIssue: typeof state.mcpInventoryIssue === "string" ? state.mcpInventoryIssue : "",
+        mcpDirectoryAvailable: state.mcpDirectoryAvailable === true,
         nodesFilter: state.nodesFilter || "all",
         emptyProjectsHint: state.emptyProjectsHint || "",
         zoom: typeof state.zoom === "number" && Number.isFinite(state.zoom) ? state.zoom : 1,

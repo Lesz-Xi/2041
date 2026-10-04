@@ -10599,6 +10599,7 @@ static NSString *const kAurelianPinnedSessionGUIDsKey = @"NoSyncAurelianPinnedSe
         ? _workspaceController.currentWorkspace.name
         : @"Aurelian";
     rail.sidebarWorkspaceName = workspaceName;
+    rail.sidebarMcpDirectory = self.currentSession.currentLocalWorkingDirectory;
     [rail setSidebarProjectItems:projects
                    unfiledItems:unfiled
                     nodesFilter:filter
