@@ -33,15 +33,35 @@ final class ContextAuthoredWindowSelection {
     let windowID: UUID
     private let store: ContextAuthoredWorkStore
     private let lock = NSLock()
+    private let selectedReadSlot: ContextSelectedWorkReadSlot
     private var context: AuthoredSelectionContext
     private var mode: AuthoredSelectionMode = .followSession
     private var editor: AuthoredEditorContext?
     private var dirty = false
+    private var hostClosed = false
+    private var hostSaveReservation: UUID?
+    private var hostDraftGeneration = UUID()
+    private var hostSavedDraftGeneration: UUID?
     init(windowID: UUID, store: ContextAuthoredWorkStore) {
         self.windowID = windowID
         self.store = store
-        context = AuthoredSelectionContext(windowID: windowID, generation: UUID(), projectID: nil, work: nil)
+        let initial = AuthoredSelectionContext(windowID: windowID, generation: UUID(), projectID: nil, work: nil)
+        context = initial
+        selectedReadSlot = ContextSelectedWorkReadSlot(store: store, selection: initial)
     }
+    // Metadata-only main-thread boundary; no store lookup/I/O. Membership, persisted bytes,
+    // selection and latest request are rechecked by the background read/publication path.
+    func selectedReadBinding() throws -> AuthoredSelectedWorkReadBinding {
+        lock.lock(); defer { lock.unlock() }
+        guard let work = context.work, context.projectID == work.projectID else { throw AuthoredWorkError.missingTarget }
+        return try selectedReadSlot.binding(for: context)
+    }
+    var selectedReadPage: AuthoredSelectedWorkPage? {
+        lock.lock(); defer { lock.unlock() }
+        return selectedReadSlot.snapshot(for: context)
+    }
+    func discardSelectedRead() { selectedReadSlot.discard() }
+    var retainedSelectedReadBodyBytes: Int { selectedReadSlot.retainedBodyBytes }
     var snapshot: AuthoredWindowSelectionSnapshot {
         lock.lock(); defer { lock.unlock() }
         return AuthoredWindowSelectionSnapshot(context: context, mode: mode)
@@ -149,17 +169,7 @@ final class ContextAuthoredWindowSelection {
         do {
             try validateEditor(binding)
             guard let work = binding.selection.work else { return .rejected(.missingTarget) }
-            switch (binding.kind, mutation) {
-            case (.mandate, .saveMandate(_, _, let head)):
-                guard head == binding.expectedHead else { return .rejected(.conflict) }
-            case (.comparison, .saveComparison(_, let recordID, let head, _)):
-                guard head == binding.expectedHead,
-                      head == nil || recordID == head?.recordID else { return .rejected(.conflict) }
-            case (.continuity, .retain(let content, _)):
-                guard binding.expectedHead == nil || content.supersedes == binding.expectedHead ||
-                      content.resolves == binding.expectedHead else { return .rejected(.conflict) }
-            default: return .rejected(.invalidContent)
-            }
+            try validateEditorMutation(binding, mutation: mutation)
             // A committed unknown-ack request reconciles via the store's exact fingerprint
             // before checking a now-advanced workVersion. Changed-body reuse still rejects.
             if try store.receipt(requestID: binding.requestID, projectID: work.projectID) == nil {
@@ -205,6 +215,121 @@ final class ContextAuthoredWindowSelection {
         // Rotate even on equal targets: a prior process/surface context must never revive.
         replace(projectID: bookmark.projectID, work: bookmark.work, mode: bookmark.mode)
     }
+    // Host-only split-phase path. Host handles never expose this selection's legacy window ->
+    // store APIs. Validation holds store -> window -> ticket -> slot only for short application;
+    // backend I/O has completed before acquiring the window lock.
+    func hostSelect(projectID: UUID?, work: AuthoredWorkKey?, mode: AuthoredSelectionMode,
+                    expected: AuthoredSelectionContext, ticket: AuthoredHostTicket, clock: () -> UInt64) -> AuthoredHostOutcome {
+        lock.lock(); defer { lock.unlock() }
+        return ticket.apply(clock: clock) {
+            guard !hostClosed, context == expected, hostSaveReservation == nil else { throw AuthoredWorkError.staleContext }
+            guard mode != .pinned || work != nil else { throw AuthoredWorkError.invalidContent }
+            try requireCleanSelectionChange()
+            replace(projectID: projectID, work: work, mode: mode)
+            return .selected(.init(context: context, mode: self.mode))
+        }
+    }
+    func hostOpenEditor(expected: AuthoredSelectionContext, kind: AuthoredRecordKind,
+                        head: AuthoredRevisionReference?, state: AuthoredWorkState?,
+                        ticket: AuthoredHostTicket, clock: () -> UInt64) -> AuthoredHostOutcome {
+        lock.lock(); defer { lock.unlock() }
+        return ticket.apply(clock: clock) {
+            guard !hostClosed, context == expected, hostSaveReservation == nil else { throw AuthoredWorkError.staleContext }
+            guard editor == nil else { throw AuthoredWorkError.dirtyEditor }
+            guard let work = context.work, let state = state, state.key == work else { throw AuthoredWorkError.missingTarget }
+            if let head = head {
+                guard head.work == work, head.kind == kind,
+                      state.heads[head.recordID.uuidString] == head.revisionID else { throw AuthoredWorkError.conflict }
+                _ = try state.revision(head)
+            }
+            if kind == .mandate {
+                guard state.mandateRecordID == head?.recordID else { throw AuthoredWorkError.conflict }
+            }
+            let binding = AuthoredEditorContext(selection: context, requestID: UUID(), kind: kind,
+                                                expectedVersion: state.version, expectedHead: head)
+            editor = binding; dirty = false
+            hostDraftGeneration = UUID(); hostSavedDraftGeneration = nil
+            return .openedEditor(binding)
+        }
+    }
+    func hostSave(_ binding: AuthoredEditorContext, mutation: AuthoredMutation,
+                  ticket: AuthoredHostTicket, clock: () -> UInt64) -> AuthoredHostOutcome {
+        lock.lock()
+        do {
+            try validateHostEditor(binding)
+            try validateEditorMutation(binding, mutation: mutation)
+            guard let work = binding.selection.work else { throw AuthoredWorkError.missingTarget }
+            if let denied = ticket.reserveWrite(clock: clock) { lock.unlock(); return denied }
+            let reservation = UUID(), draftGeneration = hostDraftGeneration
+            hostSaveReservation = reservation
+            lock.unlock()
+            // Persisted CAS, exact request replay and unknown-ack reconciliation remain owned
+            // by the store. Close may rotate selection now, but cannot retarget this request.
+            let result = store.submit(.init(id: binding.requestID, work: work,
+                expectedVersion: binding.expectedVersion, mutation: mutation))
+            lock.lock()
+            if hostSaveReservation == reservation {
+                hostSaveReservation = nil
+                if case .committed = result { hostSavedDraftGeneration = draftGeneration }
+            }
+            lock.unlock()
+            return .saved(result)
+        } catch let error as AuthoredWorkError { lock.unlock(); return .rejected(error) }
+        catch { lock.unlock(); return .rejected(.storageUnavailable) }
+    }
+    func hostFinishEditor(_ binding: AuthoredEditorContext, receipt: AuthoredStoredReceipt?,
+                          ticket: AuthoredHostTicket, clock: () -> UInt64) -> AuthoredHostOutcome {
+        lock.lock(); defer { lock.unlock() }
+        return ticket.apply(clock: clock) {
+            try validateHostEditor(binding)
+            guard hostSavedDraftGeneration == hostDraftGeneration else { throw AuthoredWorkError.dirtyEditor }
+            guard let work = binding.selection.work, let stored = receipt, !stored.invalidated,
+                  stored.receipt.work == work, stored.receipt.requestID == binding.requestID,
+                  stored.receipt.version == (try binding.expectedVersion.advanced()),
+                  !stored.receipt.references.isEmpty,
+                  stored.receipt.references.allSatisfy({ $0.kind == binding.kind }) else { throw AuthoredWorkError.conflict }
+            editor = nil; dirty = false; hostSavedDraftGeneration = nil; return .finishedEditor
+        }
+    }
+    func hostReconcile(expected: AuthoredSelectionContext, invalid: Bool,
+                       ticket: AuthoredHostTicket, clock: () -> UInt64) -> AuthoredHostOutcome {
+        lock.lock(); defer { lock.unlock() }
+        return ticket.apply(clock: clock) {
+            guard !hostClosed, context == expected, hostSaveReservation == nil else { throw AuthoredWorkError.staleContext }
+            if invalid { replace(projectID: nil, work: nil, mode: .followSession, preserveEditor: true) }
+            return .reconciled(.init(context: context, mode: mode))
+        }
+    }
+    func hostMarkEditorDirty(_ binding: AuthoredEditorContext) throws {
+        lock.lock(); defer { lock.unlock() }; try validateHostEditor(binding)
+        dirty = true; hostDraftGeneration = UUID(); hostSavedDraftGeneration = nil
+    }
+    func hostDiscardEditor(_ binding: AuthoredEditorContext) throws {
+        lock.lock(); defer { lock.unlock() }; try validateHostEditor(binding)
+        editor = nil; dirty = false; hostSavedDraftGeneration = nil
+    }
+    func hostClose() {
+        lock.lock(); defer { lock.unlock() }
+        hostClosed = true
+        replace(projectID: nil, work: nil, mode: .followSession, preserveEditor: true)
+    }
+    private func validateHostEditor(_ binding: AuthoredEditorContext) throws {
+        guard !hostClosed, hostSaveReservation == nil, editor == binding,
+              context == binding.selection else { throw AuthoredWorkError.staleContext }
+    }
+    private func validateEditorMutation(_ binding: AuthoredEditorContext, mutation: AuthoredMutation) throws {
+        switch (binding.kind, mutation) {
+        case (.mandate, .saveMandate(_, _, let head)):
+            guard head == binding.expectedHead else { throw AuthoredWorkError.conflict }
+        case (.comparison, .saveComparison(_, let recordID, let head, _)):
+            guard head == binding.expectedHead,
+                  head == nil || recordID == head?.recordID else { throw AuthoredWorkError.conflict }
+        case (.continuity, .retain(let content, _)):
+            guard binding.expectedHead == nil || content.supersedes == binding.expectedHead ||
+                  content.resolves == binding.expectedHead else { throw AuthoredWorkError.conflict }
+        default: throw AuthoredWorkError.invalidContent
+        }
+    }
     private func validateWork(_ work: AuthoredWorkKey?, projectID: UUID?) throws {
         if let projectID = projectID, !store.isRegisteredProject(projectID) { throw AuthoredWorkError.wrongProject }
         guard let work = work else { return }
@@ -220,6 +345,7 @@ final class ContextAuthoredWindowSelection {
     }
     private func replace(projectID: UUID?, work: AuthoredWorkKey?, mode: AuthoredSelectionMode, preserveEditor: Bool = false) {
         context = AuthoredSelectionContext(windowID: windowID, generation: UUID(), projectID: projectID, work: work)
+        selectedReadSlot.replaceSelection(context)
         self.mode = mode
         if !preserveEditor { editor = nil; dirty = false }
     }

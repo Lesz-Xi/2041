@@ -1,0 +1,1578 @@
+{
+  "schema": "aurelian.recovery-authority.process-characterization.v1",
+  "command": [
+    "tools/characterize_recovery_authority.py",
+    "--output",
+    "/tmp/aurelian-authority-core-vzzcwzjd/process-final-reviewed.json",
+    "--repetitions",
+    "2"
+  ],
+  "developer": "/Applications/Xcode.app/Contents/Developer",
+  "sources_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "c7c8d686d4f93c99508afa46c61f7c57594a19235475546e222dcaa972dbe486",
+    "sources/ContextWorkflow/ContextWorkValidation.swift": "eb50cdb061ecd9004cfdfac2ba54da36b6b8f4dd107e125a21a2adc80edc6550",
+    "sources/ContextWorkflow/ContextCheckpointBackup.swift": "2c60d3318f93671f0c343e2f8692f0529b6d4ccf46e77d1b2ae9c55fc5a2b23e",
+    "sources/ContextWorkflow/ContextRecoveryAuthority.swift": "a3914784afa344eac06a96c1a8369101ee899af6664d5610711ff7a9cd5e5db9",
+    "tools/recovery-authority-probe/main.swift": "235df20a5c38c1a2512423af809ef78fec20ba0eefda9552c419621d8dca8dab",
+    "tools/characterize_recovery_authority.py": "b84a68e1a23fe292fcaa7431e195b1ffcb66223912e5a644eb3c9b4ca5bf4200",
+    "tools/characterize_authored_storage.py": "8bda2168a39c2ff5a8f61a999bb470257a08468e0256baa3aa6ea83eb136f8e6"
+  },
+  "cases": [
+    {
+      "candidate": "bundle",
+      "operation": "intent",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "8ac828d9654f1c7d8935e0a924fac5687e77f33f1dc8f28383e5dd9dc7929ebf"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "8ac828d9654f1c7d8935e0a924fac5687e77f33f1dc8f28383e5dd9dc7929ebf"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "b0b205422f13eff0354595d997ab72b008643b49726ac5ced2c93364060ca4ec",
+        "status": "intentRecorded"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "intent",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "34dce50a2fb05a01ba4fce4a03b7591f26cc2b7f869472f327174a253543246c"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "34dce50a2fb05a01ba4fce4a03b7591f26cc2b7f869472f327174a253543246c"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "519e79f314be52376b1ea1686c2b1fe88fd43655b359ae8a967f1de61aabf765",
+        "status": "intentRecorded"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "intent",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "29a23b1f7e7d5427c4b8c76a2a14aebfa1b067b15579b9ff652f876629408bdc"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "6901cc66fa1b20201bcd0dea1031df241a7141aeb87dd3cef6148d76c6b83ace",
+        "status": "intentRecorded"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "6901cc66fa1b20201bcd0dea1031df241a7141aeb87dd3cef6148d76c6b83ace",
+        "status": "intentRecorded"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "intent",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "d10e8a3f15c4c9337ddd8b2db9eb5dac7aa96224608c745c5fc8d0ba3490345c"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "29eba634f753fa8028cdf21590a5aaa7230760936a01b6c09f17dc9436349f85",
+        "status": "intentRecorded"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "29eba634f753fa8028cdf21590a5aaa7230760936a01b6c09f17dc9436349f85",
+        "status": "intentRecorded"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "reserve",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "f3050a052edefdb47a3befd2c18a18e412389049406ed6f97b2de988b6b44ec2",
+        "status": "intentRecorded"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "f3050a052edefdb47a3befd2c18a18e412389049406ed6f97b2de988b6b44ec2",
+        "status": "intentRecorded"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "af7aa4caad6c03ab5e897db3358287adc4c07ebca05805632e61186ff91f9e61",
+        "status": "effectReserved"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "reserve",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "bea65371ecdcf74a76783b748fe2bf41cff729bf4c9a01197fba94555ca19273",
+        "status": "intentRecorded"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "bea65371ecdcf74a76783b748fe2bf41cff729bf4c9a01197fba94555ca19273",
+        "status": "intentRecorded"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "84cd9cfdc9ba76931b65efcd3850069d5c5f71bb8f784565fdf54663c0575fea",
+        "status": "effectReserved"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "reserve",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "acf6e3bf3aa980e54f49ba34540f5d9e5e63d6dbc5254df6bb5bf2bd1fdb9855",
+        "status": "intentRecorded"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "f16338841f10a278171f60029451c6af18935e5a2eed223335f3aabeea0a9eb3",
+        "status": "effectReserved"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "f16338841f10a278171f60029451c6af18935e5a2eed223335f3aabeea0a9eb3",
+        "status": "effectReserved"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "reserve",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "1d12741a37a7d29275146df56814a906237faffa5bed496174f55b806e3a0fcf",
+        "status": "intentRecorded"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "09f40cdabbcf5a3668b9262f233c1a0b1d1306802b10bd6b2ba37e0cb1b669d7",
+        "status": "effectReserved"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "09f40cdabbcf5a3668b9262f233c1a0b1d1306802b10bd6b2ba37e0cb1b669d7",
+        "status": "effectReserved"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "outcome",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "0d8c5c17def641459b2b2d08b84c41794875c798ce3672f6da649ffdfda8b9cc",
+        "status": "effectReserved"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "0d8c5c17def641459b2b2d08b84c41794875c798ce3672f6da649ffdfda8b9cc",
+        "status": "effectReserved"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "3315da7b7abe7bf827a98355637f8ad273bd9c17f97b173775e917192ae4c889",
+        "status": "committed"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "outcome",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "6a5b2276fe01e5d8c87437f8052627d1c492b22939b56a1e3b6a9e5a7ee49dc0",
+        "status": "effectReserved"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "6a5b2276fe01e5d8c87437f8052627d1c492b22939b56a1e3b6a9e5a7ee49dc0",
+        "status": "effectReserved"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "d08ea9b82ef547e636cc0cb51eabfe3580ead431b77fc535971aa1d139eba8be",
+        "status": "committed"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "outcome",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "4d9582bbb3fc831658c3041c911bf5742f5b09995d59a29fc872962e9bfbdd22",
+        "status": "effectReserved"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "6173f99c40e5ca7efacd6ebb1fad23b989005f2905b006b605d76202752959ef",
+        "status": "committed"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "6173f99c40e5ca7efacd6ebb1fad23b989005f2905b006b605d76202752959ef",
+        "status": "committed"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "outcome",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "0fc97f4127d253f2eb2b91d2f9148aaf19eded2842840c1994adf9e712d749c5",
+        "status": "effectReserved"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "2e3395a3d2fd187936e4b828d248e9d2da8ac53710ce400eaa2151ea638230ea",
+        "status": "committed"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "2e3395a3d2fd187936e4b828d248e9d2da8ac53710ce400eaa2151ea638230ea",
+        "status": "committed"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "certify",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "c654f1c6c62dc59ad407a2d6a96ebe18d178be8fc05a206270e8fc0fa5ad5007"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "c654f1c6c62dc59ad407a2d6a96ebe18d178be8fc05a206270e8fc0fa5ad5007"
+      },
+      "reconciled": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "C9A23CD1-E00E-4F6B-A242-8068EAAF7D79",
+          "requestID": "07DA2403-2F10-4EAC-96B5-FEF6AC0B1C83"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "5fd73e813a9de13d22c144d05b2c571b949506ff02f5bc616c63f648d54d6d62"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "certify",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "7ac61a9535eef0b017bacb1f0e5308be7021d7abb8596b1b3db18240ba0092ce"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "7ac61a9535eef0b017bacb1f0e5308be7021d7abb8596b1b3db18240ba0092ce"
+      },
+      "reconciled": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "72A74F7E-A2BC-46EA-8E69-112A6AEDF01F",
+          "requestID": "BF034713-19D1-452A-8EC7-BB145E128581"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "d8a9db9ba5492c25ef5a85083f1600394c3e645869812ef9f9b961c9496933b8"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "certify",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "492cc0e7c2917dd98e8e789a1ad5bd1442465bc39d5ebc284f1416f45e31bb14"
+      },
+      "recovered": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "4361BF8E-EFED-45C6-B95F-B8C86F2C2E69",
+          "requestID": "B518C66D-414A-43F1-9C5C-DB1CF26E5E9E"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "6b839d05e2c94528fe60fc0682396f1b1381a7f6c334c3a2eabf4f77a61a6120"
+      },
+      "reconciled": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "4361BF8E-EFED-45C6-B95F-B8C86F2C2E69",
+          "requestID": "B518C66D-414A-43F1-9C5C-DB1CF26E5E9E"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "6b839d05e2c94528fe60fc0682396f1b1381a7f6c334c3a2eabf4f77a61a6120"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "operation": "certify",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "e033a9433edad6a8b483e52dd50aba682a82f0bd79fb621d4303a9ffff0b96b7"
+      },
+      "recovered": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "8D90B53A-1DA2-44E1-AE10-B1366523B480",
+          "requestID": "289E0070-97A1-4C51-B92C-450F0D82208C"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "a44a5aa895139af117e3e8d6bc2139133dad354cbbd4db7da383ffd6c469be80"
+      },
+      "reconciled": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "8D90B53A-1DA2-44E1-AE10-B1366523B480",
+          "requestID": "289E0070-97A1-4C51-B92C-450F0D82208C"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "a44a5aa895139af117e3e8d6bc2139133dad354cbbd4db7da383ffd6c469be80"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "intent",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "02d4ef88a17125b3542be72691a94db32e4124c8038f6dbb07c917adaef4d79c"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "02d4ef88a17125b3542be72691a94db32e4124c8038f6dbb07c917adaef4d79c"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "9a47b939a9c8cdcbbefca8c38c3d6c2e5c9f2c3c640b9455327f7c5f016571c1",
+        "status": "intentRecorded"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "intent",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "78433287e6e20af34d64e646e09ed971eec75f9525aa664410629c81c562f44d"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "78433287e6e20af34d64e646e09ed971eec75f9525aa664410629c81c562f44d"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "9fe46f503dd408a4ac6e523e6d7fcfad209ea2add0e3927f3d1014f75b1e3504",
+        "status": "intentRecorded"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "intent",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "016fb1bb19d858cf49b2bb5dc65da5a8df19213842b9c4fed47060fbba4e9635"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "a989a6aebfeaf93ddd2c4a93a6884b83e526a82f9946a5468cd1dd66775c53e8",
+        "status": "intentRecorded"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "a989a6aebfeaf93ddd2c4a93a6884b83e526a82f9946a5468cd1dd66775c53e8",
+        "status": "intentRecorded"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "intent",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "e299a3f63c8267c4a2bd94f03a8a18e43f35eed4c1284cefff023e98d96fa8b2"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "ead2be053a6bd6c70e34998a717aadb799e3867eaf2c9e775f75f154bfdb2d62",
+        "status": "intentRecorded"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "ead2be053a6bd6c70e34998a717aadb799e3867eaf2c9e775f75f154bfdb2d62",
+        "status": "intentRecorded"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "reserve",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "1ec40104176793358c081bc925c1098ed3c077868218287166eea0d6d610b623",
+        "status": "intentRecorded"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "1ec40104176793358c081bc925c1098ed3c077868218287166eea0d6d610b623",
+        "status": "intentRecorded"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "705c8f98961d2d347732dbba61feaa47a35ceae246d5ccc2c2fadfbbca8ee395",
+        "status": "effectReserved"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "reserve",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "158018c5b690fe501619e250f03dcfdac949903d9640f5a2477d15949d90eb89",
+        "status": "intentRecorded"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "158018c5b690fe501619e250f03dcfdac949903d9640f5a2477d15949d90eb89",
+        "status": "intentRecorded"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "9c0da5cd141f070b7c16fdfa1b36b780eca8f1cdfeae57d2c56a2b35a2cd2742",
+        "status": "effectReserved"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "reserve",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "bb102598f58790ddb4eb89f8881bc5821c799859106486f16a0d7e3e694d408e",
+        "status": "intentRecorded"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "d4e8f4ccce86d440ea07047955b5e9fabf017608dc09afe4c1adcc89445a2e21",
+        "status": "effectReserved"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "d4e8f4ccce86d440ea07047955b5e9fabf017608dc09afe4c1adcc89445a2e21",
+        "status": "effectReserved"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "reserve",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "1",
+        "stateDigest": "cd1affa3c993ccfee649629d23a0f7d0ff12dfc2cebe792c8b63ac8e7cb3dd88",
+        "status": "intentRecorded"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "83c46671f8e4228e5845a4395a55337b433b4a32d057b2ae236cf9971d5e8e8e",
+        "status": "effectReserved"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "83c46671f8e4228e5845a4395a55337b433b4a32d057b2ae236cf9971d5e8e8e",
+        "status": "effectReserved"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "outcome",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "690291bd32b1f4b72a9ffb33e796b9ad5d46b9d2d1e921269ccbe9eed11b7d9d",
+        "status": "effectReserved"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "690291bd32b1f4b72a9ffb33e796b9ad5d46b9d2d1e921269ccbe9eed11b7d9d",
+        "status": "effectReserved"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "8358dc3fb833dbd776e1267461a2b614cca50b0f55272c39b50a71c5d00824ee",
+        "status": "committed"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "outcome",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "5131e9f45c2612823798c54546a146615e82eeab3fcef245a74505da19436e95",
+        "status": "effectReserved"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "5131e9f45c2612823798c54546a146615e82eeab3fcef245a74505da19436e95",
+        "status": "effectReserved"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "071f92dac9949cc600b99792fc2b1e1672527e787ee463b72c9852182906923a",
+        "status": "committed"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "outcome",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "deb327744eeff594d6e5f2a248d4e860acdad912989d634185bef12f551a6b34",
+        "status": "effectReserved"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "68bd38244e07845a48cb3dc96190758454b1dd6f2d50ce9e13c55ea8dc92734f",
+        "status": "committed"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "68bd38244e07845a48cb3dc96190758454b1dd6f2d50ce9e13c55ea8dc92734f",
+        "status": "committed"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "outcome",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "2",
+        "stateDigest": "458db5f85f3d0d37431aa2e2da05c4ec7d3142cd46aeb5552aa94a46b121ed9d",
+        "status": "effectReserved"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "19123fa4c6a892def5e7663e7271f6d145bab6ae5bd01bf334d2c883e93c998b",
+        "status": "committed"
+      },
+      "reconciled": {
+        "checkpoint": {
+          "authoredDigest": "cde4bda5f30c3fff8f468a5eac7fc3de0321c6c878c9f058ca060db740f26ec3",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "1",
+        "retired": true,
+        "revision": "3",
+        "stateDigest": "19123fa4c6a892def5e7663e7271f6d145bab6ae5bd01bf334d2c883e93c998b",
+        "status": "committed"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "certify",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "b13b33056ec8ae4d7562a187240c5bc51057e2d8a13234a277fb0ca2d964a86b"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "b13b33056ec8ae4d7562a187240c5bc51057e2d8a13234a277fb0ca2d964a86b"
+      },
+      "reconciled": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "D9F7E955-E822-401A-BD6D-99BBA37276DB",
+          "requestID": "9F5F374D-2BC3-4330-A042-618CD20A6024"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "cd0c41052a53e805713c32c98ef64629a91073dd5a770df3dfac12aec5d48231"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "certify",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|beforeCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "34b4acd90ce27435589c9a9ea6192ecae5f8101c684cae83a2501b6c493d406e"
+      },
+      "recovered": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "34b4acd90ce27435589c9a9ea6192ecae5f8101c684cae83a2501b6c493d406e"
+      },
+      "reconciled": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "15471766-BDC6-4DC3-AD0B-76DEF2D0D99B",
+          "requestID": "03BEA3A1-3A4C-4D43-80C5-B2A396E37419"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "4b6abb0cd3cfc44e51d62f91899ecad98883860f7acff6c9396a808ba8fb86be"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "certify",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "029a29211af9588b673839152131925d1e725fcbe0a7f5540d3afb97d05e99ca"
+      },
+      "recovered": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "EB7D8972-3709-4306-81DF-794DCA9439CF",
+          "requestID": "557B5258-4E6B-4CFA-920B-F45A19D4B163"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "0b4ddb16d7fd16e08b82c00ff58cb441f647535882e231c37c86276098457978"
+      },
+      "reconciled": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "EB7D8972-3709-4306-81DF-794DCA9439CF",
+          "requestID": "557B5258-4E6B-4CFA-920B-F45A19D4B163"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "0b4ddb16d7fd16e08b82c00ff58cb441f647535882e231c37c86276098457978"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "operation": "certify",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "death": {
+        "exit": -9,
+        "boundary_line": "AT_BOUNDARY|afterCommit",
+        "trailing_stdout": "",
+        "stderr": ""
+      },
+      "prior": {
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "0",
+        "stateDigest": "15e15b54c0dbea3c28c248f0c66dae710ac65dca4bd93d1fdf0c01f0dcf29471"
+      },
+      "recovered": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "4B19EEFD-0422-4C69-9296-C33423B2EE24",
+          "requestID": "86226C74-854F-4B23-9041-BE5716890DB5"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "9295374c8a5ca051379d63492262de709273773b7c3ff0f40ae5d3e3744f03b5"
+      },
+      "reconciled": {
+        "certificate": {
+          "coverageEpoch": "0",
+          "installedRevision": "1",
+          "pairID": "4B19EEFD-0422-4C69-9296-C33423B2EE24",
+          "requestID": "86226C74-854F-4B23-9041-BE5716890DB5"
+        },
+        "checkpoint": {
+          "authoredDigest": "746e50ede463b5d919060f6fd0b65652dacf5dcf542987676120737a6bcff231",
+          "observationDigest": "bfc5a6b45b6a16128fbf94195a8b6895883b709e9ab0bf0bc5dc5a14fa18cf2f"
+        },
+        "coverageEpoch": "0",
+        "retired": false,
+        "revision": "1",
+        "stateDigest": "9295374c8a5ca051379d63492262de709273773b7c3ff0f40ae5d3e3744f03b5"
+      },
+      "exact_replay_no_write": true,
+      "status": "passed"
+    }
+  ],
+  "limits": [
+    "SIGKILL/reopen is not power-loss proof.",
+    "Owned metadata fixture only; no actual source effect, provider or restore.",
+    "Separate fixture directories do not establish independent failure domains."
+  ]
+}

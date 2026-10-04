@@ -1,0 +1,4128 @@
+{
+  "schema": "aurelian.selected-work-read.characterization.v1",
+  "status": "passed",
+  "compiler_optimization": "-O",
+  "sdk": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+  "machine": "arm64",
+  "os": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "hardware": "Mac16,1",
+  "workloads": [
+    {
+      "candidate": "bundle",
+      "mode": "baseline",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 4787456,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 32491919,
+            "hashing": 2252581,
+            "indexing": 21582,
+            "io": 3141165,
+            "lookup": 55878,
+            "queue": 1504,
+            "validation": 83703458
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 8.963292,
+      "coldStages": {
+        "authored": {
+          "bytes": 299216,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 2072083,
+            "io": 179584,
+            "lookup": 1333,
+            "queue": 709,
+            "validation": 5001376
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 30011,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 115500,
+            "io": 87791,
+            "lookup": 2000,
+            "queue": 250,
+            "validation": 387750
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 97.19975,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 3590592,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 24,
+            "io": 24,
+            "lookup": 24,
+            "queue": 24,
+            "validation": 24
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 24876334,
+            "io": 2285668,
+            "lookup": 15877,
+            "queue": 1295,
+            "validation": 61160960
+          },
+          "reads": 24
+        },
+        "observation": {
+          "bytes": 360132,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 12,
+            "io": 12,
+            "lookup": 12,
+            "queue": 12,
+            "validation": 12
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1347042,
+            "io": 1154917,
+            "lookup": 23503,
+            "queue": 710,
+            "validation": 5657251
+          },
+          "reads": 12
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 4787456,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 32518876,
+            "io": 3088961,
+            "lookup": 20415,
+            "queue": 1538,
+            "validation": 84096708
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 480176,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1818624,
+            "io": 1545001,
+            "lookup": 27624,
+            "queue": 1082,
+            "validation": 5950709
+          },
+          "reads": 16
+        }
+      },
+      "works": 12,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 7.840375,
+        "p95_ms": 10.821584,
+        "maximum_ms": 10.821584
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 7.353,
+        "p95_ms": 10.623208,
+        "maximum_ms": 10.623208
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "bundle",
+      "mode": "indexed",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 4787456,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2245540,
+            "indexing": 3500,
+            "io": 2329997,
+            "lookup": 50500,
+            "queue": 8460
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 5.62125,
+      "coldStages": {
+        "authored": {
+          "bytes": 299216,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1050833,
+            "hashing": 141542,
+            "io": 181042,
+            "lookup": 1583,
+            "queue": 666,
+            "validation": 2546834
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 30011,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 112542,
+            "hashing": 30625,
+            "io": 77042,
+            "lookup": 2083,
+            "queue": 125,
+            "validation": 385750
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 6.741916,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 3590592,
+          "cacheHits": 24,
+          "calls": {
+            "hashing": 24,
+            "io": 24,
+            "lookup": 24,
+            "queue": 24
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2021330,
+            "io": 2870208,
+            "lookup": 25626,
+            "queue": 1293
+          },
+          "reads": 24
+        },
+        "observation": {
+          "bytes": 360132,
+          "cacheHits": 12,
+          "calls": {
+            "hashing": 12,
+            "io": 12,
+            "lookup": 12,
+            "queue": 12
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 373210,
+            "io": 1197502,
+            "lookup": 28289,
+            "queue": 542
+          },
+          "reads": 12
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 4787456,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2454378,
+            "io": 2382462,
+            "lookup": 38916,
+            "queue": 916
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 480176,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 517125,
+            "io": 1173957,
+            "lookup": 32833,
+            "queue": 539
+          },
+          "reads": 16
+        }
+      },
+      "works": 12,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.4062085,
+        "p95_ms": 0.589,
+        "maximum_ms": 0.589
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.29641649999999997,
+        "p95_ms": 0.349791,
+        "maximum_ms": 0.349791
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "bundle",
+      "mode": "baseline",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 4786944,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 53631578,
+            "hashing": 2767958,
+            "indexing": 48874,
+            "io": 7192791,
+            "lookup": 174170,
+            "queue": 5247,
+            "validation": 138535709
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 9.183834,
+      "coldStages": {
+        "authored": {
+          "bytes": 299184,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 2129874,
+            "io": 212084,
+            "lookup": 1334,
+            "queue": 625,
+            "validation": 5011917
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 30011,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 117458,
+            "io": 84375,
+            "lookup": 2042,
+            "queue": 167,
+            "validation": 384916
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 95.899416,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 3590208,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 24,
+            "io": 24,
+            "lookup": 24,
+            "queue": 24,
+            "validation": 24
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 24199875,
+            "io": 2135875,
+            "lookup": 15457,
+            "queue": 625,
+            "validation": 62060876
+          },
+          "reads": 24
+        },
+        "observation": {
+          "bytes": 360132,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 12,
+            "io": 12,
+            "lookup": 12,
+            "queue": 12,
+            "validation": 12
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1332042,
+            "io": 1036293,
+            "lookup": 20916,
+            "queue": 499,
+            "validation": 4533959
+          },
+          "reads": 12
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 4786944,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 37467833,
+            "io": 3646164,
+            "lookup": 23709,
+            "queue": 1957,
+            "validation": 86324420
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 480176,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1932708,
+            "io": 1670251,
+            "lookup": 31585,
+            "queue": 621,
+            "validation": 7041333
+          },
+          "reads": 16
+        }
+      },
+      "works": 12,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 7.813375000000001,
+        "p95_ms": 13.000291,
+        "maximum_ms": 13.000291
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 11.0800625,
+        "p95_ms": 33.719167,
+        "maximum_ms": 33.719167
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "bundle",
+      "mode": "indexed",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 4786944,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 3279585,
+            "indexing": 3917,
+            "io": 5178001,
+            "lookup": 104583,
+            "queue": 2747
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 9.843167,
+      "coldStages": {
+        "authored": {
+          "bytes": 299184,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1917166,
+            "hashing": 227542,
+            "io": 558959,
+            "lookup": 1959,
+            "queue": 583,
+            "validation": 5126125
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 30011,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 134208,
+            "hashing": 31625,
+            "io": 139250,
+            "lookup": 2042,
+            "queue": 166,
+            "validation": 400625
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 5.989834,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 3590208,
+          "cacheHits": 24,
+          "calls": {
+            "hashing": 24,
+            "io": 24,
+            "lookup": 24,
+            "queue": 24
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 1705876,
+            "io": 2114290,
+            "lookup": 23751,
+            "queue": 709
+          },
+          "reads": 24
+        },
+        "observation": {
+          "bytes": 360132,
+          "cacheHits": 12,
+          "calls": {
+            "hashing": 12,
+            "io": 12,
+            "lookup": 12,
+            "queue": 12
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 592541,
+            "io": 1325876,
+            "lookup": 36167,
+            "queue": 375
+          },
+          "reads": 12
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 4786944,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2708045,
+            "io": 5230336,
+            "lookup": 46792,
+            "queue": 1664
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 480176,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 593458,
+            "io": 1606707,
+            "lookup": 55248,
+            "queue": 834
+          },
+          "reads": 16
+        }
+      },
+      "works": 12,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.5932915,
+        "p95_ms": 1.430458,
+        "maximum_ms": 1.430458
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.4922295,
+        "p95_ms": 1.136917,
+        "maximum_ms": 1.136917
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "bundle",
+      "mode": "baseline",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 19140960,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 125433208,
+            "hashing": 7042252,
+            "indexing": 31126,
+            "io": 4880295,
+            "lookup": 84756,
+            "queue": 2208,
+            "validation": 310349792
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 62.618958,
+      "coldStages": {
+        "authored": {
+          "bytes": 1196310,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 13744999,
+            "io": 481667,
+            "lookup": 2000,
+            "queue": 1750,
+            "validation": 39661501
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 119795,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1325542,
+            "io": 571834,
+            "lookup": 2292,
+            "queue": 166,
+            "validation": 2299750
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 1430.28725,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 57422880,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 96,
+            "io": 96,
+            "lookup": 96,
+            "queue": 96,
+            "validation": 96
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 380153169,
+            "io": 14740591,
+            "lookup": 75038,
+            "queue": 5002,
+            "validation": 935218336
+          },
+          "reads": 96
+        },
+        "observation": {
+          "bytes": 5750160,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 48,
+            "io": 48,
+            "lookup": 48,
+            "queue": 48,
+            "validation": 48
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 19155126,
+            "io": 6549497,
+            "lookup": 89912,
+            "queue": 2297,
+            "validation": 67544624
+          },
+          "reads": 48
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 19140960,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 154164958,
+            "io": 10710413,
+            "lookup": 30627,
+            "queue": 2707,
+            "validation": 342840960
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 1916720,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 8266044,
+            "io": 3399582,
+            "lookup": 61790,
+            "queue": 1043,
+            "validation": 25385710
+          },
+          "reads": 16
+        }
+      },
+      "works": 48,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 31.056896000000002,
+        "p95_ms": 52.254625,
+        "maximum_ms": 52.254625
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 28.0135625,
+        "p95_ms": 29.832958,
+        "maximum_ms": 29.832958
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "bundle",
+      "mode": "indexed",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 19140960,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 6852998,
+            "indexing": 3917,
+            "io": 2976875,
+            "lookup": 44706,
+            "queue": 792
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 19.919583,
+      "coldStages": {
+        "authored": {
+          "bytes": 1196310,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 4202583,
+            "hashing": 446125,
+            "io": 389209,
+            "lookup": 2001,
+            "queue": 542,
+            "validation": 10030792
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 119795,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 418167,
+            "hashing": 59875,
+            "io": 144042,
+            "lookup": 1791,
+            "queue": 166,
+            "validation": 1428791
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 37.221167,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 57422880,
+          "cacheHits": 96,
+          "calls": {
+            "hashing": 96,
+            "io": 96,
+            "lookup": 96,
+            "queue": 96
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 21193748,
+            "io": 8973708,
+            "lookup": 70954,
+            "queue": 2296
+          },
+          "reads": 96
+        },
+        "observation": {
+          "bytes": 5750160,
+          "cacheHits": 48,
+          "calls": {
+            "hashing": 48,
+            "io": 48,
+            "lookup": 48,
+            "queue": 48
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2855120,
+            "io": 3507285,
+            "lookup": 93373,
+            "queue": 1626
+          },
+          "reads": 48
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 19140960,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 7114417,
+            "io": 3018999,
+            "lookup": 22376,
+            "queue": 1083
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 1916720,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 963540,
+            "io": 1235877,
+            "lookup": 31750,
+            "queue": 582
+          },
+          "reads": 16
+        }
+      },
+      "works": 48,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.7798335000000001,
+        "p95_ms": 0.863208,
+        "maximum_ms": 0.863208
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.629437,
+        "p95_ms": 0.676166,
+        "maximum_ms": 0.676166
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "bundle",
+      "mode": "baseline",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 19140896,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 123837793,
+            "hashing": 6956252,
+            "indexing": 31918,
+            "io": 4384502,
+            "lookup": 69371,
+            "queue": 2166,
+            "validation": 304970334
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 33.133709,
+      "coldStages": {
+        "authored": {
+          "bytes": 1196306,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 8348791,
+            "io": 256291,
+            "lookup": 1375,
+            "queue": 625,
+            "validation": 19968917
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 119795,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 418166,
+            "io": 90583,
+            "lookup": 2333,
+            "queue": 167,
+            "validation": 1480833
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 1416.8965,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 57422688,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 96,
+            "io": 96,
+            "lookup": 96,
+            "queue": 96,
+            "validation": 96
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 377115000,
+            "io": 13172419,
+            "lookup": 70958,
+            "queue": 4498,
+            "validation": 928406541
+          },
+          "reads": 96
+        },
+        "observation": {
+          "bytes": 5750160,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 48,
+            "io": 48,
+            "lookup": 48,
+            "queue": 48,
+            "validation": 48
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 19045506,
+            "io": 5570871,
+            "lookup": 85829,
+            "queue": 4960,
+            "validation": 67011038
+          },
+          "reads": 48
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 19140896,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 125286835,
+            "io": 4493792,
+            "lookup": 22460,
+            "queue": 1665,
+            "validation": 305278960
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 1916720,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 6389833,
+            "io": 1954583,
+            "lookup": 29543,
+            "queue": 1750,
+            "validation": 22456998
+          },
+          "reads": 16
+        }
+      },
+      "works": 48,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 29.2079375,
+        "p95_ms": 29.9165,
+        "maximum_ms": 29.9165
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 27.6830415,
+        "p95_ms": 28.25175,
+        "maximum_ms": 28.25175
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "bundle",
+      "mode": "indexed",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 19140896,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 6995707,
+            "indexing": 4042,
+            "io": 3034166,
+            "lookup": 45082,
+            "queue": 874
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 26.404,
+      "coldStages": {
+        "authored": {
+          "bytes": 1196306,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 6088875,
+            "hashing": 567250,
+            "io": 653666,
+            "lookup": 2625,
+            "queue": 958,
+            "validation": 13232000
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 119795,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 415084,
+            "hashing": 60750,
+            "io": 184875,
+            "lookup": 4375,
+            "queue": 167,
+            "validation": 1650958
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 37.808458,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 57422688,
+          "cacheHits": 96,
+          "calls": {
+            "hashing": 96,
+            "io": 96,
+            "lookup": 96,
+            "queue": 96
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 21355585,
+            "io": 9334707,
+            "lookup": 75829,
+            "queue": 1702
+          },
+          "reads": 96
+        },
+        "observation": {
+          "bytes": 5750160,
+          "cacheHits": 48,
+          "calls": {
+            "hashing": 48,
+            "io": 48,
+            "lookup": 48,
+            "queue": 48
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2894709,
+            "io": 3504416,
+            "lookup": 99585,
+            "queue": 1462
+          },
+          "reads": 48
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 19140896,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 6940290,
+            "io": 3084664,
+            "lookup": 20999,
+            "queue": 709
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 1916720,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 947499,
+            "io": 1257000,
+            "lookup": 31084,
+            "queue": 372
+          },
+          "reads": 16
+        }
+      },
+      "works": 48,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.7656035,
+        "p95_ms": 0.876208,
+        "maximum_ms": 0.876208
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.6415,
+        "p95_ms": 0.711083,
+        "maximum_ms": 0.711083
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "bundle",
+      "mode": "baseline",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 76556096,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 530108333,
+            "hashing": 26803294,
+            "indexing": 44543,
+            "io": 12726919,
+            "lookup": 102666,
+            "queue": 4001,
+            "validation": 1257543249
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 125.706791,
+      "coldStages": {
+        "authored": {
+          "bytes": 4784756,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 32207416,
+            "io": 759583,
+            "lookup": 2417,
+            "queue": 834,
+            "validation": 76846376
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 478931,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1633083,
+            "io": 206084,
+            "lookup": 1833,
+            "queue": 250,
+            "validation": 5495458
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 22990.8325,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 918673152,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 384,
+            "io": 384,
+            "lookup": 384,
+            "queue": 384,
+            "validation": 384
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 6219619757,
+            "io": 155979286,
+            "lookup": 378964,
+            "queue": 36005,
+            "validation": 15073846320
+          },
+          "reads": 384
+        },
+        "observation": {
+          "bytes": 91954752,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 192,
+            "io": 192,
+            "lookup": 192,
+            "queue": 192,
+            "validation": 192
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 304557086,
+            "io": 41407792,
+            "lookup": 400036,
+            "queue": 32000,
+            "validation": 1090389799
+          },
+          "reads": 192
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 76556096,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 516437165,
+            "io": 13486164,
+            "lookup": 30873,
+            "queue": 2167,
+            "validation": 1279387415
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 7662896,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 26251457,
+            "io": 3486498,
+            "lookup": 35251,
+            "queue": 3165,
+            "validation": 91344498
+          },
+          "reads": 16
+        }
+      },
+      "works": 192,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 117.826458,
+        "p95_ms": 137.75375,
+        "maximum_ms": 137.75375
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 112.11408349999999,
+        "p95_ms": 152.392833,
+        "maximum_ms": 152.392833
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "bundle",
+      "mode": "indexed",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 76556096,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 26215878,
+            "indexing": 8958,
+            "io": 7350873,
+            "lookup": 60874,
+            "queue": 751
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 74.500875,
+      "coldStages": {
+        "authored": {
+          "bytes": 4784756,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 16394584,
+            "hashing": 1632458,
+            "io": 871000,
+            "lookup": 2001,
+            "queue": 793,
+            "validation": 39326625
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 478931,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1631000,
+            "hashing": 175208,
+            "io": 212666,
+            "lookup": 1917,
+            "queue": 208,
+            "validation": 5483500
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 446.170417,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 918673152,
+          "cacheHits": 384,
+          "calls": {
+            "hashing": 384,
+            "io": 384,
+            "lookup": 384,
+            "queue": 384
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 310978009,
+            "io": 80132739,
+            "lookup": 361166,
+            "queue": 8504
+          },
+          "reads": 384
+        },
+        "observation": {
+          "bytes": 91954752,
+          "cacheHits": 192,
+          "calls": {
+            "hashing": 192,
+            "io": 192,
+            "lookup": 192,
+            "queue": 192
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 34144042,
+            "io": 17702672,
+            "lookup": 468208,
+            "queue": 3795
+          },
+          "reads": 192
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 76556096,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 25939291,
+            "io": 6840960,
+            "lookup": 25208,
+            "queue": 748
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 7662896,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2825002,
+            "io": 1543667,
+            "lookup": 31624,
+            "queue": 290
+          },
+          "reads": 16
+        }
+      },
+      "works": 192,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 2.3181245,
+        "p95_ms": 2.523166,
+        "maximum_ms": 2.523166
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 2.1096455,
+        "p95_ms": 2.240708,
+        "maximum_ms": 2.240708
+      },
+      "experimental_warm_budget_met": true
+    },
+    {
+      "candidate": "bundle",
+      "mode": "baseline",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 76557056,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 490697752,
+            "hashing": 25902166,
+            "indexing": 33709,
+            "io": 10832415,
+            "lookup": 81044,
+            "queue": 2751,
+            "validation": 1200917043
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 129.346042,
+      "coldStages": {
+        "authored": {
+          "bytes": 4784816,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 33012666,
+            "io": 1020667,
+            "lookup": 2500,
+            "queue": 1000,
+            "validation": 79027792
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 478931,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1609792,
+            "io": 187292,
+            "lookup": 2208,
+            "queue": 166,
+            "validation": 5757125
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 22582.671542,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 918684672,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 384,
+            "io": 384,
+            "lookup": 384,
+            "queue": 384,
+            "validation": 384
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 6107703543,
+            "io": 152043790,
+            "lookup": 366661,
+            "queue": 24206,
+            "validation": 14813348819
+          },
+          "reads": 384
+        },
+        "observation": {
+          "bytes": 91954752,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 192,
+            "io": 192,
+            "lookup": 192,
+            "queue": 192,
+            "validation": 192
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 294472289,
+            "io": 36645831,
+            "lookup": 375874,
+            "queue": 28079,
+            "validation": 1078934205
+          },
+          "reads": 192
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 76557056,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 499453333,
+            "io": 11916751,
+            "lookup": 29581,
+            "queue": 2336,
+            "validation": 1219051374
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 7662896,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 24601084,
+            "io": 2945040,
+            "lookup": 30125,
+            "queue": 2334,
+            "validation": 87438418
+          },
+          "reads": 16
+        }
+      },
+      "works": 192,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 115.861583,
+        "p95_ms": 123.169375,
+        "maximum_ms": 123.169375
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 108.0139375,
+        "p95_ms": 116.415292,
+        "maximum_ms": 116.415292
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "bundle",
+      "mode": "indexed",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 76557056,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 26115876,
+            "indexing": 7167,
+            "io": 6839627,
+            "lookup": 51000,
+            "queue": 792
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 72.19975,
+      "coldStages": {
+        "authored": {
+          "bytes": 4784816,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 15784833,
+            "hashing": 1596083,
+            "io": 763958,
+            "lookup": 1917,
+            "queue": 500,
+            "validation": 38885750
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 478931,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1544209,
+            "hashing": 175500,
+            "io": 185750,
+            "lookup": 1958,
+            "queue": 125,
+            "validation": 5473125
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 447.737584,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 918684672,
+          "cacheHits": 384,
+          "calls": {
+            "hashing": 384,
+            "io": 384,
+            "lookup": 384,
+            "queue": 384
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 313863001,
+            "io": 78539391,
+            "lookup": 338676,
+            "queue": 7291
+          },
+          "reads": 384
+        },
+        "observation": {
+          "bytes": 91954752,
+          "cacheHits": 192,
+          "calls": {
+            "hashing": 192,
+            "io": 192,
+            "lookup": 192,
+            "queue": 192
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 34289457,
+            "io": 17998046,
+            "lookup": 440952,
+            "queue": 3966
+          },
+          "reads": 192
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 76557056,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 25571082,
+            "io": 6692751,
+            "lookup": 20624,
+            "queue": 835
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 7662896,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2798543,
+            "io": 1467373,
+            "lookup": 30833,
+            "queue": 168
+          },
+          "reads": 16
+        }
+      },
+      "works": 192,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 2.295229,
+        "p95_ms": 2.352792,
+        "maximum_ms": 2.352792
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 2.0616665000000003,
+        "p95_ms": 2.195916,
+        "maximum_ms": 2.195916
+      },
+      "experimental_warm_budget_met": true
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "baseline",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 4787168,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 30567912,
+            "hashing": 2159329,
+            "indexing": 11042,
+            "io": 811960,
+            "lookup": 50084,
+            "queue": 1003,
+            "validation": 76227289
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 9.39075,
+      "coldStages": {
+        "authored": {
+          "bytes": 299198,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 2076167,
+            "io": 51293,
+            "lookup": 1417,
+            "queue": 333,
+            "validation": 4986999
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 30011,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 114500,
+            "io": 12375,
+            "lookup": 1958,
+            "queue": 125,
+            "validation": 376708
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 86.540917,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 3590376,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 24,
+            "io": 24,
+            "lookup": 24,
+            "queue": 24,
+            "validation": 24
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 23070624,
+            "io": 580627,
+            "lookup": 12962,
+            "queue": 838,
+            "validation": 56897000
+          },
+          "reads": 24
+        },
+        "observation": {
+          "bytes": 360132,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 12,
+            "io": 12,
+            "lookup": 12,
+            "queue": 12,
+            "validation": 12
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1229456,
+            "io": 127417,
+            "lookup": 18542,
+            "queue": 291,
+            "validation": 4105627
+          },
+          "reads": 12
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 4787168,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 31178246,
+            "io": 798876,
+            "lookup": 17125,
+            "queue": 1122,
+            "validation": 77571042
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 480176,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1686042,
+            "io": 190501,
+            "lookup": 26249,
+            "queue": 541,
+            "validation": 5629337
+          },
+          "reads": 16
+        }
+      },
+      "works": 12,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 7.304604,
+        "p95_ms": 7.747667,
+        "maximum_ms": 7.747667
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 6.899521,
+        "p95_ms": 6.967333,
+        "maximum_ms": 6.967333
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "indexed",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 4787168,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2217668,
+            "indexing": 3000,
+            "io": 707582,
+            "lookup": 41788,
+            "queue": 582
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 6.0555,
+      "coldStages": {
+        "authored": {
+          "bytes": 299198,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1068375,
+            "hashing": 140208,
+            "io": 47959,
+            "lookup": 1541,
+            "queue": 334,
+            "validation": 2587875
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 30011,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 117500,
+            "hashing": 30625,
+            "io": 11916,
+            "lookup": 2042,
+            "queue": 125,
+            "validation": 376417
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 2.800083,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 3590376,
+          "cacheHits": 24,
+          "calls": {
+            "hashing": 24,
+            "io": 24,
+            "lookup": 24,
+            "queue": 24
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 1655414,
+            "io": 532205,
+            "lookup": 13956,
+            "queue": 626
+          },
+          "reads": 24
+        },
+        "observation": {
+          "bytes": 360132,
+          "cacheHits": 12,
+          "calls": {
+            "hashing": 12,
+            "io": 12,
+            "lookup": 12,
+            "queue": 12
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 352792,
+            "io": 95501,
+            "lookup": 21207,
+            "queue": 252
+          },
+          "reads": 12
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 4787168,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2216788,
+            "io": 725418,
+            "lookup": 19377,
+            "queue": 959
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 480176,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 482542,
+            "io": 133876,
+            "lookup": 28834,
+            "queue": 291
+          },
+          "reads": 16
+        }
+      },
+      "works": 12,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.2362505,
+        "p95_ms": 0.245209,
+        "maximum_ms": 0.245209
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.1968125,
+        "p95_ms": 0.2225,
+        "maximum_ms": 0.2225
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "baseline",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 4787360,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 30718416,
+            "hashing": 2151584,
+            "indexing": 10625,
+            "io": 784045,
+            "lookup": 46583,
+            "queue": 834,
+            "validation": 75617207
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 9.5405,
+      "coldStages": {
+        "authored": {
+          "bytes": 299210,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 2085791,
+            "io": 48292,
+            "lookup": 1292,
+            "queue": 417,
+            "validation": 5138750
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 30011,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 117250,
+            "io": 11208,
+            "lookup": 1916,
+            "queue": 125,
+            "validation": 382792
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 85.901791,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 3590520,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 24,
+            "io": 24,
+            "lookup": 24,
+            "queue": 24,
+            "validation": 24
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 23156544,
+            "io": 563249,
+            "lookup": 12373,
+            "queue": 624,
+            "validation": 56138958
+          },
+          "reads": 24
+        },
+        "observation": {
+          "bytes": 360132,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 12,
+            "io": 12,
+            "lookup": 12,
+            "queue": 12,
+            "validation": 12
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1249416,
+            "io": 107624,
+            "lookup": 18709,
+            "queue": 165,
+            "validation": 4163126
+          },
+          "reads": 12
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 4787360,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 31039709,
+            "io": 748292,
+            "lookup": 16081,
+            "queue": 1000,
+            "validation": 76280999
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 480176,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1689294,
+            "io": 156295,
+            "lookup": 25458,
+            "queue": 581,
+            "validation": 5631498
+          },
+          "reads": 16
+        }
+      },
+      "works": 12,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 7.173688,
+        "p95_ms": 7.6715,
+        "maximum_ms": 7.6715
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 6.8454795,
+        "p95_ms": 7.0365,
+        "maximum_ms": 7.0365
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "indexed",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 4787360,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2214496,
+            "indexing": 2792,
+            "io": 748544,
+            "lookup": 41543,
+            "queue": 832
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 5.94375,
+      "coldStages": {
+        "authored": {
+          "bytes": 299210,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1064125,
+            "hashing": 140291,
+            "io": 49458,
+            "lookup": 1500,
+            "queue": 375,
+            "validation": 2581542
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 30011,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 116000,
+            "hashing": 30750,
+            "io": 13250,
+            "lookup": 2000,
+            "queue": 167,
+            "validation": 383084
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 2.829125,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 3590520,
+          "cacheHits": 24,
+          "calls": {
+            "hashing": 24,
+            "io": 24,
+            "lookup": 24,
+            "queue": 24
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 1658002,
+            "io": 543415,
+            "lookup": 13832,
+            "queue": 293
+          },
+          "reads": 24
+        },
+        "observation": {
+          "bytes": 360132,
+          "cacheHits": 12,
+          "calls": {
+            "hashing": 12,
+            "io": 12,
+            "lookup": 12,
+            "queue": 12
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 356875,
+            "io": 103249,
+            "lookup": 21501,
+            "queue": 249
+          },
+          "reads": 12
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 4787360,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2225957,
+            "io": 711542,
+            "lookup": 19001,
+            "queue": 837
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 480176,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 480502,
+            "io": 136710,
+            "lookup": 29710,
+            "queue": 333
+          },
+          "reads": 16
+        }
+      },
+      "works": 12,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.2369375,
+        "p95_ms": 0.245709,
+        "maximum_ms": 0.245709
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.1990835,
+        "p95_ms": 0.226292,
+        "maximum_ms": 0.226292
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "baseline",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 19140864,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 120592460,
+            "hashing": 6864960,
+            "indexing": 23208,
+            "io": 3023165,
+            "lookup": 54040,
+            "queue": 1747,
+            "validation": 296824370
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 33.099458,
+      "coldStages": {
+        "authored": {
+          "bytes": 1196304,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 8010625,
+            "io": 177459,
+            "lookup": 1375,
+            "queue": 334,
+            "validation": 19616459
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 119795,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 399083,
+            "io": 30875,
+            "lookup": 1875,
+            "queue": 167,
+            "validation": 1466792
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 1344.677959,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 57422592,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 96,
+            "io": 96,
+            "lookup": 96,
+            "queue": 96,
+            "validation": 96
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 361449538,
+            "io": 8074704,
+            "lookup": 57166,
+            "queue": 4042,
+            "validation": 885353249
+          },
+          "reads": 96
+        },
+        "observation": {
+          "bytes": 5750160,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 48,
+            "io": 48,
+            "lookup": 48,
+            "queue": 48,
+            "validation": 48
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 18243668,
+            "io": 1244130,
+            "lookup": 77792,
+            "queue": 1205,
+            "validation": 64365332
+          },
+          "reads": 48
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 19140864,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 121848621,
+            "io": 2748629,
+            "lookup": 19040,
+            "queue": 1379,
+            "validation": 300460712
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 1916720,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 6135415,
+            "io": 450502,
+            "lookup": 26497,
+            "queue": 458,
+            "validation": 22068250
+          },
+          "reads": 16
+        }
+      },
+      "works": 48,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 28.387792,
+        "p95_ms": 29.045333,
+        "maximum_ms": 29.045333
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 26.755499999999998,
+        "p95_ms": 27.506625,
+        "maximum_ms": 27.506625
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "indexed",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 19140864,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 6832500,
+            "indexing": 3083,
+            "io": 2350706,
+            "lookup": 43331,
+            "queue": 667
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 19.574167,
+      "coldStages": {
+        "authored": {
+          "bytes": 1196304,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 3992292,
+            "hashing": 431792,
+            "io": 183375,
+            "lookup": 1666,
+            "queue": 333,
+            "validation": 9860083
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 119795,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 398917,
+            "hashing": 59542,
+            "io": 32250,
+            "lookup": 1916,
+            "queue": 125,
+            "validation": 1472541
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 32.238041,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 57422592,
+          "cacheHits": 96,
+          "calls": {
+            "hashing": 96,
+            "io": 96,
+            "lookup": 96,
+            "queue": 96
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 20702742,
+            "io": 7077871,
+            "lookup": 65589,
+            "queue": 2166
+          },
+          "reads": 96
+        },
+        "observation": {
+          "bytes": 5750160,
+          "cacheHits": 48,
+          "calls": {
+            "hashing": 48,
+            "io": 48,
+            "lookup": 48,
+            "queue": 48
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2781583,
+            "io": 952583,
+            "lookup": 88914,
+            "queue": 1293
+          },
+          "reads": 48
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 19140864,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 6934584,
+            "io": 2412295,
+            "lookup": 21625,
+            "queue": 1212
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 1916720,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 947332,
+            "io": 322708,
+            "lookup": 28584,
+            "queue": 455
+          },
+          "reads": 16
+        }
+      },
+      "works": 48,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.675875,
+        "p95_ms": 0.726125,
+        "maximum_ms": 0.726125
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.5863125,
+        "p95_ms": 0.64475,
+        "maximum_ms": 0.64475
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "baseline",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 19140928,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 121300834,
+            "hashing": 6883625,
+            "indexing": 18960,
+            "io": 2936709,
+            "lookup": 59038,
+            "queue": 1166,
+            "validation": 298760253
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 33.598,
+      "coldStages": {
+        "authored": {
+          "bytes": 1196308,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 8170875,
+            "io": 187417,
+            "lookup": 1791,
+            "queue": 417,
+            "validation": 19943417
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 119795,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 410583,
+            "io": 45250,
+            "lookup": 1958,
+            "queue": 83,
+            "validation": 1474291
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 1350.618917,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 57422784,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 96,
+            "io": 96,
+            "lookup": 96,
+            "queue": 96,
+            "validation": 96
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 362113003,
+            "io": 8013083,
+            "lookup": 56177,
+            "queue": 3126,
+            "validation": 890702418
+          },
+          "reads": 96
+        },
+        "observation": {
+          "bytes": 5750160,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 48,
+            "io": 48,
+            "lookup": 48,
+            "queue": 48,
+            "validation": 48
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 18449501,
+            "io": 1301458,
+            "lookup": 76001,
+            "queue": 1332,
+            "validation": 64112293
+          },
+          "reads": 48
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 19140928,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 121228419,
+            "io": 2783789,
+            "lookup": 20040,
+            "queue": 1417,
+            "validation": 304252170
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 1916720,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 6176291,
+            "io": 460164,
+            "lookup": 26917,
+            "queue": 582,
+            "validation": 21809749
+          },
+          "reads": 16
+        }
+      },
+      "works": 48,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 28.7452915,
+        "p95_ms": 29.390458,
+        "maximum_ms": 29.390458
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 26.919937,
+        "p95_ms": 27.436292,
+        "maximum_ms": 27.436292
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "indexed",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 19140928,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 6923043,
+            "indexing": 3417,
+            "io": 2381460,
+            "lookup": 44290,
+            "queue": 664
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 19.754292,
+      "coldStages": {
+        "authored": {
+          "bytes": 1196308,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 4032292,
+            "hashing": 437666,
+            "io": 198667,
+            "lookup": 1750,
+            "queue": 500,
+            "validation": 9944834
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 119795,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 412625,
+            "hashing": 59291,
+            "io": 60709,
+            "lookup": 1917,
+            "queue": 125,
+            "validation": 1447959
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 32.244834,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 57422784,
+          "cacheHits": 96,
+          "calls": {
+            "hashing": 96,
+            "io": 96,
+            "lookup": 96,
+            "queue": 96
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 20740463,
+            "io": 7085789,
+            "lookup": 56958,
+            "queue": 1378
+          },
+          "reads": 96
+        },
+        "observation": {
+          "bytes": 5750160,
+          "cacheHits": 48,
+          "calls": {
+            "hashing": 48,
+            "io": 48,
+            "lookup": 48,
+            "queue": 48
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2762708,
+            "io": 946912,
+            "lookup": 83669,
+            "queue": 707
+          },
+          "reads": 48
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 19140928,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 6958711,
+            "io": 2392751,
+            "lookup": 20584,
+            "queue": 917
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 1916720,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 940251,
+            "io": 321960,
+            "lookup": 29625,
+            "queue": 415
+          },
+          "reads": 16
+        }
+      },
+      "works": 48,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.675604,
+        "p95_ms": 0.72375,
+        "maximum_ms": 0.72375
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 0.5957085,
+        "p95_ms": 0.647625,
+        "maximum_ms": 0.647625
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "baseline",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 76556544,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 504913210,
+            "hashing": 26297626,
+            "indexing": 42461,
+            "io": 13084045,
+            "lookup": 101041,
+            "queue": 4915,
+            "validation": 1233780373
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 125.053375,
+      "coldStages": {
+        "authored": {
+          "bytes": 4784784,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 32187333,
+            "io": 727209,
+            "lookup": 2375,
+            "queue": 417,
+            "validation": 75534834
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 478931,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1542167,
+            "io": 87000,
+            "lookup": 1959,
+            "queue": 166,
+            "validation": 5467000
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 22479.826916,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 918678528,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 384,
+            "io": 384,
+            "lookup": 384,
+            "queue": 384,
+            "validation": 384
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 6090850322,
+            "io": 153328324,
+            "lookup": 352459,
+            "queue": 26444,
+            "validation": 14764566593
+          },
+          "reads": 384
+        },
+        "observation": {
+          "bytes": 91954752,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 192,
+            "io": 192,
+            "lookup": 192,
+            "queue": 192,
+            "validation": 192
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 298941583,
+            "io": 18027001,
+            "lookup": 361844,
+            "queue": 10006,
+            "validation": 1055260376
+          },
+          "reads": 192
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 76556544,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 490873129,
+            "io": 11832208,
+            "lookup": 29000,
+            "queue": 1915,
+            "validation": 1197728289
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 7662896,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 23963042,
+            "io": 1387414,
+            "lookup": 29957,
+            "queue": 1041,
+            "validation": 85057709
+          },
+          "reads": 16
+        }
+      },
+      "works": 192,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 113.6105625,
+        "p95_ms": 117.188375,
+        "maximum_ms": 117.188375
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 111.430521,
+        "p95_ms": 117.057125,
+        "maximum_ms": 117.057125
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "indexed",
+      "repetition": 0,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 76556544,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 26565712,
+            "indexing": 4750,
+            "io": 9152584,
+            "lookup": 49795,
+            "queue": 751
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 72.89975,
+      "coldStages": {
+        "authored": {
+          "bytes": 4784784,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 15922750,
+            "hashing": 1639001,
+            "io": 710041,
+            "lookup": 2000,
+            "queue": 458,
+            "validation": 38198667
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 478931,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1566709,
+            "hashing": 179833,
+            "io": 97959,
+            "lookup": 1875,
+            "queue": 42,
+            "validation": 5493167
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 482.650917,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 918678528,
+          "cacheHits": 384,
+          "calls": {
+            "hashing": 384,
+            "io": 384,
+            "lookup": 384,
+            "queue": 384
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 315660461,
+            "io": 114813996,
+            "lookup": 413496,
+            "queue": 9966
+          },
+          "reads": 384
+        },
+        "observation": {
+          "bytes": 91954752,
+          "cacheHits": 192,
+          "calls": {
+            "hashing": 192,
+            "io": 192,
+            "lookup": 192,
+            "queue": 192
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 34509622,
+            "io": 13710627,
+            "lookup": 481712,
+            "queue": 4208
+          },
+          "reads": 192
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 76556544,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 26236337,
+            "io": 9096753,
+            "lookup": 23957,
+            "queue": 747
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 7662896,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2879584,
+            "io": 1036708,
+            "lookup": 29875,
+            "queue": 496
+          },
+          "reads": 16
+        }
+      },
+      "works": 192,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 2.4604375000000003,
+        "p95_ms": 2.537333,
+        "maximum_ms": 2.537333
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 2.2158335,
+        "p95_ms": 2.46725,
+        "maximum_ms": 2.46725
+      },
+      "experimental_warm_budget_met": true
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "baseline",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 76556864,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "hashing": 32,
+            "indexing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 492751837,
+            "hashing": 25862956,
+            "indexing": 38337,
+            "io": 12684958,
+            "lookup": 77499,
+            "queue": 3252,
+            "validation": 1188588044
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 126.257958,
+      "coldStages": {
+        "authored": {
+          "bytes": 4784804,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 31632291,
+            "io": 722874,
+            "lookup": 1418,
+            "queue": 542,
+            "validation": 76566041
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 478931,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1562917,
+            "io": 94500,
+            "lookup": 1958,
+            "queue": 42,
+            "validation": 5571042
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 22307.644375,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 918682368,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 384,
+            "io": 384,
+            "lookup": 384,
+            "queue": 384,
+            "validation": 384
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 6072243623,
+            "io": 161548782,
+            "lookup": 349965,
+            "queue": 153160,
+            "validation": 14602545624
+          },
+          "reads": 384
+        },
+        "observation": {
+          "bytes": 91954752,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 192,
+            "io": 192,
+            "lookup": 192,
+            "queue": 192,
+            "validation": 192
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 295902995,
+            "io": 20678754,
+            "lookup": 374289,
+            "queue": 16669,
+            "validation": 1049585917
+          },
+          "reads": 192
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 76556864,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 501255249,
+            "io": 12894456,
+            "lookup": 26335,
+            "queue": 1831,
+            "validation": 1214951956
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 7662896,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 24489457,
+            "io": 1484332,
+            "lookup": 29376,
+            "queue": 959,
+            "validation": 87020462
+          },
+          "reads": 16
+        }
+      },
+      "works": 192,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 115.58425,
+        "p95_ms": 117.275625,
+        "maximum_ms": 117.275625
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 107.62160399999999,
+        "p95_ms": 110.034167,
+        "maximum_ms": 110.034167
+      },
+      "experimental_warm_budget_met": null
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "indexed",
+      "repetition": 1,
+      "boundedPageStages": {
+        "authored": {
+          "bytes": 76556864,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "indexing": 1,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 26418667,
+            "indexing": 3583,
+            "io": 12035620,
+            "lookup": 50665,
+            "queue": 956
+          },
+          "reads": 32
+        }
+      },
+      "coldPairMilliseconds": 74.252875,
+      "coldStages": {
+        "authored": {
+          "bytes": 4784804,
+          "cacheHits": 1,
+          "calls": {
+            "decoding": 1,
+            "hashing": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 16201958,
+            "hashing": 1672125,
+            "io": 749417,
+            "lookup": 2083,
+            "queue": 584,
+            "validation": 38295667
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 478931,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "hashing": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1608917,
+            "hashing": 182625,
+            "io": 103584,
+            "lookup": 1875,
+            "queue": 42,
+            "validation": 5837958
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 523.805584,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 918682368,
+          "cacheHits": 384,
+          "calls": {
+            "hashing": 384,
+            "io": 384,
+            "lookup": 384,
+            "queue": 384
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 313553162,
+            "io": 137606256,
+            "lookup": 358998,
+            "queue": 7755
+          },
+          "reads": 384
+        },
+        "observation": {
+          "bytes": 91954752,
+          "cacheHits": 192,
+          "calls": {
+            "hashing": 192,
+            "io": 192,
+            "lookup": 192,
+            "queue": 192
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 34200458,
+            "io": 21889199,
+            "lookup": 471164,
+            "queue": 4505
+          },
+          "reads": 192
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 76556864,
+          "cacheHits": 32,
+          "calls": {
+            "hashing": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 26257585,
+            "io": 11118791,
+            "lookup": 28210,
+            "queue": 1038
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 7662896,
+          "cacheHits": 16,
+          "calls": {
+            "hashing": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "hashing": 2871457,
+            "io": 1240791,
+            "lookup": 39543,
+            "queue": 459
+          },
+          "reads": 16
+        }
+      },
+      "works": 192,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 2.5574165,
+        "p95_ms": 3.233625,
+        "maximum_ms": 3.233625
+      },
+      "bounded_page_pair_distribution": {
+        "n": 16,
+        "p50_ms": 2.2573755,
+        "p95_ms": 4.736666,
+        "maximum_ms": 4.736666
+      },
+      "experimental_warm_budget_met": true
+    }
+  ],
+  "projects": 3,
+  "revisions_per_work": 4,
+  "warm_pairs": 16,
+  "bounded_page_pairs": 16,
+  "modes_order": [
+    "baseline",
+    "indexed"
+  ],
+  "budget_contract_sha256": "c9efa950ab325a70b0cfe5b7cd615916449854a1246363f66cbcc5e11aa1e509",
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "4df9c5ba59e0767f43c4386f7c5c500ad415a024546de62f75b48ca3e544bd9b",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "4bf55d4efa0b12d0457c1777f763d7f06a450335f134d45215ada9d12bf2d99f",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "cdc3f6084c4ea4f8f15f0713faf0639020086e4258caabd54e2601284314b34f",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "9279c264c7514569aea6ff4996127d0c282a87e1829e677c6ff37aaac1d17298",
+    "tools/selected-work-read-probe/main.swift": "c417203c3c16c2b95b85fe0e48d6c2fba4a710f5f01156973699b19ee68bb0b2"
+  },
+  "harness_sha256": {
+    "tools/characterize_selected_reads.py": "18d08cadae3733c3afcd52d5ed15e0a8c49584646a3e74898b3b8c64abc0e3c6",
+    "tools/characterize_authored_storage.py": "4373d051e4c45f97d56bd55287884ad2de16e1f436ad6e4d879cdd7873cef92e",
+    "tools/characterize_qualified_observations.py": "77c6ee301777cccb28dabb1a0424e22e65c1b63799102cf47626b6f7794fa829"
+  },
+  "limits": [
+    "Read-only, seeded synthetic workloads shaped like prior 12/48/192-work fixtures, not write-throughput or live admission measurement.",
+    "Modes use identical persisted fixtures; each profile opens independent instances. OS page caches are uncontrolled and modes run in recorded order.",
+    "Cold pair includes constructors and validation; stage totals cover instrumented work/admission lookups, not constructors or result equality assertions.",
+    "Warm pair is work plus admitted alias lookup; bounded page pair retrieves two exact pages of two revisions each; inventory includes every work/alias pair. None is application startup or UI responsiveness.",
+    "Experimental 10ms warm budgets are frozen in the contract, not enforced production latency or queue/cancellation guarantees.",
+    "Indexed warm runs must perform zero decoding/validation, but still re-read/hash full persisted bytes and retain the native namespace snapshot lock.",
+    "No live migration, schema change, UI wiring, full ModernTests, production backup, power-loss or C12 proof."
+  ]
+}

@@ -4,7 +4,122 @@ Task date: 2026-09-29. Tests observed on the machine's local 2026-09-30 clock.
 
 **Status: partial implementation, not a release-ready integration.** Chief approved execution of the integration plan. This checkpoint implements isolated native foundations and records their proof boundaries. It does not claim P0/P1 exits, UI completion, production storage selection, or live multi-session capacity.
 
-## Implemented
+## Latest implementation increment — isolated recovery-authority metadata core (task 2026-10-03)
+
+The authorized [core checkpoint](../../decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md) implements a body-free native authority model on incumbent CAS, with separate revision/coverage counters, qualified irreversible denials, pending intent/outcome reconciliation, client/incarnation-bound non-Codable bindings and exact current certificate checks. A witness fixture controls challenge/head evidence outside backend locks. Assessment is only `fixtureAdmissibleDiagnostic`; no actual local body effect, provider authentication, scheduling or restore executor exists.
+
+**Evidence:** [27 native tests × 10 = 270 executions](recovery-authority-characterization.json), zero failures/skips, **520 explicit completed backend fixtures**; five guard-removal controls detect challenge/digest/denial/certification/owner omissions. [32 SIGKILL/reopen cases](recovery-authority-process-characterization.json) preserve pre/post-commit outcomes and exact read-only replay. Independent fixture state exposes rollback; metadata, plain synthetic body files and witness heads are separately controlled, not proven independent failure domains. The new runner records unexpected Swift errors and verifies completion markers, correcting a provisional standalone accounting gap.
+
+**Coverage:** the original 38-case specification stays unchanged. A [separate map](recovery-authority-acceptance-coverage.json) records **14 modeled / 14 partial / 10 deferred**, never 38 production passes. [Verification](recovery-authority-verification.json) records current-source hashes, scope/project/link checks, preserved historical evidence/index and 15 backup + 95 authored-work + 3 identity regressions, plus 48 retention executions/four controls. No full hosted/app/live workload, migration, enablement, provider connection, commit or push. The [implementation contract](../../decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CONTRACT_2026-10-03.md) limits metadata/journals and explicitly excludes actual body validation, replication/key/consent policy, production fencing and activation. P0/P1 and all six gates remain pending.
+
+**Next:** review the isolated intent→incumbent-effect→outcome coordinator and read/admission denial overlay under owned fixtures; not provider hookup or live restore. New implementation authorization remains separate. Earlier evidence below stays historical.
+
+## Prior planning increment — backup ownership and recovery authority (task 2026-10-03)
+
+The [target contract](../../decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_OWNERSHIP_RECOVERY_AUTHORITY_CONTRACT_2026-10-03.md) defines an app-wide background backup owner, bounded scheduling/status, expiration/cleanup policy gates, independently recoverable body-free authority state, and an authenticated freshness witness. Authority revision and covered data/privacy epoch are distinct; a certificate cannot establish its own freshness or invalidate itself merely by being recorded.
+
+The future authority-enabled path requires intent/denial before local effects, exact outcome reconciliation, current-head certification CAS and owner fencing. Saved locally, protected for recovery and authorized restore remain separate outcomes. The current exact-current preflight stays unchanged; no production recovery provider, automatic scheduling or restore executor was implemented.
+
+**Specification verification only:** [38 acceptance cases](backup-recovery-authority-acceptance.json) and five required future sensitivity variants are recorded, not executed. The [document/scope verification](backup-recovery-authority-contract-verification.json) checks structure, links/hashes, unchanged executable files and prior index preservation; it is not runtime recovery or independent durability proof. Cadence/retention/storage values, provider authentication/failure domain/key recovery and metadata consent remain explicit production gates. P0/P1 and all six release gates remain pending.
+
+**Next:** an isolated native authority/intent/certification state-machine prototype with deterministic fixture witness and failure/sensitivity tests. No provider connection, app wiring, production-store access or restore executor. Earlier implementation/test evidence below remains historical and unchanged.
+
+## Prior increment — observation retention and restore preflight (task 2026-10-03)
+
+Native background-only `deleteSourcePayloads(id:projectID:)` atomically revokes one native-fresh namespace and removes all its observation histories/envelopes, preserving a content-free tombstone. Legacy sources are rejected. Other observations and authored records/receipts/aliases are unchanged. Tombstones remain subject to the source-count bound; replay/reopen cannot renew them.
+
+A read-only `assessRestore(_:registeredProjectIDs:)` recaptures current trusted native sources and checks physical scope, exact current bytes and independently supplied current project registration. Any changed snapshot is denied; missing/corrupt current authority is never replaced by the backup. Its non-Codable result is only a point-in-time diagnostic, not a restore permission or continued lease.
+
+**Evidence:** 16 actual native tests across ten optimized repeats (**160 executions**, zero failures); four stale-byte/scope/membership/tombstone guard-removal controls produce their intended **2/2/8/2 assertion failures**. Current-source **15 backup + 95 authored + three identity standalone tests** pass. Backup characterization rerun on the changed native graph also passes **150 executions, 12 independent-writer cases, 24 death/replay cases and four sensitivity variants**. No full hosted suite/app launch was rerun.
+
+**Scope:** logical namespace deletion only, not secure erasure, full-project erasure, backup expiration or live restore. Exact-current preflight also rejects harmless changes and cannot recover after loss of current authority. Retired aliases now close against validated payload-deleted tombstones; unexplained missing history still rejects. Older backups remain inspectable and can retain old bytes. No app/host/Sidebar wiring, production-store access, migration, enablement, execution or commit/push. Prior index entries/unrelated contents are preserved; existing source/document changes are not restaged. P0/P1 remain partial; P2–P5 and all six gates remain pending.
+
+See the [contract](../../decisions/AURELIAN_OPERATOR_ENGINE_RETENTION_FENCE_CONTRACT_2026-10-03.md), [checkpoint](../../decisions/AURELIAN_OPERATOR_ENGINE_RETENTION_FENCE_CHECKPOINT_2026-10-03.md), [characterization](retention-fence-characterization.json), [current-source backup rerun](retention-fence-backup-characterization.json), and [verification](retention-fence-verification.json). [Pre-membership-review evidence](retention-fence-pre-membership-review-characterization.json) preserves the earlier passing result. Prior backup/host/legacy source hashes below are historical, not current-source hashes.
+
+**Next:** production backup ownership/scheduling/expiration and recovery of independent current authority before any consequential restore or final production schema decision.
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer PYTHONDONTWRITEBYTECODE=1 python3 tools/test_observation_retention.py --output /tmp/new-retention-evidence.json --repetitions 10 --controls
+```
+
+## Prior increment — concurrent native checkpoint pair (task 2026-10-03)
+
+A new native backup primitive captures exact authored/observation payloads under **observation→authored persisted reservations**, releases source locks before validation/publication, and atomically publishes one complete native backup document through incumbent CAS. Linkage, schemas, hashes, exact receipts, original events and inactive namespace/deletion state are revalidated. Arbitrary-byte inspection returns counts, not a native snapshot or restore capability; portable archives use a separate non-admitting schema. Source roots/files must be distinct and existing; SQLite file-rebinding checks prevent retained handles from silently reading unlinked old databases.
+
+**Evidence:** 15 actual standalone backup tests and **150 executions across ten optimized repeats**, zero failures; **12 independent-process writer cases**, **24 process-death/replay cases**, and **four reservation/hash/closure sensitivity variants** pass. Existing **95 authored-work + three identity standalone tests** also pass. Removing the observation reservation permits skew that closure validation rejects; removing the authored reservation weakens exclusion but need not corrupt a current atomic single-BLOB read. Prior complete publication survives pre-publication death; target complete publication survives post-publication death, with exact operation replay. SIGKILL is not power-loss proof.
+
+**Bounds and scope:** 40 MiB combined raw / 64 MiB encoded, background-only I/O. These do not establish global RSS, scheduling/fairness or UI latency. No app call site/wiring, live restore, production-store access, migration, foreign archive admission, enablement, hosted/full-suite rerun or commit/push. Historical backups may contain later-deleted bodies or later-revoked eligibility; inspection does not authorize revival. The current app registry, editor/window state and external evidence files are not part of this pair. SQLite remains the preferred substrate, not a final indexed schema.
+
+See the [contract](../../decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_PAIR_CONTRACT_2026-10-03.md), [checkpoint](../../decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_PAIR_CHECKPOINT_2026-10-03.md), [characterization](backup-pair-characterization.json), and [verification](backup-pair-verification.json). The earlier 14-test result is preserved as [pre-file-identity-review evidence](backup-pair-pre-file-identity-review-characterization.json). Prior index entries/unrelated work/HEAD remain unchanged. **Next:** observation retention/deletion and stale-backup restore-admission fences, then production backup ownership/scheduling and remaining phase exits. P0/P1 remain partial; P2–P5 and all six gates remain pending.
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash tools/test_checkpoint_backup.sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer PYTHONDONTWRITEBYTECODE=1 python3 tools/characterize_checkpoint_backup.py --output /tmp/new-checkpoint-backup-evidence.json
+```
+
+## Prior increment — legacy observation storage controls (task 2026-10-03)
+
+The missing legacy JSONL/manifest comparison now passes **21 owned SIGKILL/restart cases**, **three throwing/retry cases with positive notification controls**, **three disposable hook-removal controls**, and **18 matched workload profiles**. All candidates receive the same synthetic observations (three projects, 12/48/192 unique works, four events per work, 1024-byte labels), with equal input fingerprints and fresh-instance event inventories. Native envelopes additionally preserve original bytes and admission. This is an observation comparison, not a legacy authored-store replacement or a comparison with historical mandate-write timings.
+
+At 192 works, the median of two runs' append/capture-path p95s is **1.75 ms legacy / 55.44 ms bundle / 53.84 ms SQLite**. The legacy path is cheaper but has a weaker per-work cache and split JSONL/manifest publication. An after-JSONL kill leaves a known-ID-readable target absent from inventory. Failed calls can leave cache ahead of disk; same-instance retry can persist the event while reporting zero new events and issuing zero notifications. Malformed-manifest fallback, middle-line quarantine, trailing-line handling and independent-writer cache staleness are pinned compatibility limitations, not native corruption/freshness guarantees.
+
+**Verification:** nine actual legacy store tests (macro off, four new regressions) plus 95 authored-work and three identity standalone tests pass. The complete macro-off probe compiles and passes; inactive hook blocks leave the HEAD legacy implementation unchanged, ignoring blank lines. The application project does not enable the probe flag. Source/harness hashes remain stable during the measured run; prior index blobs, unrelated work and HEAD remain unchanged. No hosted/full-suite rerun, app wiring/launch, enablement, production-store access, migration or commit/push is claimed for this slice. Prior 161-test hosted evidence below remains historical.
+
+**Decision and next proof:** keep SQLite as the preferred substrate, not a finalized whole-ledger schema. Establish concurrent authored/observation backup consistency and retention/deletion/restore semantics before backend finalization and UI wiring. P0/P1 remain partial; P2–P5 and all six release gates remain pending.
+
+See the [control contract](../../decisions/AURELIAN_OPERATOR_ENGINE_LEGACY_STORAGE_CONTROL_CONTRACT_2026-10-03.md), [checkpoint and measured table](../../decisions/AURELIAN_OPERATOR_ENGINE_LEGACY_STORAGE_CONTROL_CHECKPOINT_2026-10-03.md), [characterization](legacy-storage-characterization.json), and [verification](legacy-storage-verification.json). Task date is October 3; observed local test date is October 4. Reproduce with a new output path:
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer PYTHONDONTWRITEBYTECODE=1 python3 tools/characterize_legacy_observation_storage.py --output /tmp/new-legacy-storage-evidence.json
+```
+
+## Prior increment — isolated native host (task 2026-10-03)
+
+The new native host boundary passes **95 standalone authored-work + 3 identity tests**, **161 selected hosted tests**, and **140 host test executions across ten repeated runs**, with zero failures. Fourteen new regressions cover async selection/editor validation, shared factory/window identity, separate bounded command/read admission, dirty drafts, late cancellation/expiry, actual reserved-save outcomes, pressure/close/stop, conflicts/replay, recovery and locked final-clock sampling.
+
+One owner has two serial lanes: eight active+queued commands and eight active+queued reads by default (combined sixteen, not eight globally). Store I/O does not hold the host window metadata lock. A separate draft generation prevents an old exact receipt from clearing newer edits. Close invalidates reads and preserves an original editor binding on a retained handle; caller-owned editor bodies/recovery are not wired. Active reserved writes report the actual store result, not false cancellation.
+
+Seven host-control variants demonstrate targeted sensitivity: intact zero; final eligibility removed **8** expected assertions; reserved-write outcome **2**; newer-draft cleanup **2**; factory reuse **2**; early command-clock sampling **4**; early read-clock sampling **4**. Existing publication/fingerprint/namespace controls also retain their expected outcomes. The pre-clock-review 94/160/130-test evidence is retained under explicit historical names. All four existing native probe programs compile; Sidebar's existing 19-test harness and strict/source-hosted resource parity pass.
+
+**Scope:** isolated native owner/factory/lifecycle seams only. The running app has no `openHost` call site or authored observation admission provider. No Sidebar/native editor UI/event-hook wiring, enablement, migration, execution, or commit/push. Prior staged blobs remain unchanged. Legacy synchronous window APIs are not exposed by host handles and must not be mixed with this path. No live responsiveness, sustained/global memory, C12, production backup/retention, phase exit, or release claim follows.
+
+See the [native host contract](../../decisions/AURELIAN_OPERATOR_ENGINE_NATIVE_HOST_CONTRACT_2026-10-03.md), [checkpoint](../../decisions/AURELIAN_OPERATOR_ENGINE_NATIVE_HOST_CHECKPOINT_2026-10-03.md), [verification](native-host-verification.json), and [controls](native-host-controls.json). Task date is October 3; observed local test date is October 4. The immediate isolated host dependency is addressed; comparable legacy storage controls, concurrent backup, observation retention/deletion and final backend/schema proof remain next, before remaining P0/P1 exits and projection wiring. All six release gates remain pending.
+
+## Prior increment — read scheduling/publication (task 2026-09-30)
+
+The isolated native scheduler/publication checkpoint passes **81 standalone authored-work + 3 identity tests**, **147 selected hosted tests**, **12 saturation/memory profiles**, and exact late-cancellation/deadline/checkpoint/lock/selection guard-removal controls. One per-service worker bounds active+queued requests to eight by default, coalesces pending same-window requests and publishes only to the current native window slot. Persisted authored snapshots stay reserved through the final ticket/slot checks. No arbitrary delivery callback or store I/O is placed in metadata binding/pull/invalidation.
+
+At 192 synthetic works, an eight-result warm burst took **15.0–16.2 ms**; process peak RSS rose **13.2–14.6 MiB** from the pre-store baseline. Pressure cleanup dropped owned authored/namespace cache and slot-body counters to zero, while RSS remained around **20–22 MiB**. These are owned native object/process measurements, not live C12/UI, global memory bounds or secure erasure. Cancellation suppresses publication but does not preempt an in-progress filesystem/SQLite operation.
+
+Current-source read/recovery regressions also pass: 24 paired profiles, read guard controls, 12 authored + 12 namespace process-death cases and six quiescent owned-rebuild profiles. The reference read policy remains default. One app-owned service, asynchronous selection/editor validation, pressure/window-close wiring, live ingress/restoration, legacy controls, backup/retention and final schema choice remain pending; all six gates remain pending.
+
+See the [scheduling checkpoint](../../decisions/AURELIAN_OPERATOR_ENGINE_READ_SCHEDULING_CHECKPOINT_2026-09-30.md), [contract](read-scheduling-contract.json), [workload](read-scheduling-workload.json), [controls](read-scheduling-controls.json), and [current verification](read-scheduling-verification.json). Earlier 69/135 and 56/122 evidence remains immutable history.
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer python3 tools/characterize_read_scheduling.py --output /tmp/new-read-scheduling-evidence.json
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer python3 tools/test_read_scheduling_controls.py --output /tmp/new-read-publication-controls.json
+```
+
+## Prior increment — selected-work reads (task 2026-09-30)
+
+The new isolated checkpoint passes **69 standalone authored-work + 3 identity tests**, **135 selected hosted tests**, **24 paired read profiles**, and exact disposable fingerprint/namespace-lock controls. At 192 synthetic works, opt-in validated reuse reduces warm work/admitted-alias pairs from **113–118 ms p95 to 2.3–2.5 ms p95**; two bounded history pages take **2.0–2.3 ms p95**. Indexed warm queries perform zero decoding/validation, but still read/hash persisted bytes and retain native admission locks. Cold pairs remain **70–74 ms**; no production latency claim follows.
+
+Native pages are bounded to 32 revisions / 512 KiB body bytes. Cursors bind owner, membership/read generation, exact checkpoint digest and work. Independent corrections, revocation, deletion, unavailable reads and corruption cannot be concealed by the cache. Reference validation remains the default; no running-app enablement or schema migration occurred.
+
+Current-source recovery reruns pass 12 authored + 12 namespace SIGKILL/restart cases and six quiescent owned-rebuild profiles. All six release gates remain pending. Queue/cancellation, off-main-thread placement, retained-memory pressure, production backup/retention, legacy controls and integrated publication remain blockers.
+
+See the [selected-read decision](../../decisions/AURELIAN_OPERATOR_ENGINE_SELECTED_READ_CHECKPOINT_2026-09-30.md), [contract/budgets](selected-read-contract.json), [paired workloads](selected-read-workload.json), [instrumentation-only baseline](selected-read-baseline.json), [sensitivity controls](selected-read-controls.json), and [current verification](selected-read-verification.json). Earlier evidence files are preserved, not rewritten.
+
+Reproduce with new output paths:
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer python3 tools/characterize_selected_reads.py --output /tmp/new-selected-read-evidence.json
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer python3 tools/test_selected_read_controls.py --output /tmp/new-selected-read-controls.json
+```
+
+**Historical scope:** the sections/tables below describe the previously published 56/122-test foundation checkpoint and its original proof boundaries. The new 69/135-test evidence above supersedes its selected test counts, not its pending integration/release gates.
+
+## Implemented — prior published checkpoint
 
 - `ContextAuthoredWork.swift`: project-qualified native work IDs; UInt64 versions encoded as canonical decimal strings; typed mandate, continuity, comparison and disposition records; frozen content-byte digests; exact revision review; optimistic version/head checks; explicit retention, correction, withdrawal, deletion and next-decision designation.
 - Qualified aliases include project, native association, adapter namespace and external ID. Canonical length-prefixed decoding prevents delimiter collisions and rejects persisted cross-project alias mappings. These foundations do **not** qualify or repair existing Context observation histories.

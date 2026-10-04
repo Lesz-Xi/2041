@@ -1,0 +1,39 @@
+{
+  "schema": "aurelian.selected-work-read.contract.v1",
+  "status": "isolated-characterization-only",
+  "operation": "Native immutable selected-work history page; no producer or Web authority",
+  "representation": "Fully validated checkpoint dictionaries plus a selected-work UUID/disposition index, reused only after re-reading and hashing exact persisted bytes",
+  "limits": {
+    "maximum_records_per_page": 32,
+    "minimum_body_budget_bytes": 131072,
+    "maximum_body_bytes_per_page": 524288,
+    "maximum_selected_work_id_bytes": 1024,
+    "maximum_persisted_ledger_bytes": 67108864,
+    "page_order": "revision UUID lexicographic, not chronological"
+  },
+  "cursor_binding": ["native store owner", "registered-project membership generation", "locally observed read generation", "exact checkpoint digest", "qualified work", "offset"],
+  "invalidation": ["persisted bytes differ", "local write attempt including replay or unknown acknowledgment", "backend read or validation failure", "native membership changes", "new store owner"],
+  "experimental_budget_frozen_before_paired_run": {
+    "scope": "192 synthetic works, 3 projects, 4 revisions/work; -O native owned fixtures; 16 sequential warm samples per profile",
+    "warm_work_plus_admitted_alias_pair_p95_ms": 10,
+    "two_bounded_history_pages_pair_p95_ms": 10,
+    "cold_read_budget": "not accepted; full checkpoint verification remains mandatory",
+    "queue_budget": "not accepted; synchronous owner/backend lock wait and SQLite busy timeout are measured, not a cancellable bounded scheduler",
+    "production_acceptance": false
+  },
+  "preserved_invariants": [
+    "Full schema/content/reference/receipt validation before reuse; changed or corrupt unrelated state fails closed",
+    "Native project membership checked on every lookup",
+    "Source admission rechecked from byte-bound namespace snapshot while persisted snapshot lock excludes independent namespace writers through lookup/publication",
+    "Write CAS, exact receipts, unknown-commit reconciliation and deletion invalidation remain unchanged",
+    "Readonly pages are point-in-time data, not continued admission, task verification or execution authority"
+  ],
+  "cut": "No projection wiring, migration, schema decision, performance workaround in TypeScript, ordinary-user enablement or production responsiveness claim",
+  "tradeoffs": [
+    "Still reads and hashes the whole checkpoint on every operation",
+    "Retains a decoded ledger in native process memory; peak allocation/RSS and production retention are not established",
+    "Any checkpoint change invalidates all cursors, including changes to unrelated work",
+    "First selected-work page sorts that work's revisions/builds disposition index; page output bounds do not bound cold validation or first-index construction time",
+    "Returned immutable values cannot be retroactively withdrawn from a consumer; integrated publication still needs window/selection-generation checks"
+  ]
+}

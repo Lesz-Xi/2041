@@ -1,0 +1,86 @@
+{
+  "schema": "aurelian.legacy-observation-storage.verification.v1",
+  "status": "passed",
+  "task_date": "2026-10-03",
+  "observed_local": "2026-10-04T07:03:42.447588+08:00",
+  "characterization": {
+    "path": "docs/evidence/operator-engine-foundations/legacy-storage-characterization.json",
+    "sha256": "e2f4fa18ea3127f6299bae625db3d8da553a6e8f8144b51d7eb25378b86ef699",
+    "exit": 0,
+    "crash_cases": 21,
+    "throwing_retry_cases": 3,
+    "positive_notification_controls": 3,
+    "hook_removal_controls": 3,
+    "matched_workload_profiles": 18,
+    "timed_event_operations": 6048
+  },
+  "standalone": {
+    "legacy_store_tests": 9,
+    "authored_work_tests": 95,
+    "native_identity_tests": 3,
+    "failures": 0,
+    "authored_identity_exit": 0,
+    "macro_off_legacy": true,
+    "authored_identity_command": "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash tools/test_authored_work.sh",
+    "authored_identity_log_sha256": "1c4f5691fc4ac3edd34a53da21dea93a42ab6792743390e1a849a8e45ba909ff"
+  },
+  "macro_off": {
+    "implementation_matches_HEAD_ignoring_blank_lines": true,
+    "normalized_implementation_sha256": "588080c6bfb4b8d0317b2a523db12844cfb11881c298e18bfb7a9f9483276103",
+    "application_project_defines_probe_flag": false,
+    "complete_probe_compile_replay_readback": "passed"
+  },
+  "scope": {
+    "head": "d3dfaf067eb6abc2b5b35ba4b19a1c924074ee58",
+    "commit_push": false,
+    "prior_index_entries_preserved": 8283,
+    "unrelated_status_preserved": true,
+    "unrelated_dirty_hashes_preserved": true,
+    "new_task_files": [
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_LEGACY_STORAGE_CONTROL_CONTRACT_2026-10-03.md",
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_LEGACY_STORAGE_CONTROL_CHECKPOINT_2026-10-03.md",
+      "tools/legacy-observation-storage-probe/main.swift",
+      "tools/characterize_legacy_observation_storage.py",
+      "docs/evidence/operator-engine-foundations/legacy-storage-characterization.json",
+      "docs/evidence/operator-engine-foundations/legacy-storage-verification.json"
+    ],
+    "shared_task_files": [
+      "sources/ContextWorkflow/ContextWorkStore.swift",
+      "ModernTests/ContextWorkStoreTests.swift",
+      "docs/evidence/operator-engine-foundations/README.md",
+      "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_STORAGE_READ_PATH_DECISION_2026-09-29.md"
+    ],
+    "shared_files_not_restaged": true,
+    "app_wiring_enablement_launch": false,
+    "production_store_access_migration": false
+  },
+  "document_relative_links_checked": 35,
+  "python_syntax": "passed",
+  "git_diff_check": "passed",
+  "source_sha256": {
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_LEGACY_STORAGE_CONTROL_CONTRACT_2026-10-03.md": "242e8ad5fd3abd92614832119b0a801c2f18c9513ff43ba53eb6e67fa37ac5ec",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_LEGACY_STORAGE_CONTROL_CHECKPOINT_2026-10-03.md": "6156414d44397f4e0ef60072798308d8dd05c05be55ec86026d20747d2271c8c",
+    "tools/legacy-observation-storage-probe/main.swift": "25b811d3b718e33f64fd858b57e3b1ba880175e8f3d3f68dee60a61d2d1c39d9",
+    "tools/characterize_legacy_observation_storage.py": "3a39436b9bc5b85763dbb7388160ae980adc1cc8db110466d1870254b3ccc25f",
+    "docs/evidence/operator-engine-foundations/legacy-storage-characterization.json": "e2f4fa18ea3127f6299bae625db3d8da553a6e8f8144b51d7eb25378b86ef699",
+    "sources/ContextWorkflow/ContextWorkStore.swift": "91ce97eb16725d56d7202ebd96746a37691ec15f6fdde000dfb15aff7eef765b",
+    "ModernTests/ContextWorkStoreTests.swift": "2f77c095b00b31ce677c031169f764f37a4e338a83c4b548082e6946b454471d",
+    "docs/evidence/operator-engine-foundations/README.md": "08a6837aa4dc11281f5f6f79a7d3b2a285f8af944104271740f94ba5a4fe6cd8",
+    "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md": "f83ce521f47a9ba71b6c61068a3b12a0d4561a0232bb26cae89f6fd2af8c53e2",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_STORAGE_READ_PATH_DECISION_2026-09-29.md": "080b46eb412da132942b99300afcd2f4affde8c23a2cfddbb2edbf4ee65df650"
+  },
+  "first_fixture_attempt": {
+    "legacy_tests": 9,
+    "equality_failures": 4,
+    "cause": "subsecond Date() fixtures compared to whole-second incumbent ISO-8601 persistence",
+    "correction": "fixed whole-second synthetic dates only; no production codec/persistence repair"
+  },
+  "limits": [
+    "Standalone contract/characterization evidence, not a hosted/full ModernTests rerun or release gate exit.",
+    "Prior 161 selected hosted tests remain historical native-host evidence, not rerun by this slice.",
+    "SIGKILL is not power-loss proof; sequential fixture timings are not live UI/session/global resource proof.",
+    "Legacy and native guarantees differ; SQLite preferred substrate is not final whole-ledger production schema.",
+    "Backup consistency, retention/deletion/restore, P0/P1 exits, P2-P5 and all six release gates remain pending."
+  ]
+}

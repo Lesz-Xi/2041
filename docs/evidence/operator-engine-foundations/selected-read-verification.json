@@ -1,0 +1,157 @@
+{
+  "schema": "aurelian.selected-read.verification.v1",
+  "task_date": "2026-09-30",
+  "observed_local_test_date": "2026-10-01",
+  "head": "d3dfaf067eb6abc2b5b35ba4b19a1c924074ee58",
+  "commit_made": false,
+  "scope": "Opt-in isolated native selected-work read/index characterization; P0/P1 partial, no P2 projection integration.",
+  "standalone": {
+    "swift_tests": 69,
+    "objc_tests": 3,
+    "failures": 0,
+    "command": "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash tools/test_authored_work.sh"
+  },
+  "hosted": {
+    "exit": 0,
+    "tests": 135,
+    "summary": {
+      "result": "Passed",
+      "totalTestCount": 135,
+      "passedTests": 135,
+      "failedTests": 0,
+      "skippedTests": 0
+    },
+    "command": [
+      "xcodebuild",
+      "test",
+      "-project",
+      "iTerm2.xcodeproj",
+      "-scheme",
+      "ModernTests",
+      "-sdk",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+      "-destination",
+      "platform=macOS,arch=arm64",
+      "-parallel-testing-enabled",
+      "NO",
+      "-derivedDataPath",
+      "/tmp/aurelian-operator-engine-eS5iW4/DerivedData",
+      "-resultBundlePath",
+      "/tmp/aurelian-selected-read-5I1k3a/ReadPath-Final.xcresult",
+      "-only-testing:ModernTests/ContextAuthoredWorkTests",
+      "-only-testing:ModernTests/iTermAurelianProjectIdentityTests",
+      "-only-testing:ModernTests/ContextWorkStoreTests",
+      "-only-testing:ModernTests/HOEGSTrialReportAdapterTests",
+      "-only-testing:ModernTests/RustCoreParityTests",
+      "-only-testing:ModernTests/RustCoreFuzzTests",
+      "CODE_SIGN_IDENTITY=-",
+      "CODE_SIGN_STYLE=Manual",
+      "CODE_SIGNING_REQUIRED=NO",
+      "CODE_SIGNING_ALLOWED=YES",
+      "DEVELOPMENT_TEAM=",
+      "PROVISIONING_PROFILE_SPECIFIER=",
+      "-only-testing:ModernTests/WorkspaceFilesTreeTests",
+      "-only-testing:ModernTests/ContextWorkReducerTests",
+      "-only-testing:ModernTests/ContextWorkLiveIngestTests",
+      "-only-testing:ModernTests/SourceObservationAdapterTests",
+      "-only-testing:ModernTests/ContextSnapshotFactoryTests"
+    ],
+    "result_bundle": "/tmp/aurelian-selected-read-5I1k3a/ReadPath-Final.xcresult"
+  },
+  "sidebar": {
+    "tests": 19,
+    "failures": 0,
+    "command": "node --test tests/aurelian_sidebar_rename_test.mjs",
+    "working_tree_changes_excluded": true,
+    "strict_regeneration": "byte-identical",
+    "typescript_command": "node /Users/lesz/Developer/xi_pro_lab/node_modules/typescript/bin/tsc -p sources/Browser/Sidebar/tsconfig.json --outFile /tmp/aurelian-selected-read-5I1k3a/sidebar-proof.js"
+  },
+  "read_profiles": 24,
+  "authored_process_cases": 12,
+  "namespace_process_cases": 12,
+  "quiescent_rebuild_profiles": 6,
+  "sensitivity_controls": [
+    {
+      "control": "intact",
+      "executions": 3,
+      "failures": 0,
+      "test_failures": {
+        "testCachedAdmissionSnapshotStillExcludesIndependentRevocationDuringLookup": 0,
+        "testIndexedCorrectionWithdrawalAndDeletionInvalidateViewsAndReceipts": 0,
+        "testIndexedUnrelatedCorruptionFailsClosedAndOwnedRestoreRevalidates": 0
+      },
+      "expected_result_observed": true,
+      "test_log_sha256": "018e9d0550ed3194f60acf5b44f46b6098719f91953a0228c466048738c06cfa"
+    },
+    {
+      "control": "fingerprint-guard-removed",
+      "executions": 3,
+      "failures": 9,
+      "test_failures": {
+        "testCachedAdmissionSnapshotStillExcludesIndependentRevocationDuringLookup": 2,
+        "testIndexedCorrectionWithdrawalAndDeletionInvalidateViewsAndReceipts": 1,
+        "testIndexedUnrelatedCorruptionFailsClosedAndOwnedRestoreRevalidates": 6
+      },
+      "expected_result_observed": true,
+      "test_log_sha256": "82372748cf46acfa406fd7ff593b0862c9b53e3d196c98b6e8cabc66e4c373e2"
+    },
+    {
+      "control": "snapshot-lock-removed",
+      "executions": 3,
+      "failures": 2,
+      "test_failures": {
+        "testCachedAdmissionSnapshotStillExcludesIndependentRevocationDuringLookup": 2,
+        "testIndexedCorrectionWithdrawalAndDeletionInvalidateViewsAndReceipts": 0,
+        "testIndexedUnrelatedCorruptionFailsClosedAndOwnedRestoreRevalidates": 0
+      },
+      "expected_result_observed": true,
+      "test_log_sha256": "b6b9003aa2cdab717b2b4bcc6cf8f33eed9959e4a5352800bb93f7694713b414"
+    }
+  ],
+  "source_sha256": {
+    "ModernTests/ContextAuthoredWorkTests.swift": "c99b5e93e59891cea31e386cbfe2c8186a6df4a24dc0d733f048e3e31f4611f8",
+    "iTerm2.xcodeproj/project.pbxproj": "8f32758229ade58c25ccb3098d37ce49a624a78792af13b2eb14bf6b1989d635",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "615c65930642b04a5bb0436d0707a177868af321d220238dcb17dbf0e8f50698",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "4d5cb41630fb0f0c5af90007461a73a0efaf28be05f2f4053cd6dfe30ebc8512",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "5c730fb2fa1ec2c5fcf02c4e9619614d1111c250978ad3e5595aedaa5e8b5169",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "bfda9de1e5cb269a7808577d93033e304a30305c710cf555ff5fe9a9faed3907",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "e57ee46c910628bceeee14924b04ac1e49e4b17bb36c7241b50aebb35f560dac",
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "tools/characterize_selected_reads.py": "547018364cc1cd2f6cee84427f0cc92183d177553e5e69e6f40885fdf294e067",
+    "tools/selected-work-read-probe/main.swift": "c417203c3c16c2b95b85fe0e48d6c2fba4a710f5f01156973699b19ee68bb0b2",
+    "tools/test_authored_work.sh": "a8dde93c4eff621e7bd7e4aac77905447e3e8527913f436e8f8156f0c3cfced2",
+    "tools/test_selected_read_controls.py": "92aac71131eb6e0d016978c419d2942dca3442d73e93f9930cfd49ad8ca22e32"
+  },
+  "log_sha256": {
+    "index-regression-tests.log": "1a6ed9bd6f0054f5336e6ccea944d96f72abb8970610164a05ee19dca8ccf2d0",
+    "hosted.log": "852a9ee18f4b36a41968f8ef780f2774c5fde11099746e9ae052a3a67e616938",
+    "hosted-summary.json": "7dc2c2015cc2d9272e39a44182d5ac1feeadccf9f4acdaf7a48d183ac849a62a",
+    "sidebar-tests.log": "e38bedb771033aefcf266b62f7b43bd96acebe7341d4a54f6b4c9c51e76fd008",
+    "baseline.log": "e91f5070717582b1dd641716315003a8b75e4c027bac150926b21bec58b54dbc",
+    "paired.log": "b05c6e946e5a1580ea6ce7085408d111359a10dc3f85e3a73a711986f3b2d8c7",
+    "controls.log": "fe31b0bf53a4863cc194e1c5df6971620a1f35b02a7f0b5a061c6bd14247b484",
+    "authored-process.log": "1c31f4d54ad52d0ca3f8e174ca40f327e0d6cefb5c404a860c8f75109c404868",
+    "namespace-rerun.log": "dbcf0a100b102a55271d8654e2ad197c2b8ed0f9a25ae99c9beb57ee42388903"
+  },
+  "proof_gates": {
+    "G-IDENTITY": "pending",
+    "G-STORAGE": "pending",
+    "G-BRIDGE": "pending",
+    "G-RETENTION": "pending",
+    "G-UX": "pending",
+    "G-COMPAT": "pending"
+  },
+  "protected_working_tree_unchanged": true,
+  "raw_evidence_directory": "/tmp/aurelian-selected-read-5I1k3a",
+  "limits": [
+    "Selected regressions, not full ModernTests or clean-checkout release/CI proof.",
+    "Existing host/test profile, not complete credential/production-data sandboxing.",
+    "No live ingress, UI/bridge wiring, scheduler/cancellation/production performance acceptance, retention, concurrent backup, migration, execution, human trial or C12 proof.",
+    "Unchanged writer/reference-policy recovery reruns; indexed integrity/replay/restore covered separately by new tests.",
+    "SIGKILL is not power-loss proof; quiescent owned rebuild is not concurrent production backup."
+  ]
+}

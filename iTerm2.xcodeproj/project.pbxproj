@@ -1139,6 +1139,12 @@
 		AE2041000000000000000013 /* ContextObservationAdmission.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000003 /* ContextObservationAdmission.swift */; };
 		AE2041000000000000000014 /* ContextAuthoredWindowSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000004 /* ContextAuthoredWindowSelection.swift */; };
 		AE2041000000000000000015 /* ContextDurableObservationAdmission.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000005 /* ContextDurableObservationAdmission.swift */; };
+		AE2041000000000000000016 /* ContextCheckpointReadMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000006 /* ContextCheckpointReadMetrics.swift */; };
+		AE2041000000000000000017 /* ContextValidatedCheckpointRead.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000007 /* ContextValidatedCheckpointRead.swift */; };
+		AE2041000000000000000018 /* ContextSelectedWorkReadScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000008 /* ContextSelectedWorkReadScheduler.swift */; };
+		AE2041000000000000000019 /* ContextAuthoredWorkHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000009 /* ContextAuthoredWorkHost.swift */; };
+		AE204100000000000000001A /* ContextCheckpointBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE204100000000000000000A /* ContextCheckpointBackup.swift */; };
+		AE204100000000000000001B /* ContextRecoveryAuthority.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE204100000000000000000B /* ContextRecoveryAuthority.swift */; };
 		A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000008 /* ContextSnapshot.swift */; };
 		A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000009 /* SourceObservationAdapter.swift */; };
 		A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000A /* HOEGSTrialReportAdapter.swift */; };
@@ -8605,6 +8611,12 @@
 		AE2041000000000000000003 /* ContextObservationAdmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextObservationAdmission.swift"; sourceTree = SOURCE_ROOT; };
 		AE2041000000000000000004 /* ContextAuthoredWindowSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift"; sourceTree = SOURCE_ROOT; };
 		AE2041000000000000000005 /* ContextDurableObservationAdmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextDurableObservationAdmission.swift"; sourceTree = SOURCE_ROOT; };
+		AE2041000000000000000006 /* ContextCheckpointReadMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift"; sourceTree = SOURCE_ROOT; };
+		AE2041000000000000000007 /* ContextValidatedCheckpointRead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift"; sourceTree = SOURCE_ROOT; };
+		AE2041000000000000000008 /* ContextSelectedWorkReadScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift"; sourceTree = SOURCE_ROOT; };
+		AE2041000000000000000009 /* ContextAuthoredWorkHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextAuthoredWorkHost.swift"; sourceTree = SOURCE_ROOT; };
+		AE204100000000000000000A /* ContextCheckpointBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextCheckpointBackup.swift"; sourceTree = SOURCE_ROOT; };
+		AE204100000000000000000B /* ContextRecoveryAuthority.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextRecoveryAuthority.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR00000000000008 /* ContextSnapshot.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextSnapshot.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR00000000000009 /* SourceObservationAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/Adapters/SourceObservationAdapter.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR0000000000000A /* HOEGSTrialReportAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/Adapters/HOEGSTrialReportAdapter.swift"; sourceTree = SOURCE_ROOT; };
@@ -13750,6 +13762,12 @@
 				AE2041000000000000000003 /* ContextObservationAdmission.swift */,
 				AE2041000000000000000004 /* ContextAuthoredWindowSelection.swift */,
 				AE2041000000000000000005 /* ContextDurableObservationAdmission.swift */,
+				AE2041000000000000000006 /* ContextCheckpointReadMetrics.swift */,
+				AE2041000000000000000007 /* ContextValidatedCheckpointRead.swift */,
+				AE2041000000000000000008 /* ContextSelectedWorkReadScheduler.swift */,
+				AE2041000000000000000009 /* ContextAuthoredWorkHost.swift */,
+				AE204100000000000000000A /* ContextCheckpointBackup.swift */,
+				AE204100000000000000000B /* ContextRecoveryAuthority.swift */,
 				A6CWFR00000000000008 /* ContextSnapshot.swift */,
 				A6CWFR0000000000000C /* ContextWorkCoordinator.swift */,
 				A6CWFR0000000000000D /* iTermContextWorkView.swift */,
@@ -20586,6 +20604,12 @@
 				AE2041000000000000000013 /* ContextObservationAdmission.swift in Sources */,
 				AE2041000000000000000014 /* ContextAuthoredWindowSelection.swift in Sources */,
 				AE2041000000000000000015 /* ContextDurableObservationAdmission.swift in Sources */,
+				AE2041000000000000000016 /* ContextCheckpointReadMetrics.swift in Sources */,
+				AE2041000000000000000017 /* ContextValidatedCheckpointRead.swift in Sources */,
+				AE2041000000000000000018 /* ContextSelectedWorkReadScheduler.swift in Sources */,
+				AE2041000000000000000019 /* ContextAuthoredWorkHost.swift in Sources */,
+				AE204100000000000000001A /* ContextCheckpointBackup.swift in Sources */,
+				AE204100000000000000001B /* ContextRecoveryAuthority.swift in Sources */,
 				A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */,
 				A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */,
 				A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */,

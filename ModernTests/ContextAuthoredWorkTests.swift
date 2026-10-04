@@ -6,6 +6,68 @@ import XCTest
 @testable import iTerm2SharedARC
 #endif
 
+// Owned fault/gate seam: does not change the underlying checkpoint or bypass its CAS.
+private final class PausingAuthoredReadBackend: AuthoredCheckpointBackend {
+    let ready = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+    private let wrapped: AuthoredCheckpointBackend
+    private let lock = NSLock()
+    private var pause = false
+    private var unavailable = false
+    private var pauseSnapshot = false
+    init(_ wrapped: AuthoredCheckpointBackend) { self.wrapped = wrapped }
+    func arm() { lock.lock(); pause = true; lock.unlock() }
+    func armSnapshot() { lock.lock(); pauseSnapshot = true; lock.unlock() }
+    func setUnavailable(_ value: Bool) { lock.lock(); unavailable = value; lock.unlock() }
+    func read() throws -> Data? {
+        lock.lock(); let shouldPause = pause, failed = unavailable; pause = false; lock.unlock()
+        if failed { throw AuthoredCheckpointFailure.unavailable }
+        if shouldPause {
+            ready.signal()
+            guard release.wait(timeout: .now() + 5) == .success else { throw AuthoredCheckpointFailure.unavailable }
+        }
+        return try wrapped.read()
+    }
+    func compareAndSwap(expectedDigest: String?, data: Data) throws { try wrapped.compareAndSwap(expectedDigest: expectedDigest, data: data) }
+    func withLockedSnapshot<T>(_ operation: (Data?) throws -> T) throws -> T {
+        try wrapped.withLockedSnapshot { bytes in
+            lock.lock(); let shouldPause = pauseSnapshot; pauseSnapshot = false; lock.unlock()
+            if shouldPause {
+                ready.signal()
+                guard release.wait(timeout: .now() + 5) == .success else { throw AuthoredCheckpointFailure.unavailable }
+            }
+            return try operation(bytes)
+        }
+    }
+}
+private final class ScheduledReadFixtureGate {
+    let ready = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var armed = true
+    func pauseOnce() {
+        lock.lock(); let pause = armed; armed = false; lock.unlock()
+        if pause { ready.signal(); _ = release.wait(timeout: .now() + 5) }
+    }
+}
+private final class ScheduledReadFixtureClock {
+    private let lock = NSLock()
+    private var time: UInt64 = 1_000_000_000
+    func now() -> UInt64 { lock.lock(); defer { lock.unlock() }; return time }
+    func advance(milliseconds: UInt64) { lock.lock(); time += milliseconds * 1_000_000; lock.unlock() }
+}
+
+// Owned slow-clock hook proves sampling's lock position, not production clock performance.
+private final class HostPublicationFixtureClock {
+    let ready = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var armed = false
+    func arm() { lock.lock(); armed = true; lock.unlock() }
+    func now() -> UInt64 {
+        lock.lock(); let pause = armed; armed = false; lock.unlock()
+        if pause { ready.signal(); _ = release.wait(timeout: .now() + 5) }
+        return 1_000_000_000
+    }
+}
+
 final class ContextAuthoredWorkTests: XCTestCase {
     private enum Candidate: CaseIterable { case bundle, sqlite }
     private func backend(_ candidate: Candidate, root: URL, create: Bool = false,
@@ -45,6 +107,850 @@ final class ContextAuthoredWorkTests: XCTestCase {
         return AuthoredRequest(id: UUID(), work: key, expectedVersion: state.version, mutation: mutation)
     }
 
+    private func selectedWindow(_ store: ContextAuthoredWorkStore, _ key: AuthoredWorkKey) throws -> ContextAuthoredWindowSelection {
+        let window = ContextAuthoredWindowSelection(windowID: UUID(), store: store)
+        try window.chooseProject(key.projectID); try window.selectWork(key)
+        return window
+    }
+    private func waitForSchedulerIdle(_ scheduler: ContextSelectedWorkReadScheduler, file: StaticString = #filePath, line: UInt = #line) {
+        let end = Date(timeIntervalSinceNow: 3)
+        while Date() < end {
+            let stats = scheduler.snapshot
+            if stats.active == 0 && stats.queued == 0 { return }
+            usleep(1000)
+        }
+        XCTFail("Owned scheduler did not drain", file: file, line: line)
+    }
+    func testHostBlockedSelectionDoesNotBlockMetadataCloseOrPressure() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            let gate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let store = ContextAuthoredWorkStore(backend: gate, registeredProjectIDs: [project])
+            let host = try ContextAuthoredWorkHost(store: store)
+            let window = try host.registerWindow()
+            defer { gate.release.signal(); host.stop() }
+            gate.arm()
+            let ticket = try host.select(window, projectID: project, work: key)
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            XCTAssertNil(ticket.result)
+            XCTAssertNil(window.snapshot.context.work)
+            XCTAssertNil(window.selectedReadPage)
+            host.memoryPressure()
+            try host.close(window)
+            XCTAssertNil(ticket.result) // The native read has not exited.
+            XCTAssertEqual(host.registeredWindowCount, 0)
+            gate.release.signal()
+            guard case .canceled? = ticket.waitForResult(timeout: 3) else { return XCTFail("Expected canceled validation") }
+            XCTAssertNil(window.snapshot.context.work)
+            XCTAssertThrowsError(try host.select(window, projectID: project, work: key))
+        }
+    }
+    func testHostCommandCapacityAndLatestSelectionAreSharedAcrossWindows() throws {
+        try each { candidate, root, project, writer in
+            let first = try create(project, store: writer), second = try create(project, store: writer)
+            let gate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let store = ContextAuthoredWorkStore(backend: gate, registeredProjectIDs: [project])
+            let host = try ContextAuthoredWorkHost(store: store, maximumCommands: 2)
+            let a = try host.registerWindow(), b = try host.registerWindow(), c = try host.registerWindow()
+            defer { gate.release.signal(); host.stop() }
+            gate.arm()
+            let old = try host.select(a, projectID: project, work: first)
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            let queued = try host.select(b, projectID: project, work: first)
+            XCTAssertThrowsError(try host.select(c, projectID: project, work: first))
+            host.cancel(queued)
+            let latest = try host.select(a, projectID: project, work: second)
+            gate.release.signal()
+            guard case .superseded? = old.waitForResult(timeout: 3) else { return XCTFail("Expected obsolete selection denial") }
+            guard case .selected? = latest.waitForResult(timeout: 3) else { return XCTFail("Expected latest selection") }
+            XCTAssertEqual(a.snapshot.context.work, second)
+            XCTAssertNil(b.snapshot.context.work)
+            XCTAssertEqual(host.commandStatistics.maximumOutstanding, 2)
+        }
+    }
+    private func hostSelected(_ host: ContextAuthoredWorkHost, _ window: ContextAuthoredHostWindow,
+                              _ key: AuthoredWorkKey) throws {
+        let ticket = try host.select(window, projectID: key.projectID, work: key)
+        guard case .selected? = ticket.waitForResult(timeout: 3) else { XCTFail("Expected host selection"); throw AuthoredWorkError.invalidContent }
+    }
+    private func hostEditor(_ host: ContextAuthoredWorkHost, _ window: ContextAuthoredHostWindow) throws -> AuthoredEditorContext {
+        let ticket = try host.openEditor(window, kind: .mandate)
+        guard case .openedEditor(let binding)? = ticket.waitForResult(timeout: 3) else { XCTFail("Expected host editor"); throw AuthoredWorkError.invalidContent }
+        try host.markEditorDirty(window, binding: binding)
+        return binding
+    }
+    func testHostFactorySharesOneOwnerAndRejectsMainThreadAndOtherRoot() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("HostFactory-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let factory = ContextAuthoredWorkServices(), project = UUID(), done = DispatchSemaphore(value: 0)
+        XCTAssertThrowsError(try factory.openHost(root: root, registeredProjectIDs: [project], initializeNew: true)) {
+            XCTAssertEqual($0 as? AuthoredWorkError, .storageUnavailable)
+        }
+        DispatchQueue.global().async {
+            defer { done.signal() }
+            do {
+                let a = try factory.openHost(root: root, registeredProjectIDs: [project], initializeNew: true)
+                defer { a.stop() }
+                let b = try factory.openHost(root: root, registeredProjectIDs: [project])
+                XCTAssertTrue(a === b)
+                let id = UUID(), window = try a.registerWindow(id: id)
+                XCTAssertTrue(window === (try b.registerWindow(id: id)))
+                XCTAssertThrowsError(try factory.openHost(root: root.appendingPathComponent("different"), registeredProjectIDs: [project]))
+                XCTAssertEqual(a.registeredWindowCount, 1)
+            } catch { XCTFail("Owned factory failed: \(error)") }
+        }
+        XCTAssertEqual(done.wait(timeout: .now() + 5), .success)
+    }
+    func testHostIndependentWindowsDirtyProtectionAndMembershipLoss() throws {
+        try each { _, _, project, store in
+            let one = try create(project, store: store), two = try create(project, store: store)
+            let host = try ContextAuthoredWorkHost(store: store), a = try host.registerWindow(), b = try host.registerWindow()
+            defer { host.stop() }
+            try hostSelected(host, a, one); try hostSelected(host, b, two)
+            let binding = try hostEditor(host, a)
+            let change = try host.select(a, projectID: project, work: two)
+            guard case .rejected(.dirtyEditor)? = change.waitForResult(timeout: 3) else { return XCTFail("Expected dirty rejection") }
+            XCTAssertEqual(a.snapshot.context.work, one); XCTAssertEqual(b.snapshot.context.work, two)
+            host.memoryPressure(); XCTAssertEqual(a.editorContext, binding)
+            store.updateRegisteredProjects([])
+            let reconcile = try host.reconcileMembership(a)
+            guard case .reconciled? = reconcile.waitForResult(timeout: 3) else { return XCTFail("Expected membership reconciliation") }
+            XCTAssertNil(a.snapshot.context.work); XCTAssertEqual(a.editorContext, binding)
+            XCTAssertThrowsError(try host.save(a, binding: binding, mutation: .saveMandate(.init(purpose: "Wrong membership"), accept: false, expectedHead: nil)))
+            try host.close(a); XCTAssertEqual(a.editorContext, binding)
+        }
+    }
+    func testHostLateExpiryAndCancellationInsideValidationDoNotApplySelection() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            for cancel in [false, true] {
+                let gate = PausingAuthoredReadBackend(try backend(candidate, root: root)), clock = ScheduledReadFixtureClock()
+                let store = ContextAuthoredWorkStore(backend: gate, registeredProjectIDs: [project])
+                let host = try ContextAuthoredWorkHost(store: store, clock: { clock.now() }), window = try host.registerWindow()
+                defer { gate.release.signal(); host.stop() }
+                gate.arm()
+                let ticket = try host.select(window, projectID: project, work: key)
+                XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+                if cancel { host.cancel(ticket) } else { clock.advance(milliseconds: 1001) }
+                XCTAssertNil(ticket.result); _ = window.snapshot
+                gate.release.signal()
+                switch ticket.waitForResult(timeout: 3) {
+                case .canceled? where cancel: break
+                case .expired? where !cancel: break
+                default: XCTFail("Expected late cancellation/deadline denial")
+                }
+                XCTAssertNil(window.snapshot.context.work)
+            }
+        }
+    }
+    func testHostTwoWindowConflictsAndExactReplayStayStoreOwned() throws {
+        try each { _, _, project, store in
+            let key = try create(project, store: store), host = try ContextAuthoredWorkHost(store: store)
+            let a = try host.registerWindow(), b = try host.registerWindow()
+            defer { host.stop() }
+            try hostSelected(host, a, key); try hostSelected(host, b, key)
+            let ea = try hostEditor(host, a), eb = try hostEditor(host, b)
+            let mutation = AuthoredMutation.saveMandate(.init(purpose: "Exact reviewed body"), accept: false, expectedHead: nil)
+            let sa = try host.save(a, binding: ea, mutation: mutation)
+            guard case .saved(let first)? = sa.waitForResult(timeout: 3) else { return XCTFail("Expected store outcome") }
+            let receipt = try committed(first)
+            let sb = try host.save(b, binding: eb, mutation: mutation)
+            guard case .saved(let second)? = sb.waitForResult(timeout: 3) else { return XCTFail("Expected conflict") }
+            rejected(second, .conflict); XCTAssertEqual(b.editorContext, eb)
+            let replay = try host.save(a, binding: ea, mutation: mutation)
+            guard case .saved(let replayed)? = replay.waitForResult(timeout: 3) else { return XCTFail("Expected replay") }
+            XCTAssertEqual(try committed(replayed), receipt)
+            let changed = try host.save(a, binding: ea, mutation: .saveMandate(.init(purpose: "Changed body"), accept: false, expectedHead: nil))
+            guard case .saved(let denied)? = changed.waitForResult(timeout: 3) else { return XCTFail("Expected changed replay denial") }
+            rejected(denied, .idempotencyConflict)
+            let finish = try host.finishEditor(a, binding: ea)
+            guard case .finishedEditor? = finish.waitForResult(timeout: 3) else { return XCTFail("Expected exact editor completion") }
+            XCTAssertNil(a.editorContext)
+        }
+    }
+    func testHostUnknownSaveReconcilesByExactRequestWithoutClearingDraftEarly() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root, fault: {
+                if case .afterCommit = $0 { throw AuthoredCheckpointFailure.unknownCommit }
+            }), registeredProjectIDs: [project])
+            let host = try ContextAuthoredWorkHost(store: store), window = try host.registerWindow()
+            defer { host.stop() }
+            try hostSelected(host, window, key); let binding = try hostEditor(host, window)
+            let mutation = AuthoredMutation.saveMandate(.init(purpose: "Reconcile exact request"), accept: false, expectedHead: nil)
+            let save = try host.save(window, binding: binding, mutation: mutation)
+            guard case .saved(.unknownCommit(let id))? = save.waitForResult(timeout: 3) else { return XCTFail("Expected unknown acknowledgment") }
+            XCTAssertEqual(id, binding.requestID); XCTAssertEqual(window.editorContext, binding)
+            let early = try host.finishEditor(window, binding: binding)
+            guard case .rejected(.dirtyEditor)? = early.waitForResult(timeout: 3) else { return XCTFail("Must reconcile before clearing draft") }
+            let replay = try host.save(window, binding: binding, mutation: mutation)
+            guard case .saved(.committed)? = replay.waitForResult(timeout: 3) else { return XCTFail("Expected reconciled commit") }
+            let finish = try host.finishEditor(window, binding: binding)
+            guard case .finishedEditor? = finish.waitForResult(timeout: 3) else { return XCTFail("Expected reconciled completion") }
+        }
+    }
+    func testHostReservedSaveReportsActualOutcomeAfterCloseAndStop() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), gate = ScheduledReadFixtureGate()
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root, fault: {
+                if case .beforeCommit = $0 { XCTAssertFalse(Thread.isMainThread); gate.pauseOnce() }
+            }), registeredProjectIDs: [project])
+            let clock = ScheduledReadFixtureClock()
+            let host = try ContextAuthoredWorkHost(store: store, clock: { clock.now() }), window = try host.registerWindow()
+            defer { gate.release.signal(); host.stop() }
+            try hostSelected(host, window, key); let binding = try hostEditor(host, window)
+            let ticket = try host.save(window, binding: binding, mutation: .saveMandate(.init(purpose: "Already reserved native save"), accept: false, expectedHead: nil))
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            XCTAssertNil(ticket.result); XCTAssertEqual(window.editorContext, binding)
+            XCTAssertThrowsError(try host.discardEditor(window, binding: binding))
+            XCTAssertThrowsError(try host.markEditorDirty(window, binding: binding))
+            clock.advance(milliseconds: 1001)
+            host.cancel(ticket); host.memoryPressure(); try host.close(window); host.stop()
+            XCTAssertNil(ticket.result); XCTAssertEqual(window.editorContext, binding)
+            gate.release.signal()
+            guard case .saved(let result)? = ticket.waitForResult(timeout: 3) else { return XCTFail("Must report actual reserved save") }
+            let receipt = try committed(result)
+            XCTAssertEqual(receipt.work, key); XCTAssertEqual(receipt.requestID, binding.requestID)
+            XCTAssertNil(window.selectedReadPage)
+            XCTAssertThrowsError(try host.registerWindow())
+        }
+    }
+    func testHostEditsDuringReceiptValidationCannotBeSilentlyCleared() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), gate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let store = ContextAuthoredWorkStore(backend: gate, registeredProjectIDs: [project])
+            let host = try ContextAuthoredWorkHost(store: store), window = try host.registerWindow()
+            defer { gate.release.signal(); host.stop() }
+            try hostSelected(host, window, key); let binding = try hostEditor(host, window)
+            let save = try host.save(window, binding: binding, mutation: .saveMandate(.init(purpose: "Saved prior draft"), accept: false, expectedHead: nil))
+            guard case .saved(.committed)? = save.waitForResult(timeout: 3) else { return XCTFail("Expected commit") }
+            gate.arm()
+            let finish = try host.finishEditor(window, binding: binding)
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            try host.markEditorDirty(window, binding: binding) // New draft generation, no I/O lock.
+            gate.release.signal()
+            guard case .rejected(.dirtyEditor)? = finish.waitForResult(timeout: 3) else { return XCTFail("Must retain newer draft") }
+            XCTAssertEqual(window.editorContext, binding)
+        }
+    }
+    func testHostPressureClearsEveryCompletedSlotAndCloseSuppressesActiveRead() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            _ = try committed(writer.submit(request(writer, key: key, .retain(.init(kind: .decision, statement: "Owned slot body"), designateNext: true))))
+            let gate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let store = ContextAuthoredWorkStore(backend: gate, registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let host = try ContextAuthoredWorkHost(store: store), a = try host.registerWindow(), b = try host.registerWindow()
+            defer { gate.release.signal(); host.stop() }
+            try hostSelected(host, a, key); try hostSelected(host, b, key)
+            XCTAssertEqual(try host.requestRead(a).waitForResult(timeout: 3), .published)
+            XCTAssertEqual(try host.requestRead(b).waitForResult(timeout: 3), .published)
+            XCTAssertGreaterThan(a.retainedSelectedReadBodyBytes, 0); XCTAssertGreaterThan(b.retainedSelectedReadBodyBytes, 0)
+            host.memoryPressure()
+            XCTAssertNil(a.selectedReadPage); XCTAssertNil(b.selectedReadPage)
+            gate.armSnapshot()
+            let read = try host.requestRead(a)
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            try host.close(a); XCTAssertNil(read.result)
+            let replacement = try host.registerWindow(id: a.windowID)
+            XCTAssertFalse(a === replacement)
+            XCTAssertThrowsError(try host.requestRead(a))
+            gate.release.signal()
+            XCTAssertEqual(read.waitForResult(timeout: 3), .canceled)
+            XCTAssertNil(a.selectedReadPage); XCTAssertNil(replacement.selectedReadPage)
+            host.memoryPressure()
+            let end = Date(timeIntervalSinceNow: 3)
+            while store.retainedReadCheckpointBytes != 0 && Date() < end { usleep(1000) }
+            XCTAssertEqual(store.retainedReadCheckpointBytes, 0)
+        }
+    }
+    func testHostFinalClockSamplingLinearizesWithCancellation() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            for command in [true, false] {
+                let gate = PausingAuthoredReadBackend(try backend(candidate, root: root)), clock = HostPublicationFixtureClock()
+                let store = ContextAuthoredWorkStore(backend: gate, registeredProjectIDs: [project])
+                let host = try ContextAuthoredWorkHost(store: store, clock: { clock.now() }), window = try host.registerWindow()
+                let attempted = DispatchSemaphore(value: 0), canceled = DispatchSemaphore(value: 0)
+                defer { gate.release.signal(); clock.release.signal(); host.stop() }
+                if command {
+                    gate.arm()
+                    let ticket = try host.select(window, projectID: project, work: key)
+                    XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+                    clock.arm(); gate.release.signal()
+                    XCTAssertEqual(clock.ready.wait(timeout: .now() + 3), .success)
+                    DispatchQueue.global().async { attempted.signal(); host.cancel(ticket); canceled.signal() }
+                    XCTAssertEqual(attempted.wait(timeout: .now() + 3), .success)
+                    let wait = canceled.wait(timeout: .now() + 0.1)
+                    XCTAssertEqual(wait, .timedOut) // Clock already owns the final ticket decision lock.
+                    clock.release.signal()
+                    if case .selected? = ticket.waitForResult(timeout: 3) {} else { XCTFail("Cancellation must linearize after locked selection") }
+                    if wait == .timedOut { XCTAssertEqual(canceled.wait(timeout: .now() + 3), .success) }
+                } else {
+                    try hostSelected(host, window, key)
+                    gate.armSnapshot()
+                    let ticket = try host.requestRead(window)
+                    XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+                    clock.arm(); gate.release.signal()
+                    XCTAssertEqual(clock.ready.wait(timeout: .now() + 3), .success)
+                    DispatchQueue.global().async { attempted.signal(); host.cancelRead(ticket); canceled.signal() }
+                    XCTAssertEqual(attempted.wait(timeout: .now() + 3), .success)
+                    let wait = canceled.wait(timeout: .now() + 0.1)
+                    XCTAssertEqual(wait, .timedOut)
+                    clock.release.signal()
+                    XCTAssertEqual(ticket.waitForResult(timeout: 3), .published)
+                    if wait == .timedOut { XCTAssertEqual(canceled.wait(timeout: .now() + 3), .success) }
+                }
+            }
+        }
+    }
+    func testHostReadCapacityIsSharedAcrossRegisteredWindows() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), gate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let store = ContextAuthoredWorkStore(backend: gate, registeredProjectIDs: [project])
+            let host = try ContextAuthoredWorkHost(store: store, maximumReads: 1)
+            let a = try host.registerWindow(), b = try host.registerWindow()
+            defer { gate.release.signal(); host.stop() }
+            try hostSelected(host, a, key); try hostSelected(host, b, key)
+            gate.armSnapshot()
+            let read = try host.requestRead(a)
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            XCTAssertThrowsError(try host.requestRead(b)) { XCTAssertEqual($0 as? AuthoredScheduledReadAdmissionError, .capacity) }
+            XCTAssertEqual(host.readStatistics.maximumOutstanding, 1)
+            host.memoryPressure(); XCTAssertNil(read.result)
+            gate.release.signal(); XCTAssertEqual(read.waitForResult(timeout: 3), .canceled)
+            XCTAssertNil(a.selectedReadPage); XCTAssertNil(b.selectedReadPage)
+        }
+    }
+    func testHostQueuedCommandExpiryDoesNotApplyASecondWindow() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), gate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let store = ContextAuthoredWorkStore(backend: gate, registeredProjectIDs: [project]), clock = ScheduledReadFixtureClock()
+            let host = try ContextAuthoredWorkHost(store: store, clock: { clock.now() })
+            let a = try host.registerWindow(), b = try host.registerWindow()
+            defer { gate.release.signal(); host.stop() }
+            gate.arm()
+            let first = try host.select(a, projectID: project, work: key)
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            let second = try host.select(b, projectID: project, work: key)
+            clock.advance(milliseconds: 251); gate.release.signal()
+            guard case .selected? = first.waitForResult(timeout: 3) else { return XCTFail("Expected eligible active command") }
+            guard case .expired? = second.waitForResult(timeout: 3) else { return XCTFail("Expected expired queue admission") }
+            XCTAssertEqual(a.snapshot.context.work, key); XCTAssertNil(b.snapshot.context.work)
+        }
+    }
+    func testHostForeignHandlesAndRegistrationBoundsFailClosed() throws {
+        try each { _, _, project, store in
+            let key = try create(project, store: store), host = try ContextAuthoredWorkHost(store: store, maximumWindows: 1)
+            let foreign = try ContextAuthoredWorkHost(store: store)
+            defer { host.stop(); foreign.stop() }
+            let window = try host.registerWindow(), other = try foreign.registerWindow()
+            XCTAssertThrowsError(try host.registerWindow())
+            XCTAssertThrowsError(try host.select(other, projectID: project, work: key))
+            XCTAssertThrowsError(try host.close(other))
+            XCTAssertThrowsError(try ContextAuthoredWorkHost(store: store, maximumCommands: 17))
+            XCTAssertThrowsError(try ContextAuthoredWorkHost(store: store, maximumWindows: 65))
+            try hostSelected(host, window, key); let binding = try hostEditor(host, window)
+            XCTAssertThrowsError(try host.save(window, binding: binding,
+                mutation: .saveMandate(.init(purpose: String(repeating: "x", count: 131073)), accept: false, expectedHead: nil)))
+            XCTAssertEqual(window.editorContext, binding)
+        }
+    }
+    func testScheduledReadsRunOffMainAndPublishBoundedNativeSlot() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            _ = try committed(writer.submit(request(writer, key: key, .retain(.init(kind: .decision, statement: "Native readonly result"), designateNext: true))))
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let window = try selectedWindow(store, key)
+            let scheduler = try ContextSelectedWorkReadScheduler(store: store, boundary: { _ in XCTAssertFalse(Thread.isMainThread) })
+            defer { scheduler.stop() }
+            let ticket = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(ticket.waitForResult(timeout: 3), .published)
+            XCTAssertEqual(window.selectedReadPage?.work, key)
+            XCTAssertEqual(window.selectedReadPage?.version, try writer.work(key)?.version)
+            XCTAssertLessThanOrEqual(window.retainedSelectedReadBodyBytes, 524288)
+            scheduler.cancel(ticket); XCTAssertEqual(ticket.result, .published) // Cannot undo a completed publication.
+            waitForSchedulerIdle(scheduler)
+            XCTAssertEqual(scheduler.snapshot.published, 1); XCTAssertEqual(scheduler.snapshot.maximumOutstanding, 1)
+        }
+    }
+    func testSchedulerCapacityIncludesActiveAndCancellationFreesQueuedSlot() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), gate = ScheduledReadFixtureGate()
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let windows = try (0..<3).map { _ in try selectedWindow(store, key) }
+            let scheduler = try ContextSelectedWorkReadScheduler(store: store, maximumOutstanding: 2, boundary: { if case .afterRead = $0 { gate.pauseOnce() } })
+            defer { gate.release.signal(); scheduler.stop() }
+            let first = try scheduler.submit(windows[0].selectedReadBinding())
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            let second = try scheduler.submit(windows[1].selectedReadBinding())
+            XCTAssertThrowsError(try scheduler.submit(windows[2].selectedReadBinding())) { XCTAssertEqual($0 as? AuthoredScheduledReadAdmissionError, .capacity) }
+            scheduler.cancel(second); XCTAssertEqual(second.result, .canceled)
+            let third = try scheduler.submit(windows[2].selectedReadBinding())
+            gate.release.signal()
+            XCTAssertEqual(first.waitForResult(timeout: 3), .published); XCTAssertEqual(third.waitForResult(timeout: 3), .published)
+            XCTAssertNil(windows[1].selectedReadPage)
+            waitForSchedulerIdle(scheduler)
+            XCTAssertEqual(scheduler.snapshot.maximumOutstanding, 2); XCTAssertEqual(scheduler.snapshot.capacityRejected, 1)
+            XCTAssertEqual(scheduler.snapshot.completed, 3)
+        }
+    }
+    func testSchedulerLatestRequestWinsWithoutUnboundedCallbacks() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), gate = ScheduledReadFixtureGate()
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let window = try selectedWindow(store, key)
+            let scheduler = try ContextSelectedWorkReadScheduler(store: store, maximumOutstanding: 2, boundary: { if case .afterRead = $0 { gate.pauseOnce() } })
+            defer { gate.release.signal(); scheduler.stop() }
+            let first = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            let second = try scheduler.submit(window.selectedReadBinding()), third = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(second.result, .superseded)
+            gate.release.signal()
+            XCTAssertEqual(first.waitForResult(timeout: 3), .superseded); XCTAssertEqual(third.waitForResult(timeout: 3), .published)
+            waitForSchedulerIdle(scheduler)
+            XCTAssertEqual(scheduler.snapshot.superseded, 2); XCTAssertEqual(scheduler.snapshot.maximumOutstanding, 2)
+        }
+    }
+    func testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound() throws {
+        try each { candidate, root, project, writer in
+            let firstKey = try create(project, store: writer), secondKey = try create(project, store: writer), gate = ScheduledReadFixtureGate()
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let window = try selectedWindow(store, firstKey)
+            let scheduler = try ContextSelectedWorkReadScheduler(store: store, boundary: { if case .afterRead = $0 { gate.pauseOnce() } })
+            defer { gate.release.signal(); scheduler.stop() }
+            let ticket = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            try window.selectWork(secondKey)
+            let editor = try window.openEditor(selection: window.snapshot.context, kind: .mandate)
+            try window.markEditorDirty(editor)
+            gate.release.signal()
+            XCTAssertEqual(ticket.waitForResult(timeout: 3), .stale); XCTAssertNil(window.selectedReadPage)
+            let next = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(next.waitForResult(timeout: 3), .published); XCTAssertEqual(window.selectedReadPage?.work, secondKey)
+            XCTAssertEqual(window.editorContext, editor)
+            XCTAssertThrowsError(try window.selectWork(firstKey)) { XCTAssertEqual($0 as? AuthoredWorkError, .dirtyEditor) }
+        }
+    }
+    func testScheduledLateCancellationSuppressesLockedPublication() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), backendGate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let store = ContextAuthoredWorkStore(backend: backendGate, registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let window = try selectedWindow(store, key), scheduler = try ContextSelectedWorkReadScheduler(store: store)
+            defer { backendGate.release.signal(); scheduler.stop() }
+            backendGate.armSnapshot()
+            let ticket = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(backendGate.ready.wait(timeout: .now() + 3), .success)
+            scheduler.cancel(ticket)
+            XCTAssertNil(ticket.result) // Non-preemptible call is still in flight, not falsely completed.
+            backendGate.release.signal()
+            XCTAssertEqual(ticket.waitForResult(timeout: 3), .canceled); XCTAssertNil(window.selectedReadPage)
+        }
+    }
+    func testScheduledLateDeadlineSuppressesLockedPublication() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), backendGate = PausingAuthoredReadBackend(try backend(candidate, root: root)), clock = ScheduledReadFixtureClock()
+            let store = ContextAuthoredWorkStore(backend: backendGate, registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let window = try selectedWindow(store, key), scheduler = try ContextSelectedWorkReadScheduler(store: store, clock: { clock.now() })
+            defer { backendGate.release.signal(); scheduler.stop() }
+            backendGate.armSnapshot()
+            let ticket = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(backendGate.ready.wait(timeout: .now() + 3), .success)
+            clock.advance(milliseconds: 1001); backendGate.release.signal()
+            XCTAssertEqual(ticket.waitForResult(timeout: 3), .expired); XCTAssertNil(window.selectedReadPage)
+        }
+    }
+    func testScheduledQueueExpiryDoesNotStartAnotherRead() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), gate = ScheduledReadFixtureGate(), clock = ScheduledReadFixtureClock()
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let firstWindow = try selectedWindow(store, key), secondWindow = try selectedWindow(store, key)
+            let scheduler = try ContextSelectedWorkReadScheduler(store: store, clock: { clock.now() }, boundary: { if case .afterRead = $0 { gate.pauseOnce() } })
+            defer { gate.release.signal(); scheduler.stop() }
+            let first = try scheduler.submit(firstWindow.selectedReadBinding())
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            let second = try scheduler.submit(secondWindow.selectedReadBinding())
+            clock.advance(milliseconds: 251); gate.release.signal()
+            XCTAssertEqual(first.waitForResult(timeout: 3), .published); XCTAssertEqual(second.waitForResult(timeout: 3), .expired)
+            XCTAssertNil(secondWindow.selectedReadPage)
+            waitForSchedulerIdle(scheduler); XCTAssertEqual(scheduler.snapshot.expired, 1)
+        }
+    }
+    func testScheduledIndependentWriterChangeRejectsPageBeforePublication() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), gate = ScheduledReadFixtureGate()
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let window = try selectedWindow(store, key), scheduler = try ContextSelectedWorkReadScheduler(store: store, boundary: { if case .afterRead = $0 { gate.pauseOnce() } })
+            defer { gate.release.signal(); scheduler.stop() }
+            let ticket = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            let saved = try committed(writer.submit(request(writer, key: key, .saveMandate(.init(purpose: "Independent correction"), accept: false, expectedHead: nil))))
+            gate.release.signal()
+            XCTAssertEqual(ticket.waitForResult(timeout: 3), .stale); XCTAssertNil(window.selectedReadPage)
+            XCTAssertEqual(store.retainedReadCheckpointBytes, 0)
+            let next = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(next.waitForResult(timeout: 3), .published)
+            XCTAssertEqual(window.selectedReadPage?.version, saved.version)
+        }
+    }
+    func testScheduledSnapshotLockExcludesIndependentWriterThroughPublication() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), command = try request(writer, key: key, .archive(true))
+            let backendGate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let store = ContextAuthoredWorkStore(backend: backendGate, registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let window = try selectedWindow(store, key), scheduler = try ContextSelectedWorkReadScheduler(store: store)
+            let attempted = DispatchSemaphore(value: 0), completed = DispatchSemaphore(value: 0)
+            defer { backendGate.release.signal(); scheduler.stop() }
+            backendGate.armSnapshot()
+            let ticket = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(backendGate.ready.wait(timeout: .now() + 3), .success)
+            DispatchQueue.global().async {
+                attempted.signal()
+                do { _ = try self.committed(writer.submit(command)) } catch { XCTFail("Owned writer failed: \(error)") }
+                completed.signal()
+            }
+            XCTAssertEqual(attempted.wait(timeout: .now() + 3), .success)
+            let wait = completed.wait(timeout: .now() + 0.1)
+            XCTAssertEqual(wait, .timedOut)
+            backendGate.release.signal()
+            XCTAssertEqual(ticket.waitForResult(timeout: 3), .published)
+            if wait == .timedOut { XCTAssertEqual(completed.wait(timeout: .now() + 3), .success) }
+            let next = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(next.waitForResult(timeout: 3), .published); XCTAssertTrue(try XCTUnwrap(window.selectedReadPage).archived)
+        }
+    }
+    func testScheduledMetadataBoundaryDoesNotWaitForPersistedLock() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), backendGate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let store = ContextAuthoredWorkStore(backend: backendGate, registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let window = try selectedWindow(store, key), scheduler = try ContextSelectedWorkReadScheduler(store: store)
+            defer { backendGate.release.signal(); scheduler.stop() }
+            backendGate.armSnapshot()
+            let ticket = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(backendGate.ready.wait(timeout: .now() + 3), .success)
+            _ = try window.selectedReadBinding() // Must not acquire the blocked store/backend lock.
+            XCTAssertNil(window.selectedReadPage); window.discardSelectedRead()
+            backendGate.release.signal()
+            XCTAssertEqual(ticket.waitForResult(timeout: 3), .stale)
+        }
+    }
+    func testScheduledMemoryPressureClearsOwnedCachesAndPreservesDirtyEditor() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), gate = ScheduledReadFixtureGate()
+            let provider = try ContextDurableObservationAdmission(backend: observationBackend(candidate, root: root.appendingPathComponent("observations"), create: true), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let source = try provider.registerFresh(requestID: UUID(), projectID: project, adapter: .liveProducer)
+            let envelope = try provider.capture(eventBytes(), source: source)
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], observationAdmission: provider, readPolicy: .reuseValidatedBytes)
+            _ = try committed(store.submit(request(writer, key: key, .associate(envelope.alias))))
+            XCTAssertEqual(try store.associatedWork(envelope.alias), key)
+            _ = try committed(writer.submit(request(writer, key: key, .retain(.init(kind: .decision, statement: "Retained fixture body"), designateNext: true))))
+            let window = try selectedWindow(store, key), other = try selectedWindow(store, key)
+            let editor = try window.openEditor(selection: window.snapshot.context, kind: .mandate); try window.markEditorDirty(editor)
+            let scheduler = try ContextSelectedWorkReadScheduler(store: store, boundary: { if case .afterRead = $0 { gate.pauseOnce() } })
+            defer { gate.release.signal(); scheduler.stop() }
+            let first = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            let second = try scheduler.submit(other.selectedReadBinding())
+            XCTAssertGreaterThan(store.retainedReadCheckpointBytes, 0); XCTAssertGreaterThan(provider.retainedReadCheckpointBytes, 0)
+            scheduler.memoryPressure(); window.discardSelectedRead(); other.discardSelectedRead()
+            XCTAssertEqual(second.result, .canceled)
+            gate.release.signal(); XCTAssertEqual(first.waitForResult(timeout: 3), .canceled)
+            waitForSchedulerIdle(scheduler)
+            // Drain can be in its purge phase with no active read. Observe actual cache
+            // release, not just the empty active/pending counters.
+            let end = Date(timeIntervalSinceNow: 3)
+            while store.retainedReadCheckpointBytes != 0 && Date() < end { usleep(1000) }
+            XCTAssertEqual(store.retainedReadCheckpointBytes, 0); XCTAssertEqual(provider.retainedReadCheckpointBytes, 0)
+            XCTAssertEqual(window.retainedSelectedReadBodyBytes, 0); XCTAssertEqual(window.editorContext, editor)
+            scheduler.stop()
+            XCTAssertThrowsError(try scheduler.submit(window.selectedReadBinding())) { XCTAssertEqual($0 as? AuthoredScheduledReadAdmissionError, .stopped) }
+        }
+    }
+    func testScheduledForeignStoreMembershipAndInvalidBudgetsFailClosed() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), gate = ScheduledReadFixtureGate()
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let window = try selectedWindow(store, key), foreignWindow = try selectedWindow(writer, key)
+            let scheduler = try ContextSelectedWorkReadScheduler(store: store, boundary: { if case .afterRead = $0 { gate.pauseOnce() } })
+            defer { gate.release.signal(); scheduler.stop() }
+            XCTAssertThrowsError(try scheduler.submit(foreignWindow.selectedReadBinding())) { XCTAssertEqual($0 as? AuthoredScheduledReadAdmissionError, .foreignStore) }
+            XCTAssertThrowsError(try ContextSelectedWorkReadScheduler(store: store, maximumOutstanding: 0))
+            XCTAssertThrowsError(try ContextSelectedWorkReadScheduler(store: store, maximumQueueMilliseconds: 1001, lifetimeMilliseconds: 1000))
+            XCTAssertThrowsError(try scheduler.submit(window.selectedReadBinding(), maximumRecords: 33))
+            let ticket = try scheduler.submit(window.selectedReadBinding())
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 3), .success)
+            store.updateRegisteredProjects([])
+            gate.release.signal()
+            XCTAssertEqual(ticket.waitForResult(timeout: 3), .stale); XCTAssertNil(window.selectedReadPage)
+        }
+    }
+    func testIndexedReadsReuseOnlyValidatedPersistedBytes() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), diagnostics = ContextCheckpointReadDiagnostics()
+            _ = try committed(writer.submit(request(writer, key: key, .saveMandate(.init(purpose: "Exact body"), accept: false, expectedHead: nil))))
+            let indexed = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project],
+                readDiagnostics: diagnostics, readPolicy: .reuseValidatedBytes)
+            let expected = try writer.work(key)
+            for _ in 0..<4 { XCTAssertEqual(try indexed.work(key), expected) }
+            let statistics = try XCTUnwrap(diagnostics.snapshot()["authored"])
+            XCTAssertEqual(statistics.reads, 4); XCTAssertEqual(statistics.cacheHits, 3)
+            XCTAssertEqual(statistics.calls["io"], 4); XCTAssertEqual(statistics.calls["hashing"], 4)
+            XCTAssertEqual(statistics.calls["decoding"], 1); XCTAssertEqual(statistics.calls["validation"], 1)
+            XCTAssertGreaterThan(statistics.bytes, 0)
+            let serialized = String(decoding: try AuthoredWorkCodec.encode(diagnostics.snapshot()), as: UTF8.self)
+            for secret in [project.uuidString, key.storageKey, root.path, "Exact body"] { XCTAssertFalse(serialized.contains(secret)) }
+            diagnostics.reset(); XCTAssertTrue(diagnostics.snapshot().isEmpty)
+        }
+    }
+    func testReferenceReadsRemainUncached() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), diagnostics = ContextCheckpointReadDiagnostics()
+            let reference = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readDiagnostics: diagnostics)
+            for _ in 0..<3 { XCTAssertNotNil(try reference.work(key)) }
+            let statistics = try XCTUnwrap(diagnostics.snapshot()["authored"])
+            XCTAssertEqual(statistics.cacheHits, 0); XCTAssertEqual(statistics.calls["validation"], 3)
+            XCTAssertNil(statistics.calls["hashing"])
+        }
+    }
+    func testSelectedPagesAreBoundedExactAndNativeOwned() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            for i in 0..<40 { _ = try committed(writer.submit(request(writer, key: key, .retain(.init(kind: .decision, statement: "Decision \(i)"), designateNext: i == 39)))) }
+            let diagnostics = ContextCheckpointReadDiagnostics()
+            let indexed = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readDiagnostics: diagnostics, readPolicy: .reuseValidatedBytes)
+            let expected = try XCTUnwrap(writer.work(key))
+            let first = try XCTUnwrap(indexed.selectedWork(key)); XCTAssertEqual(first.rows.count, 32)
+            let cursor = try XCTUnwrap(first.next), second = try XCTUnwrap(indexed.selectedWork(key, after: cursor))
+            XCTAssertEqual(second.rows.count, 8); XCTAssertNil(second.next)
+            XCTAssertEqual(first.version, expected.version); XCTAssertEqual(second.version, first.version)
+            XCTAssertEqual(first.nextDecision, expected.nextDecision.flatMap { expected.revisions[$0.uuidString]?.reference })
+            let rows = first.rows + second.rows
+            XCTAssertEqual(rows.map { $0.revision.reference.revisionID.uuidString }, expected.revisions.keys.sorted())
+            for row in rows {
+                XCTAssertEqual(row.revision, expected.revisions[row.revision.reference.revisionID.uuidString])
+                XCTAssertTrue(row.isHead); XCTAssertTrue(row.isActiveContinuity)
+            }
+            let otherOwner = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            XCTAssertThrowsError(try otherOwner.selectedWork(key, after: cursor)) { XCTAssertEqual($0 as? AuthoredWorkError, .staleContext) }
+            for limit in [0, 33, Int.max] { XCTAssertThrowsError(try indexed.selectedWork(key, maximumRecords: limit)) }
+            for limit in [0, 131071, 524289] { XCTAssertThrowsError(try indexed.selectedWork(key, maximumBodyBytes: limit)) }
+            let statistics = try XCTUnwrap(diagnostics.snapshot()["authored"])
+            XCTAssertEqual(statistics.calls["indexing"], 1); XCTAssertEqual(statistics.calls["validation"], 1)
+        }
+    }
+    func testSelectedPageByteLimitAlwaysMakesProgress() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            let support = (0..<24).map { AuthoredSupportReference(projectID: project, nativeSourceID: UUID(), locator: String(repeating: "s", count: 4000) + String($0), digest: nil, digestScope: nil) }
+            for i in 0..<3 { _ = try committed(writer.submit(request(writer, key: key,
+                .retain(.init(kind: .decision, statement: "Large \(i)", support: support), designateNext: false)))) }
+            let indexed = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            var cursor: AuthoredSelectedWorkCursor?, count = 0
+            repeat {
+                let page = try XCTUnwrap(indexed.selectedWork(key, after: cursor, maximumBodyBytes: 131072))
+                XCTAssertEqual(page.rows.count, 1)
+                XCTAssertLessThanOrEqual(page.rows.reduce(0) { $0 + $1.revision.body.count }, 131072)
+                count += page.rows.count; cursor = page.next
+                guard count <= 3 else { XCTFail("Page failed to advance"); throw AuthoredWorkError.corruptStore }
+            } while cursor != nil
+            XCTAssertEqual(count, 3)
+        }
+    }
+    func testIndexedCorrectionWithdrawalAndDeletionInvalidateViewsAndReceipts() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            let retained = try committed(writer.submit(request(writer, key: key, .retain(.init(kind: .decision, statement: "Original"), designateNext: true))))
+            let old = try XCTUnwrap(retained.references.first)
+            let indexed = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            XCTAssertEqual(try indexed.selectedWork(key)?.nextDecision, old)
+            let corrected = try committed(writer.submit(request(writer, key: key,
+                .retain(.init(kind: .correction, statement: "Corrected", supersedes: old), designateNext: true))))
+            let correction = try XCTUnwrap(corrected.references.first)
+            let page = try XCTUnwrap(indexed.selectedWork(key, maximumRecords: 1)), cursor = try XCTUnwrap(page.next)
+            XCTAssertEqual(page.nextDecision, correction)
+            XCTAssertEqual(try indexed.work(key)?.activeContinuity, Set([correction.revisionID]))
+            _ = try committed(writer.submit(request(writer, key: key, .withdraw(correction))))
+            XCTAssertThrowsError(try indexed.selectedWork(key, after: cursor)) { XCTAssertEqual($0 as? AuthoredWorkError, .staleContext) }
+            XCTAssertNil(try indexed.selectedWork(key)?.nextDecision)
+            XCTAssertNotNil(try indexed.receipt(requestID: corrected.requestID, projectID: project))
+            _ = try committed(writer.submit(request(writer, key: key, .deleteRecord(correction))))
+            XCTAssertTrue(try XCTUnwrap(indexed.receipt(requestID: corrected.requestID, projectID: project)).invalidated)
+            XCTAssertFalse(try XCTUnwrap(indexed.selectedWork(key)).rows.contains { $0.revision.reference == correction })
+            XCTAssertThrowsError(try XCTUnwrap(indexed.work(key)).revision(correction))
+        }
+    }
+    func testIndexedMandateHeadAndDispositionStayExactAcrossIndependentWrites() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            let saved = try committed(writer.submit(request(writer, key: key, .saveMandate(.init(purpose: "First"), accept: true, expectedHead: nil))))
+            let old = try XCTUnwrap(saved.references.first)
+            let indexed = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            XCTAssertEqual(try indexed.selectedWork(key)?.rows.first?.currentDisposition?.decision, .acceptedIntent)
+            let next = try committed(writer.submit(request(writer, key: key, .saveMandate(.init(purpose: "Second"), accept: false, expectedHead: old))))
+            let ref = try XCTUnwrap(next.references.first), page = try XCTUnwrap(indexed.selectedWork(key))
+            XCTAssertEqual(page.mandateHead, ref); XCTAssertEqual(page.version, next.version)
+            XCTAssertNil(page.rows.first { $0.revision.reference == old }?.currentDisposition)
+            XCTAssertFalse(try XCTUnwrap(page.rows.first { $0.revision.reference == old }).isHead)
+            _ = try committed(writer.submit(request(writer, key: key, .review(ref, .rejected))))
+            XCTAssertEqual(try indexed.selectedWork(key)?.rows.first { $0.revision.reference == ref }?.currentDisposition?.decision, .rejected)
+        }
+    }
+    func testIndexedMembershipAndUnrelatedChangesInvalidateCursors() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            for i in 0..<2 { _ = try committed(writer.submit(request(writer, key: key, .retain(.init(kind: .decision, statement: "\(i)"), designateNext: false)))) }
+            let indexed = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let cursor = try XCTUnwrap(indexed.selectedWork(key, maximumRecords: 1)?.next)
+            indexed.updateRegisteredProjects([project])
+            XCTAssertNotNil(try indexed.selectedWork(key, after: cursor))
+            _ = try create(project, store: writer) // Even an unrelated persisted write invalidates continuation.
+            XCTAssertThrowsError(try indexed.selectedWork(key, after: cursor)) { XCTAssertEqual($0 as? AuthoredWorkError, .staleContext) }
+            let next = try XCTUnwrap(indexed.selectedWork(key, maximumRecords: 1)?.next)
+            indexed.updateRegisteredProjects([])
+            XCTAssertThrowsError(try indexed.work(key)) { XCTAssertEqual($0 as? AuthoredWorkError, .wrongProject) }
+            indexed.updateRegisteredProjects([project])
+            XCTAssertThrowsError(try indexed.selectedWork(key, after: next)) { XCTAssertEqual($0 as? AuthoredWorkError, .staleContext) }
+            let foreign = AuthoredWorkKey(projectID: UUID(), workID: key.workID)
+            XCTAssertThrowsError(try indexed.selectedWork(foreign)) { XCTAssertEqual($0 as? AuthoredWorkError, .wrongProject) }
+        }
+    }
+    func testIndexedUnrelatedCorruptionFailsClosedAndOwnedRestoreRevalidates() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), other = try create(project, store: writer)
+            for work in [key, other] { _ = try committed(writer.submit(request(writer, key: work, .saveMandate(.init(purpose: "Body"), accept: false, expectedHead: nil)))) }
+            let raw = try backend(candidate, root: root), original = try XCTUnwrap(raw.read())
+            let indexed = ContextAuthoredWorkStore(backend: raw, registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            XCTAssertNotNil(try indexed.work(key))
+            var ledger = try AuthoredWorkCodec.decodeLedger(original)
+            let revision = try XCTUnwrap(ledger.works[other.storageKey]?.revisions.values.first)
+            ledger.works[other.storageKey]?.revisions[revision.reference.revisionID.uuidString] = .init(reference: revision.reference,
+                body: Data("Tampered unrelated body".utf8), previousRevisionID: revision.previousRevisionID, authoredAt: revision.authoredAt)
+            let corrupt = try AuthoredWorkCodec.encode(ledger)
+            try raw.compareAndSwap(expectedDigest: ContextWorkHash.sha256Hex(original), data: corrupt)
+            XCTAssertThrowsError(try indexed.work(key))
+            XCTAssertThrowsError(try indexed.selectedWork(key))
+            try raw.compareAndSwap(expectedDigest: ContextWorkHash.sha256Hex(corrupt), data: original)
+            XCTAssertEqual(try indexed.work(key), try writer.work(key))
+            var malformed = original; malformed[0] = 33 // Same byte count; cached validation must not conceal invalid JSON.
+            try raw.compareAndSwap(expectedDigest: ContextWorkHash.sha256Hex(original), data: malformed)
+            XCTAssertThrowsError(try indexed.work(key))
+            try raw.compareAndSwap(expectedDigest: ContextWorkHash.sha256Hex(malformed), data: original)
+            XCTAssertNotNil(try indexed.selectedWork(key))
+        }
+    }
+    func testIndexedUnavailableCheckpointClearsOldCursorEvenAfterExactRestore() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            for i in 0..<2 { _ = try committed(writer.submit(request(writer, key: key, .retain(.init(kind: .decision, statement: "\(i)"), designateNext: false)))) }
+            let gate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let indexed = ContextAuthoredWorkStore(backend: gate, registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let cursor = try XCTUnwrap(indexed.selectedWork(key, maximumRecords: 1)?.next)
+            gate.setUnavailable(true)
+            XCTAssertThrowsError(try indexed.work(key))
+            gate.setUnavailable(false)
+            XCTAssertThrowsError(try indexed.selectedWork(key, after: cursor)) { XCTAssertEqual($0 as? AuthoredWorkError, .staleContext) }
+            XCTAssertNotNil(try indexed.selectedWork(key))
+        }
+    }
+    func testIndexedUnknownCommitReconcilesExactReceiptAndDeletion() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer)
+            let indexed = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            XCTAssertNotNil(try indexed.work(key))
+            let failing = ContextAuthoredWorkStore(backend: try backend(candidate, root: root, fault: { boundary in
+                if case .afterCommit = boundary { throw AuthoredCheckpointFailure.unavailable }
+            }), registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let command = try request(writer, key: key, .saveMandate(.init(purpose: "Published despite unknown acknowledgment"), accept: false, expectedHead: nil))
+            guard case .unknownCommit(let id) = failing.submit(command) else { return XCTFail("Expected unknown commit") }
+            XCTAssertEqual(id, command.id)
+            let receipt = try XCTUnwrap(indexed.receipt(requestID: command.id, projectID: project))
+            XCTAssertEqual(try indexed.selectedWork(key)?.version, receipt.receipt.version)
+            XCTAssertEqual(try committed(failing.submit(command)), receipt.receipt)
+            let ref = try XCTUnwrap(receipt.receipt.references.first)
+            _ = try committed(writer.submit(request(writer, key: key, .deleteRecord(ref))))
+            rejected(failing.submit(command), .deletedTarget)
+            XCTAssertTrue(try XCTUnwrap(indexed.receipt(requestID: command.id, projectID: project)).invalidated)
+        }
+    }
+    func testIndexedAdmissionCannotReuseRevokedQuarantinedOrForeignScope() throws {
+        try each { candidate, root, project, writer in
+            let location = root.appendingPathComponent("observations")
+            let diagnostics = ContextCheckpointReadDiagnostics()
+            let provider = try ContextDurableObservationAdmission(backend: observationBackend(candidate, root: location, create: true),
+                registeredProjectIDs: [project], readDiagnostics: diagnostics, readPolicy: .reuseValidatedBytes)
+            let other = try ContextDurableObservationAdmission(backend: observationBackend(candidate, root: location), registeredProjectIDs: [project])
+            let key = try create(project, store: writer), source = try provider.registerFresh(requestID: UUID(), projectID: project, adapter: .liveProducer)
+            let envelope = try provider.capture(eventBytes(), source: source)
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: [project], observationAdmission: provider, readPolicy: .reuseValidatedBytes)
+            _ = try committed(store.submit(request(writer, key: key, .associate(envelope.alias))))
+            for _ in 0..<3 { XCTAssertEqual(try store.associatedWork(envelope.alias), key) }
+            XCTAssertGreaterThan(try XCTUnwrap(diagnostics.snapshot()["observation"]).cacheHits, 0)
+            try other.revoke(id: source.namespace.id, projectID: project)
+            XCTAssertThrowsError(try store.associatedWork(envelope.alias))
+            let second = try provider.registerFresh(requestID: UUID(), projectID: project, adapter: .liveProducer)
+            let secondEnvelope = try provider.capture(eventBytes(), source: second)
+            _ = try committed(store.submit(request(writer, key: key, .associate(secondEnvelope.alias))))
+            XCTAssertEqual(try store.associatedWork(secondEnvelope.alias), key)
+            XCTAssertThrowsError(try other.capture(Data("bad".utf8), source: other.source(id: second.namespace.id, projectID: project)))
+            XCTAssertThrowsError(try store.associatedWork(secondEnvelope.alias))
+            let foreign = AuthoredObservationAlias(projectID: UUID(), nativeAssociationID: second.namespace.id,
+                sourceNamespace: secondEnvelope.alias.sourceNamespace, externalWorkID: secondEnvelope.alias.externalWorkID)
+            XCTAssertThrowsError(try store.associatedWork(foreign)) { XCTAssertEqual($0 as? AuthoredWorkError, .wrongProject) }
+        }
+    }
+    func testCachedAdmissionSnapshotStillExcludesIndependentRevocationDuringLookup() throws {
+        try each { candidate, root, project, writer in
+            let key = try create(project, store: writer), location = root.appendingPathComponent("observations")
+            let provider = try ContextDurableObservationAdmission(backend: observationBackend(candidate, root: location, create: true),
+                registeredProjectIDs: [project], readPolicy: .reuseValidatedBytes)
+            let other = try ContextDurableObservationAdmission(backend: observationBackend(candidate, root: location), registeredProjectIDs: [project])
+            let source = try provider.registerFresh(requestID: UUID(), projectID: project, adapter: .liveProducer)
+            let envelope = try provider.capture(eventBytes(), source: source)
+            let gate = PausingAuthoredReadBackend(try backend(candidate, root: root))
+            let store = ContextAuthoredWorkStore(backend: gate, registeredProjectIDs: [project], observationAdmission: provider, readPolicy: .reuseValidatedBytes)
+            _ = try committed(store.submit(request(writer, key: key, .associate(envelope.alias))))
+            XCTAssertEqual(try store.associatedWork(envelope.alias), key) // Warm both indexes.
+            gate.arm()
+            let done = DispatchSemaphore(value: 0), attempted = DispatchSemaphore(value: 0), revoked = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                do { let value = try store.associatedWork(envelope.alias); XCTAssertEqual(value, key) } catch { XCTFail("Lookup failed: \(error)") }
+                done.signal()
+            }
+            defer { gate.release.signal() }
+            XCTAssertEqual(gate.ready.wait(timeout: .now() + 5), .success)
+            DispatchQueue.global().async {
+                attempted.signal()
+                do { try other.revoke(id: source.namespace.id, projectID: project) } catch { XCTFail("Revocation failed: \(error)") }
+                revoked.signal()
+            }
+            XCTAssertEqual(attempted.wait(timeout: .now() + 5), .success)
+            let wait = revoked.wait(timeout: .now() + 0.1)
+            XCTAssertEqual(wait, .timedOut)
+            gate.release.signal()
+            XCTAssertEqual(done.wait(timeout: .now() + 5), .success)
+            if wait == .timedOut { XCTAssertEqual(revoked.wait(timeout: .now() + 5), .success) }
+            XCTAssertThrowsError(try store.associatedWork(envelope.alias))
+        }
+    }
+    func testCachedRegisteredForeignScopeCannotBorrowAliasOrWorkIdentity() throws {
+        try each { candidate, root, project, writer in
+            let otherProject = UUID(), registered: Set<UUID> = [project, otherProject]
+            let provider = try ContextDurableObservationAdmission(backend: observationBackend(candidate, root: root.appendingPathComponent("observations"), create: true),
+                registeredProjectIDs: registered, readPolicy: .reuseValidatedBytes)
+            let source = try provider.registerFresh(requestID: UUID(), projectID: project, adapter: .liveProducer)
+            let envelope = try provider.capture(eventBytes(), source: source), key = try create(project, store: writer)
+            let store = ContextAuthoredWorkStore(backend: try backend(candidate, root: root), registeredProjectIDs: registered,
+                observationAdmission: provider, readPolicy: .reuseValidatedBytes)
+            _ = try committed(store.submit(request(writer, key: key, .associate(envelope.alias))))
+            XCTAssertEqual(try store.associatedWork(envelope.alias), key)
+            let foreign = AuthoredObservationAlias(projectID: otherProject, nativeAssociationID: source.namespace.id,
+                sourceNamespace: envelope.alias.sourceNamespace, externalWorkID: envelope.alias.externalWorkID)
+            XCTAssertThrowsError(try store.associatedWork(foreign)) { XCTAssertEqual($0 as? AuthoredWorkError, .observationUnavailable) }
+            let foreignKey = AuthoredWorkKey(projectID: otherProject, workID: key.workID)
+            XCTAssertNil(try store.work(foreignKey)); XCTAssertNil(try store.selectedWork(foreignKey))
+            let receiptID = try XCTUnwrap(AuthoredWorkCodec.decodeLedger(backend(candidate, root: root).read()).receipts.values.first?.receipt.requestID)
+            XCTAssertThrowsError(try store.receipt(requestID: receiptID, projectID: otherProject)) { XCTAssertEqual($0 as? AuthoredWorkError, .wrongProject) }
+        }
+    }
     func testNativeServiceIsSharedAndNeverFallsBackToTemporaryStorage() throws {
         let services = ContextAuthoredWorkServices()
         XCTAssertThrowsError(try services.open(root: nil, registeredProjectIDs: []))

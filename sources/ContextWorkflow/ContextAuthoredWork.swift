@@ -42,6 +42,11 @@ enum AuthoredWorkError: String, Error, Codable {
 protocol AuthoredObservationAdmissionChecking: AnyObject {
     func withAdmittedObservation<T>(_ alias: AuthoredObservationAlias,
                                    _ operation: () throws -> T) throws -> T
+    func discardValidatedReadReuse()
+}
+extension AuthoredObservationAdmissionChecking {
+    // In-memory admission catalogs are authoritative fixture data, not a discardable read cache.
+    func discardValidatedReadReuse() {}
 }
 
 enum AuthoredRecordKind: String, Codable { case mandate, continuity, comparison }
@@ -352,12 +357,18 @@ enum AuthoredWorkCodec {
         return try encoder.encode(value)
     }
     static func decodeLedger(_ data: Data?) throws -> AuthoredLedger {
+        var sample = ContextCheckpointReadSample(enabled: false)
+        return try decodeLedger(data, sample: &sample)
+    }
+    static func decodeLedger(_ data: Data?, sample: inout ContextCheckpointReadSample) throws -> AuthoredLedger {
         guard let data = data else { return AuthoredLedger() }
         guard data.count <= maximumLedgerBytes else { throw AuthoredWorkError.corruptStore }
-        let header = try JSONDecoder().decode(SchemaHeader.self, from: data)
-        guard header.schema == "aurelian.authored-work.checkpoint.v1" else { throw AuthoredWorkError.unsupportedSchema }
-        let ledger = try JSONDecoder().decode(AuthoredLedger.self, from: data)
-        try ledger.validate()
+        let ledger = try sample.measure(.decoding) {
+            let header = try JSONDecoder().decode(SchemaHeader.self, from: data)
+            guard header.schema == "aurelian.authored-work.checkpoint.v1" else { throw AuthoredWorkError.unsupportedSchema }
+            return try JSONDecoder().decode(AuthoredLedger.self, from: data)
+        }
+        try sample.measure(.validation) { try ledger.validate() }
         return ledger
     }
     private struct SchemaHeader: Decodable { let schema: String }

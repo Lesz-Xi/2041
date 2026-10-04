@@ -1,0 +1,431 @@
+{
+  "schema": "aurelian.native-observation.characterization.v1",
+  "status": "passed",
+  "sdk": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+  "compiler_optimization": "-O",
+  "crash_cases": [
+    {
+      "candidate": "bundle",
+      "phase": "beforeCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 1,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 0
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "beforeCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 1,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 0
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "beforeCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 1,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 0
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "afterCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "afterCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "afterCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "beforeCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 1,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 0
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "beforeCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 1,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 0
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "beforeCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 1,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 0
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "afterCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "afterCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "afterCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "exact_replay": {
+        "authoredVersion": 2,
+        "events": 2,
+        "sourceMembershipAndOriginalBytes": 1,
+        "targetPresent": 1
+      },
+      "status": "passed"
+    }
+  ],
+  "workloads": [
+    {
+      "candidate": "bundle",
+      "repetition": 0,
+      "authoredBytes": 149601,
+      "namespaceBytes": 30011,
+      "profile": "small",
+      "reopenMilliseconds": 100.909167,
+      "restoreMilliseconds": 111.212541,
+      "restoredHeadsAndReceipts": true,
+      "restoredScopeAndBytes": true,
+      "revisionsPerWork": 4,
+      "storeFileBytes": 179651,
+      "works": 12,
+      "authored_write_distribution": {
+        "n": 72,
+        "p50_ms": 7.726167,
+        "p95_ms": 11.756125,
+        "maximum_ms": 13.51975
+      },
+      "namespace_write_distribution": {
+        "n": 24,
+        "p50_ms": 5.368375,
+        "p95_ms": 6.961125,
+        "maximum_ms": 7.232833
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "repetition": 0,
+      "authoredBytes": 598162,
+      "namespaceBytes": 119795,
+      "profile": "medium",
+      "reopenMilliseconds": 1388.267291,
+      "restoreMilliseconds": 1589.280042,
+      "restoredHeadsAndReceipts": true,
+      "restoredScopeAndBytes": true,
+      "revisionsPerWork": 4,
+      "storeFileBytes": 717996,
+      "works": 48,
+      "authored_write_distribution": {
+        "n": 288,
+        "p50_ms": 15.0791045,
+        "p95_ms": 24.628958,
+        "maximum_ms": 27.08725
+      },
+      "namespace_write_distribution": {
+        "n": 96,
+        "p50_ms": 7.091875,
+        "p95_ms": 9.188375,
+        "maximum_ms": 9.580625
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "repetition": 0,
+      "authoredBytes": 2392368,
+      "namespaceBytes": 478931,
+      "profile": "large",
+      "reopenMilliseconds": 22120.643375,
+      "restoreMilliseconds": 23118.190459,
+      "restoredHeadsAndReceipts": true,
+      "restoredScopeAndBytes": true,
+      "revisionsPerWork": 4,
+      "storeFileBytes": 2871338,
+      "works": 192,
+      "authored_write_distribution": {
+        "n": 1152,
+        "p50_ms": 43.7825835,
+        "p95_ms": 80.52025,
+        "maximum_ms": 100.478459
+      },
+      "namespace_write_distribution": {
+        "n": 384,
+        "p50_ms": 12.712271000000001,
+        "p95_ms": 20.65375,
+        "maximum_ms": 31.717458
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "repetition": 0,
+      "authoredBytes": 149603,
+      "namespaceBytes": 30011,
+      "profile": "small",
+      "reopenMilliseconds": 87.816041,
+      "restoreMilliseconds": 104.727375,
+      "restoredHeadsAndReceipts": true,
+      "restoredScopeAndBytes": true,
+      "revisionsPerWork": 4,
+      "storeFileBytes": 2820455,
+      "works": 12,
+      "authored_write_distribution": {
+        "n": 72,
+        "p50_ms": 3.215521,
+        "p95_ms": 5.703833,
+        "maximum_ms": 6.009917
+      },
+      "namespace_write_distribution": {
+        "n": 24,
+        "p50_ms": 1.288917,
+        "p95_ms": 1.70425,
+        "maximum_ms": 1.7685
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "repetition": 0,
+      "authoredBytes": 598158,
+      "namespaceBytes": 119795,
+      "profile": "medium",
+      "reopenMilliseconds": 1345.064792,
+      "restoreMilliseconds": 1453.114667,
+      "restoredHeadsAndReceipts": true,
+      "restoredScopeAndBytes": true,
+      "revisionsPerWork": 4,
+      "storeFileBytes": 6451863,
+      "works": 48,
+      "authored_write_distribution": {
+        "n": 288,
+        "p50_ms": 10.634917000000002,
+        "p95_ms": 19.168,
+        "maximum_ms": 35.708875
+      },
+      "namespace_write_distribution": {
+        "n": 96,
+        "p50_ms": 2.701771,
+        "p95_ms": 4.22875,
+        "maximum_ms": 4.581417
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "repetition": 0,
+      "authoredBytes": 2392370,
+      "namespaceBytes": 478931,
+      "profile": "large",
+      "reopenMilliseconds": 21330.8735,
+      "restoreMilliseconds": 23198.901916,
+      "restoredHeadsAndReceipts": true,
+      "restoredScopeAndBytes": true,
+      "revisionsPerWork": 4,
+      "storeFileBytes": 10665759,
+      "works": 192,
+      "authored_write_distribution": {
+        "n": 1152,
+        "p50_ms": 40.52814600000001,
+        "p95_ms": 76.256583,
+        "maximum_ms": 87.066292
+      },
+      "namespace_write_distribution": {
+        "n": 384,
+        "p50_ms": 8.565396,
+        "p95_ms": 15.338834,
+        "maximum_ms": 17.770625
+      },
+      "status": "passed"
+    }
+  ],
+  "profiles": {
+    "small": 12,
+    "medium": 48,
+    "large": 192
+  },
+  "revisions_per_work": 4,
+  "projects_per_workload": 3,
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "4d5cb41630fb0f0c5af90007461a73a0efaf28be05f2f4053cd6dfe30ebc8512",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "e57ee46c910628bceeee14924b04ac1e49e4b17bb36c7241b50aebb35f560dac",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "5c730fb2fa1ec2c5fcf02c4e9619614d1111c250978ad3e5595aedaa5e8b5169",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "bfda9de1e5cb269a7808577d93033e304a30305c710cf555ff5fe9a9faed3907",
+    "tools/qualified-observation-probe/main.swift": "ea9b8ef221ebd45b669bd6bd5cd27bb901db23602a19676577be8935fd6f3e72"
+  },
+  "harness_sha256": {
+    "tools/characterize_qualified_observations.py": "f5922c35af378c03627cfe1164fe9239422f41a71e22e8ee34c92c958a5eb36a",
+    "tools/characterize_authored_storage.py": "6aaddcea89b5d1eea4667f137e5971bc42fbd02c2ac3ac6573601535c26d64e0"
+  },
+  "limits": [
+    "Synthetic sequential workload; no active sessions, UI responsiveness, concurrent queue capacity or user benefit proof.",
+    "Operation distributions include growing-ledger create/associate/revise or register/capture work; not homogeneous steady-state service latency.",
+    "File-size sum is measured before owned rebuild, not peak allocation/RSS, filesystem block usage or write amplification.",
+    "Reopen/rebuild totals include full integrity inspection, not pure startup time; restore uses owned native snapshots into NEW fixtures, not external archive admission.",
+    "SIGKILL/restart is not power-loss/torn-write proof. Observation and authored ledgers are distinct transactions; association receipts do not prove task correctness.",
+    "Whole-ledger candidates remain bounded prototypes. No indexed-schema backend selection, live migration or app enablement is performed."
+  ]
+}

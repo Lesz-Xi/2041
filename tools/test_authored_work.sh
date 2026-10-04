@@ -38,10 +38,14 @@ swiftc -swift-version 5 -warnings-as-errors \
   sources/ContextWorkflow/ContextWorkModels.swift \
   sources/ContextWorkflow/ContextWorkflowEvent.swift \
   sources/ContextWorkflow/ContextAuthoredWork.swift \
+  sources/ContextWorkflow/ContextCheckpointReadMetrics.swift \
+  sources/ContextWorkflow/ContextValidatedCheckpointRead.swift \
   sources/ContextWorkflow/ContextObservationAdmission.swift \
   sources/ContextWorkflow/ContextDurableObservationAdmission.swift \
   sources/ContextWorkflow/ContextAuthoredWorkStore.swift \
   sources/ContextWorkflow/ContextAuthoredWindowSelection.swift \
+  sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift \
+  sources/ContextWorkflow/ContextAuthoredWorkHost.swift \
   ModernTests/ContextAuthoredWorkTests.swift "$work/main.swift" \
   -o "$work/authored-tests"
 "$work/authored-tests"

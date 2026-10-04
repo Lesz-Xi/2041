@@ -1,0 +1,110 @@
+{
+  "schema": "aurelian.read-scheduling.sensitivity.v1",
+  "status": "passed",
+  "controls": [
+    {
+      "control": "intact",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 0,
+        "testScheduledLateCancellationSuppressesLockedPublication": 0,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 0,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 0,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "e70b525306526f13063cf5f21cd94fc78f815f9e3e527a4daed2d22430170ba9"
+    },
+    {
+      "control": "late-cancel-guard-removed",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 0,
+        "testScheduledLateCancellationSuppressesLockedPublication": 4,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 0,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 0,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "2d9a32bbde6cc0dd0a726a681f49d9e4e29446feb96b8f0b94baca82a119c426"
+    },
+    {
+      "control": "late-deadline-guard-removed",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 0,
+        "testScheduledLateCancellationSuppressesLockedPublication": 0,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 4,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 0,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "5415ff64d0fc3e09d7045b497fb849b4dee9061289a918b5f0d7c35a1baa2edf"
+    },
+    {
+      "control": "checkpoint-identity-guard-removed",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 6,
+        "testScheduledLateCancellationSuppressesLockedPublication": 0,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 0,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 0,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "82a56b1170ab7911b6b937115bea5545a622d446aeda9fd275c8e30f0262ae2c"
+    },
+    {
+      "control": "persisted-publication-lock-removed",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 0,
+        "testScheduledLateCancellationSuppressesLockedPublication": 0,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 0,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 0,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 2
+      },
+      "expected_result_observed": true,
+      "log_sha256": "3df67c56077aa1cd658954a8a5704eacf5594f1c8f3d9f6112a4aa6a13a04b55"
+    },
+    {
+      "control": "selection-slot-guard-removed",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 0,
+        "testScheduledLateCancellationSuppressesLockedPublication": 0,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 0,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 4,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "507df4777d1993fdd199e96c1be6b642efa4d84672282d0b31c72711e33f8a3a"
+    }
+  ],
+  "tests": [
+    "testScheduledLateCancellationSuppressesLockedPublication",
+    "testScheduledLateDeadlineSuppressesLockedPublication",
+    "testScheduledIndependentWriterChangeRejectsPageBeforePublication",
+    "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication",
+    "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound"
+  ],
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "9279c264c7514569aea6ff4996127d0c282a87e1829e677c6ff37aaac1d17298",
+    "ModernTests/ContextAuthoredWorkTests.swift": "a5fc23484c47de902f25b143efff3404b4c0e1bf24a60320cf5de8d7e1ecefb6"
+  },
+  "harness_sha256": "7429f811d0e2ec5db3a9e4aa45ab7371f396b89b1d5e40d07580e8103e04d40d",
+  "limits": [
+    "Disposable source-copy and owned-fixture controls; no production guard mutation or release proof."
+  ]
+}

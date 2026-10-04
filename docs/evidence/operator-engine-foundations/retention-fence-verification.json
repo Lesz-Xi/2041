@@ -1,0 +1,97 @@
+{
+  "schema": "aurelian.observation-retention.verification.v1",
+  "status": "passed",
+  "task_date": "2026-10-03",
+  "observed_local": "2026-10-04T08:47:54.565460+08:00",
+  "native": {
+    "retention_tests": 16,
+    "retention_repeated_executions": 160,
+    "failures": 0,
+    "backup_tests": 15,
+    "authored_tests": 95,
+    "identity_tests": 3,
+    "retention_command": "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer PYTHONDONTWRITEBYTECODE=1 python3 tools/test_observation_retention.py --output <new-output> --repetitions 10 --controls"
+  },
+  "retention_sensitivity_assertions": {
+    "stale-state-check-removed": 2,
+    "source-binding-check-removed": 2,
+    "project-registration-check-removed": 8,
+    "tombstone-history-check-removed": 2
+  },
+  "backup_characterization_rerun": {
+    "native_executions": 150,
+    "independent_writer_cases": 12,
+    "process_death_cases": 24,
+    "sensitivity_variants": 4
+  },
+  "api_red": {
+    "exit": 1,
+    "expected_missing_apis": [
+      "deleteSourcePayloads",
+      "assessRestore"
+    ],
+    "limit": "compile/API red, not behavioral sensitivity"
+  },
+  "pre_membership_review_history_preserved": true,
+  "scope": {
+    "head": "d3dfaf067eb6abc2b5b35ba4b19a1c924074ee58",
+    "prior_index_entries_preserved": 8299,
+    "unrelated_dirty_hashes_status_preserved": true,
+    "shared_files_not_restaged": true,
+    "new_task_files": [
+      "ModernTests/ContextObservationRetentionTests.swift",
+      "tools/test_observation_retention.py",
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_RETENTION_FENCE_CONTRACT_2026-10-03.md",
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_RETENTION_FENCE_CHECKPOINT_2026-10-03.md",
+      "docs/evidence/operator-engine-foundations/retention-fence-characterization.json",
+      "docs/evidence/operator-engine-foundations/retention-fence-pre-membership-review-characterization.json",
+      "docs/evidence/operator-engine-foundations/retention-fence-backup-characterization.json",
+      "docs/evidence/operator-engine-foundations/retention-fence-verification.json"
+    ],
+    "shared_task_files": [
+      "sources/ContextWorkflow/ContextDurableObservationAdmission.swift",
+      "sources/ContextWorkflow/ContextCheckpointBackup.swift",
+      "docs/evidence/operator-engine-foundations/README.md",
+      "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_STORAGE_READ_PATH_DECISION_2026-09-29.md"
+    ],
+    "commit_push": false,
+    "app_wiring_launch_enablement": false,
+    "production_store_live_restore_migration": false,
+    "hosted_full_suite_rerun": false
+  },
+  "native_target_membership": "existing framework sources; synchronized ModernTests group includes the new test file",
+  "relative_links_checked": 53,
+  "git_diff_check": "passed",
+  "python_syntax": "passed",
+  "artifact_sha256": {
+    "ModernTests/ContextObservationRetentionTests.swift": "3b9760b29a91e9ca2785c78ae63977d4fd37c881d87ceb956694a9ead94cfc69",
+    "tools/test_observation_retention.py": "15ac3ac24b9b1f6fcc3fa76af323f18f5635c62355fe3e1e076917059b0630df",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_RETENTION_FENCE_CONTRACT_2026-10-03.md": "c62078920969c2b4881f8ea84256ef0d4deed2b24df36e305eb9fb14f5147e3b",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_RETENTION_FENCE_CHECKPOINT_2026-10-03.md": "0e5c3af00110fc461afeaac3ac97fe0571a52eb1f34cf132eb172a7a0f46ebec",
+    "docs/evidence/operator-engine-foundations/retention-fence-characterization.json": "1772f6c380488eb731e5dc23979b3161e88ff8ff18082e8bb8c85e81580a59ab",
+    "docs/evidence/operator-engine-foundations/retention-fence-pre-membership-review-characterization.json": "5ad401f3791d447a15162e9b4711632a5828073c655b215b70044107fdf80afb",
+    "docs/evidence/operator-engine-foundations/retention-fence-backup-characterization.json": "794bee4ac8c928f87c4d40d48f8bde1fca633990aa9808e1601b31e992df4951",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "c7c8d686d4f93c99508afa46c61f7c57594a19235475546e222dcaa972dbe486",
+    "sources/ContextWorkflow/ContextCheckpointBackup.swift": "2c60d3318f93671f0c343e2f8692f0529b6d4ccf46e77d1b2ae9c55fc5a2b23e",
+    "docs/evidence/operator-engine-foundations/README.md": "770e7d084aba0797724ce2fa233729e349f88c2077974bcddbc47198dff0ef28",
+    "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md": "9941e239b91d055d7e44f3fce4124b6a1c3ef2bee1e97a775366b28701f5bf6d",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_STORAGE_READ_PATH_DECISION_2026-09-29.md": "79c8d6cf2d261fa87e41cb4d0eb39fae4748f22bdfa0eba3724968cd63b2094e"
+  },
+  "log_sha256": {
+    "api-red.log": "ae26e16c25801145853d7bed6e86ad112573f426e421bf0d1a026a8420f1ea4c",
+    "retention-post-review.log": "42b3b14703c4423a7a41f9ca7bfa42a7c2cbf87cb67b39ab4920848b705a0246",
+    "backup-final.log": "2c7440a184945a073d3e5748a89f34cd1e27d027561207d5eee4aa810d18e596",
+    "core-final.log": "7c67422c2747b0b24ff5965b430d7ae3619910ddf12f682ff7bb6549c5ec3b70",
+    "backup-characterization-final.log": "4560fd3075d993ebe6eb62fb812dceb829dbda7e51ce40e73320459572075036"
+  },
+  "limits": [
+    "Logical namespace deletion, not secure/full-project erasure or backup expiration.",
+    "Exact-current comparison is a read-only diagnostic, not a restore permit or continued lease.",
+    "Harmless changes deny; loss of current authority cannot be recovered from backup metadata.",
+    "Native roots/registration are trusted inputs; no hostile same-user authentication.",
+    "Independent-backend deletion tests are same-process; SIGKILL backup tests are not deletion-specific power-loss proof.",
+    "No production restore, monotonic independent privacy ledger, app integration, capacity/global resources or release proof.",
+    "P0/P1 partial; P2-P5 and all six gates pending."
+  ]
+}
