@@ -33,6 +33,16 @@ final class ContextWorkStore {
     private var manifest: ContextWorkManifest
     private var eventsByWork: [ContextWorkID: [ContextWorkflowEvent]] = [:]
 
+#if CONTEXT_LEGACY_STORAGE_PROBE
+    // Disposable owned-fixture executable only; absent from ordinary app builds.
+    enum ProbeBoundary: String { case beforeJSONL, afterJSONL, afterManifest }
+    private var probeFault: ((ProbeBoundary) throws -> Void)?
+    convenience init(rootURL: URL, probeFault: @escaping (ProbeBoundary) throws -> Void) {
+        self.init(rootURL: rootURL)
+        self.probeFault = probeFault // Set before this instance is handed to the probe.
+    }
+#endif
+
     init(rootURL: URL) {
         self.rootURL = rootURL
         self.queue = DispatchQueue(label: "com.iterm2.context-workflow-store")
@@ -81,7 +91,13 @@ final class ContextWorkStore {
             let newEvents = events.filter { !known.contains($0.eventID.rawValue) }
             existing.append(contentsOf: newEvents)
             eventsByWork[workID] = existing
+#if CONTEXT_LEGACY_STORAGE_PROBE
+            try probeFault?(.beforeJSONL)
+#endif
             try writeJSONL(workID: workID, events: existing)
+#if CONTEXT_LEGACY_STORAGE_PROBE
+            try probeFault?(.afterJSONL)
+#endif
             upsertManifest(workID: workID,
                            title: title,
                            origin: origin,
@@ -90,6 +106,9 @@ final class ContextWorkStore {
                            sessionID: sessionID,
                            lastObservedAt: existing.last?.receivedAt ?? Date())
             try writeManifest()
+#if CONTEXT_LEGACY_STORAGE_PROBE
+            try probeFault?(.afterManifest)
+#endif
             return newEvents.count
         }
         if appended > 0, let workID = events.first?.workID {

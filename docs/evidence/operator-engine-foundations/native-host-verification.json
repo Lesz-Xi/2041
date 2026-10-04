@@ -1,0 +1,239 @@
+{
+  "schema": "aurelian.native-host.verification.v1",
+  "task_date": "2026-10-03",
+  "observed_local_test_date": "2026-10-04",
+  "recorded_at": "2026-10-04T05:08:33.812313+08:00",
+  "head": "d3dfaf067eb6abc2b5b35ba4b19a1c924074ee58",
+  "commit_made": false,
+  "push_made": false,
+  "scope": "Isolated native factory/host ownership, asynchronous validation and lifecycle fixtures. No running-app/Sidebar/native editor/lifecycle event wiring; not live UI/main-thread responsiveness, C12 or release proof.",
+  "baseline": {
+    "swift_tests": 81,
+    "objc_tests": 3,
+    "failures": 0,
+    "log_sha256": "35688fe25972cb745be9847aed8e6c16f23121fb35c1e99b3bfda03fe2729bab",
+    "prior_index_sha256": "10c443be15e2634dc84c7c077138f361e8fa1a3a25238dcb1c9dacb6e35678d8",
+    "all_prior_staged_blobs_unchanged": true
+  },
+  "standalone": {
+    "swift_tests": 95,
+    "objc_tests": 3,
+    "failures": 0,
+    "command": "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash tools/test_authored_work.sh",
+    "log_sha256": "f9d8438b2c69274cda0c6af03cf1c1ebdc47612864dd483da86485ab2199e90a"
+  },
+  "initial_red": {
+    "failure_kind": "Expected compiler failure: new host API not implemented",
+    "log_sha256": "46873da3cfe8668a749dc5fce349fb361103fe6a67680a37785f990f2898f5cc",
+    "not_a_behavioral_guard_control": true
+  },
+  "hosted": {
+    "exit": 0,
+    "summary": {
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "00008132-001E2821367A801C",
+            "deviceName": "My Mac",
+            "modelName": "MacBook Pro",
+            "osBuildNumber": "26A434",
+            "osVersion": "27.0.1",
+            "platform": "macOS"
+          },
+          "expectedFailures": 0,
+          "failedTests": 0,
+          "passedTests": 161,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ],
+      "environmentDescription": "ModernTests \u00b7 Built with macOS 27.0.1",
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "finishTime": 1791061126.132,
+      "passedTests": 161,
+      "result": "Passed",
+      "skippedTests": 0,
+      "startTime": 1791061069.634,
+      "statistics": [],
+      "testFailures": [],
+      "title": "Test - ModernTests",
+      "topInsights": [
+        {
+          "category": "Longest Test Runs",
+          "impact": "33% of duration",
+          "text": "2 longest test runs with outlier durations exceeding 0.75s (three standard deviations)"
+        }
+      ],
+      "totalTestCount": 161
+    },
+    "result_bundle": "/tmp/aurelian-native-host-final-hosted.DYIZx5/NativeHost.xcresult",
+    "log_sha256": "b582296c41cc9ccc259b6abc5258052fee187e96122c58c3cd987a02809b8ca7",
+    "command": "xcodebuild test -project iTerm2.xcodeproj -scheme ModernTests -destination platform=macOS,arch=arm64 -parallel-testing-enabled NO (same selected eleven native test classes as read-scheduling checkpoint; ad-hoc signing allowed; existing isolated DerivedData and test plan -suite iterm2-tests)",
+    "app": "/tmp/aurelian-operator-engine-eS5iW4/DerivedData/Build/Products/Variant-ASan/Development/2O41.app",
+    "signing_identity": "-",
+    "sdk": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+    "toolchain": "Xcode 26.6 / 17F113",
+    "environment_warnings": [
+      "com.apple.linkd.autoShortcut NSCocoaErrorDomain 4097",
+      "sandbox_extension_consume failed (Operation not permitted)"
+    ],
+    "warnings_are_not_failed_tests": true
+  },
+  "host_stress": {
+    "repetitions": 10,
+    "tests_per_repetition": 14,
+    "executions": 140,
+    "failures": 0,
+    "log_sha256": "b9f63be22fda52ac462ce48ff036303880ffadc0de3272daac682075f5897b1e",
+    "scope": "Repeated isolated native objects; not live capacity, fairness, latency or RSS proof."
+  },
+  "host_tests": [
+    "testHostBlockedSelectionDoesNotBlockMetadataCloseOrPressure",
+    "testHostCommandCapacityAndLatestSelectionAreSharedAcrossWindows",
+    "testHostFactorySharesOneOwnerAndRejectsMainThreadAndOtherRoot",
+    "testHostIndependentWindowsDirtyProtectionAndMembershipLoss",
+    "testHostLateExpiryAndCancellationInsideValidationDoNotApplySelection",
+    "testHostTwoWindowConflictsAndExactReplayStayStoreOwned",
+    "testHostUnknownSaveReconcilesByExactRequestWithoutClearingDraftEarly",
+    "testHostReservedSaveReportsActualOutcomeAfterCloseAndStop",
+    "testHostEditsDuringReceiptValidationCannotBeSilentlyCleared",
+    "testHostPressureClearsEveryCompletedSlotAndCloseSuppressesActiveRead",
+    "testHostFinalClockSamplingLinearizesWithCancellation",
+    "testHostReadCapacityIsSharedAcrossRegisteredWindows",
+    "testHostQueuedCommandExpiryDoesNotApplyASecondWindow",
+    "testHostForeignHandlesAndRegistrationBoundsFailClosed"
+  ],
+  "controls": "native-host-controls.json",
+  "existing_publication_controls": "native-host-read-publication-controls.json",
+  "existing_read_controls": "native-host-selected-read-controls.json",
+  "probe_programs_compiled": [
+    "characterize_authored_storage",
+    "characterize_qualified_observations",
+    "characterize_selected_reads",
+    "characterize_read_scheduling"
+  ],
+  "probe_workloads_rerun": false,
+  "sidebar": {
+    "tests": 19,
+    "failures": 0,
+    "log_sha256": "66a86d3ab66659c761c7de596c53c887096540fce2dc8f3616e8c7e7f361adda",
+    "strict_regeneration": "byte-identical",
+    "hosted_resources": {
+      "sidebar.js": {
+        "sha256": "021931ceb704a982866846f4a92ee93523b5facb944851c7b39bdb1a9c1d9f01",
+        "bundled_sha256": "021931ceb704a982866846f4a92ee93523b5facb944851c7b39bdb1a9c1d9f01",
+        "byte_identical": true
+      },
+      "sidebar.html": {
+        "sha256": "ddd3f7cd63896e0b8d54e6026796ad4531fb5d70f09af9eb5ddaa2894ef23c73",
+        "bundled_sha256": "ddd3f7cd63896e0b8d54e6026796ad4531fb5d70f09af9eb5ddaa2894ef23c73",
+        "byte_identical": true
+      },
+      "sidebar.css": {
+        "sha256": "1663e176630d4bfe22dcd9e5d9f86e86a80d74f5588531b2c7fc725673e94dd5",
+        "bundled_sha256": "1663e176630d4bfe22dcd9e5d9f86e86a80d74f5588531b2c7fc725673e94dd5",
+        "byte_identical": true
+      }
+    },
+    "new_work_loop_bridge_tested": false
+  },
+  "default_bounds": {
+    "command_active_plus_queued": 8,
+    "read_active_plus_queued": 8,
+    "combined_outstanding": 16,
+    "registered_windows": 32,
+    "hard_window_maximum": 64,
+    "hard_per_lane_maximum": 16,
+    "encoded_save_mutation_bytes": 131072,
+    "encoded_editor_head_bytes": 16384
+  },
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "9279c264c7514569aea6ff4996127d0c282a87e1829e677c6ff37aaac1d17298",
+    "ModernTests/ContextAuthoredWorkTests.swift": "a5fc23484c47de902f25b143efff3404b4c0e1bf24a60320cf5de8d7e1ecefb6",
+    "tools/test_authored_work.sh": "e465c82e113b27c35d3fb521e3f77b5b28b90e18335dee8ad46bb6cfdc69c5fd",
+    "tools/test_native_host_controls.py": "518b32f5c21df05833deef30b4a65b6867f1090356944fb875297335d64dd0de",
+    "iTerm2.xcodeproj/project.pbxproj": "c609da16342ff0cbcec73f53f016a667797a53bbdd6669eac14b613dd818f6b0"
+  },
+  "task_owned_paths": [
+    "ModernTests/ContextAuthoredWorkTests.swift",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift",
+    "iTerm2.xcodeproj/project.pbxproj",
+    "tools/test_authored_work.sh",
+    "tools/characterize_authored_storage.py",
+    "tools/characterize_selected_reads.py",
+    "tools/characterize_qualified_observations.py",
+    "tools/test_native_host_controls.py",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_NATIVE_HOST_CONTRACT_2026-10-03.md",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_NATIVE_HOST_CHECKPOINT_2026-10-03.md",
+    "docs/evidence/operator-engine-foundations/README.md",
+    "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+    "docs/evidence/operator-engine-foundations/native-host-controls.json",
+    "docs/evidence/operator-engine-foundations/native-host-read-publication-controls.json",
+    "docs/evidence/operator-engine-foundations/native-host-selected-read-controls.json",
+    "docs/evidence/operator-engine-foundations/native-host-verification.json",
+    "docs/evidence/operator-engine-foundations/native-host-pre-clock-review-verification.json",
+    "docs/evidence/operator-engine-foundations/native-host-pre-clock-review-read-publication-controls.json",
+    "docs/evidence/operator-engine-foundations/native-host-pre-clock-review-selected-read-controls.json",
+    "docs/evidence/operator-engine-foundations/native-host-pre-clock-review-controls.json"
+  ],
+  "scope_checks": {
+    "head_unchanged": true,
+    "prior_index_blobs_unchanged": true,
+    "out_of_scope_git_status_unchanged": true,
+    "old_shared_file_index_blobs_preserved_implementation_hunks_unstaged": true,
+    "new_task_files_staged_explicitly": true,
+    "publication_ready_index_claimed": false
+  },
+  "limits": [
+    "No app call site for openHost or observation admission provider added.",
+    "Legacy synchronous selection APIs remain outside main-thread-safe host use.",
+    "Draft bodies/recovery remain native-caller-owned and unwired; every edit must mark a draft generation.",
+    "Cancellation/deadlines do not preempt backend calls; reserved save outcomes remain actual store outcomes.",
+    "No sustained/global memory/fairness, live C12, concurrent production backup, retention, or power-loss proof.",
+    "P0/P1 partial; P2-P5 and all six release gates pending.",
+    "Raw temporary logs/result bundles are not durable archives; full ModernTests/clean CI was not run.",
+    "Trusted clock providers must be bounded/non-reentrant; the slow-clock fixture proves lock position, not UI/clock latency."
+  ],
+  "probe_build_log_sha256": "8965d211fc4a458af2b28ad8a0b317b3603c032a523a237f6b17c60b29a9bdae",
+  "pre_clock_review": {
+    "verification": "native-host-pre-clock-review-verification.json",
+    "controls": "native-host-pre-clock-review-controls.json",
+    "read_publication_controls": "native-host-pre-clock-review-read-publication-controls.json",
+    "selected_read_controls": "native-host-pre-clock-review-selected-read-controls.json",
+    "original_artifact_bytes_preserved": true,
+    "historical_original_relative_names_resolve_through_this_mapping": true,
+    "reason": "Final review tightened sampling to occur inside ticket decision locks; added one paired clock/cancellation regression and two early-clock source controls."
+  },
+  "host_controls_summary": {
+    "variants": 7,
+    "tests_per_variant": 5,
+    "intact_failures": 0,
+    "removed_or_moved_protection_assertions": {
+      "late_eligibility": 8,
+      "reserved_write": 2,
+      "newer_draft": 2,
+      "factory_reuse": 2,
+      "command_clock_early": 4,
+      "read_clock_early": 4
+    }
+  }
+}

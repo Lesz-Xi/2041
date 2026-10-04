@@ -1,0 +1,305 @@
+{
+  "schema": "aurelian.recovery-authority.acceptance-coverage.v1",
+  "status": "isolated_core_partial_coverage",
+  "original_spec": "backup-recovery-authority-acceptance.json",
+  "cases": [
+    {
+      "id": "BA01",
+      "status": "partial",
+      "tests": [
+        "testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic"
+      ],
+      "boundary": "Exact metadata/certificate model; complete native bodies and authenticated independent witness not proved."
+    },
+    {
+      "id": "BA02",
+      "status": "partial",
+      "tests": [
+        "testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent"
+      ],
+      "boundary": "Separate disposable body files/authority metadata/witness state; not whole-host or actual paired-ledger recovery."
+    },
+    {
+      "id": "BA03",
+      "status": "partial",
+      "tests": [
+        "testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent"
+      ],
+      "boundary": "Explicit exact fixture replica recovery; no approved independent replication provider."
+    },
+    {
+      "id": "BA04",
+      "status": "modeled",
+      "tests": [
+        "testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty"
+      ],
+      "boundary": "Missing/corrupt mirror denies; no backup-based empty enrollment."
+    },
+    {
+      "id": "BA05",
+      "status": "partial",
+      "tests": [
+        "testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair"
+      ],
+      "boundary": "Independent controlled latest head exposes old valid metadata; signatures/authenticity not modeled."
+    },
+    {
+      "id": "BA06",
+      "status": "modeled",
+      "tests": [
+        "testWitnessChallengeAndLineageCannotBeReplayed"
+      ],
+      "boundary": "Fresh native challenge rejects saved reply."
+    },
+    {
+      "id": "BA07",
+      "status": "partial",
+      "tests": [
+        "testWitnessChallengeAndLineageCannotBeReplayed"
+      ],
+      "boundary": "Unavailable fixture adapter denies; production authenticity unavailable gate unimplemented."
+    },
+    {
+      "id": "BA08",
+      "status": "modeled",
+      "tests": [
+        "testWitnessChallengeAndLineageCannotBeReplayed"
+      ],
+      "boundary": "Wrong lineage denies."
+    },
+    {
+      "id": "BA09",
+      "status": "modeled",
+      "tests": [
+        "testWitnessExactStateDigestCannotBeReplacedByMatchingCounter",
+        "testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock"
+      ],
+      "boundary": "Exact digest/revision/incarnation and post-witness readback checks."
+    },
+    {
+      "id": "BA10",
+      "status": "partial",
+      "tests": [
+        "testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority",
+        "testWitnessExactStateDigestCannotBeReplacedByMatchingCounter"
+      ],
+      "boundary": "Incomplete/counter-only metadata rejects; real replica consensus not implemented."
+    },
+    {
+      "id": "BA11",
+      "status": "modeled",
+      "tests": [
+        "testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge"
+      ],
+      "boundary": "Both live namespace flags and retained payload-namespace descriptors conflict with qualified denials."
+    },
+    {
+      "id": "BA12",
+      "status": "modeled",
+      "tests": [
+        "testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure",
+        "testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey"
+      ],
+      "boundary": "Qualified project/work/record body metadata denies resurrection."
+    },
+    {
+      "id": "BA13",
+      "status": "modeled",
+      "tests": [
+        "testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure"
+      ],
+      "boundary": "Removed project cannot be registered by candidate metadata."
+    },
+    {
+      "id": "BA14",
+      "status": "modeled",
+      "tests": [
+        "testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation"
+      ],
+      "boundary": "New committed digest blocks older metadata until a new exact certificate."
+    },
+    {
+      "id": "BA15",
+      "status": "partial",
+      "tests": [
+        "testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest"
+      ],
+      "boundary": "Actual authority CAS faults preserve no-commit state; no integrated local-effect executor exists."
+    },
+    {
+      "id": "BA16",
+      "status": "partial",
+      "tests": [
+        "testUnknownEffectReservationAndCertificationAckReturnNoNewEffect"
+      ],
+      "boundary": "Unknown authority acknowledgments reconcile exact IDs; actual effect blocking remains a coordinator obligation."
+    },
+    {
+      "id": "BA17",
+      "status": "partial",
+      "tests": [
+        "testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge"
+      ],
+      "boundary": "Denial survives modeled rejected purge; actual admission/read overlay unconnected."
+    },
+    {
+      "id": "BA18",
+      "status": "partial",
+      "tests": [
+        "testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation",
+        "testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect"
+      ],
+      "boundary": "Modeled committed/unknown reconciliation; no distributed authority/source transaction or real local effect."
+    },
+    {
+      "id": "BA19",
+      "status": "modeled",
+      "tests": [
+        "testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects",
+        "testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay"
+      ],
+      "boundary": "Exact prior acknowledgments do not write or renew eligibility; process fixture repeats exact requests."
+    },
+    {
+      "id": "BA20",
+      "status": "modeled",
+      "tests": [
+        "testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects",
+        "testPairIdentityIsImmutableAcrossCertificateRequests"
+      ],
+      "boundary": "Changed request/pair/project content rejects."
+    },
+    {
+      "id": "BA21",
+      "status": "modeled",
+      "tests": [
+        "testPrepareThenIndependentMutationRejectsCertificationCAS",
+        "testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent"
+      ],
+      "boundary": "Prepared-byte fence plus independent backend CAS; no actual body capture coordinator."
+    },
+    {
+      "id": "BA22",
+      "status": "deferred",
+      "tests": [],
+      "boundary": "Complete body-pair publication/repository acknowledgment is outside authority metadata certification."
+    },
+    {
+      "id": "BA23",
+      "status": "modeled",
+      "tests": [
+        "testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic"
+      ],
+      "boundary": "Certification advances revision, not covered epoch; current diagnostic succeeds."
+    },
+    {
+      "id": "BA24",
+      "status": "partial",
+      "tests": [
+        "testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange"
+      ],
+      "boundary": "Native persisted incarnation/client fencing; not production cross-process lease or recovery activation."
+    },
+    {
+      "id": "BA25",
+      "status": "deferred",
+      "tests": [],
+      "boundary": "No activation/rename executor or atomic action boundary."
+    },
+    {
+      "id": "BA26",
+      "status": "deferred",
+      "tests": [],
+      "boundary": "No native recovery reservation/holder protocol."
+    },
+    {
+      "id": "BA27",
+      "status": "partial",
+      "tests": [
+        "testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect"
+      ],
+      "boundary": "Pending mutation exclusion tested; no recovery holder or human-approval override API."
+    },
+    {
+      "id": "BA28",
+      "status": "deferred",
+      "tests": [],
+      "boundary": "No owner scheduler, coalescing, timers or capture admission queue."
+    },
+    {
+      "id": "BA29",
+      "status": "partial",
+      "tests": [
+        "testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed"
+      ],
+      "boundary": "Unconfigured fixture certification denies; no automatic scheduling or production policy tuple."
+    },
+    {
+      "id": "BA30",
+      "status": "deferred",
+      "tests": [],
+      "boundary": "No age/clock/expiration policy or destructive cleanup."
+    },
+    {
+      "id": "BA31",
+      "status": "deferred",
+      "tests": [],
+      "boundary": "Metadata/certificate count bound is not body storage quota/catalog publication."
+    },
+    {
+      "id": "BA32",
+      "status": "partial",
+      "tests": [
+        "testCertificateReceiptReplayDoesNotRenewStaleEligibility",
+        "testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge"
+      ],
+      "boundary": "Privacy intent invalidates old certificate; replacement capture/catalog cleanup not implemented."
+    },
+    {
+      "id": "BA33",
+      "status": "deferred",
+      "tests": [],
+      "boundary": "No blob cleanup/erasure interface."
+    },
+    {
+      "id": "BA34",
+      "status": "modeled",
+      "tests": [
+        "testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed"
+      ],
+      "boundary": "V1/portable formats cannot enter fixture certification; existing inspection API unchanged."
+    },
+    {
+      "id": "BA35",
+      "status": "deferred",
+      "tests": [],
+      "boundary": "Independent failure-domain claim explicitly excluded; same-host fixtures cannot establish it."
+    },
+    {
+      "id": "BA36",
+      "status": "modeled",
+      "tests": [
+        "testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish",
+        "testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState"
+      ],
+      "boundary": "Overflow/capacity denies atomically; no compaction/reset/eviction API."
+    },
+    {
+      "id": "BA37",
+      "status": "deferred",
+      "tests": [],
+      "boundary": "No production enablement. Existing direct mutations remain unconnected and cannot be treated as covered."
+    },
+    {
+      "id": "BA38",
+      "status": "deferred",
+      "tests": [],
+      "boundary": "No provider enrollment/transmission API or consent policy."
+    }
+  ],
+  "limits": [
+    "Modeled means body-free metadata fixture behavior only, never a production acceptance pass.",
+    "Original specification remains unchanged and specification-only.",
+    "All release gates remain pending."
+  ]
+}

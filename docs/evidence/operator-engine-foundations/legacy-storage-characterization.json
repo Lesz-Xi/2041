@@ -1,0 +1,1065 @@
+{
+  "schema": "aurelian.legacy-observation-storage.characterization.v1",
+  "status": "passed",
+  "sdk": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+  "compiler_optimization": "-O",
+  "legacy_hook_define": "CONTEXT_LEGACY_STORAGE_PROBE",
+  "store_tests": {
+    "count": 9,
+    "failures": 0,
+    "hooks_defined": false,
+    "source": "ModernTests/ContextWorkStoreTests.swift",
+    "scope": "actual first test class, standalone, not app-hosted"
+  },
+  "macro_off_probe": "passed",
+  "source_unchanged_during_run": true,
+  "crash_cases": [
+    {
+      "candidate": "legacy",
+      "phase": "beforeJSONL",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 0,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "phase": "beforeJSONL",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 0,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "phase": "beforeJSONL",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 0,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "phase": "afterJSONL",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "phase": "afterJSONL",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "phase": "afterJSONL",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "phase": "afterManifest",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "phase": "afterManifest",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "phase": "afterManifest",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "beforeCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 0,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "beforeCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 0,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "beforeCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 0,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "afterCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "afterCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "afterCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "beforeCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 0,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "beforeCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 0,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "beforeCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 0,
+        "targetVisible": 0
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "afterCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "afterCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "afterCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "replayed": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "status": "passed"
+    }
+  ],
+  "throwing_cases": [
+    {
+      "phase": "beforeJSONL",
+      "cacheAfterThrow": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 0
+      },
+      "diskAfterRetry": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "diskAfterThrow": {
+        "priorPreserved": 1,
+        "targetEvents": 0,
+        "targetVisible": 0
+      },
+      "notificationPositiveControl": {
+        "newEventsReported": 1,
+        "notifications": 1
+      },
+      "retry": {
+        "newEventsReported": 0,
+        "notifications": 0
+      },
+      "status": "passed"
+    },
+    {
+      "phase": "afterJSONL",
+      "cacheAfterThrow": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 0
+      },
+      "diskAfterRetry": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "diskAfterThrow": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 0
+      },
+      "notificationPositiveControl": {
+        "newEventsReported": 1,
+        "notifications": 1
+      },
+      "retry": {
+        "newEventsReported": 0,
+        "notifications": 0
+      },
+      "status": "passed"
+    },
+    {
+      "phase": "afterManifest",
+      "cacheAfterThrow": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "diskAfterRetry": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "diskAfterThrow": {
+        "priorPreserved": 1,
+        "targetEvents": 1,
+        "targetVisible": 1
+      },
+      "notificationPositiveControl": {
+        "newEventsReported": 1,
+        "notifications": 1
+      },
+      "retry": {
+        "newEventsReported": 0,
+        "notifications": 0
+      },
+      "status": "passed"
+    }
+  ],
+  "hook_removal_controls": [
+    {
+      "removed_hook": "beforeJSONL",
+      "announced_ready": false,
+      "normal_exit": true,
+      "variant_source_sha256": "f39dd3f75f873ade78dc40f96615c2d32bcf4b94ddc1edb8feb404bee01bc841",
+      "status": "passed"
+    },
+    {
+      "removed_hook": "afterJSONL",
+      "announced_ready": false,
+      "normal_exit": true,
+      "variant_source_sha256": "57bbffc3e727ece7592f5600f99d6ed9e7ad7305abb4824e66b95741290c5303",
+      "status": "passed"
+    },
+    {
+      "removed_hook": "afterManifest",
+      "announced_ready": false,
+      "normal_exit": true,
+      "variant_source_sha256": "c60857a70ffa3ecf74f5dac20af8e3916d4bab5ba0008abbc1923f7dec9e1d84",
+      "status": "passed"
+    }
+  ],
+  "workloads": [
+    {
+      "candidate": "legacy",
+      "profile": "small",
+      "repetition": 0,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 67344,
+      "inputSHA256": "85f22e4fafd93e68f9c7bdb894f653ee18efef5b9255c110d922a53dbc4ccbb5",
+      "reopenInventoryMilliseconds": 2.705667,
+      "storeFileBytes": 70697,
+      "works": 12,
+      "append_distribution": {
+        "n": 48,
+        "p50_ms": 0.865146,
+        "p95_ms": 1.115792,
+        "maximum_ms": 5.618125
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 0.0111665,
+        "p95_ms": 0.012208,
+        "maximum_ms": 0.014167
+      },
+      "registration_distribution": null,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "profile": "small",
+      "repetition": 0,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 67344,
+      "inputSHA256": "85f22e4fafd93e68f9c7bdb894f653ee18efef5b9255c110d922a53dbc4ccbb5",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 45.471416,
+      "storeFileBytes": 107312,
+      "works": 12,
+      "append_distribution": {
+        "n": 48,
+        "p50_ms": 8.207729,
+        "p95_ms": 9.693959,
+        "maximum_ms": 10.264792
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 1.8416455,
+        "p95_ms": 2.192125,
+        "maximum_ms": 2.285666
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 4.971291,
+        "p95_ms": 5.584458,
+        "maximum_ms": 5.584458
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "profile": "small",
+      "repetition": 0,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 67344,
+      "inputSHA256": "85f22e4fafd93e68f9c7bdb894f653ee18efef5b9255c110d922a53dbc4ccbb5",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 43.844958,
+      "storeFileBytes": 3209296,
+      "works": 12,
+      "append_distribution": {
+        "n": 48,
+        "p50_ms": 2.251937,
+        "p95_ms": 3.924167,
+        "maximum_ms": 4.038292
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 1.583104,
+        "p95_ms": 1.596583,
+        "maximum_ms": 1.600167
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 0.50625,
+        "p95_ms": 0.506917,
+        "maximum_ms": 0.506917
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "profile": "small",
+      "repetition": 1,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 67344,
+      "inputSHA256": "85f22e4fafd93e68f9c7bdb894f653ee18efef5b9255c110d922a53dbc4ccbb5",
+      "reopenInventoryMilliseconds": 2.629708,
+      "storeFileBytes": 70697,
+      "works": 12,
+      "append_distribution": {
+        "n": 48,
+        "p50_ms": 0.819979,
+        "p95_ms": 1.151792,
+        "maximum_ms": 3.9285
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 0.0117915,
+        "p95_ms": 0.012084,
+        "maximum_ms": 0.013708
+      },
+      "registration_distribution": null,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "profile": "small",
+      "repetition": 1,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 67344,
+      "inputSHA256": "85f22e4fafd93e68f9c7bdb894f653ee18efef5b9255c110d922a53dbc4ccbb5",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 45.699667,
+      "storeFileBytes": 107312,
+      "works": 12,
+      "append_distribution": {
+        "n": 48,
+        "p50_ms": 8.1303545,
+        "p95_ms": 10.055125,
+        "maximum_ms": 10.234334
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 1.8503545,
+        "p95_ms": 2.1745,
+        "maximum_ms": 2.182542
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 5.043958,
+        "p95_ms": 5.266375,
+        "maximum_ms": 5.266375
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "profile": "small",
+      "repetition": 1,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 67344,
+      "inputSHA256": "85f22e4fafd93e68f9c7bdb894f653ee18efef5b9255c110d922a53dbc4ccbb5",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 45.066958,
+      "storeFileBytes": 3209296,
+      "works": 12,
+      "append_distribution": {
+        "n": 48,
+        "p50_ms": 2.1415414999999998,
+        "p95_ms": 3.757625,
+        "maximum_ms": 3.914375
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 1.6373959999999999,
+        "p95_ms": 1.667583,
+        "maximum_ms": 1.6885
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 0.397708,
+        "p95_ms": 0.514416,
+        "maximum_ms": 0.514416
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "profile": "medium",
+      "repetition": 0,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 269376,
+      "inputSHA256": "2c0494c4b5355bed75d90959c4a5d5aebbe178f8223e4be9b1873919f3ad4736",
+      "reopenInventoryMilliseconds": 20.4285,
+      "storeFileBytes": 282701,
+      "works": 48,
+      "append_distribution": {
+        "n": 192,
+        "p50_ms": 0.9096875,
+        "p95_ms": 1.132709,
+        "maximum_ms": 3.968625
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 0.012375,
+        "p95_ms": 0.014708,
+        "maximum_ms": 0.014959
+      },
+      "registration_distribution": null,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "profile": "medium",
+      "repetition": 0,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 269376,
+      "inputSHA256": "2c0494c4b5355bed75d90959c4a5d5aebbe178f8223e4be9b1873919f3ad4736",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 606.426917,
+      "storeFileBytes": 427136,
+      "works": 48,
+      "append_distribution": {
+        "n": 192,
+        "p50_ms": 11.1765625,
+        "p95_ms": 17.156833,
+        "maximum_ms": 30.326292
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 6.1203335,
+        "p95_ms": 6.215292,
+        "maximum_ms": 6.221792
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 5.684542,
+        "p95_ms": 5.732375,
+        "maximum_ms": 5.732375
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "profile": "medium",
+      "repetition": 0,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 269376,
+      "inputSHA256": "2c0494c4b5355bed75d90959c4a5d5aebbe178f8223e4be9b1873919f3ad4736",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 601.929958,
+      "storeFileBytes": 1758232,
+      "works": 48,
+      "append_distribution": {
+        "n": 192,
+        "p50_ms": 7.288104000000001,
+        "p95_ms": 13.324042,
+        "maximum_ms": 15.266833
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 6.017270999999999,
+        "p95_ms": 6.112209,
+        "maximum_ms": 6.119417
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 0.530166,
+        "p95_ms": 0.675542,
+        "maximum_ms": 0.675542
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "profile": "medium",
+      "repetition": 1,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 269376,
+      "inputSHA256": "2c0494c4b5355bed75d90959c4a5d5aebbe178f8223e4be9b1873919f3ad4736",
+      "reopenInventoryMilliseconds": 20.077125,
+      "storeFileBytes": 282701,
+      "works": 48,
+      "append_distribution": {
+        "n": 192,
+        "p50_ms": 0.8828545,
+        "p95_ms": 1.166834,
+        "maximum_ms": 4.396625
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 0.011833,
+        "p95_ms": 0.012833,
+        "maximum_ms": 0.014459
+      },
+      "registration_distribution": null,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "profile": "medium",
+      "repetition": 1,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 269376,
+      "inputSHA256": "2c0494c4b5355bed75d90959c4a5d5aebbe178f8223e4be9b1873919f3ad4736",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 603.386208,
+      "storeFileBytes": 427136,
+      "works": 48,
+      "append_distribution": {
+        "n": 192,
+        "p50_ms": 11.4399795,
+        "p95_ms": 17.299583,
+        "maximum_ms": 19.367208
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 6.120292,
+        "p95_ms": 6.219416,
+        "maximum_ms": 6.23075
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 4.875709,
+        "p95_ms": 6.467375,
+        "maximum_ms": 6.467375
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "profile": "medium",
+      "repetition": 1,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 269376,
+      "inputSHA256": "2c0494c4b5355bed75d90959c4a5d5aebbe178f8223e4be9b1873919f3ad4736",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 611.655709,
+      "storeFileBytes": 1758232,
+      "works": 48,
+      "append_distribution": {
+        "n": 192,
+        "p50_ms": 7.685874500000001,
+        "p95_ms": 13.339958,
+        "maximum_ms": 15.051583
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 6.1018125,
+        "p95_ms": 6.188792,
+        "maximum_ms": 6.203375
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 0.453166,
+        "p95_ms": 0.641542,
+        "maximum_ms": 0.641542
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "profile": "large",
+      "repetition": 0,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 1077504,
+      "inputSHA256": "d1bc94d6d7e2872ca487c85346d54ae4b6c6d5ea80d47b524616b671ea421657",
+      "reopenInventoryMilliseconds": 226.726958,
+      "storeFileBytes": 1130717,
+      "works": 192,
+      "append_distribution": {
+        "n": 768,
+        "p50_ms": 1.1187079999999998,
+        "p95_ms": 1.518125,
+        "maximum_ms": 4.561709
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 0.011291,
+        "p95_ms": 0.012958,
+        "maximum_ms": 0.013958
+      },
+      "registration_distribution": null,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "profile": "large",
+      "repetition": 0,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 1077504,
+      "inputSHA256": "d1bc94d6d7e2872ca487c85346d54ae4b6c6d5ea80d47b524616b671ea421657",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 9481.65725,
+      "storeFileBytes": 1706432,
+      "works": 192,
+      "append_distribution": {
+        "n": 768,
+        "p50_ms": 32.1309375,
+        "p95_ms": 55.630417,
+        "maximum_ms": 68.278625
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 23.6893125,
+        "p95_ms": 23.850125,
+        "maximum_ms": 23.856792
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 5.145875,
+        "p95_ms": 6.065416,
+        "maximum_ms": 6.065416
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "profile": "large",
+      "repetition": 0,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 1077504,
+      "inputSHA256": "d1bc94d6d7e2872ca487c85346d54ae4b6c6d5ea80d47b524616b671ea421657",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 9288.120291,
+      "storeFileBytes": 5175168,
+      "works": 192,
+      "append_distribution": {
+        "n": 768,
+        "p50_ms": 29.1538335,
+        "p95_ms": 55.258916,
+        "maximum_ms": 83.0085
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 24.00125,
+        "p95_ms": 25.696875,
+        "maximum_ms": 26.000208
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 1.18175,
+        "p95_ms": 3.116375,
+        "maximum_ms": 3.116375
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "legacy",
+      "profile": "large",
+      "repetition": 1,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 1077504,
+      "inputSHA256": "d1bc94d6d7e2872ca487c85346d54ae4b6c6d5ea80d47b524616b671ea421657",
+      "reopenInventoryMilliseconds": 226.584542,
+      "storeFileBytes": 1130717,
+      "works": 192,
+      "append_distribution": {
+        "n": 768,
+        "p50_ms": 1.1918125,
+        "p95_ms": 1.98925,
+        "maximum_ms": 17.354042
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 0.0111875,
+        "p95_ms": 0.013375,
+        "maximum_ms": 0.014375
+      },
+      "registration_distribution": null,
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "profile": "large",
+      "repetition": 1,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 1077504,
+      "inputSHA256": "d1bc94d6d7e2872ca487c85346d54ae4b6c6d5ea80d47b524616b671ea421657",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 9235.218834,
+      "storeFileBytes": 1706432,
+      "works": 192,
+      "append_distribution": {
+        "n": 768,
+        "p50_ms": 31.7785415,
+        "p95_ms": 55.253042,
+        "maximum_ms": 58.093875
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 23.7149165,
+        "p95_ms": 23.999,
+        "maximum_ms": 24.089625
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 6.074875,
+        "p95_ms": 10.928459,
+        "maximum_ms": 10.928459
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "profile": "large",
+      "repetition": 1,
+      "eventsPerWork": 4,
+      "independentlyReopenedEventsMatch": true,
+      "inputBytes": 1077504,
+      "inputSHA256": "d1bc94d6d7e2872ca487c85346d54ae4b6c6d5ea80d47b524616b671ea421657",
+      "nativeOriginalBytesMatch": true,
+      "reopenInventoryMilliseconds": 9171.578292,
+      "storeFileBytes": 5175168,
+      "works": 192,
+      "append_distribution": {
+        "n": 768,
+        "p50_ms": 27.5852085,
+        "p95_ms": 52.414167,
+        "maximum_ms": 56.353125
+      },
+      "warm_history_distribution": {
+        "n": 20,
+        "p50_ms": 23.966853999999998,
+        "p95_ms": 24.282708,
+        "maximum_ms": 24.407833
+      },
+      "registration_distribution": {
+        "n": 3,
+        "p50_ms": 0.880958,
+        "p95_ms": 1.100416,
+        "maximum_ms": 1.100416
+      },
+      "status": "passed"
+    }
+  ],
+  "profiles": {
+    "small": 12,
+    "medium": 48,
+    "large": 192
+  },
+  "projects": 3,
+  "events_per_work": 4,
+  "synthetic_label_bytes": 1024,
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextWorkValidation.swift": "eb50cdb061ecd9004cfdfac2ba54da36b6b8f4dd107e125a21a2adc80edc6550",
+    "sources/ContextWorkflow/ContextWorkStore.swift": "91ce97eb16725d56d7202ebd96746a37691ec15f6fdde000dfb15aff7eef765b",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "9279c264c7514569aea6ff4996127d0c282a87e1829e677c6ff37aaac1d17298",
+    "tools/legacy-observation-storage-probe/main.swift": "25b811d3b718e33f64fd858b57e3b1ba880175e8f3d3f68dee60a61d2d1c39d9",
+    "ModernTests/ContextWorkStoreTests.swift": "2f77c095b00b31ce677c031169f764f37a4e338a83c4b548082e6946b454471d"
+  },
+  "harness_sha256": {
+    "tools/characterize_legacy_observation_storage.py": "3a39436b9bc5b85763dbb7388160ae980adc1cc8db110466d1870254b3ccc25f",
+    "tools/characterize_authored_storage.py": "8bda2168a39c2ff5a8f61a999bb470257a08468e0256baa3aa6ea83eb136f8e6"
+  },
+  "limits": [
+    "Matched deterministic event inputs, not equivalent persistence/admission/integrity contracts or authored-write comparisons.",
+    "Legacy per-work cache has no native freshness/namespace/integrity guarantee; native envelopes are validated whole-ledger reads, not optimized admission queries.",
+    "Native registration is separate: three namespaces per workload, not one per work. No registration-free production latency claim.",
+    "Sequential growing-ledger synthetic writes; two fresh runs are not statistical superiority, sustained contention, live sessions or UI responsiveness proof.",
+    "Reopen inventory includes fresh objects plus all selected-history/visibility verification, not OS process startup, a cold page cache or pure application startup.",
+    "Native inventory performs two ledger checks per work; legacy uses per-work JSONL plus cached manifest. This exposes current APIs, not a codec-only benchmark.",
+    "File-size sum includes present native journal/auxiliary files; not peak allocation/RSS, blocks, fsync traffic or write amplification.",
+    "SIGKILL at owned hooks is not power-loss/torn-write proof. Throwing afterManifest represents lost acknowledgment, not a real filesystem failure.",
+    "Hook APIs/calls are compile-time absent from ordinary builds. No app wiring, semantic legacy repair, backup policy, retention/migration, commit or push.",
+    "Nine actual legacy store tests ran standalone; no claim to a hosted/full ModernTests or release regression run."
+  ]
+}

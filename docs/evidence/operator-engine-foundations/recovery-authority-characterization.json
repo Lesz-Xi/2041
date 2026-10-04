@@ -1,0 +1,1531 @@
+{
+  "schema": "aurelian.recovery-authority.characterization.v1",
+  "scope": "Owned fixture model only; not app/provider/body validation/restore proof",
+  "command": [
+    "tools/test_recovery_authority.py",
+    "--output",
+    "/tmp/aurelian-authority-core-vzzcwzjd/core-final-reviewed.json",
+    "--repetitions",
+    "10",
+    "--controls"
+  ],
+  "developer": "/Applications/Xcode.app/Contents/Developer",
+  "sources_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "c7c8d686d4f93c99508afa46c61f7c57594a19235475546e222dcaa972dbe486",
+    "sources/ContextWorkflow/ContextWorkValidation.swift": "eb50cdb061ecd9004cfdfac2ba54da36b6b8f4dd107e125a21a2adc80edc6550",
+    "sources/ContextWorkflow/ContextCheckpointBackup.swift": "2c60d3318f93671f0c343e2f8692f0529b6d4ccf46e77d1b2ae9c55fc5a2b23e",
+    "sources/ContextWorkflow/ContextRecoveryAuthority.swift": "a3914784afa344eac06a96c1a8369101ee899af6664d5610711ff7a9cd5e5db9",
+    "ModernTests/ContextRecoveryAuthorityTests.swift": "4f20be3821e5138dac5a4e8dfc066d9cfe45f55bd219237ce0244058f89945e2",
+    "tools/test_recovery_authority.py": "9733145a274270d9cd9b4f351c243c40b333a0de1f20e900f70f9fdeb2fa0fe1"
+  },
+  "intact_runs": [
+    {
+      "executions": 27,
+      "failures": 0,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testAllAuthorityIORejectsMainThread]": 0,
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": 0,
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": 0,
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": 0,
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": 0,
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": 0,
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": 0,
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 0,
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 0,
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": 0,
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": 0,
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 0,
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": 0,
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 0
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "bbd829e090352584f033f75a15db55fd583a400842bfe2c63a66f86cb11a24e6"
+    },
+    {
+      "executions": 27,
+      "failures": 0,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testAllAuthorityIORejectsMainThread]": 0,
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": 0,
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": 0,
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": 0,
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": 0,
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": 0,
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": 0,
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 0,
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 0,
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": 0,
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": 0,
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 0,
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": 0,
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 0
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "bbd829e090352584f033f75a15db55fd583a400842bfe2c63a66f86cb11a24e6"
+    },
+    {
+      "executions": 27,
+      "failures": 0,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testAllAuthorityIORejectsMainThread]": 0,
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": 0,
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": 0,
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": 0,
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": 0,
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": 0,
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": 0,
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 0,
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 0,
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": 0,
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": 0,
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 0,
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": 0,
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 0
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "bbd829e090352584f033f75a15db55fd583a400842bfe2c63a66f86cb11a24e6"
+    },
+    {
+      "executions": 27,
+      "failures": 0,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testAllAuthorityIORejectsMainThread]": 0,
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": 0,
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": 0,
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": 0,
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": 0,
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": 0,
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": 0,
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 0,
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 0,
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": 0,
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": 0,
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 0,
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": 0,
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 0
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "bbd829e090352584f033f75a15db55fd583a400842bfe2c63a66f86cb11a24e6"
+    },
+    {
+      "executions": 27,
+      "failures": 0,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testAllAuthorityIORejectsMainThread]": 0,
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": 0,
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": 0,
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": 0,
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": 0,
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": 0,
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": 0,
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 0,
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 0,
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": 0,
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": 0,
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 0,
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": 0,
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 0
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "bbd829e090352584f033f75a15db55fd583a400842bfe2c63a66f86cb11a24e6"
+    },
+    {
+      "executions": 27,
+      "failures": 0,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testAllAuthorityIORejectsMainThread]": 0,
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": 0,
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": 0,
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": 0,
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": 0,
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": 0,
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": 0,
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 0,
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 0,
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": 0,
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": 0,
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 0,
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": 0,
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 0
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "bbd829e090352584f033f75a15db55fd583a400842bfe2c63a66f86cb11a24e6"
+    },
+    {
+      "executions": 27,
+      "failures": 0,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testAllAuthorityIORejectsMainThread]": 0,
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": 0,
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": 0,
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": 0,
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": 0,
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": 0,
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": 0,
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 0,
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 0,
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": 0,
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": 0,
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 0,
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": 0,
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 0
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "bbd829e090352584f033f75a15db55fd583a400842bfe2c63a66f86cb11a24e6"
+    },
+    {
+      "executions": 27,
+      "failures": 0,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testAllAuthorityIORejectsMainThread]": 0,
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": 0,
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": 0,
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": 0,
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": 0,
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": 0,
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": 0,
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 0,
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 0,
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": 0,
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": 0,
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 0,
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": 0,
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 0
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "bbd829e090352584f033f75a15db55fd583a400842bfe2c63a66f86cb11a24e6"
+    },
+    {
+      "executions": 27,
+      "failures": 0,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testAllAuthorityIORejectsMainThread]": 0,
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": 0,
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": 0,
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": 0,
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": 0,
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": 0,
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": 0,
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 0,
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 0,
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": 0,
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": 0,
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 0,
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": 0,
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 0
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "bbd829e090352584f033f75a15db55fd583a400842bfe2c63a66f86cb11a24e6"
+    },
+    {
+      "executions": 27,
+      "failures": 0,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testAllAuthorityIORejectsMainThread]": 0,
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": 0,
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": 0,
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": 0,
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": 0,
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": 0,
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": 0,
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": 0,
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 0,
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 0,
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": 0,
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": 0,
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 0,
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": 0,
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": 0,
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 0,
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 0
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testAuthorityFaultBeforeCommitHasNoIntentAndUnknownAckReconcilesExactRequest]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateAdvancesRevisionNotCoverageAndAssessmentIsOnlyDiagnostic]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateCapacityAndEncodedMetadataLimitPreservePriorProtectedState]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCertificateReceiptReplayDoesNotRenewStaleEligibility]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testCorruptSchemaCounterCheckpointAndOversizedMetadataNeverBecomeAuthority]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testExactIntentAndOutcomeReplayAreNoWriteAndChangedReplayRejects]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testFixturePolicyRegistrationFormatsAndDescriptorBoundsFailClosed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentIntentRevisionConflictAndPendingCapacityHaveNoPartialEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIndependentWitnessExposesRollbackOfValidAuthorityAndOldPair]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testIntentAndRecordQualificationRejectChangedProjectOrMalformedWorkKey]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testJournalBoundAndVersionOverflowNeverEvictDenialsOrPartiallyPublish]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testOwnedMirrorRecoveryUsesExactReplicaNotEmptyEnrollmentAndLiveBodiesAreIndependent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPairIdentityIsImmutableAcrossCertificateRequests]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testRecordDenialAndProjectRemovalCannotBeClearedByLocalFailure]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedCertificateQueryIsExactReadOnlyAndNeverRenewedByReplay]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenedUnknownOutcomeReconcilesWithoutReservingAnotherEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testReopenReadbackKeepsDenialsAndCorruptMissingAuthorityNeverInitializesEmpty]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testTwoActualCASContendersHaveOneWinnerAndNoPartialOtherIntent]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownEffectReservationAndCertificationAckReturnNoNewEffect]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testUnknownLocalOutcomeBlocksCertificationUntilExactReconciliation]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessCallMayReenterAndChangeAuthorityWithoutLockDeadlock]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ],
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "bbd829e090352584f033f75a15db55fd583a400842bfe2c63a66f86cb11a24e6"
+    }
+  ],
+  "sensitivity": [
+    {
+      "variant": "freshness-check-removed",
+      "intended_test": "testWitnessChallengeAndLineageCannotBeReplayed",
+      "executions": 1,
+      "failures": 2,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": 2
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testWitnessChallengeAndLineageCannotBeReplayed]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "048b5a9e50d2511b39f355f33f53e33ea2cd9dd35e9030bdd4337fe5bb785db8"
+    },
+    {
+      "variant": "authority-state-digest-check-removed",
+      "intended_test": "testWitnessExactStateDigestCannotBeReplacedByMatchingCounter",
+      "executions": 1,
+      "failures": 2,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": 2
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testWitnessExactStateDigestCannotBeReplacedByMatchingCounter]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "efa47b8da79a7e7cff76178b8c24bb5da46c416dd8808724c494a2de012002ee"
+    },
+    {
+      "variant": "denial-before-effect-removed",
+      "intended_test": "testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge",
+      "executions": 1,
+      "failures": 1,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testNamespaceDenialExistsBeforeEffectAndSurvivesRejectedPurge]": 1
+      },
+      "fixture_completions": {},
+      "log_sha256": "634ef72b6ca76ee7653d9784e7d2a3dcff79f737c72deb0abfea9b948d743b63"
+    },
+    {
+      "variant": "certification-cas-check-removed",
+      "intended_test": "testPrepareThenIndependentMutationRejectsCertificationCAS",
+      "executions": 1,
+      "failures": 2,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": 2
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testPrepareThenIndependentMutationRejectsCertificationCAS]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "5b2695aa5b4b1c23313d716942b027b9a336171bd6f98d97395e92b48b32a964"
+    },
+    {
+      "variant": "owner-fence-check-removed",
+      "intended_test": "testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange",
+      "executions": 1,
+      "failures": 4,
+      "skipped": 0,
+      "test_failure_counts": {
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": 4
+      },
+      "fixture_completions": {
+        "-[ContextRecoveryAuthorityTests testOldOwnerAndForeignClientHandlesFailAfterIncarnationChange]": [
+          "bundle",
+          "sqlite"
+        ]
+      },
+      "log_sha256": "03850ee5915f758a014c2a8efb927fdffd13beb857c3c82bd214bd82cdbf5b31"
+    }
+  ],
+  "limits": [
+    "No production independent survival/authentication or metadata transmission.",
+    "No app wiring, production stores, automatic policy or restore activation.",
+    "CAS/fault fixture proof is not power-loss durability proof."
+  ]
+}

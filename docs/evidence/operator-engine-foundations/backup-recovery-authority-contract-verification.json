@@ -1,0 +1,60 @@
+{
+  "schema": "aurelian.backup-recovery-authority.contract-verification.v1",
+  "status": "passed",
+  "verification_kind": "documentation_structure_source_scope_only",
+  "task_date": "2026-10-03",
+  "observed_local": "2026-10-04T20:29:02.943120+08:00",
+  "acceptance_inventory": {
+    "cases": 38,
+    "categories": 23,
+    "required_future_sensitivity_variants": 5,
+    "status": "specification_not_executed"
+  },
+  "artifact_sha256": {
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_OWNERSHIP_RECOVERY_AUTHORITY_CONTRACT_2026-10-03.md": "217b6c84c12651ce57657494ae31edb7d6678c6a6daede3e29cff0bc431e5f6f",
+    "docs/evidence/operator-engine-foundations/backup-recovery-authority-acceptance.json": "79b61b46f1a0d05d71ea114a83054442a2e098c70da5f42c237eaab41520742a",
+    "docs/evidence/operator-engine-foundations/README.md": "e97491781637c79ca7c71d547c8e1368ae587fd624867ddcc82ef12ba09654fa",
+    "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md": "3d529a8cf44d52daee49f454e26393bfcb045c97bed08d9704044621dab1b9ad",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_STORAGE_READ_PATH_DECISION_2026-09-29.md": "01418cf118ef4dba87ca777b41369f0a5aac7c43aa8ffaf21410eb4d57276349"
+  },
+  "source_facts_sha256": {
+    "sources/ContextWorkflow/ContextCheckpointBackup.swift": "2c60d3318f93671f0c343e2f8692f0529b6d4ccf46e77d1b2ae9c55fc5a2b23e",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "c7c8d686d4f93c99508afa46c61f7c57594a19235475546e222dcaa972dbe486",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8"
+  },
+  "tracked_executable_files_checked_unchanged": 3104,
+  "relative_links_checked": 58,
+  "git_diff_check": "passed",
+  "scope": {
+    "head": "d3dfaf067eb6abc2b5b35ba4b19a1c924074ee58",
+    "prior_index_entries_preserved": 8307,
+    "unrelated_hashes_status_preserved": true,
+    "shared_files_not_restaged": true,
+    "new_task_files": [
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_OWNERSHIP_RECOVERY_AUTHORITY_CONTRACT_2026-10-03.md",
+      "docs/evidence/operator-engine-foundations/backup-recovery-authority-acceptance.json",
+      "docs/evidence/operator-engine-foundations/backup-recovery-authority-contract-verification.json"
+    ],
+    "shared_task_files": [
+      "docs/evidence/operator-engine-foundations/README.md",
+      "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_STORAGE_READ_PATH_DECISION_2026-09-29.md"
+    ],
+    "runtime_code_changed": false,
+    "runtime_tests_rerun": false,
+    "app_provider_connection_production_store_restore_migration": false,
+    "commit_push": false
+  },
+  "unresolved": [
+    "Production provider independence/authentication/anti-rollback/key recovery and consent.",
+    "Cadence/retention/storage parameter profile and sustainable resources.",
+    "Authority-enabled mutation/read fencing, durable schema and compaction.",
+    "Certified format enrollment and atomic activation executor."
+  ],
+  "limits": [
+    "Static contract/acceptance/link/hash/scope verification is not runtime behavior or independent survival proof.",
+    "All 38 acceptance cases are unexecuted future specifications.",
+    "P0/P1 partial; P2-P5 and all six release gates pending."
+  ]
+}

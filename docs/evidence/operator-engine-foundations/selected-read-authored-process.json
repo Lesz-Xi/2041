@@ -1,0 +1,274 @@
+{
+  "schema": "aurelian.authored-storage.process-characterization.v1",
+  "status": "passed",
+  "sdk": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+  "repetitions": 3,
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "4d5cb41630fb0f0c5af90007461a73a0efaf28be05f2f4053cd6dfe30ebc8512",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "e57ee46c910628bceeee14924b04ac1e49e4b17bb36c7241b50aebb35f560dac",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "5c730fb2fa1ec2c5fcf02c4e9619614d1111c250978ad3e5595aedaa5e8b5169",
+    "tools/authored-storage-probe/main.swift": "a8edd9c043fe3530e580c560683ae6f113c1d64762835ef23ca98d0ef591089d"
+  },
+  "cases": [
+    {
+      "candidate": "bundle",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.3765419870615005
+    },
+    {
+      "candidate": "bundle",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.193291988689452
+    },
+    {
+      "candidate": "bundle",
+      "boundary": "beforeCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.203790991799906
+    },
+    {
+      "candidate": "bundle",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.1344170060474426
+    },
+    {
+      "candidate": "bundle",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.100915994262323
+    },
+    {
+      "candidate": "bundle",
+      "boundary": "afterCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.93991600908339
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.651458021020517
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.556374992011115
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "beforeCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.898000003071502
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.51675001042895
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.437792016891763
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "afterCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 6.222083989996463
+    }
+  ],
+  "limits": [
+    "SIGKILL/restart, not power-loss durability",
+    "Cold timing includes process startup; not a UI latency or workload budget",
+    "Owned bundle prepared-file orphans removed under writer lock on recovery",
+    "No app launch, production data, migration, external model or human trial"
+  ]
+}

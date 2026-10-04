@@ -18,7 +18,12 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [
     "sources/ContextWorkflow/ContextWorkIDs.swift",
     "sources/ContextWorkflow/ContextAuthoredWork.swift",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift",
     "sources/ContextWorkflow/ContextAuthoredWorkStore.swift",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift",
     "tools/authored-storage-probe/main.swift",
 ]
 MARKER = "owned isolated authored storage characterization v1\n"

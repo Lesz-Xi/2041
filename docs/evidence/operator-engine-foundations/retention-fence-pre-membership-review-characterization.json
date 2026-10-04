@@ -1,0 +1,314 @@
+{
+  "schema": "aurelian.observation-retention.characterization.v1",
+  "status": "passed",
+  "compiler_optimization": "-O",
+  "sdk": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+  "native_runs": [
+    {
+      "executions": 16,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testAssessmentAndDeletionAreBackgroundOnlyAndAssessmentIsNotContinuedAuthority]": 0,
+        "-[ContextObservationRetentionTests testBeforeCommitFailurePreservesPriorBodiesAndEligibility]": 0,
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 0,
+        "-[ContextObservationRetentionTests testDeleteNamespaceRemovesAllPayloadsAndPreservesOtherSourceAndAuthoredState]": 0,
+        "-[ContextObservationRetentionTests testDeletionCASConflictDoesNotLoseIndependentCapture]": 0,
+        "-[ContextObservationRetentionTests testDeletionReplayAndIndependentReopenCannotRenewNamespace]": 0,
+        "-[ContextObservationRetentionTests testIndependentAdmissionReservationBlocksDeletionUntilRelease]": 0,
+        "-[ContextObservationRetentionTests testOldNamespaceEncodingRemainsReadableAndOmitsDeletionMarker]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentDoesNotUseBackupWhenCurrentAuthorityIsCorruptUnsupportedOrMissing]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsRevocationQuarantineAndHarmlessAppend]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 0,
+        "-[ContextObservationRetentionTests testRetiredAliasesCloseBackupButEarlierPayloadBackupFailsPreflight]": 0,
+        "-[ContextObservationRetentionTests testUnknownDeletionAcknowledgmentReconcilesByExactNamespaceWithoutAnotherWrite]": 0,
+        "-[ContextObservationRetentionTests testWrongProjectMissingAndLegacyDeletionDoNotMutateLedger]": 0
+      },
+      "log_sha256": "463bbde37a50649c4dc0f335cbf41936903c0cd0d9b51dd18b1f9155f4ba9496",
+      "repetition": 0
+    },
+    {
+      "executions": 16,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testAssessmentAndDeletionAreBackgroundOnlyAndAssessmentIsNotContinuedAuthority]": 0,
+        "-[ContextObservationRetentionTests testBeforeCommitFailurePreservesPriorBodiesAndEligibility]": 0,
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 0,
+        "-[ContextObservationRetentionTests testDeleteNamespaceRemovesAllPayloadsAndPreservesOtherSourceAndAuthoredState]": 0,
+        "-[ContextObservationRetentionTests testDeletionCASConflictDoesNotLoseIndependentCapture]": 0,
+        "-[ContextObservationRetentionTests testDeletionReplayAndIndependentReopenCannotRenewNamespace]": 0,
+        "-[ContextObservationRetentionTests testIndependentAdmissionReservationBlocksDeletionUntilRelease]": 0,
+        "-[ContextObservationRetentionTests testOldNamespaceEncodingRemainsReadableAndOmitsDeletionMarker]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentDoesNotUseBackupWhenCurrentAuthorityIsCorruptUnsupportedOrMissing]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsRevocationQuarantineAndHarmlessAppend]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 0,
+        "-[ContextObservationRetentionTests testRetiredAliasesCloseBackupButEarlierPayloadBackupFailsPreflight]": 0,
+        "-[ContextObservationRetentionTests testUnknownDeletionAcknowledgmentReconcilesByExactNamespaceWithoutAnotherWrite]": 0,
+        "-[ContextObservationRetentionTests testWrongProjectMissingAndLegacyDeletionDoNotMutateLedger]": 0
+      },
+      "log_sha256": "463bbde37a50649c4dc0f335cbf41936903c0cd0d9b51dd18b1f9155f4ba9496",
+      "repetition": 1
+    },
+    {
+      "executions": 16,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testAssessmentAndDeletionAreBackgroundOnlyAndAssessmentIsNotContinuedAuthority]": 0,
+        "-[ContextObservationRetentionTests testBeforeCommitFailurePreservesPriorBodiesAndEligibility]": 0,
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 0,
+        "-[ContextObservationRetentionTests testDeleteNamespaceRemovesAllPayloadsAndPreservesOtherSourceAndAuthoredState]": 0,
+        "-[ContextObservationRetentionTests testDeletionCASConflictDoesNotLoseIndependentCapture]": 0,
+        "-[ContextObservationRetentionTests testDeletionReplayAndIndependentReopenCannotRenewNamespace]": 0,
+        "-[ContextObservationRetentionTests testIndependentAdmissionReservationBlocksDeletionUntilRelease]": 0,
+        "-[ContextObservationRetentionTests testOldNamespaceEncodingRemainsReadableAndOmitsDeletionMarker]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentDoesNotUseBackupWhenCurrentAuthorityIsCorruptUnsupportedOrMissing]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsRevocationQuarantineAndHarmlessAppend]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 0,
+        "-[ContextObservationRetentionTests testRetiredAliasesCloseBackupButEarlierPayloadBackupFailsPreflight]": 0,
+        "-[ContextObservationRetentionTests testUnknownDeletionAcknowledgmentReconcilesByExactNamespaceWithoutAnotherWrite]": 0,
+        "-[ContextObservationRetentionTests testWrongProjectMissingAndLegacyDeletionDoNotMutateLedger]": 0
+      },
+      "log_sha256": "463bbde37a50649c4dc0f335cbf41936903c0cd0d9b51dd18b1f9155f4ba9496",
+      "repetition": 2
+    },
+    {
+      "executions": 16,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testAssessmentAndDeletionAreBackgroundOnlyAndAssessmentIsNotContinuedAuthority]": 0,
+        "-[ContextObservationRetentionTests testBeforeCommitFailurePreservesPriorBodiesAndEligibility]": 0,
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 0,
+        "-[ContextObservationRetentionTests testDeleteNamespaceRemovesAllPayloadsAndPreservesOtherSourceAndAuthoredState]": 0,
+        "-[ContextObservationRetentionTests testDeletionCASConflictDoesNotLoseIndependentCapture]": 0,
+        "-[ContextObservationRetentionTests testDeletionReplayAndIndependentReopenCannotRenewNamespace]": 0,
+        "-[ContextObservationRetentionTests testIndependentAdmissionReservationBlocksDeletionUntilRelease]": 0,
+        "-[ContextObservationRetentionTests testOldNamespaceEncodingRemainsReadableAndOmitsDeletionMarker]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentDoesNotUseBackupWhenCurrentAuthorityIsCorruptUnsupportedOrMissing]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsRevocationQuarantineAndHarmlessAppend]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 0,
+        "-[ContextObservationRetentionTests testRetiredAliasesCloseBackupButEarlierPayloadBackupFailsPreflight]": 0,
+        "-[ContextObservationRetentionTests testUnknownDeletionAcknowledgmentReconcilesByExactNamespaceWithoutAnotherWrite]": 0,
+        "-[ContextObservationRetentionTests testWrongProjectMissingAndLegacyDeletionDoNotMutateLedger]": 0
+      },
+      "log_sha256": "463bbde37a50649c4dc0f335cbf41936903c0cd0d9b51dd18b1f9155f4ba9496",
+      "repetition": 3
+    },
+    {
+      "executions": 16,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testAssessmentAndDeletionAreBackgroundOnlyAndAssessmentIsNotContinuedAuthority]": 0,
+        "-[ContextObservationRetentionTests testBeforeCommitFailurePreservesPriorBodiesAndEligibility]": 0,
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 0,
+        "-[ContextObservationRetentionTests testDeleteNamespaceRemovesAllPayloadsAndPreservesOtherSourceAndAuthoredState]": 0,
+        "-[ContextObservationRetentionTests testDeletionCASConflictDoesNotLoseIndependentCapture]": 0,
+        "-[ContextObservationRetentionTests testDeletionReplayAndIndependentReopenCannotRenewNamespace]": 0,
+        "-[ContextObservationRetentionTests testIndependentAdmissionReservationBlocksDeletionUntilRelease]": 0,
+        "-[ContextObservationRetentionTests testOldNamespaceEncodingRemainsReadableAndOmitsDeletionMarker]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentDoesNotUseBackupWhenCurrentAuthorityIsCorruptUnsupportedOrMissing]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsRevocationQuarantineAndHarmlessAppend]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 0,
+        "-[ContextObservationRetentionTests testRetiredAliasesCloseBackupButEarlierPayloadBackupFailsPreflight]": 0,
+        "-[ContextObservationRetentionTests testUnknownDeletionAcknowledgmentReconcilesByExactNamespaceWithoutAnotherWrite]": 0,
+        "-[ContextObservationRetentionTests testWrongProjectMissingAndLegacyDeletionDoNotMutateLedger]": 0
+      },
+      "log_sha256": "463bbde37a50649c4dc0f335cbf41936903c0cd0d9b51dd18b1f9155f4ba9496",
+      "repetition": 4
+    },
+    {
+      "executions": 16,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testAssessmentAndDeletionAreBackgroundOnlyAndAssessmentIsNotContinuedAuthority]": 0,
+        "-[ContextObservationRetentionTests testBeforeCommitFailurePreservesPriorBodiesAndEligibility]": 0,
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 0,
+        "-[ContextObservationRetentionTests testDeleteNamespaceRemovesAllPayloadsAndPreservesOtherSourceAndAuthoredState]": 0,
+        "-[ContextObservationRetentionTests testDeletionCASConflictDoesNotLoseIndependentCapture]": 0,
+        "-[ContextObservationRetentionTests testDeletionReplayAndIndependentReopenCannotRenewNamespace]": 0,
+        "-[ContextObservationRetentionTests testIndependentAdmissionReservationBlocksDeletionUntilRelease]": 0,
+        "-[ContextObservationRetentionTests testOldNamespaceEncodingRemainsReadableAndOmitsDeletionMarker]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentDoesNotUseBackupWhenCurrentAuthorityIsCorruptUnsupportedOrMissing]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsRevocationQuarantineAndHarmlessAppend]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 0,
+        "-[ContextObservationRetentionTests testRetiredAliasesCloseBackupButEarlierPayloadBackupFailsPreflight]": 0,
+        "-[ContextObservationRetentionTests testUnknownDeletionAcknowledgmentReconcilesByExactNamespaceWithoutAnotherWrite]": 0,
+        "-[ContextObservationRetentionTests testWrongProjectMissingAndLegacyDeletionDoNotMutateLedger]": 0
+      },
+      "log_sha256": "463bbde37a50649c4dc0f335cbf41936903c0cd0d9b51dd18b1f9155f4ba9496",
+      "repetition": 5
+    },
+    {
+      "executions": 16,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testAssessmentAndDeletionAreBackgroundOnlyAndAssessmentIsNotContinuedAuthority]": 0,
+        "-[ContextObservationRetentionTests testBeforeCommitFailurePreservesPriorBodiesAndEligibility]": 0,
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 0,
+        "-[ContextObservationRetentionTests testDeleteNamespaceRemovesAllPayloadsAndPreservesOtherSourceAndAuthoredState]": 0,
+        "-[ContextObservationRetentionTests testDeletionCASConflictDoesNotLoseIndependentCapture]": 0,
+        "-[ContextObservationRetentionTests testDeletionReplayAndIndependentReopenCannotRenewNamespace]": 0,
+        "-[ContextObservationRetentionTests testIndependentAdmissionReservationBlocksDeletionUntilRelease]": 0,
+        "-[ContextObservationRetentionTests testOldNamespaceEncodingRemainsReadableAndOmitsDeletionMarker]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentDoesNotUseBackupWhenCurrentAuthorityIsCorruptUnsupportedOrMissing]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsRevocationQuarantineAndHarmlessAppend]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 0,
+        "-[ContextObservationRetentionTests testRetiredAliasesCloseBackupButEarlierPayloadBackupFailsPreflight]": 0,
+        "-[ContextObservationRetentionTests testUnknownDeletionAcknowledgmentReconcilesByExactNamespaceWithoutAnotherWrite]": 0,
+        "-[ContextObservationRetentionTests testWrongProjectMissingAndLegacyDeletionDoNotMutateLedger]": 0
+      },
+      "log_sha256": "463bbde37a50649c4dc0f335cbf41936903c0cd0d9b51dd18b1f9155f4ba9496",
+      "repetition": 6
+    },
+    {
+      "executions": 16,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testAssessmentAndDeletionAreBackgroundOnlyAndAssessmentIsNotContinuedAuthority]": 0,
+        "-[ContextObservationRetentionTests testBeforeCommitFailurePreservesPriorBodiesAndEligibility]": 0,
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 0,
+        "-[ContextObservationRetentionTests testDeleteNamespaceRemovesAllPayloadsAndPreservesOtherSourceAndAuthoredState]": 0,
+        "-[ContextObservationRetentionTests testDeletionCASConflictDoesNotLoseIndependentCapture]": 0,
+        "-[ContextObservationRetentionTests testDeletionReplayAndIndependentReopenCannotRenewNamespace]": 0,
+        "-[ContextObservationRetentionTests testIndependentAdmissionReservationBlocksDeletionUntilRelease]": 0,
+        "-[ContextObservationRetentionTests testOldNamespaceEncodingRemainsReadableAndOmitsDeletionMarker]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentDoesNotUseBackupWhenCurrentAuthorityIsCorruptUnsupportedOrMissing]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsRevocationQuarantineAndHarmlessAppend]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 0,
+        "-[ContextObservationRetentionTests testRetiredAliasesCloseBackupButEarlierPayloadBackupFailsPreflight]": 0,
+        "-[ContextObservationRetentionTests testUnknownDeletionAcknowledgmentReconcilesByExactNamespaceWithoutAnotherWrite]": 0,
+        "-[ContextObservationRetentionTests testWrongProjectMissingAndLegacyDeletionDoNotMutateLedger]": 0
+      },
+      "log_sha256": "463bbde37a50649c4dc0f335cbf41936903c0cd0d9b51dd18b1f9155f4ba9496",
+      "repetition": 7
+    },
+    {
+      "executions": 16,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testAssessmentAndDeletionAreBackgroundOnlyAndAssessmentIsNotContinuedAuthority]": 0,
+        "-[ContextObservationRetentionTests testBeforeCommitFailurePreservesPriorBodiesAndEligibility]": 0,
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 0,
+        "-[ContextObservationRetentionTests testDeleteNamespaceRemovesAllPayloadsAndPreservesOtherSourceAndAuthoredState]": 0,
+        "-[ContextObservationRetentionTests testDeletionCASConflictDoesNotLoseIndependentCapture]": 0,
+        "-[ContextObservationRetentionTests testDeletionReplayAndIndependentReopenCannotRenewNamespace]": 0,
+        "-[ContextObservationRetentionTests testIndependentAdmissionReservationBlocksDeletionUntilRelease]": 0,
+        "-[ContextObservationRetentionTests testOldNamespaceEncodingRemainsReadableAndOmitsDeletionMarker]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentDoesNotUseBackupWhenCurrentAuthorityIsCorruptUnsupportedOrMissing]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsRevocationQuarantineAndHarmlessAppend]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 0,
+        "-[ContextObservationRetentionTests testRetiredAliasesCloseBackupButEarlierPayloadBackupFailsPreflight]": 0,
+        "-[ContextObservationRetentionTests testUnknownDeletionAcknowledgmentReconcilesByExactNamespaceWithoutAnotherWrite]": 0,
+        "-[ContextObservationRetentionTests testWrongProjectMissingAndLegacyDeletionDoNotMutateLedger]": 0
+      },
+      "log_sha256": "463bbde37a50649c4dc0f335cbf41936903c0cd0d9b51dd18b1f9155f4ba9496",
+      "repetition": 8
+    },
+    {
+      "executions": 16,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testAssessmentAndDeletionAreBackgroundOnlyAndAssessmentIsNotContinuedAuthority]": 0,
+        "-[ContextObservationRetentionTests testBeforeCommitFailurePreservesPriorBodiesAndEligibility]": 0,
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 0,
+        "-[ContextObservationRetentionTests testDeleteNamespaceRemovesAllPayloadsAndPreservesOtherSourceAndAuthoredState]": 0,
+        "-[ContextObservationRetentionTests testDeletionCASConflictDoesNotLoseIndependentCapture]": 0,
+        "-[ContextObservationRetentionTests testDeletionReplayAndIndependentReopenCannotRenewNamespace]": 0,
+        "-[ContextObservationRetentionTests testIndependentAdmissionReservationBlocksDeletionUntilRelease]": 0,
+        "-[ContextObservationRetentionTests testOldNamespaceEncodingRemainsReadableAndOmitsDeletionMarker]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentDoesNotUseBackupWhenCurrentAuthorityIsCorruptUnsupportedOrMissing]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsRevocationQuarantineAndHarmlessAppend]": 0,
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 0,
+        "-[ContextObservationRetentionTests testRetiredAliasesCloseBackupButEarlierPayloadBackupFailsPreflight]": 0,
+        "-[ContextObservationRetentionTests testUnknownDeletionAcknowledgmentReconcilesByExactNamespaceWithoutAnotherWrite]": 0,
+        "-[ContextObservationRetentionTests testWrongProjectMissingAndLegacyDeletionDoNotMutateLedger]": 0
+      },
+      "log_sha256": "463bbde37a50649c4dc0f335cbf41936903c0cd0d9b51dd18b1f9155f4ba9496",
+      "repetition": 9
+    }
+  ],
+  "sensitivity_controls": [
+    {
+      "executions": 1,
+      "failures": 2,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsOlderAuthoredBodiesAfterDeletion]": 2
+      },
+      "log_sha256": "42427812733587597c545107f45404c8080f7dd3a1f99f0b7cfe3905eb2f86c8",
+      "control": "stale-state-check-removed",
+      "expected_result_observed": true
+    },
+    {
+      "executions": 1,
+      "failures": 2,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testRestoreAssessmentRejectsIdenticalBytesAtDifferentNativeRoots]": 2
+      },
+      "log_sha256": "7d906e01788be52a04c02e79f38be20f7b2703286bad6a59f5a9a0e3288bdf60",
+      "control": "source-binding-check-removed",
+      "expected_result_observed": true
+    },
+    {
+      "executions": 1,
+      "failures": 4,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testRestoreAssessmentRequiresIndependentCurrentProjectRegistration]": 4
+      },
+      "log_sha256": "a28b905bfc80a27880eff683a47a1da2d6f71f1a076a86d3b10cb7dc06d1fc4e",
+      "control": "project-registration-check-removed",
+      "expected_result_observed": true
+    },
+    {
+      "executions": 1,
+      "failures": 2,
+      "test_failure_counts": {
+        "-[ContextObservationRetentionTests testCorruptDeletionMarkersCannotRetainBodiesOrRemainLive]": 2
+      },
+      "log_sha256": "03c7e79136811875c22bf9bccd4a298194ca063c5638144f4a79c38873ff1af7",
+      "control": "tombstone-history-check-removed",
+      "expected_result_observed": true
+    }
+  ],
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "c7c8d686d4f93c99508afa46c61f7c57594a19235475546e222dcaa972dbe486",
+    "sources/ContextWorkflow/ContextWorkValidation.swift": "eb50cdb061ecd9004cfdfac2ba54da36b6b8f4dd107e125a21a2adc80edc6550",
+    "sources/ContextWorkflow/ContextCheckpointBackup.swift": "2c60d3318f93671f0c343e2f8692f0529b6d4ccf46e77d1b2ae9c55fc5a2b23e",
+    "ModernTests/ContextObservationRetentionTests.swift": "52726254a44fab35ab4838da56cf50e152c2f5af8ad191a18b7be209bfbfdf0e",
+    "tools/test_observation_retention.py": "9eaca7f22bad6b08e56b680339a985e39ed42f1a842f645d9c686ffed164a975"
+  },
+  "source_unchanged_during_run": true,
+  "limits": [
+    "Owned native fixtures and independent backend instances, not running-app/live restore.",
+    "Positive assessment is a point-in-time diagnostic, not a restore capability.",
+    "No secure erasure, power-loss or catastrophic recovery proof."
+  ]
+}

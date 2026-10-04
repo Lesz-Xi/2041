@@ -1,0 +1,207 @@
+{
+  "schema": "aurelian.read-scheduling.verification.v1",
+  "task_date": "2026-09-30",
+  "observed_local_test_date": "2026-10-01",
+  "head": "d3dfaf067eb6abc2b5b35ba4b19a1c924074ee58",
+  "commit_made": false,
+  "scope": "Isolated native per-service scheduling/publication and retained-state fixtures. Not live app/main-thread/C12 or release proof.",
+  "standalone": {
+    "swift_tests": 81,
+    "objc_tests": 3,
+    "failures": 0,
+    "command": "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash tools/test_authored_work.sh"
+  },
+  "hosted": {
+    "exit": 0,
+    "tests": 147,
+    "summary": {
+      "result": "Passed",
+      "totalTestCount": 147,
+      "passedTests": 147,
+      "failedTests": 0,
+      "skippedTests": 0
+    },
+    "command": [
+      "xcodebuild",
+      "test",
+      "-project",
+      "iTerm2.xcodeproj",
+      "-scheme",
+      "ModernTests",
+      "-sdk",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+      "-destination",
+      "platform=macOS,arch=arm64",
+      "-parallel-testing-enabled",
+      "NO",
+      "-derivedDataPath",
+      "/tmp/aurelian-operator-engine-eS5iW4/DerivedData",
+      "-resultBundlePath",
+      "/tmp/aurelian-read-scheduling-pjcj1w/ReadScheduling-Final.xcresult",
+      "-only-testing:ModernTests/ContextAuthoredWorkTests",
+      "-only-testing:ModernTests/iTermAurelianProjectIdentityTests",
+      "-only-testing:ModernTests/ContextWorkStoreTests",
+      "-only-testing:ModernTests/HOEGSTrialReportAdapterTests",
+      "-only-testing:ModernTests/RustCoreParityTests",
+      "-only-testing:ModernTests/RustCoreFuzzTests",
+      "CODE_SIGN_IDENTITY=-",
+      "CODE_SIGN_STYLE=Manual",
+      "CODE_SIGNING_REQUIRED=NO",
+      "CODE_SIGNING_ALLOWED=YES",
+      "DEVELOPMENT_TEAM=",
+      "PROVISIONING_PROFILE_SPECIFIER=",
+      "-only-testing:ModernTests/WorkspaceFilesTreeTests",
+      "-only-testing:ModernTests/ContextWorkReducerTests",
+      "-only-testing:ModernTests/ContextWorkLiveIngestTests",
+      "-only-testing:ModernTests/SourceObservationAdapterTests",
+      "-only-testing:ModernTests/ContextSnapshotFactoryTests"
+    ],
+    "result_bundle": "/tmp/aurelian-read-scheduling-pjcj1w/ReadScheduling-Final.xcresult"
+  },
+  "scheduler_profiles": 12,
+  "scheduler_experimental_budgets_met": true,
+  "publication_controls": [
+    {
+      "control": "intact",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 0,
+        "testScheduledLateCancellationSuppressesLockedPublication": 0,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 0,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 0,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "e70b525306526f13063cf5f21cd94fc78f815f9e3e527a4daed2d22430170ba9"
+    },
+    {
+      "control": "late-cancel-guard-removed",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 0,
+        "testScheduledLateCancellationSuppressesLockedPublication": 4,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 0,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 0,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "2d9a32bbde6cc0dd0a726a681f49d9e4e29446feb96b8f0b94baca82a119c426"
+    },
+    {
+      "control": "late-deadline-guard-removed",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 0,
+        "testScheduledLateCancellationSuppressesLockedPublication": 0,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 4,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 0,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "5415ff64d0fc3e09d7045b497fb849b4dee9061289a918b5f0d7c35a1baa2edf"
+    },
+    {
+      "control": "checkpoint-identity-guard-removed",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 6,
+        "testScheduledLateCancellationSuppressesLockedPublication": 0,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 0,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 0,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "82a56b1170ab7911b6b937115bea5545a622d446aeda9fd275c8e30f0262ae2c"
+    },
+    {
+      "control": "persisted-publication-lock-removed",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 0,
+        "testScheduledLateCancellationSuppressesLockedPublication": 0,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 0,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 0,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 2
+      },
+      "expected_result_observed": true,
+      "log_sha256": "3df67c56077aa1cd658954a8a5704eacf5594f1c8f3d9f6112a4aa6a13a04b55"
+    },
+    {
+      "control": "selection-slot-guard-removed",
+      "executions": 5,
+      "test_failures": {
+        "testScheduledIndependentWriterChangeRejectsPageBeforePublication": 0,
+        "testScheduledLateCancellationSuppressesLockedPublication": 0,
+        "testScheduledLateDeadlineSuppressesLockedPublication": 0,
+        "testScheduledPublicationRejectsSelectionChurnAndKeepsEditorsBound": 4,
+        "testScheduledSnapshotLockExcludesIndependentWriterThroughPublication": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "507df4777d1993fdd199e96c1be6b642efa4d84672282d0b31c72711e33f8a3a"
+    }
+  ],
+  "read_profiles": 24,
+  "authored_process_cases": 12,
+  "namespace_process_cases": 12,
+  "quiescent_rebuild_profiles": 6,
+  "sidebar": {
+    "tests": 19,
+    "failures": 0,
+    "strict_regeneration": "byte-identical",
+    "hosted_resources": "JS/HTML/CSS byte-identical to inspected existing worktree; unrelated changes excluded"
+  },
+  "source_sha256": {
+    "ModernTests/ContextAuthoredWorkTests.swift": "63fdcaa99415706edd2f5170f7f238b3afe272c1a7f8a10f6ddb65651518aa71",
+    "iTerm2.xcodeproj/project.pbxproj": "e1cc49e76eb4fa222adebceb217a137fabdab0e906ad0cfc87b9b8b6fb254b57",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "4bf55d4efa0b12d0457c1777f763d7f06a450335f134d45215ada9d12bf2d99f",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "4df9c5ba59e0767f43c4386f7c5c500ad415a024546de62f75b48ca3e544bd9b",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "9279c264c7514569aea6ff4996127d0c282a87e1829e677c6ff37aaac1d17298",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "cdc3f6084c4ea4f8f15f0713faf0639020086e4258caabd54e2601284314b34f",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "tools/characterize_read_scheduling.py": "74e4aae9f8c506c5390d68d9568222c6241cab12f2490c6edcad49a684df4832",
+    "tools/characterize_selected_reads.py": "18d08cadae3733c3afcd52d5ed15e0a8c49584646a3e74898b3b8c64abc0e3c6",
+    "tools/selected-read-scheduler-probe/main.swift": "85378b00c527f8df34e01b9a6127076210db12b93517aed424e56dcfd4fb9a52",
+    "tools/selected-work-read-probe/main.swift": "c417203c3c16c2b95b85fe0e48d6c2fba4a710f5f01156973699b19ee68bb0b2",
+    "tools/test_authored_work.sh": "aecd1e2c17bebc75143f6a3ab5ee00c58a9b98f62f0322c10b53f55ce50cbce2",
+    "tools/test_read_scheduling_controls.py": "7429f811d0e2ec5db3a9e4aa45ab7371f396b89b1d5e40d07580e8103e04d40d",
+    "tools/test_selected_read_controls.py": "48532e38c84e8ad02c9bd858700001c30b6724dd4e0ca6da3e0fa78fe9fc74e9"
+  },
+  "log_sha256": {
+    "standalone-final.log": "e05e8fd88e00568562ee56073adf92bce7e240593c8c3e3ad5b9b18b87d24549",
+    "hosted.log": "39f36a79b99f0071338dec5179cfbf9bc017d4d5bfdb3cbf871a8ef1c595e408",
+    "hosted-summary.json": "0d40a581efc8d9fe1889dadc6e5e02f3c6ac1a9e610dd20b1b497f927209a579",
+    "sidebar-tests.log": "763815dc37bb689813a69d17f76fa6620974e04d19c0ea319e2cb3e05c5d43c5",
+    "scheduling-workload.log": "2b3ae04a98d9f87ce1260e4a6913a14428899399503e61796834bf38e4aa3107",
+    "scheduling-controls.log": "d0d5e03dbfb2046f965c217ea8ebd43f6e2bc421abcb6289a6fd62e4b00579dd",
+    "read-controls-rerun.log": "fe31b0bf53a4863cc194e1c5df6971620a1f35b02a7f0b5a061c6bd14247b484",
+    "paired-read-rerun.log": "e3fc6ee610f3c127d3a846c32a56235de446808898819b432e9fcd8f40d5be68",
+    "authored-process-rerun.log": "360c00c96f54f6754baddfd86128d5bf63cb7eaa92981e8e50d8b6c9aa1d3be0",
+    "namespace-rerun.log": "1bf7662fb1bf61a83aa01b5e63aecbc311016bb7d4e2ea2fa9f94101f0e21e63"
+  },
+  "proof_gates": {
+    "G-IDENTITY": "pending",
+    "G-STORAGE": "pending",
+    "G-BRIDGE": "pending",
+    "G-RETENTION": "pending",
+    "G-UX": "pending",
+    "G-COMPAT": "pending"
+  },
+  "protected_working_tree_unchanged": true,
+  "raw_evidence_directory": "/tmp/aurelian-read-scheduling-pjcj1w",
+  "limits": [
+    "147 selected hosted tests, not full ModernTests or clean-checkout release/CI proof.",
+    "Existing test profile and isolated owned DerivedData/fixtures, not complete credential/production-data sandbox.",
+    "Scheduling workloads ran separately; paired-read reruns overlapped owned hosted/recovery jobs, not controlled machine-idle comparisons.",
+    "Cancellation/deadlines suppress publication but do not preempt filesystem/SQLite work.",
+    "Owned-cache/slot byte counts zero after pressure; RSS unchanged. No secure erasure, global/sustained RSS bound or production lifecycle wiring.",
+    "Per-service cap; app-global ownership, nonblocking selection/editor validation and live ingress/restoration remain unproved.",
+    "SIGKILL is not power-loss; quiescent owned rebuild is not concurrent production backup.",
+    "No app bridge, ordinary-user enablement, migration, external execution, human trial, schema selection or C12 acceptance."
+  ]
+}

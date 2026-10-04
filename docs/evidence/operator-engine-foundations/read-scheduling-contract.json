@@ -1,0 +1,44 @@
+{
+  "schema": "aurelian.selected-read.scheduling-contract.v1",
+  "scope": "Isolated native infrastructure, not running-app/UI wiring or release acceptance",
+  "frozen_before_workload_run": true,
+  "defaults": {
+    "maximum_outstanding_active_plus_queued": 8,
+    "hard_maximum_configurable_outstanding": 16,
+    "maximum_queue_start_delay_ms": 250,
+    "maximum_publication_lifetime_ms": 1000,
+    "hard_maximum_configurable_deadline_ms": 5000,
+    "active_workers": 1,
+    "dispatch_blocks_per_service": "one draining block, not one callback per request",
+    "page_records": 32,
+    "page_revision_body_bytes": 524288
+  },
+  "publication": [
+    "Page has native store owner/membership/read-generation/checkpoint proof not mintable outside the store file",
+    "Worker rechecks project, proof generations and persisted SHA-256 under the authored checkpoint lock",
+    "Persisted snapshot excludes independent authored writers through ticket/slot publication",
+    "Ticket checks cancellation and monotonic deadline again at the final permit",
+    "Window slot checks selection generation, qualified work and latest request",
+    "No store/backend I/O occurs in binding creation, result-slot pull or slot invalidation"
+  ],
+  "lock_order": ["window -> slot for context replacement", "store -> persisted checkpoint -> ticket -> slot for publication", "never slot -> store/window", "scheduler state is never held across read or checkpoint publication I/O"],
+  "cancellation": "Queued requests removed promptly. Active cancellation is cooperative at boundaries; a pending filesystem/SQLite call is NOT preempted and completion is NOT claimed before it exits.",
+  "lifecycle": "Window owner discards its slot. Scheduler pressure/stop cancels pending/active requests and queues native authored/namespace cache purge on the worker. Per-job autorelease pools limit temporary retention in a continuously drained queue. Consumer copies and allocator retention are outside owned-cache reclamation.",
+  "experimental_owned_workload_budgets": {
+    "workload": "3 projects, 12/48/192 works, 4 revisions/work, 16 synthetic window objects, held first read, 8 admitted and 8 capacity-rejected requests; two independent process runs per candidate/size",
+    "metadata_admission_or_rejection_p95_ms": 10,
+    "eight_published_warm_burst_ms": 250,
+    "process_peak_resident_delta_from_pre_store_baseline_bytes": 67108864,
+    "post_pressure_owned_checkpoint_and_slot_bytes": 0,
+    "production_acceptance": false
+  },
+  "tradeoffs_and_limits": [
+    "Serial worker favors bounded ordering and small retained state over parallel throughput",
+    "Deadlines suppress late publication, not hard execution/lock-wait duration guarantees",
+    "Read/publication each re-read/hash the whole checkpoint; cold validation and first-index construction are still size-dependent",
+    "Existing synchronous selection/editor/store APIs can still block if called on main; only this isolated scheduled path and metadata slot boundary are tested",
+    "One bounded page per native window, but caller-held copies and total live-window count are not globally RSS-bounded by scheduler admission",
+    "RSS may remain high after references are cleared; no secure erasure or production memory-warning wiring is claimed",
+    "No live ingress, real C12 session capacity, human trial, migration, external execution, final backend/schema, concurrent production backup or retention proof"
+  ]
+}

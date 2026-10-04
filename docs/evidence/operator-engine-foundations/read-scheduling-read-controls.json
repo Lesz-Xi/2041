@@ -1,0 +1,65 @@
+{
+  "schema": "aurelian.selected-read.sensitivity.v1",
+  "status": "passed",
+  "controls": [
+    {
+      "control": "intact",
+      "executions": 3,
+      "failures": 0,
+      "test_failures": {
+        "testCachedAdmissionSnapshotStillExcludesIndependentRevocationDuringLookup": 0,
+        "testIndexedCorrectionWithdrawalAndDeletionInvalidateViewsAndReceipts": 0,
+        "testIndexedUnrelatedCorruptionFailsClosedAndOwnedRestoreRevalidates": 0
+      },
+      "expected_result_observed": true,
+      "test_log_sha256": "018e9d0550ed3194f60acf5b44f46b6098719f91953a0228c466048738c06cfa"
+    },
+    {
+      "control": "fingerprint-guard-removed",
+      "executions": 3,
+      "failures": 9,
+      "test_failures": {
+        "testCachedAdmissionSnapshotStillExcludesIndependentRevocationDuringLookup": 2,
+        "testIndexedCorrectionWithdrawalAndDeletionInvalidateViewsAndReceipts": 1,
+        "testIndexedUnrelatedCorruptionFailsClosedAndOwnedRestoreRevalidates": 6
+      },
+      "expected_result_observed": true,
+      "test_log_sha256": "82372748cf46acfa406fd7ff593b0862c9b53e3d196c98b6e8cabc66e4c373e2"
+    },
+    {
+      "control": "snapshot-lock-removed",
+      "executions": 3,
+      "failures": 2,
+      "test_failures": {
+        "testCachedAdmissionSnapshotStillExcludesIndependentRevocationDuringLookup": 2,
+        "testIndexedCorrectionWithdrawalAndDeletionInvalidateViewsAndReceipts": 0,
+        "testIndexedUnrelatedCorruptionFailsClosedAndOwnedRestoreRevalidates": 0
+      },
+      "expected_result_observed": true,
+      "test_log_sha256": "b6b9003aa2cdab717b2b4bcc6cf8f33eed9959e4a5352800bb93f7694713b414"
+    }
+  ],
+  "tests": [
+    "testIndexedCorrectionWithdrawalAndDeletionInvalidateViewsAndReceipts",
+    "testIndexedUnrelatedCorruptionFailsClosedAndOwnedRestoreRevalidates",
+    "testCachedAdmissionSnapshotStillExcludesIndependentRevocationDuringLookup"
+  ],
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "4df9c5ba59e0767f43c4386f7c5c500ad415a024546de62f75b48ca3e544bd9b",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "4bf55d4efa0b12d0457c1777f763d7f06a450335f134d45215ada9d12bf2d99f",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "cdc3f6084c4ea4f8f15f0713faf0639020086e4258caabd54e2601284314b34f",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "9279c264c7514569aea6ff4996127d0c282a87e1829e677c6ff37aaac1d17298",
+    "ModernTests/ContextAuthoredWorkTests.swift": "63fdcaa99415706edd2f5170f7f238b3afe272c1a7f8a10f6ddb65651518aa71"
+  },
+  "harness_sha256": "48532e38c84e8ad02c9bd858700001c30b6724dd4e0ca6da3e0fa78fe9fc74e9",
+  "limits": [
+    "Disposable source-copy controls, owned fixtures, no production guard mutation or release proof."
+  ]
+}

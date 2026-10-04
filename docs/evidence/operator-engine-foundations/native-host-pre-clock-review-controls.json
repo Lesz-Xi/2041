@@ -1,0 +1,91 @@
+{
+  "schema": "aurelian.native-host.sensitivity.v1",
+  "status": "passed",
+  "tests": [
+    "testHostLateExpiryAndCancellationInsideValidationDoNotApplySelection",
+    "testHostReservedSaveReportsActualOutcomeAfterCloseAndStop",
+    "testHostEditsDuringReceiptValidationCannotBeSilentlyCleared",
+    "testHostFactorySharesOneOwnerAndRejectsMainThreadAndOtherRoot"
+  ],
+  "controls": [
+    {
+      "control": "intact",
+      "executions": 4,
+      "test_failures": {
+        "testHostEditsDuringReceiptValidationCannotBeSilentlyCleared": 0,
+        "testHostFactorySharesOneOwnerAndRejectsMainThreadAndOtherRoot": 0,
+        "testHostLateExpiryAndCancellationInsideValidationDoNotApplySelection": 0,
+        "testHostReservedSaveReportsActualOutcomeAfterCloseAndStop": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "cf572536ba42c0657a2a07e7e63330587b931c9dcc9e686afd7f319d08eecd41"
+    },
+    {
+      "control": "late-ticket-eligibility-removed",
+      "executions": 4,
+      "test_failures": {
+        "testHostEditsDuringReceiptValidationCannotBeSilentlyCleared": 0,
+        "testHostFactorySharesOneOwnerAndRejectsMainThreadAndOtherRoot": 0,
+        "testHostLateExpiryAndCancellationInsideValidationDoNotApplySelection": 8,
+        "testHostReservedSaveReportsActualOutcomeAfterCloseAndStop": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "cd4bf5278b28c833be6574c809f9f83b6661ef7f41039daccaa73d8d575b76b8"
+    },
+    {
+      "control": "reserved-write-outcome-removed",
+      "executions": 4,
+      "test_failures": {
+        "testHostEditsDuringReceiptValidationCannotBeSilentlyCleared": 0,
+        "testHostFactorySharesOneOwnerAndRejectsMainThreadAndOtherRoot": 0,
+        "testHostLateExpiryAndCancellationInsideValidationDoNotApplySelection": 0,
+        "testHostReservedSaveReportsActualOutcomeAfterCloseAndStop": 2
+      },
+      "expected_result_observed": true,
+      "log_sha256": "3cb9f6825e0b97355917a1b3ae16f5fe514f0efcd36b27f1b6cdb5c7cb6baf62"
+    },
+    {
+      "control": "newer-draft-protection-removed",
+      "executions": 4,
+      "test_failures": {
+        "testHostEditsDuringReceiptValidationCannotBeSilentlyCleared": 2,
+        "testHostFactorySharesOneOwnerAndRejectsMainThreadAndOtherRoot": 0,
+        "testHostLateExpiryAndCancellationInsideValidationDoNotApplySelection": 0,
+        "testHostReservedSaveReportsActualOutcomeAfterCloseAndStop": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "a9d1ce9b14c7de0620645425ca66f024257950ce72a20724f090c7a9f8bc40d3"
+    },
+    {
+      "control": "factory-reuse-removed",
+      "executions": 4,
+      "test_failures": {
+        "testHostEditsDuringReceiptValidationCannotBeSilentlyCleared": 0,
+        "testHostFactorySharesOneOwnerAndRejectsMainThreadAndOtherRoot": 2,
+        "testHostLateExpiryAndCancellationInsideValidationDoNotApplySelection": 0,
+        "testHostReservedSaveReportsActualOutcomeAfterCloseAndStop": 0
+      },
+      "expected_result_observed": true,
+      "log_sha256": "a7ba43d2f02457973b9cea22daf419ba070794a5250c397e37456cba52524ad7"
+    }
+  ],
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "97d5c1bd3253411131765b000e773cdf8b8d5a655f259cb24bd31356888305bd",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "f684a37f56d68a65e84520227f7bb74830e07980557999e5bc6f8c643df0732c",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "29e6af3f4502124bb38b7da66dd72da88c98557539dfd4d07bd3ed7ef77cd650",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "fe3a04962db7248c53c4b752714a3c804411a7db84a44ae4e171c6a4087d6c95",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "9279c264c7514569aea6ff4996127d0c282a87e1829e677c6ff37aaac1d17298",
+    "ModernTests/ContextAuthoredWorkTests.swift": "e85a69e8672b1987e0e5c4c106621214f34932a39a00354aaa362019b762bcd5"
+  },
+  "harness_sha256": "5647e7ced00da0a16307e8343e7411fbb1e5775a57febc4ef2cae97c7c9c7f4d",
+  "limits": [
+    "Disposable native source copies and owned fixtures; not live app or release proof."
+  ]
+}

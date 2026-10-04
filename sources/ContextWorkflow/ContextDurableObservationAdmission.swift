@@ -4,6 +4,7 @@
 import Foundation
 
 enum ContextObservationNamespaceOrigin: String, Codable { case nativeFreshIngress, unqualifiedLegacy }
+enum ContextObservationRetentionError: String, Error { case mainThread, unqualifiedSource }
 struct ContextObservationNamespaceRecord: Codable, Equatable {
     let id: UUID
     let projectID: UUID
@@ -11,6 +12,9 @@ struct ContextObservationNamespaceRecord: Codable, Equatable {
     let origin: ContextObservationNamespaceOrigin
     var revoked = false
     var failure: AuthoredWorkError?
+    // Absent in incumbent v1 records. A true marker is a content-free, irrevocable
+    // namespace tombstone, not permission to recreate the source or import old bytes.
+    var payloadsDeleted: Bool?
 }
 final class ContextDurableObservationSource {
     let namespace: ContextObservationNamespaceRecord
@@ -28,18 +32,23 @@ struct ContextQualifiedObservationLedger: Codable {
     var histories: [String: [String: ContextQualifiedObservationEnvelope]] = [:]
 
     static func decode(_ bytes: Data?) throws -> Self {
+        var sample = ContextCheckpointReadSample(enabled: false)
+        return try decode(bytes, sample: &sample)
+    }
+    static func decode(_ bytes: Data?, sample: inout ContextCheckpointReadSample) throws -> Self {
         guard let bytes = bytes, bytes.count <= AuthoredWorkCodec.maximumLedgerBytes else { throw AuthoredWorkError.corruptStore }
         let ledger: Self
-        do { ledger = try JSONDecoder().decode(Self.self, from: bytes) }
+        do { ledger = try sample.measure(.decoding) { try JSONDecoder().decode(Self.self, from: bytes) } }
         catch { throw AuthoredWorkError.corruptStore }
         guard ledger.schema == schemaVersion else { throw AuthoredWorkError.unsupportedSchema }
-        try ledger.validate()
+        try sample.measure(.validation) { try ledger.validate() }
         return ledger
     }
     func validate() throws {
         guard namespaces.count <= ContextObservationAdmissionCatalog.maximumSources else { throw AuthoredWorkError.corruptStore }
         for (id, record) in namespaces {
             guard id == record.id.uuidString,
+                  record.payloadsDeleted != true || (record.revoked && record.origin == .nativeFreshIngress),
                   record.failure == nil || record.failure == .observationUnavailable || record.failure == .ambiguousObservation else {
                 throw AuthoredWorkError.corruptStore
             }
@@ -49,7 +58,7 @@ struct ContextQualifiedObservationLedger: Codable {
             let alias = try AuthoredObservationAlias.decodeStorageKey(key)
             guard !events.isEmpty, let source = namespaces[alias.nativeAssociationID.uuidString],
                   source.projectID == alias.projectID, source.adapter.rawValue == alias.sourceNamespace,
-                  source.origin == .nativeFreshIngress else { throw AuthoredWorkError.corruptStore }
+                  source.origin == .nativeFreshIngress, source.payloadsDeleted != true else { throw AuthoredWorkError.corruptStore }
             for (eventID, envelope) in events {
                 guard envelope.alias == alias, envelope.originalEventBytes.count <= ContextObservationAdmissionCatalog.maximumEventBytes,
                       envelope.digest == ContextWorkHash.sha256Hex(envelope.originalEventBytes) else { throw AuthoredWorkError.corruptStore }
@@ -87,15 +96,29 @@ final class ContextDurableObservationAdmission: AuthoredObservationAdmissionChec
     private let owner = UUID()
     private let lock = NSLock()
     private var projects: Set<UUID>
-    init(backend: AuthoredCheckpointBackend, registeredProjectIDs: Set<UUID>) throws {
+    private let readDiagnostics: ContextCheckpointReadDiagnostics?
+    private let readCache: ContextValidatedCheckpointRead<ContextQualifiedObservationLedger>
+    init(backend: AuthoredCheckpointBackend, registeredProjectIDs: Set<UUID>,
+         readDiagnostics: ContextCheckpointReadDiagnostics? = nil,
+         readPolicy: ContextCheckpointReadPolicy = .validateEveryRead) throws {
         self.backend = backend; self.projects = registeredProjectIDs
+        self.readDiagnostics = readDiagnostics
+        self.readCache = ContextValidatedCheckpointRead(policy: readPolicy)
         _ = try ContextQualifiedObservationLedger.decode(backend.read())
+    }
+    func discardValidatedReadReuse() {
+        lock.lock(); defer { lock.unlock() }
+        readCache.clear()
+    }
+    var retainedReadCheckpointBytes: Int {
+        lock.lock(); defer { lock.unlock() }
+        return readCache.retainedCheckpointBytes
     }
     // Native operation UUID is frozen before submission so an unknown acknowledgment can
     // reconcile by ID. Producer/Web UUIDs are never passed to this constructor path.
     func registerFresh(requestID: UUID, projectID: UUID,
                        adapter: ContextObservationAdapterNamespace) throws -> ContextDurableObservationSource {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock(); defer { readCache.clear(); lock.unlock() }
         try requireProject(projectID)
         let prior = try backend.read(); var ledger = try ContextQualifiedObservationLedger.decode(prior)
         let wanted = ContextObservationNamespaceRecord(id: requestID, projectID: projectID, adapter: adapter, origin: .nativeFreshIngress)
@@ -110,7 +133,7 @@ final class ContextDurableObservationAdmission: AuthoredObservationAdmissionChec
         return ContextDurableObservationSource(namespace: wanted, owner: owner)
     }
     func recordLegacy(requestID: UUID, projectID: UUID, adapter: ContextObservationAdapterNamespace) throws {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock(); defer { readCache.clear(); lock.unlock() }
         try requireProject(projectID)
         let prior = try backend.read(); var ledger = try ContextQualifiedObservationLedger.decode(prior)
         let wanted = ContextObservationNamespaceRecord(id: requestID, projectID: projectID, adapter: adapter, origin: .unqualifiedLegacy)
@@ -134,7 +157,7 @@ final class ContextDurableObservationAdmission: AuthoredObservationAdmissionChec
     }
     @discardableResult
     func capture(_ bytes: Data, source: ContextDurableObservationSource) throws -> ContextQualifiedObservationEnvelope {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock(); defer { readCache.clear(); lock.unlock() }
         let prior = try backend.read(); var ledger = try ContextQualifiedObservationLedger.decode(prior)
         try validateHandle(source, ledger: ledger)
         let event: ContextWorkflowEvent
@@ -165,7 +188,7 @@ final class ContextDurableObservationAdmission: AuthoredObservationAdmissionChec
         return envelope
     }
     func revoke(id: UUID, projectID: UUID) throws {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock(); defer { readCache.clear(); lock.unlock() }
         try requireProject(projectID)
         let prior = try backend.read(); var ledger = try ContextQualifiedObservationLedger.decode(prior)
         guard var record = ledger.namespaces[id.uuidString] else { throw AuthoredWorkError.observationUnavailable }
@@ -174,8 +197,31 @@ final class ContextDurableObservationAdmission: AuthoredObservationAdmissionChec
         record.revoked = true; ledger.namespaces[id.uuidString] = record
         try publish(ledger, prior: prior)
     }
+    // Explicit native retention only; no timer, legacy deletion or secure-erasure claim.
+    // One observation-ledger CAS revokes and removes all envelopes for this namespace.
+    // Authored aliases/receipts live in another ledger and retain their historical meaning.
+    func deleteSourcePayloads(id: UUID, projectID: UUID) throws {
+        guard !Thread.isMainThread else { throw ContextObservationRetentionError.mainThread }
+        lock.lock(); defer { readCache.clear(); lock.unlock() }
+        try requireProject(projectID)
+        let prior = try backend.read(); var ledger = try ContextQualifiedObservationLedger.decode(prior)
+        guard var record = ledger.namespaces[id.uuidString] else { throw AuthoredWorkError.observationUnavailable }
+        guard record.projectID == projectID else { throw AuthoredWorkError.wrongProject }
+        guard record.origin == .nativeFreshIngress else { throw ContextObservationRetentionError.unqualifiedSource }
+        if record.payloadsDeleted == true { return } // Exact no-write acknowledgment, including unknown-commit reconciliation.
+        record.revoked = true; record.payloadsDeleted = true
+        ledger.namespaces[id.uuidString] = record
+        for key in Array(ledger.histories.keys) {
+            if try AuthoredObservationAlias.decodeStorageKey(key).nativeAssociationID == id {
+                ledger.histories.removeValue(forKey: key)
+            }
+        }
+        // Incumbent CAS preserves independent-write conflict and unknown acknowledgment.
+        // No transient cache reports removal before the durable outcome is known.
+        try publish(ledger, prior: prior)
+    }
     func updateRegisteredProjects(_ projects: Set<UUID>) throws {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock(); defer { readCache.clear(); lock.unlock() }
         // Even if persistence fails/ack is unknown, local admission fails closed immediately.
         self.projects = projects
         let prior = try backend.read(); var ledger = try ContextQualifiedObservationLedger.decode(prior)
@@ -186,14 +232,35 @@ final class ContextDurableObservationAdmission: AuthoredObservationAdmissionChec
         if changed { try publish(ledger, prior: prior) }
     }
     func withAdmittedObservation<T>(_ alias: AuthoredObservationAlias, _ operation: () throws -> T) throws -> T {
-        lock.lock(); defer { lock.unlock() }
+        var sample = ContextCheckpointReadSample(enabled: readDiagnostics != nil)
+        defer { readDiagnostics?.record(sample, domain: .observation) }
+        sample.measure(.queue) { lock.lock() }; defer { lock.unlock() }
         try requireProject(alias.projectID); try alias.validate()
-        // Disk snapshot is locked against independently opened namespace writers as well.
-        return try backend.withLockedSnapshot { bytes in
-            let ledger = try ContextQualifiedObservationLedger.decode(bytes)
-            try requireAlias(alias, ledger: ledger)
-            return try operation()
+        // Time acquisition/read separately from the protected callback, which can publish.
+        let start = DispatchTime.now().uptimeNanoseconds
+        var entered = false
+        defer {
+            if sample.enabled && !entered {
+                sample.nanoseconds[ContextCheckpointReadPhase.io.rawValue] = DispatchTime.now().uptimeNanoseconds - start
+                sample.calls[ContextCheckpointReadPhase.io.rawValue] = 1
+            }
         }
+        do {
+            let value = try backend.withLockedSnapshot { bytes in
+                entered = true
+                if sample.enabled {
+                    sample.nanoseconds[ContextCheckpointReadPhase.io.rawValue] = DispatchTime.now().uptimeNanoseconds - start
+                    sample.calls[ContextCheckpointReadPhase.io.rawValue] = 1
+                }
+                sample.bytes = bytes?.count ?? 0
+                let snapshot = try readCache.validate(bytes, sample: &sample,
+                    decode: { try ContextQualifiedObservationLedger.decode($0, sample: &$1) })
+                try sample.measure(.lookup) { try requireAlias(alias, ledger: snapshot.value) }
+                return try operation()
+            }
+            sample.succeeded = true
+            return value
+        } catch { readCache.clear(); throw error }
     }
     func envelopes(_ alias: AuthoredObservationAlias) throws -> [ContextQualifiedObservationEnvelope] {
         lock.lock(); defer { lock.unlock() }

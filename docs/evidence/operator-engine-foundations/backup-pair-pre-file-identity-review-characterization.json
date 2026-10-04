@@ -1,0 +1,1273 @@
+{
+  "schema": "aurelian.checkpoint-backup.characterization.v1",
+  "status": "passed",
+  "sdk": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+  "compiler_optimization": "-O",
+  "source_unchanged_during_run": true,
+  "native_test_repeated_runs": [
+    {
+      "repetition": 0,
+      "executions": 14,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testBackupIORejectsMainThreadAndSnapshotIsNotContinuedAuthority]": 0,
+        "-[ContextCheckpointBackupTests testCaptureReleasesBothReservationsWhenFaultThrows]": 0,
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testDistinctExistingRootsAndFilesAreRequired]": 0,
+        "-[ContextCheckpointBackupTests testHardLinkedSourceFilesAreRejectedBeforeNestedReservations]": 0,
+        "-[ContextCheckpointBackupTests testInactiveNamespacesRemainHistoricalAndCannotAdmitAfterOwnedRebuild]": 0,
+        "-[ContextCheckpointBackupTests testMissingCorruptAndOversizedPayloadsFailBeforeRecovery]": 0,
+        "-[ContextCheckpointBackupTests testNativePublicationIsExactReplayAndArchiveIsNotNativeBackup]": 0,
+        "-[ContextCheckpointBackupTests testPairedCaptureAndOwnedRebuildPreserveExactReceiptsAndOriginalBytes]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0,
+        "-[ContextCheckpointBackupTests testQuarantineAndDeletionInvalidationSurviveCapture]": 0,
+        "-[ContextCheckpointBackupTests testSourceBindingAndSameIDChangedContentAreRejected]": 0,
+        "-[ContextCheckpointBackupTests testUnknownPublicationAcknowledgmentReconcilesExactSnapshot]": 0,
+        "-[ContextCheckpointBackupTests testWithdrawnContinuityAndMissingRepositoryRemainFailClosed]": 0
+      }
+    },
+    {
+      "repetition": 1,
+      "executions": 14,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testBackupIORejectsMainThreadAndSnapshotIsNotContinuedAuthority]": 0,
+        "-[ContextCheckpointBackupTests testCaptureReleasesBothReservationsWhenFaultThrows]": 0,
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testDistinctExistingRootsAndFilesAreRequired]": 0,
+        "-[ContextCheckpointBackupTests testHardLinkedSourceFilesAreRejectedBeforeNestedReservations]": 0,
+        "-[ContextCheckpointBackupTests testInactiveNamespacesRemainHistoricalAndCannotAdmitAfterOwnedRebuild]": 0,
+        "-[ContextCheckpointBackupTests testMissingCorruptAndOversizedPayloadsFailBeforeRecovery]": 0,
+        "-[ContextCheckpointBackupTests testNativePublicationIsExactReplayAndArchiveIsNotNativeBackup]": 0,
+        "-[ContextCheckpointBackupTests testPairedCaptureAndOwnedRebuildPreserveExactReceiptsAndOriginalBytes]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0,
+        "-[ContextCheckpointBackupTests testQuarantineAndDeletionInvalidationSurviveCapture]": 0,
+        "-[ContextCheckpointBackupTests testSourceBindingAndSameIDChangedContentAreRejected]": 0,
+        "-[ContextCheckpointBackupTests testUnknownPublicationAcknowledgmentReconcilesExactSnapshot]": 0,
+        "-[ContextCheckpointBackupTests testWithdrawnContinuityAndMissingRepositoryRemainFailClosed]": 0
+      }
+    },
+    {
+      "repetition": 2,
+      "executions": 14,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testBackupIORejectsMainThreadAndSnapshotIsNotContinuedAuthority]": 0,
+        "-[ContextCheckpointBackupTests testCaptureReleasesBothReservationsWhenFaultThrows]": 0,
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testDistinctExistingRootsAndFilesAreRequired]": 0,
+        "-[ContextCheckpointBackupTests testHardLinkedSourceFilesAreRejectedBeforeNestedReservations]": 0,
+        "-[ContextCheckpointBackupTests testInactiveNamespacesRemainHistoricalAndCannotAdmitAfterOwnedRebuild]": 0,
+        "-[ContextCheckpointBackupTests testMissingCorruptAndOversizedPayloadsFailBeforeRecovery]": 0,
+        "-[ContextCheckpointBackupTests testNativePublicationIsExactReplayAndArchiveIsNotNativeBackup]": 0,
+        "-[ContextCheckpointBackupTests testPairedCaptureAndOwnedRebuildPreserveExactReceiptsAndOriginalBytes]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0,
+        "-[ContextCheckpointBackupTests testQuarantineAndDeletionInvalidationSurviveCapture]": 0,
+        "-[ContextCheckpointBackupTests testSourceBindingAndSameIDChangedContentAreRejected]": 0,
+        "-[ContextCheckpointBackupTests testUnknownPublicationAcknowledgmentReconcilesExactSnapshot]": 0,
+        "-[ContextCheckpointBackupTests testWithdrawnContinuityAndMissingRepositoryRemainFailClosed]": 0
+      }
+    },
+    {
+      "repetition": 3,
+      "executions": 14,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testBackupIORejectsMainThreadAndSnapshotIsNotContinuedAuthority]": 0,
+        "-[ContextCheckpointBackupTests testCaptureReleasesBothReservationsWhenFaultThrows]": 0,
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testDistinctExistingRootsAndFilesAreRequired]": 0,
+        "-[ContextCheckpointBackupTests testHardLinkedSourceFilesAreRejectedBeforeNestedReservations]": 0,
+        "-[ContextCheckpointBackupTests testInactiveNamespacesRemainHistoricalAndCannotAdmitAfterOwnedRebuild]": 0,
+        "-[ContextCheckpointBackupTests testMissingCorruptAndOversizedPayloadsFailBeforeRecovery]": 0,
+        "-[ContextCheckpointBackupTests testNativePublicationIsExactReplayAndArchiveIsNotNativeBackup]": 0,
+        "-[ContextCheckpointBackupTests testPairedCaptureAndOwnedRebuildPreserveExactReceiptsAndOriginalBytes]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0,
+        "-[ContextCheckpointBackupTests testQuarantineAndDeletionInvalidationSurviveCapture]": 0,
+        "-[ContextCheckpointBackupTests testSourceBindingAndSameIDChangedContentAreRejected]": 0,
+        "-[ContextCheckpointBackupTests testUnknownPublicationAcknowledgmentReconcilesExactSnapshot]": 0,
+        "-[ContextCheckpointBackupTests testWithdrawnContinuityAndMissingRepositoryRemainFailClosed]": 0
+      }
+    },
+    {
+      "repetition": 4,
+      "executions": 14,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testBackupIORejectsMainThreadAndSnapshotIsNotContinuedAuthority]": 0,
+        "-[ContextCheckpointBackupTests testCaptureReleasesBothReservationsWhenFaultThrows]": 0,
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testDistinctExistingRootsAndFilesAreRequired]": 0,
+        "-[ContextCheckpointBackupTests testHardLinkedSourceFilesAreRejectedBeforeNestedReservations]": 0,
+        "-[ContextCheckpointBackupTests testInactiveNamespacesRemainHistoricalAndCannotAdmitAfterOwnedRebuild]": 0,
+        "-[ContextCheckpointBackupTests testMissingCorruptAndOversizedPayloadsFailBeforeRecovery]": 0,
+        "-[ContextCheckpointBackupTests testNativePublicationIsExactReplayAndArchiveIsNotNativeBackup]": 0,
+        "-[ContextCheckpointBackupTests testPairedCaptureAndOwnedRebuildPreserveExactReceiptsAndOriginalBytes]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0,
+        "-[ContextCheckpointBackupTests testQuarantineAndDeletionInvalidationSurviveCapture]": 0,
+        "-[ContextCheckpointBackupTests testSourceBindingAndSameIDChangedContentAreRejected]": 0,
+        "-[ContextCheckpointBackupTests testUnknownPublicationAcknowledgmentReconcilesExactSnapshot]": 0,
+        "-[ContextCheckpointBackupTests testWithdrawnContinuityAndMissingRepositoryRemainFailClosed]": 0
+      }
+    },
+    {
+      "repetition": 5,
+      "executions": 14,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testBackupIORejectsMainThreadAndSnapshotIsNotContinuedAuthority]": 0,
+        "-[ContextCheckpointBackupTests testCaptureReleasesBothReservationsWhenFaultThrows]": 0,
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testDistinctExistingRootsAndFilesAreRequired]": 0,
+        "-[ContextCheckpointBackupTests testHardLinkedSourceFilesAreRejectedBeforeNestedReservations]": 0,
+        "-[ContextCheckpointBackupTests testInactiveNamespacesRemainHistoricalAndCannotAdmitAfterOwnedRebuild]": 0,
+        "-[ContextCheckpointBackupTests testMissingCorruptAndOversizedPayloadsFailBeforeRecovery]": 0,
+        "-[ContextCheckpointBackupTests testNativePublicationIsExactReplayAndArchiveIsNotNativeBackup]": 0,
+        "-[ContextCheckpointBackupTests testPairedCaptureAndOwnedRebuildPreserveExactReceiptsAndOriginalBytes]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0,
+        "-[ContextCheckpointBackupTests testQuarantineAndDeletionInvalidationSurviveCapture]": 0,
+        "-[ContextCheckpointBackupTests testSourceBindingAndSameIDChangedContentAreRejected]": 0,
+        "-[ContextCheckpointBackupTests testUnknownPublicationAcknowledgmentReconcilesExactSnapshot]": 0,
+        "-[ContextCheckpointBackupTests testWithdrawnContinuityAndMissingRepositoryRemainFailClosed]": 0
+      }
+    },
+    {
+      "repetition": 6,
+      "executions": 14,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testBackupIORejectsMainThreadAndSnapshotIsNotContinuedAuthority]": 0,
+        "-[ContextCheckpointBackupTests testCaptureReleasesBothReservationsWhenFaultThrows]": 0,
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testDistinctExistingRootsAndFilesAreRequired]": 0,
+        "-[ContextCheckpointBackupTests testHardLinkedSourceFilesAreRejectedBeforeNestedReservations]": 0,
+        "-[ContextCheckpointBackupTests testInactiveNamespacesRemainHistoricalAndCannotAdmitAfterOwnedRebuild]": 0,
+        "-[ContextCheckpointBackupTests testMissingCorruptAndOversizedPayloadsFailBeforeRecovery]": 0,
+        "-[ContextCheckpointBackupTests testNativePublicationIsExactReplayAndArchiveIsNotNativeBackup]": 0,
+        "-[ContextCheckpointBackupTests testPairedCaptureAndOwnedRebuildPreserveExactReceiptsAndOriginalBytes]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0,
+        "-[ContextCheckpointBackupTests testQuarantineAndDeletionInvalidationSurviveCapture]": 0,
+        "-[ContextCheckpointBackupTests testSourceBindingAndSameIDChangedContentAreRejected]": 0,
+        "-[ContextCheckpointBackupTests testUnknownPublicationAcknowledgmentReconcilesExactSnapshot]": 0,
+        "-[ContextCheckpointBackupTests testWithdrawnContinuityAndMissingRepositoryRemainFailClosed]": 0
+      }
+    },
+    {
+      "repetition": 7,
+      "executions": 14,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testBackupIORejectsMainThreadAndSnapshotIsNotContinuedAuthority]": 0,
+        "-[ContextCheckpointBackupTests testCaptureReleasesBothReservationsWhenFaultThrows]": 0,
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testDistinctExistingRootsAndFilesAreRequired]": 0,
+        "-[ContextCheckpointBackupTests testHardLinkedSourceFilesAreRejectedBeforeNestedReservations]": 0,
+        "-[ContextCheckpointBackupTests testInactiveNamespacesRemainHistoricalAndCannotAdmitAfterOwnedRebuild]": 0,
+        "-[ContextCheckpointBackupTests testMissingCorruptAndOversizedPayloadsFailBeforeRecovery]": 0,
+        "-[ContextCheckpointBackupTests testNativePublicationIsExactReplayAndArchiveIsNotNativeBackup]": 0,
+        "-[ContextCheckpointBackupTests testPairedCaptureAndOwnedRebuildPreserveExactReceiptsAndOriginalBytes]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0,
+        "-[ContextCheckpointBackupTests testQuarantineAndDeletionInvalidationSurviveCapture]": 0,
+        "-[ContextCheckpointBackupTests testSourceBindingAndSameIDChangedContentAreRejected]": 0,
+        "-[ContextCheckpointBackupTests testUnknownPublicationAcknowledgmentReconcilesExactSnapshot]": 0,
+        "-[ContextCheckpointBackupTests testWithdrawnContinuityAndMissingRepositoryRemainFailClosed]": 0
+      }
+    },
+    {
+      "repetition": 8,
+      "executions": 14,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testBackupIORejectsMainThreadAndSnapshotIsNotContinuedAuthority]": 0,
+        "-[ContextCheckpointBackupTests testCaptureReleasesBothReservationsWhenFaultThrows]": 0,
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testDistinctExistingRootsAndFilesAreRequired]": 0,
+        "-[ContextCheckpointBackupTests testHardLinkedSourceFilesAreRejectedBeforeNestedReservations]": 0,
+        "-[ContextCheckpointBackupTests testInactiveNamespacesRemainHistoricalAndCannotAdmitAfterOwnedRebuild]": 0,
+        "-[ContextCheckpointBackupTests testMissingCorruptAndOversizedPayloadsFailBeforeRecovery]": 0,
+        "-[ContextCheckpointBackupTests testNativePublicationIsExactReplayAndArchiveIsNotNativeBackup]": 0,
+        "-[ContextCheckpointBackupTests testPairedCaptureAndOwnedRebuildPreserveExactReceiptsAndOriginalBytes]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0,
+        "-[ContextCheckpointBackupTests testQuarantineAndDeletionInvalidationSurviveCapture]": 0,
+        "-[ContextCheckpointBackupTests testSourceBindingAndSameIDChangedContentAreRejected]": 0,
+        "-[ContextCheckpointBackupTests testUnknownPublicationAcknowledgmentReconcilesExactSnapshot]": 0,
+        "-[ContextCheckpointBackupTests testWithdrawnContinuityAndMissingRepositoryRemainFailClosed]": 0
+      }
+    },
+    {
+      "repetition": 9,
+      "executions": 14,
+      "failures": 0,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testBackupIORejectsMainThreadAndSnapshotIsNotContinuedAuthority]": 0,
+        "-[ContextCheckpointBackupTests testCaptureReleasesBothReservationsWhenFaultThrows]": 0,
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testDistinctExistingRootsAndFilesAreRequired]": 0,
+        "-[ContextCheckpointBackupTests testHardLinkedSourceFilesAreRejectedBeforeNestedReservations]": 0,
+        "-[ContextCheckpointBackupTests testInactiveNamespacesRemainHistoricalAndCannotAdmitAfterOwnedRebuild]": 0,
+        "-[ContextCheckpointBackupTests testMissingCorruptAndOversizedPayloadsFailBeforeRecovery]": 0,
+        "-[ContextCheckpointBackupTests testNativePublicationIsExactReplayAndArchiveIsNotNativeBackup]": 0,
+        "-[ContextCheckpointBackupTests testPairedCaptureAndOwnedRebuildPreserveExactReceiptsAndOriginalBytes]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0,
+        "-[ContextCheckpointBackupTests testQuarantineAndDeletionInvalidationSurviveCapture]": 0,
+        "-[ContextCheckpointBackupTests testSourceBindingAndSameIDChangedContentAreRejected]": 0,
+        "-[ContextCheckpointBackupTests testUnknownPublicationAcknowledgmentReconcilesExactSnapshot]": 0,
+        "-[ContextCheckpointBackupTests testWithdrawnContinuityAndMissingRepositoryRemainFailClosed]": 0
+      }
+    }
+  ],
+  "concurrent_writer_cases": [
+    {
+      "repetition": 0,
+      "candidate": "bundle",
+      "phase": "observationsReserved",
+      "writer_action": "association-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 204.81324999127537,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "98DD5DE9-29CC-4A8E-A493-26C0D5047A06"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 1,
+      "candidate": "bundle",
+      "phase": "observationsReserved",
+      "writer_action": "association-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 205.41937497910112,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "C1231888-252D-4F0B-9566-EC5563EE31DD"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 2,
+      "candidate": "bundle",
+      "phase": "observationsReserved",
+      "writer_action": "association-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 200.880458985921,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "80486B2C-7743-4D21-A695-E593915290B3"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 0,
+      "candidate": "bundle",
+      "phase": "bothReserved",
+      "writer_action": "authored-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 201.63199998205528,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "34F99A75-523C-4F8C-AAEE-C2D9A7F45288"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 1,
+      "candidate": "bundle",
+      "phase": "bothReserved",
+      "writer_action": "authored-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 203.7127499934286,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "D086BDDC-56C8-433D-A733-BBE259D65C36"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 2,
+      "candidate": "bundle",
+      "phase": "bothReserved",
+      "writer_action": "authored-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 202.62991701019928,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "AFCFF1A7-AA0C-4ED1-815C-72ADBE6476E4"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 0,
+      "candidate": "sqlite",
+      "phase": "observationsReserved",
+      "writer_action": "association-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 202.1682919585146,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "5469D387-B0BC-4796-AD17-44B533313348"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 1,
+      "candidate": "sqlite",
+      "phase": "observationsReserved",
+      "writer_action": "association-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 203.24383297702298,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "FD69E85C-C655-4A3B-BA30-73BFC69E5E36"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 2,
+      "candidate": "sqlite",
+      "phase": "observationsReserved",
+      "writer_action": "association-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 205.19779197638854,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "D5F29E22-A00A-419A-AFDB-D51BB1FC1D09"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 0,
+      "candidate": "sqlite",
+      "phase": "bothReserved",
+      "writer_action": "authored-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 203.89095798600465,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "AD667B99-6A9D-4407-AC39-C542CF4D526C"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 1,
+      "candidate": "sqlite",
+      "phase": "bothReserved",
+      "writer_action": "authored-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 205.12649999000132,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "FD03EE2B-80C7-4928-8069-B669E1DB23D3"
+      },
+      "status": "passed"
+    },
+    {
+      "repetition": 2,
+      "candidate": "sqlite",
+      "phase": "bothReserved",
+      "writer_action": "authored-writer",
+      "writer_blocked": true,
+      "observed_hold_ms": 202.89029204286635,
+      "writer_completed_after_release": true,
+      "capture_exit": 0,
+      "readback": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "D2116128-A44E-4BAC-9A5C-F97FF11FBC3D"
+      },
+      "status": "passed"
+    }
+  ],
+  "process_death_cases": [
+    {
+      "candidate": "bundle",
+      "phase": "observationsReserved",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "887A3193-BE13-4813-8A8B-7EC699B70679"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "D3324BA2-178B-4D94-A308-DDAE36D4EC88"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "observationsReserved",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "7BBA1312-FA2C-4953-BADD-FCF1A454A903"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "E7A0460D-4158-4DB4-9376-6C56C4882841"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "observationsReserved",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "A6B81904-829D-40B7-9B7E-1EFB50407A01"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "7BCCBEDC-2BD0-4EC3-A658-E9CF13FF0420"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "bothReserved",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "1D8B15F9-AA8E-4DF2-83D3-65CF2CD26FE2"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "D4AC71D4-89A8-4E44-BCE3-15BC4B64BD3A"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "bothReserved",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "313D9133-3702-4566-A327-9FB694973DAA"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "9D3327AD-A66B-4F7B-9B68-CDC9A96190F2"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "bothReserved",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "8FEF3533-DEFE-464D-B28F-91BEB4236A44"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "2A4419DC-EB56-42A4-8505-2209EB1F75F0"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "beforeCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "FD29446F-A2F6-4325-B969-E567DA8DEF16"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "76117677-8938-4CA7-9D21-27D11048E638"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "beforeCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "1D7EB83F-B7EC-41A5-AB97-340AE6875BA4"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "737E5290-B28E-4878-9A84-B0D4B2AD6281"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "beforeCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "61FED49F-B242-4193-B426-0FD5000E14CB"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "DD0EDF83-765D-4B20-A9A2-0184F9F400C1"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "afterCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "EB81663C-787A-44AC-82C6-A604D0B1AF64"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "EB81663C-787A-44AC-82C6-A604D0B1AF64"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "afterCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "A8D7FF33-5CD6-494A-9BAE-73610D3E402D"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "A8D7FF33-5CD6-494A-9BAE-73610D3E402D"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "bundle",
+      "phase": "afterCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "FF5A06CE-1B02-4706-A217-429F54BD99CF"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "FF5A06CE-1B02-4706-A217-429F54BD99CF"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "observationsReserved",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "8906C779-56C6-43FD-A994-AC9F76D03AFB"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "CBE875FD-EAD5-4AE4-979D-4265378A5BF4"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "observationsReserved",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "4C36DFDD-ED17-47CD-AA58-42FF6DED2A9B"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "BEB6307E-E981-493E-91AD-6F1AADBA0091"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "observationsReserved",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "CBADC22D-DF8E-48AF-A4A0-C73B58AA9997"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "E080D1CE-D30C-48BF-B3E5-01386B689849"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "bothReserved",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "7C932CF3-9612-4957-9BEB-D6B1AF7D3A49"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "645EF5B6-DD99-4394-8210-1EC5DCA9BA5B"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "bothReserved",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "7FEE6846-E2A4-4B50-9D38-2E6E8FAAD147"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "9132D478-10FD-42E7-A99B-14EBDFA302E2"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "bothReserved",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "DEAB1545-D8B8-4C1E-9D18-3C5FE5D37BE2"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "31C7F222-A239-416F-8434-9424150FBB2D"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "beforeCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "E5CE1701-D527-4E9D-8D08-EEEDE3F4101C"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "2B246FCA-23AD-4C9A-AA6B-2A14DBDF9B06"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "beforeCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "E115DB43-9A9F-4E59-9A60-BDADC02C800C"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "0A4E82BC-43DE-4F0A-9FBE-1CF871EECB2D"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "beforeCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": false,
+        "authoredVersion": 3,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 1,
+        "originalEventBytes": true,
+        "snapshotID": "B7F22249-D5E8-4209-A7BE-69734F227B4B"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "02D3DA4D-7548-45EB-8B24-D64708727845"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "afterCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "3E22F69C-212E-4435-87A4-F8043A3C2650"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "3E22F69C-212E-4435-87A4-F8043A3C2650"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "afterCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "1BF32FC5-A8B4-4DAA-863F-3D185FACA626"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "1BF32FC5-A8B4-4DAA-863F-3D185FACA626"
+      },
+      "status": "passed"
+    },
+    {
+      "candidate": "sqlite",
+      "phase": "afterCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "AF14B69E-9F3A-4DF6-ADCC-C59DFD74C64E"
+      },
+      "replayed": {
+        "aliases": 1,
+        "archived": true,
+        "authoredVersion": 4,
+        "exactCheckpointBytes": true,
+        "exactReceipt": true,
+        "observations": 2,
+        "originalEventBytes": true,
+        "snapshotID": "AF14B69E-9F3A-4DF6-ADCC-C59DFD74C64E"
+      },
+      "status": "passed"
+    }
+  ],
+  "sensitivity_controls": [
+    {
+      "control": "observations-reservation-removed",
+      "cases": [
+        {
+          "candidate": "bundle",
+          "phase": "observationsReserved",
+          "writer_action": "association-writer",
+          "writer_blocked": false,
+          "observed_hold_ms": 18.805583007633686,
+          "writer_completed_after_release": false,
+          "capture_exit": 1,
+          "readback": {
+            "aliases": 1,
+            "archived": false,
+            "authoredVersion": 3,
+            "exactCheckpointBytes": true,
+            "exactReceipt": true,
+            "observations": 1,
+            "originalEventBytes": true,
+            "snapshotID": "F8F1259D-4122-46EF-9607-778DBB1826D5"
+          },
+          "status": "passed"
+        },
+        {
+          "candidate": "sqlite",
+          "phase": "observationsReserved",
+          "writer_action": "association-writer",
+          "writer_blocked": false,
+          "observed_hold_ms": 5.697624990716577,
+          "writer_completed_after_release": false,
+          "capture_exit": 1,
+          "readback": {
+            "aliases": 1,
+            "archived": false,
+            "authoredVersion": 3,
+            "exactCheckpointBytes": true,
+            "exactReceipt": true,
+            "observations": 1,
+            "originalEventBytes": true,
+            "snapshotID": "FEF06942-B4A9-4C71-BDB1-7EF3ABF4281C"
+          },
+          "status": "passed"
+        }
+      ],
+      "variant_sha256": "d705a3b224391cb4b6daecbd8212046cf2dc4298aba5ee80c40ee8714d708a05",
+      "status": "passed"
+    },
+    {
+      "control": "authored-reservation-removed",
+      "cases": [
+        {
+          "candidate": "bundle",
+          "phase": "bothReserved",
+          "writer_action": "authored-writer",
+          "writer_blocked": false,
+          "observed_hold_ms": 7.139459019526839,
+          "writer_completed_after_release": false,
+          "capture_exit": 0,
+          "readback": {
+            "aliases": 1,
+            "archived": false,
+            "authoredVersion": 3,
+            "exactCheckpointBytes": true,
+            "exactReceipt": true,
+            "observations": 1,
+            "originalEventBytes": true,
+            "snapshotID": "48E686DA-378C-4BD0-903E-399934D4EA6A"
+          },
+          "status": "passed"
+        },
+        {
+          "candidate": "sqlite",
+          "phase": "bothReserved",
+          "writer_action": "authored-writer",
+          "writer_blocked": false,
+          "observed_hold_ms": 5.115749954711646,
+          "writer_completed_after_release": false,
+          "capture_exit": 0,
+          "readback": {
+            "aliases": 1,
+            "archived": false,
+            "authoredVersion": 3,
+            "exactCheckpointBytes": true,
+            "exactReceipt": true,
+            "observations": 1,
+            "originalEventBytes": true,
+            "snapshotID": "E973FCA2-28F1-424C-A745-C3846881BE0A"
+          },
+          "status": "passed"
+        }
+      ],
+      "variant_sha256": "95e8d872028401b7755f0728b40b367fb065f294ba3db46c712c6e0775e51a11",
+      "status": "passed"
+    },
+    {
+      "control": "member-hash-removed",
+      "executions": 2,
+      "failures": 2,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 0,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 2
+      },
+      "variant_sha256": "77cc6c1a6e16946577df5a43f1f134edfa4482802b7106623197f7e4d0c2bf38",
+      "status": "passed"
+    },
+    {
+      "control": "alias-closure-removed",
+      "executions": 2,
+      "failures": 2,
+      "test_failure_counts": {
+        "-[ContextCheckpointBackupTests testCrossLedgerClosureRejectsSkewedPair]": 2,
+        "-[ContextCheckpointBackupTests testPairMemberHashesRejectWellFormedChangedPayload]": 0
+      },
+      "variant_sha256": "19a1835289946b8954850783b83917394fbc35de2f0ad401452371f0c751aa2b",
+      "status": "passed"
+    }
+  ],
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "9279c264c7514569aea6ff4996127d0c282a87e1829e677c6ff37aaac1d17298",
+    "sources/ContextWorkflow/ContextWorkValidation.swift": "eb50cdb061ecd9004cfdfac2ba54da36b6b8f4dd107e125a21a2adc80edc6550",
+    "sources/ContextWorkflow/ContextCheckpointBackup.swift": "0e0f0b5dc35902f2337d9cdd6fed854dc2f972319fdbd7b07591141c25be1125",
+    "tools/checkpoint-backup-probe/main.swift": "f9a475b34a99c3558fb2bdee7ee981790cd2cfbef93c0de35a4af8866c80ec6a",
+    "ModernTests/ContextCheckpointBackupTests.swift": "a1e8c2881695f1c31df32486f7d944659c265171547bd633eedfdbfae016ee0d",
+    "tools/test_checkpoint_backup.sh": "61e5827f387d9678f19e638143ab699bfa5ab80bad5fa54cfba06b9b93cb44f3",
+    "tools/characterize_checkpoint_backup.py": "4c6d4f04582d11d28a3c1a95eeceef84222502b735b92930fb99fe932bc5b0aa",
+    "tools/characterize_authored_storage.py": "8bda2168a39c2ff5a8f61a999bb470257a08468e0256baa3aa6ea83eb136f8e6",
+    "tools/characterize_qualified_observations.py": "eea15c019898c61c9ffd5e5cc680520671bc970e983873c0a4f2dab8be50986c"
+  },
+  "limits": [
+    "Owned native logical checkpoint fixtures; not app backup/restore or production migration.",
+    "Paused owned processes plus independent writers prove specified backend reservations, not fairness or a UI/RSS/queue budget.",
+    "Authored-reservation removal weakens exclusion but need not corrupt a currently atomic single-BLOB read; its control is not a torn-pair claim.",
+    "Restore into NEW owned fixtures only with explicit fixture project registration; no stale-backup/live-eligibility/deletion-safe long-term retention promise.",
+    "Pending fixture repositories freeze target operation identity for death/replay; they are not a production pending-backup/retention design.",
+    "SIGKILL is not power-loss durability. Hashes detect mismatch, not hostile filesystem provenance or producer authentication.",
+    "40 MiB combined raw / 64 MiB encoded bounds can reject individually valid large ledgers; no truncation, global RSS bound or final indexed schema.",
+    "No app wiring/enablement, full hosted suite, production-store access, foreign archive admission, commit or push."
+  ]
+}

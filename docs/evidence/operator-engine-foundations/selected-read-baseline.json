@@ -1,0 +1,886 @@
+{
+  "schema": "aurelian.selected-work-read.characterization.v1",
+  "status": "passed",
+  "compiler_optimization": "-O",
+  "sdk": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+  "machine": "arm64",
+  "os": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "hardware": "Mac16,1",
+  "workloads": [
+    {
+      "candidate": "bundle",
+      "mode": "baseline",
+      "repetition": 0,
+      "coldPairMilliseconds": 9.295417,
+      "coldStages": {
+        "authored": {
+          "bytes": 299198,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 2166084,
+            "io": 177959,
+            "lookup": 1207,
+            "queue": 291,
+            "validation": 5241542
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 30011,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 120625,
+            "io": 79750,
+            "lookup": 2042,
+            "queue": 125,
+            "validation": 395958
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 87.166708,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 3590376,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 24,
+            "io": 24,
+            "lookup": 24,
+            "queue": 24,
+            "validation": 24
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 22922375,
+            "io": 1765623,
+            "lookup": 11915,
+            "queue": 456,
+            "validation": 55864417
+          },
+          "reads": 24
+        },
+        "observation": {
+          "bytes": 360132,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 12,
+            "io": 12,
+            "lookup": 12,
+            "queue": 12,
+            "validation": 12
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1211002,
+            "io": 812998,
+            "lookup": 18750,
+            "queue": 293,
+            "validation": 4113459
+          },
+          "reads": 12
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 4787168,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 30654954,
+            "io": 2386878,
+            "lookup": 16210,
+            "queue": 832,
+            "validation": 75739293
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 480176,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1671627,
+            "io": 1135957,
+            "lookup": 24541,
+            "queue": 377,
+            "validation": 5593501
+          },
+          "reads": 16
+        }
+      },
+      "works": 12,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 7.3458749999999995,
+        "p95_ms": 7.677542,
+        "maximum_ms": 7.677542
+      }
+    },
+    {
+      "candidate": "bundle",
+      "mode": "baseline",
+      "repetition": 0,
+      "coldPairMilliseconds": 31.36425,
+      "coldStages": {
+        "authored": {
+          "bytes": 1196314,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 7794083,
+            "io": 235500,
+            "lookup": 1166,
+            "queue": 374,
+            "validation": 18931084
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 119795,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 378458,
+            "io": 89208,
+            "lookup": 1875,
+            "queue": 167,
+            "validation": 1375208
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 1431.480208,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 57423072,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 96,
+            "io": 96,
+            "lookup": 96,
+            "queue": 96,
+            "validation": 96
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 378177508,
+            "io": 20815245,
+            "lookup": 67753,
+            "queue": 4582,
+            "validation": 926411416
+          },
+          "reads": 96
+        },
+        "observation": {
+          "bytes": 5750160,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 48,
+            "io": 48,
+            "lookup": 48,
+            "queue": 48,
+            "validation": 48
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 19171005,
+            "io": 8027671,
+            "lookup": 97629,
+            "queue": 2208,
+            "validation": 71983581
+          },
+          "reads": 48
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 19141024,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 120193625,
+            "io": 3232543,
+            "lookup": 18170,
+            "queue": 710,
+            "validation": 295700207
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 1916720,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 6125544,
+            "io": 1427584,
+            "lookup": 25460,
+            "queue": 499,
+            "validation": 21635455
+          },
+          "reads": 16
+        }
+      },
+      "works": 48,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 28.164896,
+        "p95_ms": 28.721042,
+        "maximum_ms": 28.721042
+      }
+    },
+    {
+      "candidate": "bundle",
+      "mode": "baseline",
+      "repetition": 0,
+      "coldPairMilliseconds": 120.990625,
+      "coldStages": {
+        "authored": {
+          "bytes": 4784816,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 30943208,
+            "io": 811417,
+            "lookup": 1709,
+            "queue": 334,
+            "validation": 73880583
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 478931,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1507500,
+            "io": 188625,
+            "lookup": 1875,
+            "queue": 166,
+            "validation": 5396625
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 22432.978291,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 918684672,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 384,
+            "io": 384,
+            "lookup": 384,
+            "queue": 384,
+            "validation": 384
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 6066757581,
+            "io": 155646587,
+            "lookup": 357874,
+            "queue": 25331,
+            "validation": 14699809166
+          },
+          "reads": 384
+        },
+        "observation": {
+          "bytes": 91954752,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 192,
+            "io": 192,
+            "lookup": 192,
+            "queue": 192,
+            "validation": 192
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 298059127,
+            "io": 41130210,
+            "lookup": 366873,
+            "queue": 29092,
+            "validation": 1073193749
+          },
+          "reads": 192
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 76557056,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 506634541,
+            "io": 13051083,
+            "lookup": 30288,
+            "queue": 2668,
+            "validation": 1225478791
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 7662896,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 24692710,
+            "io": 3746082,
+            "lookup": 34794,
+            "queue": 4082,
+            "validation": 87991747
+          },
+          "reads": 16
+        }
+      },
+      "works": 192,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 117.691042,
+        "p95_ms": 123.412333,
+        "maximum_ms": 123.412333
+      }
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "baseline",
+      "repetition": 0,
+      "coldPairMilliseconds": 10.875292,
+      "coldStages": {
+        "authored": {
+          "bytes": 299222,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 2384750,
+            "io": 51292,
+            "lookup": 1209,
+            "queue": 417,
+            "validation": 5272917
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 30011,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 116417,
+            "io": 17000,
+            "lookup": 1875,
+            "queue": 167,
+            "validation": 390917
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 93.442083,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 3590664,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 24,
+            "io": 24,
+            "lookup": 24,
+            "queue": 24,
+            "validation": 24
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 24785293,
+            "io": 1119871,
+            "lookup": 14374,
+            "queue": 1372,
+            "validation": 60585500
+          },
+          "reads": 24
+        },
+        "observation": {
+          "bytes": 360132,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 12,
+            "io": 12,
+            "lookup": 12,
+            "queue": 12,
+            "validation": 12
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1413958,
+            "io": 301874,
+            "lookup": 21293,
+            "queue": 585,
+            "validation": 4525126
+          },
+          "reads": 12
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 4787552,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 33127292,
+            "io": 988834,
+            "lookup": 19913,
+            "queue": 1792,
+            "validation": 80859040
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 480176,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 1814331,
+            "io": 281750,
+            "lookup": 27082,
+            "queue": 706,
+            "validation": 6046627
+          },
+          "reads": 16
+        }
+      },
+      "works": 12,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 7.718729,
+        "p95_ms": 8.356458,
+        "maximum_ms": 8.356458
+      }
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "baseline",
+      "repetition": 0,
+      "coldPairMilliseconds": 67.383666,
+      "coldStages": {
+        "authored": {
+          "bytes": 1196306,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 10319709,
+            "io": 355626,
+            "lookup": 4709,
+            "queue": 791,
+            "validation": 46679583
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 119795,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 846583,
+            "io": 108416,
+            "lookup": 2334,
+            "queue": 291,
+            "validation": 2904292
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 1820.372167,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 57422688,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 96,
+            "io": 96,
+            "lookup": 96,
+            "queue": 96,
+            "validation": 96
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 482729791,
+            "io": 18984079,
+            "lookup": 110081,
+            "queue": 10036,
+            "validation": 1191171450
+          },
+          "reads": 96
+        },
+        "observation": {
+          "bytes": 5750160,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 48,
+            "io": 48,
+            "lookup": 48,
+            "queue": 48,
+            "validation": 48
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 24905002,
+            "io": 4837461,
+            "lookup": 125707,
+            "queue": 7583,
+            "validation": 86790878
+          },
+          "reads": 48
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 19140896,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 152665627,
+            "io": 8340539,
+            "lookup": 29747,
+            "queue": 3078,
+            "validation": 344018458
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 1916720,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 7460374,
+            "io": 1725623,
+            "lookup": 34624,
+            "queue": 5334,
+            "validation": 27102873
+          },
+          "reads": 16
+        }
+      },
+      "works": 48,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 30.454749999999997,
+        "p95_ms": 67.971792,
+        "maximum_ms": 67.971792
+      }
+    },
+    {
+      "candidate": "sqlite",
+      "mode": "baseline",
+      "repetition": 0,
+      "coldPairMilliseconds": 241.540459,
+      "coldStages": {
+        "authored": {
+          "bytes": 4784738,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 2,
+            "io": 2,
+            "lookup": 2,
+            "queue": 2,
+            "validation": 2
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 58408583,
+            "io": 2270458,
+            "lookup": 8250,
+            "queue": 3209,
+            "validation": 135037042
+          },
+          "reads": 2
+        },
+        "observation": {
+          "bytes": 478931,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 1,
+            "io": 1,
+            "lookup": 1,
+            "queue": 1,
+            "validation": 1
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 2189417,
+            "io": 205833,
+            "lookup": 4750,
+            "queue": 208,
+            "validation": 11387333
+          },
+          "reads": 1
+        }
+      },
+      "integrity": true,
+      "inventoryMilliseconds": 22001.851375,
+      "inventoryStages": {
+        "authored": {
+          "bytes": 918669696,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 384,
+            "io": 384,
+            "lookup": 384,
+            "queue": 384,
+            "validation": 384
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 5907906747,
+            "io": 163748692,
+            "lookup": 313330,
+            "queue": 23286,
+            "validation": 14475833376
+          },
+          "reads": 384
+        },
+        "observation": {
+          "bytes": 91954752,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 192,
+            "io": 192,
+            "lookup": 192,
+            "queue": 192,
+            "validation": 192
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 291055500,
+            "io": 26584869,
+            "lookup": 367547,
+            "queue": 12370,
+            "validation": 1041777090
+          },
+          "reads": 192
+        }
+      },
+      "warmStages": {
+        "authored": {
+          "bytes": 76555808,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 32,
+            "io": 32,
+            "lookup": 32,
+            "queue": 32,
+            "validation": 32
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 578865500,
+            "io": 16941955,
+            "lookup": 38663,
+            "queue": 3461,
+            "validation": 1446452040
+          },
+          "reads": 32
+        },
+        "observation": {
+          "bytes": 7662896,
+          "cacheHits": 0,
+          "calls": {
+            "decoding": 16,
+            "io": 16,
+            "lookup": 16,
+            "queue": 16,
+            "validation": 16
+          },
+          "failures": 0,
+          "nanoseconds": {
+            "decoding": 27952709,
+            "io": 2242332,
+            "lookup": 37001,
+            "queue": 1958,
+            "validation": 103345540
+          },
+          "reads": 16
+        }
+      },
+      "works": 192,
+      "warm_pair_distribution": {
+        "n": 16,
+        "p50_ms": 135.3245005,
+        "p95_ms": 171.274833,
+        "maximum_ms": 171.274833
+      }
+    }
+  ],
+  "projects": 3,
+  "revisions_per_work": 4,
+  "warm_pairs": 16,
+  "modes_order": [
+    "baseline"
+  ],
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "4d5cb41630fb0f0c5af90007461a73a0efaf28be05f2f4053cd6dfe30ebc8512",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "d2d93e28cd9f7bfd9a291fc2104168a82a39c9682d998ba7ef89baba0eb960c4",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "b4ab69296576ff9a5e34033c96342652488abb2a6795529adb631845bfda27ce",
+    "tools/selected-work-read-probe/main.swift": "3ac3629e473fe24beffe497c57bd7e4c0c3469a8abb6eea2e6d22ef949a481b0"
+  },
+  "harness_sha256": {
+    "tools/characterize_selected_reads.py": "8cf9b43e9a2ef50978f9f9edd306e8bc04d834f92b2979f84ed16327f1d76d8d",
+    "tools/characterize_authored_storage.py": "f9e8d3108ad13f5bea46d7dc48db0a17fd058ab0bbc71e4335cc894aaf43a702",
+    "tools/characterize_qualified_observations.py": "6af91c8133cf778684301ef82cc8ed534239138f6fca2fb8a41d06ee85cedded"
+  },
+  "limits": [
+    "Read-only, seeded synthetic workloads shaped like prior 12/48/192-work fixtures, not write-throughput or live admission measurement.",
+    "Modes use identical persisted fixtures; each profile opens independent instances. OS page caches are uncontrolled and modes run in recorded order.",
+    "Cold pair includes constructors and validation; stage totals cover instrumented work/admission lookups, not constructors or result equality assertions.",
+    "Warm pair is work plus admitted alias lookup; inventory includes every work/alias pair. Neither is application startup or UI responsiveness.",
+    "No live migration, schema change, UI wiring, full ModernTests, production backup, power-loss or C12 proof."
+  ]
+}

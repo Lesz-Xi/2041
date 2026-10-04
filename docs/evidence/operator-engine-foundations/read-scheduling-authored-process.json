@@ -1,0 +1,276 @@
+{
+  "schema": "aurelian.authored-storage.process-characterization.v1",
+  "status": "passed",
+  "sdk": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+  "repetitions": 3,
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "4df9c5ba59e0767f43c4386f7c5c500ad415a024546de62f75b48ca3e544bd9b",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "4bf55d4efa0b12d0457c1777f763d7f06a450335f134d45215ada9d12bf2d99f",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "cdc3f6084c4ea4f8f15f0713faf0639020086e4258caabd54e2601284314b34f",
+    "tools/authored-storage-probe/main.swift": "a8edd9c043fe3530e580c560683ae6f113c1d64762835ef23ca98d0ef591089d"
+  },
+  "cases": [
+    {
+      "candidate": "bundle",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.814584001200274
+    },
+    {
+      "candidate": "bundle",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.962583003565669
+    },
+    {
+      "candidate": "bundle",
+      "boundary": "beforeCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.849916982697323
+    },
+    {
+      "candidate": "bundle",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 6.411749986000359
+    },
+    {
+      "candidate": "bundle",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.760917003499344
+    },
+    {
+      "candidate": "bundle",
+      "boundary": "afterCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.591249995632097
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "beforeCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.928415979724377
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "beforeCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 6.616250000661239
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "beforeCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": false,
+        "preparedFiles": 0,
+        "receiptMatchesState": false,
+        "receiptPresent": false,
+        "version": 1
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 5.981833004625514
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "afterCommit",
+      "repetition": 0,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 6.219290982699022
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "afterCommit",
+      "repetition": 1,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 6.226249999599531
+    },
+    {
+      "candidate": "sqlite",
+      "boundary": "afterCommit",
+      "repetition": 2,
+      "writer_exit": -9,
+      "recovered": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "replayed": {
+        "archived": true,
+        "preparedFiles": 0,
+        "receiptMatchesState": true,
+        "receiptPresent": true,
+        "version": 2
+      },
+      "cold_process_inspection_ms_median": 6.029374984791502
+    }
+  ],
+  "limits": [
+    "SIGKILL/restart, not power-loss durability",
+    "Cold timing includes process startup; not a UI latency or workload budget",
+    "Owned bundle prepared-file orphans removed under writer lock on recovery",
+    "No app launch, production data, migration, external model or human trial"
+  ]
+}

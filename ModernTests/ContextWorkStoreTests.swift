@@ -99,6 +99,88 @@ final class ContextWorkStoreTests: XCTestCase {
         XCTAssertTrue(store.allWorks().isEmpty)
     }
 
+    // Characterization regressions: these passing assertions document limitations,
+    // not authored-receipt, freshness, or corruption-rejection guarantees.
+    func testLegacyFailedWriteLeavesCacheAheadOfDisk() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ContextWorkStore(rootURL: root)
+        let work = ContextWorkID(rawValue: "failed-cache")
+        let event = ContextWorkflowEvent.make(kind: .workDeclared, workID: work,
+            producerID: "p", producerEpoch: "e", producerSeq: 1,
+            receivedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        // An owned directory replaced by a file deterministically denies child writes.
+        try FileManager.default.removeItem(at: root)
+        try Data("owned obstruction".utf8).write(to: root)
+        XCTAssertThrowsError(try store.append(events: [event], title: "T", origin: .liveProducer,
+            projectLocator: nil, sourceID: .init(rawValue: "s")))
+        XCTAssertEqual(store.loadAllEvents(workID: work), [event])
+        XCTAssertTrue(store.allWorks().isEmpty)
+        XCTAssertTrue(ContextWorkStore(rootURL: root).loadAllEvents(workID: work).isEmpty)
+        try FileManager.default.removeItem(at: root)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        // Retrying persists the cached event but reports zero newly appended events.
+        XCTAssertEqual(try store.append(events: [event], title: "T", origin: .liveProducer,
+            projectLocator: nil, sourceID: .init(rawValue: "s")), 0)
+        XCTAssertEqual(ContextWorkStore(rootURL: root).loadAllEvents(workID: work), [event])
+    }
+
+    func testLegacyCorruptManifestHidesInventoryButKnownIDRemainsReadable() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let work = ContextWorkID(rawValue: "corrupt-manifest")
+        let event = ContextWorkflowEvent.make(kind: .workDeclared, workID: work,
+            producerID: "p", producerEpoch: "e", producerSeq: 1,
+            receivedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        try ContextWorkStore(rootURL: root).append(events: [event], title: "T", origin: .liveProducer,
+            projectLocator: nil, sourceID: .init(rawValue: "s"))
+        try Data("malformed manifest".utf8).write(to: root.appendingPathComponent("manifest.json"))
+        let reopened = ContextWorkStore(rootURL: root)
+        XCTAssertTrue(reopened.allWorks().isEmpty)
+        XCTAssertEqual(reopened.loadAllEvents(workID: work), [event])
+    }
+
+    func testLegacyWarmCacheDoesNotObserveIndependentAppend() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let work = ContextWorkID(rawValue: "stale-cache")
+        let first = ContextWorkflowEvent.make(kind: .workDeclared, workID: work,
+            producerID: "p", producerEpoch: "e", producerSeq: 1,
+            receivedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let second = ContextWorkflowEvent.make(kind: .runFinished, workID: work,
+            producerID: "p", producerEpoch: "e", producerSeq: 2,
+            receivedAt: Date(timeIntervalSince1970: 1_700_000_001))
+        let reader = ContextWorkStore(rootURL: root)
+        try reader.append(events: [first], title: "T", origin: .liveProducer,
+            projectLocator: nil, sourceID: .init(rawValue: "s"))
+        try ContextWorkStore(rootURL: root).append(events: [second], title: "T", origin: .liveProducer,
+            projectLocator: nil, sourceID: .init(rawValue: "s"))
+        XCTAssertEqual(reader.loadAllEvents(workID: work), [first])
+        XCTAssertEqual(ContextWorkStore(rootURL: root).loadAllEvents(workID: work), [first, second])
+    }
+
+    func testLegacyMalformedMiddleLineQuarantinesAndContinues() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let work = ContextWorkID(rawValue: "corrupt-middle")
+        let first = ContextWorkflowEvent.make(kind: .workDeclared, workID: work,
+            producerID: "p", producerEpoch: "e", producerSeq: 1,
+            receivedAt: Date(timeIntervalSince1970: 1_700_000_000))
+        let second = ContextWorkflowEvent.make(kind: .runFinished, workID: work,
+            producerID: "p", producerEpoch: "e", producerSeq: 2,
+            receivedAt: Date(timeIntervalSince1970: 1_700_000_001))
+        var data = try ContextWorkJSON.encode(first)
+        data.append(Data("\nmalformed middle\n".utf8))
+        data.append(try ContextWorkJSON.encode(second)); data.append(0x0a)
+        try data.write(to: root.appendingPathComponent("corrupt-middle.jsonl"))
+        let original = data
+        let reopened = ContextWorkStore(rootURL: root)
+        XCTAssertEqual(reopened.loadAllEvents(workID: work), [first, second])
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("corrupt-middle.corrupt.jsonl"),
+            encoding: .utf8), "malformed middle\n")
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("corrupt-middle.jsonl")), original)
+    }
+
     func testTrailingIncompleteLineIsIgnored() throws {
         let root = try tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }

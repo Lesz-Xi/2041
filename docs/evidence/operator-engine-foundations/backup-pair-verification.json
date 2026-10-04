@@ -1,0 +1,97 @@
+{
+  "schema": "aurelian.checkpoint-backup.verification.v1",
+  "status": "passed",
+  "task_date": "2026-10-03",
+  "observed_local": "2026-10-04T07:54:45.782093+08:00",
+  "standalone": {
+    "backup_tests": 15,
+    "authored_work_tests": 95,
+    "native_identity_tests": 3,
+    "failures": 0,
+    "backup_command": "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash tools/test_checkpoint_backup.sh",
+    "core_command": "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer bash tools/test_authored_work.sh",
+    "backup_log_sha256": "7675f4bfa5bc10035797ef9bae0b3d5098e5956901edbe4640c64259a00c1682",
+    "core_log_sha256": "132c7464cdaeab343e2ede5dcfc31b2e823e11c3898c476fc81347ed257c48ef"
+  },
+  "characterization": {
+    "path": "docs/evidence/operator-engine-foundations/backup-pair-characterization.json",
+    "sha256": "2cda767853ba99950e6b05e34737429658e6fe8ebd73018d40f93a5e20556968",
+    "exit": 0,
+    "native_repeated_executions": 150,
+    "independent_process_writer_cases": 12,
+    "process_death_replay_cases": 24,
+    "sensitivity_variants": 4,
+    "member_hash_removed_failures": 2,
+    "alias_closure_removed_failures": 2,
+    "reservation_removed_cases": 4,
+    "source_unchanged_during_run": true
+  },
+  "historical_pre_file_identity_review": {
+    "path": "docs/evidence/operator-engine-foundations/backup-pair-pre-file-identity-review-characterization.json",
+    "native_repeated_executions": 140,
+    "superseded_source_hashes_preserved": true
+  },
+  "api_red": {
+    "exit": 1,
+    "expected_compile_error": "cannot find type ContextCheckpointBackupCandidate/Sources in scope",
+    "limit": "API/compile red, not behavioral sensitivity"
+  },
+  "first_compile_correction": "Fixture attempted to mutate immutable title; changed mutable archived flag instead. No production type relaxed.",
+  "scope": {
+    "head": "d3dfaf067eb6abc2b5b35ba4b19a1c924074ee58",
+    "prior_index_entries_preserved": 8289,
+    "unrelated_status_preserved": true,
+    "unrelated_dirty_hashes_preserved": true,
+    "new_task_files": [
+      "sources/ContextWorkflow/ContextCheckpointBackup.swift",
+      "ModernTests/ContextCheckpointBackupTests.swift",
+      "tools/test_checkpoint_backup.sh",
+      "tools/characterize_checkpoint_backup.py",
+      "tools/checkpoint-backup-probe/main.swift",
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_PAIR_CONTRACT_2026-10-03.md",
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_PAIR_CHECKPOINT_2026-10-03.md",
+      "docs/evidence/operator-engine-foundations/backup-pair-characterization.json",
+      "docs/evidence/operator-engine-foundations/backup-pair-pre-file-identity-review-characterization.json",
+      "docs/evidence/operator-engine-foundations/backup-pair-verification.json"
+    ],
+    "shared_task_files": [
+      "iTerm2.xcodeproj/project.pbxproj",
+      "docs/evidence/operator-engine-foundations/README.md",
+      "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "docs/decisions/AURELIAN_OPERATOR_ENGINE_STORAGE_READ_PATH_DECISION_2026-09-29.md"
+    ],
+    "shared_files_not_restaged": true,
+    "commit_push": false,
+    "app_wiring_enablement_launch": false,
+    "production_store_access_live_restore_migration": false,
+    "hosted_full_suite_rerun": false
+  },
+  "native_target_membership": "new source registered; ModernTests synchronized group includes new tests; project plist valid",
+  "document_relative_links_checked": 43,
+  "python_syntax": "passed",
+  "git_diff_check": "passed",
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextCheckpointBackup.swift": "2e2499ce75a7d618c9522d0f1b17e6e1387c7abe6d252613c0e46f0357d18959",
+    "ModernTests/ContextCheckpointBackupTests.swift": "383bad4a7ec7003a73f3d20cb54dc0ceb2af629791fe5dcf528fb2ce44fc1a70",
+    "tools/test_checkpoint_backup.sh": "61e5827f387d9678f19e638143ab699bfa5ab80bad5fa54cfba06b9b93cb44f3",
+    "tools/characterize_checkpoint_backup.py": "4c6d4f04582d11d28a3c1a95eeceef84222502b735b92930fb99fe932bc5b0aa",
+    "tools/checkpoint-backup-probe/main.swift": "f9a475b34a99c3558fb2bdee7ee981790cd2cfbef93c0de35a4af8866c80ec6a",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_PAIR_CONTRACT_2026-10-03.md": "b4b5aa4159b3542e9d387351cd6e821d836abdc40f645e67505c77085b715468",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_PAIR_CHECKPOINT_2026-10-03.md": "4365d7557d2dfe8f23c267b022a59218f5b8ed172f574f98c60265b739bdb06a",
+    "docs/evidence/operator-engine-foundations/backup-pair-characterization.json": "2cda767853ba99950e6b05e34737429658e6fe8ebd73018d40f93a5e20556968",
+    "docs/evidence/operator-engine-foundations/backup-pair-pre-file-identity-review-characterization.json": "64a5d9aa451b24610205a981408cfe111a3eda9124c5e94f6f4d1010ce172b1b",
+    "iTerm2.xcodeproj/project.pbxproj": "4011573d5b03afd6da4b5d7dba6fe61971033b3b22936b68e9958531efd5e560",
+    "docs/evidence/operator-engine-foundations/README.md": "b271185b7aec561a0f7686b4db537ea2106c00985a5cab347ed0b69673b8d19a",
+    "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md": "150b9f58b643e021baa53650defc93cdc38e20e381a77c5bf377554ce1135147",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_STORAGE_READ_PATH_DECISION_2026-09-29.md": "7265d09d87b27662fd32c2161971fea82193f3e4426f6f34d274a6f9e79037fc"
+  },
+  "limits": [
+    "Paired logical checkpoint capture/publication proof, not a complete app backup/disaster-recovery or production restore policy.",
+    "Physical roots/files are trusted native inputs; hashes are integrity checks, not producer/hostile-filesystem authentication.",
+    "Removing authored reservation loses exclusion but need not corrupt an atomic single-BLOB read; controls keep these claims distinct.",
+    "Old backups may contain subsequently deleted bodies/live namespaces. No live restore or renewed eligibility is authorized.",
+    "40 MiB raw / 64 MiB encoded limits are not global RSS, scheduling/fairness or UI latency guarantees.",
+    "SIGKILL is not power-loss proof. Restore uses new owned fixtures with explicit fixture project registration only.",
+    "Indexed schema, retention/deletion/stale-restore fences, production backup ownership/scheduling, P0/P1 and all six gates remain pending."
+  ]
+}

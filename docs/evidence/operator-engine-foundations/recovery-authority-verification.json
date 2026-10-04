@@ -1,0 +1,323 @@
+{
+  "schema": "aurelian.recovery-authority.verification.v1",
+  "status": "passed",
+  "head": "d3dfaf067eb6abc2b5b35ba4b19a1c924074ee58",
+  "prior_index_entries_preserved": 8310,
+  "new_staged_entries": 11,
+  "historical_json_preserved": 44,
+  "unrelated_working_status_preserved": true,
+  "measured_source_hashes_current": true,
+  "project_syntax": "passed",
+  "app_call_sites": 0,
+  "authority_test_executions": 270,
+  "completed_backend_fixtures": 520,
+  "process_cases": 32,
+  "guard_controls": 5,
+  "coverage": {
+    "modeled": 14,
+    "partial": 14,
+    "deferred": 10
+  },
+  "links_checked": 65,
+  "links": [
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CONTRACT_2026-10-03.md",
+      "target": "AURELIAN_OPERATOR_ENGINE_BACKUP_OWNERSHIP_RECOVERY_AUTHORITY_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CONTRACT_2026-10-03.md",
+      "target": "../evidence/operator-engine-foundations/backup-recovery-authority-acceptance.json"
+    },
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md",
+      "target": "../../sources/ContextWorkflow/ContextRecoveryAuthority.swift"
+    },
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md",
+      "target": "AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md",
+      "target": "AURELIAN_OPERATOR_ENGINE_BACKUP_OWNERSHIP_RECOVERY_AUTHORITY_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md",
+      "target": "../../ModernTests/ContextRecoveryAuthorityTests.swift"
+    },
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md",
+      "target": "../evidence/operator-engine-foundations/recovery-authority-characterization.json"
+    },
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md",
+      "target": "../evidence/operator-engine-foundations/recovery-authority-process-characterization.json"
+    },
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md",
+      "target": "../evidence/operator-engine-foundations/recovery-authority-verification.json"
+    },
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md",
+      "target": "../evidence/operator-engine-foundations/backup-recovery-authority-acceptance.json"
+    },
+    {
+      "document": "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md",
+      "target": "../evidence/operator-engine-foundations/recovery-authority-acceptance-coverage.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "recovery-authority-characterization.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "recovery-authority-process-characterization.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "recovery-authority-acceptance-coverage.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "recovery-authority-verification.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_OWNERSHIP_RECOVERY_AUTHORITY_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "backup-recovery-authority-acceptance.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "backup-recovery-authority-contract-verification.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_RETENTION_FENCE_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_RETENTION_FENCE_CHECKPOINT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "retention-fence-characterization.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "retention-fence-backup-characterization.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "retention-fence-verification.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "retention-fence-pre-membership-review-characterization.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_PAIR_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_PAIR_CHECKPOINT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "backup-pair-characterization.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "backup-pair-verification.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "backup-pair-pre-file-identity-review-characterization.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_LEGACY_STORAGE_CONTROL_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_LEGACY_STORAGE_CONTROL_CHECKPOINT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "legacy-storage-characterization.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "legacy-storage-verification.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_NATIVE_HOST_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_NATIVE_HOST_CHECKPOINT_2026-10-03.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "native-host-verification.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "native-host-controls.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_READ_SCHEDULING_CHECKPOINT_2026-09-30.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "read-scheduling-contract.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "read-scheduling-workload.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "read-scheduling-controls.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "read-scheduling-verification.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_SELECTED_READ_CHECKPOINT_2026-09-30.md"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "selected-read-contract.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "selected-read-workload.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "selected-read-baseline.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "selected-read-controls.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "selected-read-verification.json"
+    },
+    {
+      "document": "docs/evidence/operator-engine-foundations/README.md",
+      "target": "../../decisions/AURELIAN_OPERATOR_ENGINE_STORAGE_READ_PATH_DECISION_2026-09-29.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_LEGACY_STORAGE_CONTROL_CHECKPOINT_2026-10-03.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_PAIR_CHECKPOINT_2026-10-03.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_RETENTION_FENCE_CHECKPOINT_2026-10-03.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_OWNERSHIP_RECOVERY_AUTHORITY_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../evidence/operator-engine-foundations/README.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_NATIVE_HOST_CHECKPOINT_2026-10-03.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_NATIVE_HOST_CONTRACT_2026-10-03.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_STORAGE_READ_PATH_DECISION_2026-09-29.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_READ_SCHEDULING_CHECKPOINT_2026-09-30.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../specs/AURELIAN_OPERATOR_ENGINE_SPEC.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_PRE_SPEC_DECISIONS_2026-09-29.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../research/AURELIAN_OPERATOR_ENGINE_ARCHITECTURE_RESEARCH_2026-09-29.md"
+    },
+    {
+      "document": "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md",
+      "target": "../decisions/AURELIAN_OPERATOR_ENGINE_BACKUP_OWNERSHIP_RECOVERY_AUTHORITY_CONTRACT_2026-10-03.md"
+    }
+  ],
+  "regressions": {
+    "backup-regression.log": {
+      "executions": [
+        15
+      ],
+      "log_sha256": "7f38deb5f02ae451636825f00c7166c47bb655cd35de7551488c107f861b2d23"
+    },
+    "authored-regression.log": {
+      "executions": [
+        95,
+        3
+      ],
+      "log_sha256": "244328e594b9ccde629882decc41702bde778a151beb6f5b98ea59dc056945ae"
+    }
+  },
+  "retention_executions": 48,
+  "retention_controls": 4,
+  "task_files_sha256": {
+    "sources/ContextWorkflow/ContextRecoveryAuthority.swift": "a3914784afa344eac06a96c1a8369101ee899af6664d5610711ff7a9cd5e5db9",
+    "ModernTests/ContextRecoveryAuthorityTests.swift": "4f20be3821e5138dac5a4e8dfc066d9cfe45f55bd219237ce0244058f89945e2",
+    "tools/test_recovery_authority.py": "9733145a274270d9cd9b4f351c243c40b333a0de1f20e900f70f9fdeb2fa0fe1",
+    "tools/characterize_recovery_authority.py": "b84a68e1a23fe292fcaa7431e195b1ffcb66223912e5a644eb3c9b4ca5bf4200",
+    "tools/verify_recovery_authority.py": "f8e7a6ef8807651de8fa88e009767bd44ce4bf61ec811ae6279c6cb89d0565b0",
+    "tools/recovery-authority-probe/main.swift": "235df20a5c38c1a2512423af809ef78fec20ba0eefda9552c419621d8dca8dab",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CONTRACT_2026-10-03.md": "2e96890da46d8390a6b3d4e0fbb9a75846f83ae5476ec7fb1e84f2ced82b863a",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_RECOVERY_AUTHORITY_STATE_MACHINE_CHECKPOINT_2026-10-03.md": "22a664d32ea86986dff52ba5e1454f5fc472583f9d7f09ff9913941c5d5a06c3",
+    "docs/evidence/operator-engine-foundations/recovery-authority-characterization.json": "48d685ec48b4c3329a844bf42d40e2f10c73dd7d29fb1530286818bf46e31c50",
+    "docs/evidence/operator-engine-foundations/recovery-authority-process-characterization.json": "2c0da3036d7d2960bbe6832308eedbf4c12e5ed2ed09e83a90aa4ae8be6656d1",
+    "docs/evidence/operator-engine-foundations/recovery-authority-acceptance-coverage.json": "206e3e9a9b42ee2b0c6f4953925f522ff62d2611cea536eca9de201f707fc261",
+    "iTerm2.xcodeproj/project.pbxproj": "644a47f964590480a16f353339b9f425e3697612a9d837910c2e00de88bf74f5",
+    "docs/evidence/operator-engine-foundations/README.md": "5e8f9ee73d0bf531f7063051fcf41b9d1f8efd7b3477b0ca9fbc8a6c86f1e2ca",
+    "docs/plans/AURELIAN_OPERATOR_ENGINE_INTEGRATION_PLAN.md": "757bf339bfd31e94b7be4745ff3652b4344a580cc552fc5a4054df6742724a3f"
+  },
+  "toolchain": "Apple Swift 6.3.3; -swift-version 5 -warnings-as-errors -O; Xcode macOS SDK",
+  "limits": [
+    "Static project registration is not hosted compilation/app integration.",
+    "Working status equality and preserved index are not a full content hash of every unrelated working file.",
+    "No full hosted suite, provider authentication/survival, body validation, scheduler, live restore, commit or push."
+  ]
+}
