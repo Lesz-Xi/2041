@@ -69,28 +69,54 @@
     task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/git"];
     task.currentDirectoryURL = [NSURL fileURLWithPath:dir];
     task.arguments = args;
+    return [self runFixtureTask:task];
+}
+
+- (NSString *)runFixtureTask:(NSTask *)task {
     NSPipe *out = [NSPipe pipe];
+    NSPipe *diagnostics = [NSPipe pipe];
     task.standardOutput = out;
-    task.standardError = out;
+    task.standardError = diagnostics;
     NSError *err = nil;
     if (![task launchAndReturnError:&err]) {
-        XCTFail(@"git launch failed for %@: %@", args, err);
+        XCTFail(@"Fixture launch failed for %@: %@", task.arguments, err);
         return @"";
     }
-    [task waitUntilExit];
+    // Consume both streams while the child runs. Waiting before draining can
+    // deadlock on a full pipe; mixing stderr into stdout corrupts parsed refs
+    // when allocator instrumentation emits diagnostics in subprocesses.
+    __block NSData *diagnosticData;
+    dispatch_group_t readers = dispatch_group_create();
+    dispatch_group_async(readers, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        diagnosticData = [diagnostics.fileHandleForReading readDataToEndOfFile];
+    });
     NSData *data = [out.fileHandleForReading readDataToEndOfFile];
+    [task waitUntilExit];
+    dispatch_group_wait(readers, DISPATCH_TIME_FOREVER);
     NSString *output = [[NSString alloc] initWithData:data
                                              encoding:NSUTF8StringEncoding] ?: @"";
-    // A failing fixture command (e.g. commit blocked by a hook on
-    // the host system) silently producing the wrong repo state would
-    // surface as a confusing assertion several lines later. Fail
-    // loudly here so the cause is obvious.
     if (task.terminationStatus != 0) {
-        XCTFail(@"git %@ exited %d. Output: %@",
-                [args componentsJoinedByString:@" "],
-                task.terminationStatus, output);
+        NSString *stderr = [[NSString alloc] initWithData:diagnosticData
+                                               encoding:NSUTF8StringEncoding] ?: @"";
+        XCTFail(@"Fixture %@ exited %d. stdout: %@ stderr: %@",
+                [task.arguments componentsJoinedByString:@" "],
+                task.terminationStatus, output, stderr);
     }
     return output;
+}
+
+- (void)testFixtureDiagnosticsDoNotContaminateStdout {
+    NSTask *task = [[NSTask alloc] init];
+    task.executableURL = [NSURL fileURLWithPath:@"/bin/sh"];
+    task.arguments = @[@"-c", @"printf 'diagnostic\\n' >&2; printf 'fixture-branch\\n'"];
+    XCTAssertEqualObjects([self runFixtureTask:task], @"fixture-branch\n");
+}
+
+- (void)testFixtureDrainsStderrBeyondPipeCapacity {
+    NSTask *task = [[NSTask alloc] init];
+    task.executableURL = [NSURL fileURLWithPath:@"/bin/sh"];
+    task.arguments = @[@"-c", @"head -c 262144 /dev/zero >&2; printf 'fixture-branch\\n'"];
+    XCTAssertEqualObjects([self runFixtureTask:task], @"fixture-branch\n");
 }
 
 - (void)writeFile:(NSString *)name contents:(NSString *)contents {

@@ -2,17 +2,51 @@ name: Tests
 
 on:
   push:
-    branches: [master, ci-test]
+    branches: [main, master, ci-test]
+  # Stacked PRs can target feature branches; do not restrict their base branch.
   pull_request:
-    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  python-api-tests:
+  source-tests:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run Sidebar, restoration and build-contract regressions
+        run: node --test tests/aurelian_*_test.mjs
+
+      - name: Check strict TypeScript and generated JavaScript
+        run: |
+          npm exec --yes --package=typescript@5.9.2 -- tsc -p sources/Browser/Sidebar/tsconfig.json --noEmit
+          npm exec --yes --package=typescript@5.9.2 -- tsc -p sources/Browser/Sidebar/tsconfig.json --outFile "$RUNNER_TEMP/sidebar.js"
+          cmp sources/Browser/Sidebar/sidebar.js "$RUNNER_TEMP/sidebar.js"
+          node --check sources/Browser/Sidebar/sidebar.js
+
+  python-api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -22,8 +56,8 @@ jobs:
       - name: Install dependencies
         working-directory: api/library/python/iterm2
         run: |
-          pip install -r requirements-dev.txt
-          pip install -e .
+          python -m pip install -r requirements-dev.txt
+          python -m pip install -e .
 
       - name: Run tests
         working-directory: api/library/python/iterm2
@@ -34,75 +68,75 @@ jobs:
         run: python -m mypy iterm2/
 
   xcode-tests:
-    runs-on: macos-15
-
+    # Checked-in Swift frameworks are arm64, compiled with Xcode 26.6.
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          persist-credentials: false
 
-      - name: Select Xcode 26
-        run: sudo xcode-select -s /Applications/Xcode_26.2.app/Contents/Developer
-
-      - name: Show Xcode version
-        run: xcodebuild -version
-
-      - name: Kill orphan Xcode processes
+      - name: Verify native architecture and dependency toolchain
         run: |
-          killall ibtoold 2>/dev/null || true
-          killall AssetCatalogSimulatorAgent 2>/dev/null || true
+          test "$(uname -m)" = arm64
+          xcodebuild -version | tee "$RUNNER_TEMP/xcode-version.txt"
+          diff last-xcode-version "$RUNNER_TEMP/xcode-version.txt"
 
-      - name: Run tests
+      - name: Run native tests
+        shell: bash
         run: |
-          # Retry up to 3 times, but only for flaky ibtoold/asset catalog crashes
+          set -o pipefail
+          # Preserve every attempt; retry only an identified asset-tool failure.
           for attempt in 1 2 3; do
             echo "::group::Attempt $attempt of 3"
-            rm -rf TestResults.xcresult build_output.txt
-
-            # Run xcodebuild and capture output
+            log="$RUNNER_TEMP/build_output-$attempt.txt"
             set +e
             xcodebuild test \
               -project iTerm2.xcodeproj \
               -scheme ModernTests \
+              -configuration Development \
+              -destination 'platform=macOS,arch=arm64' \
               -parallel-testing-enabled NO \
-              -resultBundlePath TestResults.xcresult \
-              CODE_SIGN_IDENTITY="" \
+              -test-timeouts-enabled YES \
+              -default-test-execution-time-allowance 30 \
+              -maximum-test-execution-time-allowance 90 \
+              -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+              -resultBundlePath "$RUNNER_TEMP/TestResults-$attempt.xcresult" \
+              CODE_SIGN_IDENTITY="-" \
+              CODE_SIGN_STYLE=Manual \
               CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGNING_ALLOWED=NO 2>&1 | tee build_output.txt
+              CODE_SIGNING_ALLOWED=YES \
+              DEVELOPMENT_TEAM="" \
+              PROVISIONING_PROFILE_SPECIFIER="" \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES 2>&1 | tee "$log"
             exit_code=$?
             set -e
             echo "::endgroup::"
-
-            if [ $exit_code -eq 0 ]; then
-              echo "Tests passed on attempt $attempt"
+            if [ "$exit_code" -eq 0 ]; then
               exit 0
             fi
-
-            # Check if this is a flaky ibtoold/asset catalog crash
-            if grep -q "CompileAssetCatalogVariant failed\|IBPlatformToolFailureException\|The tool closed the connection" build_output.txt; then
-              echo "::warning::Attempt $attempt failed due to flaky ibtoold crash (known Xcode 26.2 issue)"
-              if [ $attempt -lt 3 ]; then
-                echo "Retrying..."
-                killall ibtoold 2>/dev/null || true
-                killall AssetCatalogSimulatorAgent 2>/dev/null || true
-                sleep 5
-                continue
-              else
-                echo "::error::All 3 attempts failed due to flaky ibtoold crashes"
-                exit 1
-              fi
-            else
-              # Real test failure - don't retry
-              echo "::error::Tests failed (not a flaky ibtoold issue)"
-              exit 1
+            if ! grep -Eq 'CompileAssetCatalogVariant failed|IBPlatformToolFailureException|The tool closed the connection' "$log"; then
+              echo "::error::Native build or test failed; not an asset-tool retry case."
+              exit "$exit_code"
             fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::All asset-tool retries failed."
+              exit "$exit_code"
+            fi
+            echo "::warning::Asset-tool failure; retrying with earlier evidence preserved."
+            sleep 5
           done
 
-      - name: Upload test results
+      - name: Upload native test results and logs
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-results
-          path: TestResults.xcresult
+          name: native-test-results
+          path: |
+            ${{ runner.temp }}/TestResults-*.xcresult
+            ${{ runner.temp }}/build_output-*.txt
+            ${{ runner.temp }}/xcode-version.txt
           retention-days: 7
