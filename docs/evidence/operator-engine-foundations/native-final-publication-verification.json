@@ -1,0 +1,318 @@
+{
+  "schema": "aurelian.native-final-publication.fixture-verification.v1",
+  "scope": "Verify the owned final-publication increment; never infer app or release acceptance.",
+  "verified_at": "2026-10-11T05:57:18.683956+00:00",
+  "worktree": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/checkout",
+  "branch": "feat/operator-engine-native-publication",
+  "base": "451c2a88ef5c3fe042681ac7d7d311fd3a4fb00c",
+  "recovered_prior_index_tree": "f9a1bb39bd946c6380c30ed97949ec34adf9562d",
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "4a510ca08abc618803f5cfbb3e054cce4c433d0064caee265cd36b9b9e4ce85a",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "c7c8d686d4f93c99508afa46c61f7c57594a19235475546e222dcaa972dbe486",
+    "sources/ContextWorkflow/ContextWorkValidation.swift": "eb50cdb061ecd9004cfdfac2ba54da36b6b8f4dd107e125a21a2adc80edc6550",
+    "sources/ContextWorkflow/ContextCheckpointBackup.swift": "2c60d3318f93671f0c343e2f8692f0529b6d4ccf46e77d1b2ae9c55fc5a2b23e",
+    "sources/ContextWorkflow/ContextRecoveryAuthority.swift": "f703a0b9d2bbb3177d33711cfcae58dc85b2c51aec0c737b5120bb49d6a7aa70",
+    "sources/ContextWorkflow/ContextNativeMutationCoordinator.swift": "4cceac87b9fd1fc698101625009f4fd9e8b2e89b9b6eb5c77e389e7b57ed9a45",
+    "ModernTests/ContextNativeMutationCoordinatorTests.swift": "3f9b8ebe5e73de2a5d95ba2a95779db4a7fd22de8a5d54c5fa42e473ad8c53ef",
+    "tools/test_native_mutation.py": "ac7fc70303f43de5e665dee84cbb08f2da4b294f5b16e717e874caa9c15bf0ee"
+  },
+  "harness_sha256": {
+    "tools/test_native_mutation.py": "ac7fc70303f43de5e665dee84cbb08f2da4b294f5b16e717e874caa9c15bf0ee",
+    "tools/test_native_publication_controls.py": "cd46e2ea5b9451fb7e1fca81e868fe9c887f0090c8cc130fef0458a87c37da89",
+    "tools/verify_native_publication_checkpoint.py": "42f14841ad3b0ca104256829c11c1923d20d9fc701d81eb2a291c78b3c6582c0"
+  },
+  "new_tests": [
+    "testManagedSelectedReadCandidateRequiresFinalPublicationAPI",
+    "testManagedFinalPublicationRejectsPersistedDenialWithPayloadStillPresent",
+    "testManagedPublicationGateExcludesIndependentDenialThroughSlot",
+    "testManagedPublicationRejectsDenialAndPurgeAfterWarmReads",
+    "testManagedPublicationRejectsChangedObservationPhysicalStamp",
+    "testManagedPublicationRejectsReopenedClientAndBorrowedTicket",
+    "testManagedPublicationChecksLateCancellationAtTicket",
+    "testManagedPublicationSamplesDeadlineAtFinalTicket",
+    "testManagedPublicationRejectsSelectionReplacementAndDiscard",
+    "testManagedPublicationNeverRepublishesCompletedTicket",
+    "testManagedPublicationMissingAuthorityGateCannotPublishOrRepair",
+    "testManagedPublicationSlotCapacityScopeAndClockOverflow"
+  ],
+  "native": {
+    "unique_tests": 32,
+    "new_tests": 12,
+    "runs": 10,
+    "executions": 320,
+    "backend_fixture_completions": 600,
+    "failures": 0,
+    "skipped": 0
+  },
+  "S3": [
+    {
+      "control": "S3-final-authority-stamps",
+      "test": "testManagedFinalPublicationRejectsPersistedDenialWithPayloadStillPresent",
+      "compiled": true,
+      "intended_assertion_failed": true,
+      "failures": 6,
+      "fixture_completions": [
+        [
+          "-[ContextNativeMutationCoordinatorTests testManagedFinalPublicationRejectsPersistedDenialWithPayloadStillPresent]",
+          "bundle"
+        ],
+        [
+          "-[ContextNativeMutationCoordinatorTests testManagedFinalPublicationRejectsPersistedDenialWithPayloadStillPresent]",
+          "sqlite"
+        ]
+      ],
+      "variant_source_sha256": "04c58f0a69b609320d6e2d784de1b2c7ccd82c69220b93e24f9a7dd87d29054b",
+      "evidence_sha256": "a82b560ca46da2e25f5d507e9012b69b09785ceac75653224f884640c066b1ac"
+    },
+    {
+      "control": "S3-observation-physical-stamp",
+      "test": "testManagedPublicationRejectsChangedObservationPhysicalStamp",
+      "compiled": true,
+      "intended_assertion_failed": true,
+      "failures": 4,
+      "fixture_completions": [
+        [
+          "-[ContextNativeMutationCoordinatorTests testManagedPublicationRejectsChangedObservationPhysicalStamp]",
+          "bundle"
+        ],
+        [
+          "-[ContextNativeMutationCoordinatorTests testManagedPublicationRejectsChangedObservationPhysicalStamp]",
+          "sqlite"
+        ]
+      ],
+      "variant_source_sha256": "2a364ecba6e93dbb92fd04e17bd2bae5d9cd733bba498a7592eba2d204ed9970",
+      "evidence_sha256": "7a45933a1c8b23a599cc49924ae0df4cb48bf4793cd1d343597b77c270687dc7"
+    },
+    {
+      "control": "S3-shared-final-gate",
+      "test": "testManagedPublicationGateExcludesIndependentDenialThroughSlot",
+      "compiled": true,
+      "intended_assertion_failed": true,
+      "failures": 2,
+      "fixture_completions": [
+        [
+          "-[ContextNativeMutationCoordinatorTests testManagedPublicationGateExcludesIndependentDenialThroughSlot]",
+          "bundle"
+        ],
+        [
+          "-[ContextNativeMutationCoordinatorTests testManagedPublicationGateExcludesIndependentDenialThroughSlot]",
+          "sqlite"
+        ]
+      ],
+      "variant_source_sha256": "5e7f880b5b963294566e9bfa06cb41a9be85f6921161c12be9189d0a4b64c872",
+      "evidence_sha256": "41cad8a84f74d481e7c3bafaee78e21772e1ea8e5cad461d932d1f055eec96f0"
+    },
+    {
+      "control": "S3-request-ticket-binding",
+      "test": "testManagedPublicationRejectsReopenedClientAndBorrowedTicket",
+      "compiled": true,
+      "intended_assertion_failed": true,
+      "failures": 4,
+      "fixture_completions": [
+        [
+          "-[ContextNativeMutationCoordinatorTests testManagedPublicationRejectsReopenedClientAndBorrowedTicket]",
+          "bundle"
+        ],
+        [
+          "-[ContextNativeMutationCoordinatorTests testManagedPublicationRejectsReopenedClientAndBorrowedTicket]",
+          "sqlite"
+        ]
+      ],
+      "variant_source_sha256": "897811abc3427b7d4adc555e10e5ef03ae3af2e81500cf52ce29636d4737d791",
+      "evidence_sha256": "8ca5a9470066238fdf33ee6eb2358cf5f899f0068dc7c52c2071acbb7cf07cd2"
+    }
+  ],
+  "S2_S4_S5_S6": [
+    {
+      "control": "S2-direct-authority-fence",
+      "test": "testPersistedDenialFencesPresentPayload",
+      "compiled": true,
+      "intended_assertion_failed": true,
+      "failures": 2,
+      "fixture_completions": [
+        [
+          "-[ContextNativeMutationCoordinatorTests testPersistedDenialFencesPresentPayload]",
+          "bundle"
+        ],
+        [
+          "-[ContextNativeMutationCoordinatorTests testPersistedDenialFencesPresentPayload]",
+          "sqlite"
+        ]
+      ],
+      "variant_source_sha256": "9b38b8309b0da365e7c1a2e577f7d05ac087ce57e49441b5c3e1c58c658c32e2",
+      "evidence_sha256": "15cac6c28d0af709fb5768737c5a510e1250e7a1cd964fdd5430289e3a17ae09"
+    },
+    {
+      "control": "S4-receipt-publication",
+      "test": "testReceiptRequiredForCommittedResult",
+      "compiled": true,
+      "intended_assertion_failed": true,
+      "failures": 4,
+      "fixture_completions": [
+        [
+          "-[ContextNativeMutationCoordinatorTests testReceiptRequiredForCommittedResult]",
+          "bundle"
+        ],
+        [
+          "-[ContextNativeMutationCoordinatorTests testReceiptRequiredForCommittedResult]",
+          "sqlite"
+        ]
+      ],
+      "variant_source_sha256": "5f7d0a089dcd161aebc78bc0beea4ca8efcb6b058b96f81706cde2b7d768433a",
+      "evidence_sha256": "71ed57b9702dc698447928484d6dc5adb025afe66cdb8eca92b171b38dc12744"
+    },
+    {
+      "control": "S5-preserved-proof",
+      "test": "testNonTargetDriftIsPreservedAndNotCertified",
+      "compiled": true,
+      "intended_assertion_failed": true,
+      "failures": 4,
+      "fixture_completions": [
+        [
+          "-[ContextNativeMutationCoordinatorTests testNonTargetDriftIsPreservedAndNotCertified]",
+          "bundle"
+        ],
+        [
+          "-[ContextNativeMutationCoordinatorTests testNonTargetDriftIsPreservedAndNotCertified]",
+          "sqlite"
+        ]
+      ],
+      "variant_source_sha256": "ad19c9af377fd30e67aa219f523eea29ac63088940d4dabd891754bd778ecce9",
+      "evidence_sha256": "4dacedbb405e71eb5589afe58d30d50ca7c77a46012c70e5c00b5c877021179c"
+    },
+    {
+      "control": "S6-owner-fence",
+      "test": "testForeignOwnerCannotRead",
+      "compiled": true,
+      "intended_assertion_failed": true,
+      "failures": 2,
+      "fixture_completions": [
+        [
+          "-[ContextNativeMutationCoordinatorTests testForeignOwnerCannotRead]",
+          "bundle"
+        ],
+        [
+          "-[ContextNativeMutationCoordinatorTests testForeignOwnerCannotRead]",
+          "sqlite"
+        ]
+      ],
+      "variant_source_sha256": "7261aac326ca72c0475bc16c00b77ef249430b2dbf7191219e5bbefb7871ab63",
+      "evidence_sha256": "df7d92265d7825532ad6b904732ae41ba22ab60989221bb647f90c9089366717"
+    }
+  ],
+  "unexecuted_contract_controls": [
+    "S1"
+  ],
+  "per_harness_noncoverage_note": "The unchanged four-control harness still lists S3 as not covered by that harness; separate S3 evidence is above. It is not an overall S3 failure or six-of-six acceptance.",
+  "api_red": {
+    "scope": "Actual managed final-publication API-red; incumbent coordinator present",
+    "baseline_compiled": true,
+    "driver_exit": 1,
+    "observed_missing_member": "makeSelectedReadSlot",
+    "downstream_members_not_independently_diagnosed": [
+      "beginSelectedRead",
+      "prepareSelectedRead",
+      "publishSelectedRead"
+    ],
+    "harness_correction": "Initial validation incorrectly required four missing-member diagnostics; Swift stops type-checking this chain at the missing factory. Compile log retained unchanged.",
+    "test_sha256": "3e0ea7d52a27dbd7980de10350468bf515412f4adb2607cf8eb75fa20810475a",
+    "compile_log_sha256": "e80ecdcf533484a6c8d31fa86a18405afa73e381a5b9ac28783f13cf549b1bd9"
+  },
+  "regressions": {
+    "authored_work": 95,
+    "native_project_identity": 3,
+    "authority": 27,
+    "retention": 16,
+    "backup_pair": 15,
+    "selected_scheduling_positive_cases": 5,
+    "selected_scheduling_guard_variants": 5,
+    "SIGKILL_reopen_cases": 10,
+    "node_source_tests": 22
+  },
+  "primary_preserved": {
+    "head": "a540849a910d49051dd54ee917705786bdfbe54f",
+    "branch": "feat/operator-engine-recovery-authority",
+    "index_sha256": "e680e7cab52c8a1e65a0ae3c41da87ef488ade12721ed7aceea9fa7bd5ad9374",
+    "status_identical": true,
+    "dirty_tracked_content_identical": true
+  },
+  "historical_artifacts_unchanged": {
+    "docs/evidence/operator-engine-foundations/native-mutation-vertical-slice-verification.json": "fff0df706981b776a2d5666514b064cb6bf8b3f632cb931311ac8bfdcb5ee0d9",
+    "docs/evidence/operator-engine-foundations/mutation-contract-codec-review.json": "a7de114af1dedf64cbadc98902c432db0a789c02890dcf3666833d01196021f4",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_NATIVE_MUTATION_VERTICAL_SLICE_CHECKPOINT.md": "a62fb5205783e5e1f8e26e7b6f6394b93ab83f2773dc77c100b5d1bd19032112"
+  },
+  "evidence": {
+    "publication-expanded-green/result.json": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/publication-expanded-green/result.json",
+      "sha256": "c6484a368d379b0061cf45e9fa311a8070ce4d7ee9ad28ab5fc69884c8cc1e8d"
+    },
+    "publication-repetitions/result.json": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/publication-repetitions/result.json",
+      "sha256": "3f9951f1e166aa1733394ec60f6ef4e66d2bc89384d710d085f369e25be18542"
+    },
+    "publication-sensitivity/result.json": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/publication-sensitivity/result.json",
+      "sha256": "7e68606c41468534d25f261067c566f80ee5480326760871e65033ec4bad62e2"
+    },
+    "current-mutation-sensitivity/result.json": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/current-mutation-sensitivity/result.json",
+      "sha256": "4a12c05088014c6470b96b087459adef7a84339366efeb2eccf7140d224a256e"
+    },
+    "publication-death-regression/result.json": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/publication-death-regression/result.json",
+      "sha256": "69c29e1ec8830027dbcfb38623f260f75b8972d15a3744f9b44bc3a7609c8222"
+    },
+    "incumbent-authority.json": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/incumbent-authority.json",
+      "sha256": "3c1ea82676eb9e84eea86fa15ef63fd2026f14ca1c6d2fb63374f4c5873848d3"
+    },
+    "incumbent-retention.json": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/incumbent-retention.json",
+      "sha256": "7c1d63a02696293bdd80331bc64ef49ac55ba24dd6e2027b48770438fd34f7b9"
+    },
+    "incumbent-publication-controls.json": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/incumbent-publication-controls.json",
+      "sha256": "3f7d035af1dd6dd80f7d909da99a2be3a124077bf79bd35c474472c93a17a527"
+    },
+    "publication-api-red/api-red-verification.json": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/publication-api-red/api-red-verification.json",
+      "sha256": "d45c5b760a0bff2055864b66d46e419b8b33e6eecd1a3809b62d4108665bcbee"
+    },
+    "recovery-manifest.json": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/recovery-manifest.json",
+      "sha256": "2c3b42358d91b770c5b2ba7a1a6b5933db8a44ffc42ae76730391e2c0b825fea"
+    },
+    "incumbent-authored-regression.log": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/incumbent-authored-regression.log",
+      "sha256": "fc84e720e6f8cf021b65173b1ddbea84019be53fa0f5d2d5d020258c6672f92d"
+    },
+    "incumbent-backup-regression.log": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/incumbent-backup-regression.log",
+      "sha256": "ff6662a9dcdaa7dff48f84236686999f5de08d743b461a270e774a837d026370"
+    },
+    "source-regressions.log": {
+      "path": "/Users/lesz/Developer/Aurelian_worktrees/native-publication.QmXJQHl3/source-regressions.log",
+      "sha256": "0f70cbe87c209c521e6f0a2d1bbf868a8af3c6bd8a7e3e94aec83c5932777ed1"
+    }
+  },
+  "limits": [
+    "MC16 selected-read publication subset, not complete MC01\u2013MC28 acceptance",
+    "S1 remains unexecuted; full Xcode/hosted matching-head verification remains pending",
+    "No app-host/Sidebar wiring, managed general writer or eligible backup/certification implementation",
+    "No consumer callback; preparation and publication are separate synchronous background-only calls",
+    "Already-published authored copies are not recalled or current observation admission",
+    "Per-client 32 live slots and page/deadline bounds are not scheduler/global memory/fairness guarantees",
+    "Independent fixture gate races are not hostile filesystem authentication; SIGKILL is not power loss",
+    "No commit/push, enablement, migration, provider enrollment, live data or release approval"
+  ]
+}

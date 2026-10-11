@@ -1145,6 +1145,7 @@
 		AE2041000000000000000019 /* ContextAuthoredWorkHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2041000000000000000009 /* ContextAuthoredWorkHost.swift */; };
 		AE204100000000000000001A /* ContextCheckpointBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE204100000000000000000A /* ContextCheckpointBackup.swift */; };
 		AE204100000000000000001B /* ContextRecoveryAuthority.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE204100000000000000000B /* ContextRecoveryAuthority.swift */; };
+		AE204100000000000000001C /* ContextNativeMutationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE204100000000000000000C /* ContextNativeMutationCoordinator.swift */; };
 		A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000008 /* ContextSnapshot.swift */; };
 		A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000009 /* SourceObservationAdapter.swift */; };
 		A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000A /* HOEGSTrialReportAdapter.swift */; };
@@ -8601,6 +8602,7 @@
 		AE2041000000000000000009 /* ContextAuthoredWorkHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextAuthoredWorkHost.swift"; sourceTree = SOURCE_ROOT; };
 		AE204100000000000000000A /* ContextCheckpointBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextCheckpointBackup.swift"; sourceTree = SOURCE_ROOT; };
 		AE204100000000000000000B /* ContextRecoveryAuthority.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextRecoveryAuthority.swift"; sourceTree = SOURCE_ROOT; };
+		AE204100000000000000000C /* ContextNativeMutationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextNativeMutationCoordinator.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR00000000000008 /* ContextSnapshot.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/ContextSnapshot.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR00000000000009 /* SourceObservationAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/Adapters/SourceObservationAdapter.swift"; sourceTree = SOURCE_ROOT; };
 		A6CWFR0000000000000A /* HOEGSTrialReportAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "sources/ContextWorkflow/Adapters/HOEGSTrialReportAdapter.swift"; sourceTree = SOURCE_ROOT; };
@@ -13740,6 +13742,7 @@
 				AE2041000000000000000009 /* ContextAuthoredWorkHost.swift */,
 				AE204100000000000000000A /* ContextCheckpointBackup.swift */,
 				AE204100000000000000000B /* ContextRecoveryAuthority.swift */,
+				AE204100000000000000000C /* ContextNativeMutationCoordinator.swift */,
 				A6CWFR00000000000008 /* ContextSnapshot.swift */,
 				A6CWFR0000000000000C /* ContextWorkCoordinator.swift */,
 				A6CWFR0000000000000D /* iTermContextWorkView.swift */,
@@ -20572,6 +20575,7 @@
 				AE2041000000000000000019 /* ContextAuthoredWorkHost.swift in Sources */,
 				AE204100000000000000001A /* ContextCheckpointBackup.swift in Sources */,
 				AE204100000000000000001B /* ContextRecoveryAuthority.swift in Sources */,
+				AE204100000000000000001C /* ContextNativeMutationCoordinator.swift in Sources */,
 				A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */,
 				A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */,
 				A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */,

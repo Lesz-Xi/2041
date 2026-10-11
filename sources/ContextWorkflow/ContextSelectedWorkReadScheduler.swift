@@ -28,6 +28,17 @@ final class ContextSelectedWorkReadSlot {
         guard self.selection == selection, selection.work != nil else { throw AuthoredWorkError.staleContext }
         return .init(selection: selection, slot: self, storeIdentity: storeIdentity)
     }
+    // Trusted native admission only: metadata, no scheduling, I/O or delivery callback.
+    // The managed coordinator retains store ownership and the final publication fence.
+    func beginNativeRead(for selection: AuthoredSelectionContext, owner: UUID,
+                         admittedAt: UInt64, deadline: UInt64) throws -> (AuthoredSelectedWorkReadBinding, AuthoredSelectedReadTicket) {
+        lock.lock(); defer { lock.unlock() }
+        guard self.selection == selection, let work = selection.work, selection.projectID == work.projectID,
+              deadline > admittedAt else { throw AuthoredWorkError.staleContext }
+        let ticket = AuthoredSelectedReadTicket(owner: owner, admittedAt: admittedAt, deadline: deadline)
+        latest = ticket.id; page = nil
+        return (.init(selection: selection, slot: self, storeIdentity: storeIdentity), ticket)
+    }
     fileprivate func activate(_ id: UUID, selection: AuthoredSelectionContext) -> Bool {
         lock.lock(); defer { lock.unlock() }
         guard self.selection == selection else { return false }
@@ -110,6 +121,15 @@ final class AuthoredSelectedReadTicket {
         else { value = binding.slot.publish(page, id: id, selection: binding.selection) ? .published : .stale }
         outcome = value; condition.broadcast()
         return value
+    }
+    // Metadata-only denial helpers cannot manufacture a published result or an effect grant.
+    func rejectStalePublication() -> AuthoredScheduledReadOutcome {
+        finish(.stale)
+        return result ?? .stale
+    }
+    func cancelNativeRead() {
+        deny(.canceled)
+        finish(.canceled)
     }
     // Characterization wait only. App/UI integration must observe/pull, never block its main thread.
     func waitForResult(timeout: TimeInterval) -> AuthoredScheduledReadOutcome? {
