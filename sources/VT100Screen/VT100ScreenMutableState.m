@@ -77,6 +77,12 @@ static const int64_t VT100ScreenMutableStateSideEffectFlagLineBufferDidDropLines
     // the tree's last-line host, so the main-thread hostname variable can be
     // refreshed if didFinishInitialization seeded it from a stale gethostname().
     NSString *_lastPushedHostname;
+    // Set on the mutation thread when the host screen takes content that never
+    // passes through threadedReadTask (restoration, tmux history, injected
+    // data); read on the PTY thread when the Aurelian engine is created.
+    _Atomic bool _hostContentBypassedAurelianEngine;
+    // PTY thread only: output was parsed while no Aurelian engine existed.
+    BOOL _ptyBytesParsedWithoutAurelianEngine;
 }
 
 // performingJoinedBlock is now centralized in iTermGCD.
@@ -5046,7 +5052,19 @@ basedAtAbsoluteLineNumber:(long long)absoluteLineNumber
             engine = [[AurelianEngine alloc] initWithCols:size.width
                                                      rows:size.height
                                            maxScrollback:(NSInteger)self.maxScrollbackLines];
+            // Content the host already shows never reaches the engine, so its
+            // grid cannot stand in for the host's display. Both facts are read
+            // without touching the grid or line buffer, which belong to the
+            // mutation thread.
+            const BOOL missed = (_ptyBytesParsedWithoutAurelianEngine ||
+                                 atomic_load(&_hostContentBypassedAurelianEngine));
+            engine.missedHostContent = missed;
             self.aurelianEngine = engine;
+            // A host-only write racing with creation either saw this engine or
+            // set the flag before this load.
+            if (!missed && atomic_load(&_hostContentBypassedAurelianEngine)) {
+                engine.missedHostContent = YES;
+            }
         } else {
             [engine resizeWithCols:size.width rows:size.height];
         }
@@ -5062,6 +5080,12 @@ basedAtAbsoluteLineNumber:(long long)absoluteLineNumber
             return;
         }
         [engine feed:copy];
+    } else {
+        // These bytes reach the host only. An engine created later (the engine
+        // type switched on mid-session), or one left from an earlier switch,
+        // is missing them.
+        _ptyBytesParsedWithoutAurelianEngine = YES;
+        self.aurelianEngine.missedHostContent = YES;
     }
 
     // Pass the input stream to the parser.
@@ -5100,7 +5124,15 @@ lengthExcludingInBandSignaling:lengthExcludingInBandSignaling
     [_tokenExecutor schedule];
 }
 
+// Mutation thread. The host screen is taking content the Aurelian engine never
+// receives, so its grid can no longer stand in for the host's display.
+- (void)noteHostContentBypassingAurelianEngine {
+    atomic_store(&_hostContentBypassedAurelianEngine, true);
+    self.aurelianEngine.missedHostContent = YES;
+}
+
 - (void)injectData:(NSData *)data {
+    [self noteHostContentBypassingAurelianEngine];
     VT100Parser *parser = [[VT100Parser alloc] init];
     parser.encoding = self.terminal.encoding;
     [parser putStreamData:data.bytes length:data.length];
@@ -5911,6 +5943,7 @@ lengthExcludingInBandSignaling:data.length
 - (void)restoreFromDictionary:(NSDictionary *)dictionary
      includeRestorationBanner:(BOOL)includeRestorationBanner
          largeContentProvider:(id<iTermLargeContentProvider>)largeContentProvider {
+    [self noteHostContentBypassingAurelianEngine];
     const BOOL onPrimary = (self.currentGrid == self.primaryGrid);
     self.primaryGrid.delegate = nil;
     self.altGrid.delegate = nil;
@@ -6052,6 +6085,7 @@ lengthExcludingInBandSignaling:data.length
 }
 // TODO: Check what happens with tmux and double width chars
 - (void)setHistory:(TmuxHistory *)history {
+    [self noteHostContentBypassingAurelianEngine];
     // This is way more complicated than it should be to work around something dumb in tmux.
     // It pads lines in its history with trailing spaces, which we'd like to trim. More importantly,
     // we need to trim empty lines at the end of the history because that breaks how we move the
@@ -6147,6 +6181,7 @@ lengthExcludingInBandSignaling:data.length
 }
 
 - (void)setAltScreen:(NSArray<NSData *> *)lines {
+    [self noteHostContentBypassingAurelianEngine];
     self.linebuffer.mayHaveDoubleWidthCharacter = YES;
     if (!self.altGrid) {
         self.altGrid = [self.primaryGrid copy];
