@@ -16,6 +16,7 @@
 #import "iTermParameterPanelWindowController.h"
 #import "iTermScriptFunctionCall.h"
 #import "iTermVariableScope.h"
+#import "iTermWorkspacePairedTheme.h"
 #import "NSDictionary+iTerm.h"
 #import "NSObject+iTerm.h"
 #import "PTYSession.h"
@@ -52,16 +53,20 @@ static BOOL iTermWorkspaceChromeThemeIsValidForEnvironment(NSString *theme) {
            [theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeDark] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight] ||
-           [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark];
+           [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark] ||
+           iTermWorkspaceThemeIsPaired(theme);
 }
 
+// Twin-Sparrow maps these names to its own themes (graphite → graphite, ...),
+// so a paired theme must reach child processes unchanged.
 static BOOL iTermWorkspaceMainViewThemeIsValidForEnvironment(NSString *theme) {
     return [theme isEqualToString:iTermWorkspaceMainViewThemeWhite] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemePorcelain] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeMercury] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeSilver] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeTungsten] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeBlack];
+           [theme isEqualToString:iTermWorkspaceMainViewThemeBlack] ||
+           iTermWorkspaceThemeIsPaired(theme);
 }
 
 static NSString *iTermWorkspaceChromeThemeForEnvironment(void) {

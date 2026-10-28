@@ -39,6 +39,12 @@
     NSRect fill = self.bounds;
     fill.origin.x += insets.left;
     fill.size.width -= insets.left + insets.right;
+    if ([self.delegate respondsToSelector:@selector(titlebarOverlayCornerWidth)]) {
+        const CGFloat cornerWidth = [self.delegate titlebarOverlayCornerWidth];
+        if (cornerWidth > 0) {
+            fill.size.width = MIN(fill.size.width, cornerWidth);
+        }
+    }
     return fill;
 }
 
@@ -87,8 +93,22 @@
                      completion:nil];
 }
 
+- (void)setAlwaysRevealed:(BOOL)alwaysRevealed {
+    if (_alwaysRevealed == alwaysRevealed) {
+        return;
+    }
+    if (!alwaysRevealed) {
+        [self concealImmediately];
+        return;
+    }
+    _alwaysRevealed = YES;
+    _revealed = YES;
+    self.alphaValue = 1;
+    [self setNeedsDisplay:YES];
+}
+
 - (void)concealAnimated {
-    if (!_revealed) {
+    if (!_revealed || _alwaysRevealed) {
         return;
     }
     _revealed = NO;
@@ -100,6 +120,7 @@
 }
 
 - (void)concealImmediately {
+    _alwaysRevealed = NO;
     _revealed = NO;
     self.alphaValue = 0;
 }
@@ -149,7 +170,7 @@
 }
 
 - (void)updateRevealForEvent:(NSEvent *)event {
-    if ([NSEvent pressedMouseButtons]) {
+    if (_alwaysRevealed || [NSEvent pressedMouseButtons]) {
         return;
     }
     const NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
@@ -178,6 +199,11 @@
         // Click-through at rest: the terminal/sidebar under the strip owns
         // clicks. The tracking area still fires (tracking is geometric and
         // independent of hitTest).
+        return nil;
+    }
+    // Outside the painted zone the strip stays click-through even while
+    // revealed, so it never sits on top of a pane's own title bar controls.
+    if (![self pointIsInContentStrip:[self convertPoint:point fromView:self.superview]]) {
         return nil;
     }
     NSView *view = [super hitTest:point];

@@ -1123,6 +1123,9 @@
 		A6F1LES00000000000000B7 /* iTermWorkspaceFilesTreeView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000B3 /* iTermWorkspaceFilesTreeView.m */; };
 		A6F1LES00000000000000B8 /* iTermWorkspaceFileViewerView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000B5 /* iTermWorkspaceFileViewerView.m */; };
 		A6F1LES00000000000000C2 /* iTermWorkspaceChromeMetrics.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000C1 /* iTermWorkspaceChromeMetrics.m */; };
+		A6F1LES00000000000000C5 /* iTermWorkspacePairedTheme.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000C4 /* iTermWorkspacePairedTheme.m */; };
+		A6F1LES00000000000000C8 /* iTermWorkspaceOpenTarget.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000C7 /* iTermWorkspaceOpenTarget.m */; };
+		A6F1LES00000000000000CB /* iTermWorkspaceMainHeaderView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000CA /* iTermWorkspaceMainHeaderView.m */; };
 		A6F0001B2F99000100ABCDEF /* iTermTitlebarOverlayView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F0001A2F99000100ABCDEF /* iTermTitlebarOverlayView.m */; };
 		A606CBF42145AF4800B3A97E /* iTermRootTerminalView.m in Sources */ = {isa = PBXBuildFile; fileRef = A6BDB0BA1B470CBE00F511E6 /* iTermRootTerminalView.m */; };
 		A6F1LES0000000000000031 /* iTermAurelianProjectsModel.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000041 /* iTermAurelianProjectsModel.m */; };
@@ -8857,6 +8860,12 @@
 		A6F1LES00000000000000B5 /* iTermWorkspaceFileViewerView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceFileViewerView.m; sourceTree = "<group>"; };
 		A6F1LES00000000000000C0 /* iTermWorkspaceChromeMetrics.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWorkspaceChromeMetrics.h; sourceTree = "<group>"; };
 		A6F1LES00000000000000C1 /* iTermWorkspaceChromeMetrics.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceChromeMetrics.m; sourceTree = "<group>"; };
+		A6F1LES00000000000000C3 /* iTermWorkspacePairedTheme.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWorkspacePairedTheme.h; sourceTree = "<group>"; };
+		A6F1LES00000000000000C4 /* iTermWorkspacePairedTheme.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspacePairedTheme.m; sourceTree = "<group>"; };
+		A6F1LES00000000000000C6 /* iTermWorkspaceOpenTarget.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWorkspaceOpenTarget.h; sourceTree = "<group>"; };
+		A6F1LES00000000000000C7 /* iTermWorkspaceOpenTarget.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceOpenTarget.m; sourceTree = "<group>"; };
+		A6F1LES00000000000000C9 /* iTermWorkspaceMainHeaderView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWorkspaceMainHeaderView.h; sourceTree = "<group>"; };
+		A6F1LES00000000000000CA /* iTermWorkspaceMainHeaderView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWorkspaceMainHeaderView.m; sourceTree = "<group>"; };
 		A6F000192F99000100ABCDEF /* iTermTitlebarOverlayView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermTitlebarOverlayView.h; sourceTree = "<group>"; };
 		A6F0001A2F99000100ABCDEF /* iTermTitlebarOverlayView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermTitlebarOverlayView.m; sourceTree = "<group>"; };
 		A6D20C66287CC51F0007F479 /* iTermProcessInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iTermProcessInfo.swift; sourceTree = "<group>"; };
@@ -13834,6 +13843,12 @@
 				A6F1LES00000000000000B5 /* iTermWorkspaceFileViewerView.m */,
 				A6F1LES00000000000000C0 /* iTermWorkspaceChromeMetrics.h */,
 				A6F1LES00000000000000C1 /* iTermWorkspaceChromeMetrics.m */,
+				A6F1LES00000000000000C3 /* iTermWorkspacePairedTheme.h */,
+				A6F1LES00000000000000C4 /* iTermWorkspacePairedTheme.m */,
+				A6F1LES00000000000000C6 /* iTermWorkspaceOpenTarget.h */,
+				A6F1LES00000000000000C7 /* iTermWorkspaceOpenTarget.m */,
+				A6F1LES00000000000000C9 /* iTermWorkspaceMainHeaderView.h */,
+				A6F1LES00000000000000CA /* iTermWorkspaceMainHeaderView.m */,
 				A6F1LES0000000000000081 /* iTermWorkspaceArtifact.h */,
 				A6F1LES0000000000000082 /* iTermWorkspaceArtifact.m */,
 				A6F000192F99000100ABCDEF /* iTermTitlebarOverlayView.h */,
@@ -20588,6 +20603,9 @@
 				A6F1LES00000000000000B7 /* iTermWorkspaceFilesTreeView.m in Sources */,
 				A6F1LES00000000000000B8 /* iTermWorkspaceFileViewerView.m in Sources */,
 				A6F1LES00000000000000C2 /* iTermWorkspaceChromeMetrics.m in Sources */,
+				A6F1LES00000000000000C5 /* iTermWorkspacePairedTheme.m in Sources */,
+				A6F1LES00000000000000C8 /* iTermWorkspaceOpenTarget.m in Sources */,
+				A6F1LES00000000000000CB /* iTermWorkspaceMainHeaderView.m in Sources */,
 				A6F0001B2F99000100ABCDEF /* iTermTitlebarOverlayView.m in Sources */,
 				4C4BE71D1C8948BD8CD672BC /* iTermLayoutCalculator.m in Sources */,
 				A605A1DB2EB292530072ED7E /* NSButton+iTerm.swift in Sources */,

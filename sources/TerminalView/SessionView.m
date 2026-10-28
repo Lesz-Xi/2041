@@ -1956,6 +1956,12 @@ typedef NS_ENUM(NSInteger, SessionViewTrackingMode) {
 - (void)draggingSession:(NSDraggingSession *)session
            endedAtPoint:(NSPoint)aPoint
               operation:(NSDragOperation)operation {
+    // 2041: a pane released where nothing accepted it stays where it was. A
+    // stray release should not spawn a window; moving a pane to its own window
+    // stays available from the menu (moveSessionToWindow:).
+    if (operation == NSDragOperationNone) {
+        return;
+    }
     if (![[MovePaneController sharedInstance] dragFailed]) {
         [[MovePaneController sharedInstance] dropInSession:nil half:kNoHalf atPoint:aPoint];
     }

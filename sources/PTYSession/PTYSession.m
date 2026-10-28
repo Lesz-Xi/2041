@@ -200,6 +200,7 @@
 #import "iTermVariableScope.h"
 #import "iTermWarning.h"
 #import "iTermWebSocketCookieJar.h"
+#import "iTermWorkspacePairedTheme.h"
 #import "iTermWorkingDirectoryPoller.h"
 #import <apr-1/apr_base64.h>
 #include <stdlib.h>
@@ -260,7 +261,8 @@ static BOOL iTermWorkspaceMainViewThemeIsValid(NSString *theme) {
            [theme isEqualToString:iTermWorkspaceMainViewThemeMercury] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeSilver] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeTungsten] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeBlack];
+           [theme isEqualToString:iTermWorkspaceMainViewThemeBlack] ||
+           iTermWorkspaceThemeIsPaired(theme);
 }
 
 static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
@@ -278,7 +280,8 @@ static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
 static BOOL iTermWorkspaceMainViewThemeIsLight(void) {
     NSString *theme = iTermWorkspaceMainViewCurrentTheme();
     return !([theme isEqualToString:iTermWorkspaceMainViewThemeTungsten] ||
-             [theme isEqualToString:iTermWorkspaceMainViewThemeBlack]);
+             [theme isEqualToString:iTermWorkspaceMainViewThemeBlack] ||
+             iTermWorkspaceThemeIsPaired(theme));
 }
 
 static NSString *iTermWorkspaceCurrentCursorStyle(void) {
@@ -310,6 +313,9 @@ static CGFloat iTermWorkspaceContentAlpha(void) {
 
 static NSColor *iTermWorkspaceMainViewBackgroundColor(void) {
     NSString *theme = iTermWorkspaceMainViewCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeGroundColor(theme, iTermWorkspaceContentAlpha());
+    }
     if ([theme isEqualToString:iTermWorkspaceMainViewThemeWhite]) {
         return [NSColor colorWithCalibratedRed:250.0 / 255.0
                                          green:250.0 / 255.0
@@ -347,11 +353,19 @@ static NSColor *iTermWorkspaceMainViewBackgroundColor(void) {
 }
 
 static NSColor *iTermWorkspaceMainViewForegroundColor(void) {
+    NSString *theme = iTermWorkspaceMainViewCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeInkColor(theme);
+    }
     return [NSColor colorWithCalibratedWhite:(iTermWorkspaceMainViewThemeIsLight() ? 0.10 : 0.92)
                                        alpha:1];
 }
 
 static NSColor *iTermWorkspaceMainViewSecondaryColor(void) {
+    NSString *theme = iTermWorkspaceMainViewCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeSecondaryInkColor(theme);
+    }
     return [NSColor colorWithCalibratedWhite:(iTermWorkspaceMainViewThemeIsLight() ? 0.24 : 0.82)
                                        alpha:1];
 }

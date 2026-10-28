@@ -220,13 +220,45 @@ static BOOL iTermAurelianValidColorHex(NSString *value) {
     if (!project || delta == 0) {
         return;
     }
-    NSInteger index = [_projects indexOfObject:project];
-    NSInteger target = index + delta;
-    if (target < 0 || target >= (NSInteger)_projects.count) {
+    // Pinned and unpinned projects render as separate lists, so a step that
+    // landed on a project from the other list would look like no move at all.
+    const NSInteger index = [_projects indexOfObject:project];
+    const NSInteger step = delta > 0 ? 1 : -1;
+    NSInteger remaining = labs(delta);
+    NSInteger target = index;
+    for (NSInteger i = index + step; remaining > 0 && i >= 0 && i < (NSInteger)_projects.count; i += step) {
+        if (_projects[i].pinned == project.pinned) {
+            target = i;
+            remaining--;
+        }
+    }
+    if (target == index) {
         return;
     }
     [_projects removeObjectAtIndex:index];
     [_projects insertObject:project atIndex:target];
+    [self save];
+}
+
+- (void)reorderProjectsWithIdentifiers:(NSArray<NSString *> *)identifiers {
+    NSMutableArray<NSString *> *current = [NSMutableArray arrayWithCapacity:_projects.count];
+    NSMutableDictionary<NSString *, iTermAurelianProject *> *byIdentifier = [NSMutableDictionary dictionary];
+    for (iTermAurelianProject *project in _projects) {
+        [current addObject:project.identifier];
+        byIdentifier[project.identifier] = project;
+    }
+    if (byIdentifier.count != current.count) {
+        // Duplicate identities: rebuilding by identifier would drop a project.
+        return;
+    }
+    NSArray<NSString *> *ordered = iTermAurelianSidebarOrderByPlacing(identifiers, current);
+    if ([ordered isEqualToArray:current]) {
+        return;
+    }
+    [_projects removeAllObjects];
+    for (NSString *identifier in ordered) {
+        [_projects addObject:byIdentifier[identifier]];
+    }
     [self save];
 }
 
@@ -277,3 +309,22 @@ static BOOL iTermAurelianValidColorHex(NSString *value) {
 }
 
 @end
+
+NSArray<NSString *> *iTermAurelianSidebarOrderByPlacing(NSArray<NSString *> *placed,
+                                                        NSArray<NSString *> *current) {
+    NSSet<NSString *> *currentSet = [NSSet setWithArray:current];
+    NSMutableOrderedSet<NSString *> *incoming = [NSMutableOrderedSet orderedSet];
+    for (NSString *identifier in placed) {
+        if ([currentSet containsObject:identifier]) {
+            [incoming addObject:identifier];
+        }
+    }
+    NSMutableArray<NSString *> *result = [current mutableCopy];
+    NSUInteger next = 0;
+    for (NSUInteger i = 0; i < result.count && next < incoming.count; i++) {
+        if ([incoming containsObject:result[i]]) {
+            result[i] = incoming[next++];
+        }
+    }
+    return result;
+}

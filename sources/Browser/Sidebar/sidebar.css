@@ -47,7 +47,9 @@
   --sb-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-[data-theme="dark"] {
+[data-theme="dark"],
+[data-theme="graphite"],
+[data-theme="carbon"] {
   --sb-bg: transparent;
   --sb-ink: rgba(231, 226, 216, 0.94);
   --sb-ink-secondary: rgba(231, 226, 216, 0.56);
@@ -67,6 +69,49 @@
   --sb-live: rgba(231, 226, 216, 0.74);
   --sb-accent-bar: rgba(231, 226, 216, 0.55);
   --sb-ink-tertiary: rgba(231, 226, 216, 0.36);
+}
+
+/* 2041 paired themes (Paper "2041 Theme"). The native rail paints the
+   ground; these keep the dark plate's alphas and swap its warm ink for the
+   theme's own ink and dim swatches, so rows read in the window's material. */
+[data-theme="graphite"] {
+  --sb-ink: rgba(221, 220, 218, 0.94);
+  --sb-ink-secondary: rgba(221, 220, 218, 0.56);
+  --sb-ink-muted: rgba(144, 145, 145, 0.62);
+  --sb-eyebrow: rgba(221, 220, 218, 0.46);
+  --sb-icon: rgba(221, 220, 218, 0.56);
+  --sb-hairline: rgba(221, 220, 218, 0.10);
+  --sb-field-ink: rgba(221, 220, 218, 0.88);
+  --sb-live: rgba(221, 220, 218, 0.74);
+  --sb-accent-bar: rgba(221, 220, 218, 0.55);
+  --sb-ink-tertiary: rgba(221, 220, 218, 0.36);
+}
+
+/* Carbon's sidebar follows Conductor's (measured from its window): a warm
+   #23211E ground painted natively, quiet warm-gray rows, #8C8B8A labels and
+   plates that land on its #2E2B28 card tone. Alphas are solved against that
+   ground: ink .87 -> #C8C5C2, eyebrow .55 -> #8C8985 (Conductor's label tone),
+   icon .71 -> #AAA7A3, selected .05 -> #2E2C29. Secondary text sits a step
+   brighter (.60) than Conductor's so subtitles keep 4.5:1 on a selected row. */
+[data-theme="carbon"] {
+  --sb-ink: rgba(225, 222, 218, 0.87);
+  --sb-ink-secondary: rgba(225, 222, 218, 0.60);
+  --sb-ink-muted: rgba(225, 222, 218, 0.58);
+  --sb-hover: rgba(255, 250, 244, 0.035);
+  --sb-active: rgba(255, 250, 244, 0.07);
+  --sb-pressed: rgba(255, 250, 244, 0.10);
+  --sb-selected: rgba(255, 250, 244, 0.05);
+  --sb-eyebrow: rgba(225, 222, 218, 0.55);
+  --sb-icon: rgba(225, 222, 218, 0.71);
+  --sb-hairline: rgba(255, 250, 244, 0.09);
+  --sb-scrollbar: rgba(255, 250, 244, 0.16);
+  --sb-field-bg: rgba(255, 250, 244, 0.045);
+  --sb-field-ink: rgba(225, 222, 218, 0.85);
+  --sb-avatar-bg: rgba(255, 250, 244, 0.08);
+  --sb-attention: rgba(118, 173, 255, 0.95);
+  --sb-live: rgba(225, 222, 218, 0.74);
+  --sb-accent-bar: rgba(225, 222, 218, 0.55);
+  --sb-ink-tertiary: rgba(225, 222, 218, 0.38);
 }
 
 * {
@@ -99,7 +144,8 @@ body {
   position: relative;
 }
 
-/* ── Top bar: collapse + search trigger ─────────────────────── */
+/* ── Top bar: files + search (the sidebar toggle is native, in the
+      titlebar band beside the window buttons) ───────────────────── */
 .topbar {
   flex: 0 0 auto;
   display: flex;
@@ -113,6 +159,7 @@ body {
   display: flex;
   align-items: center;
   gap: 2px;
+  margin-left: auto;
 }
 #newFolder[hidden] {
   display: none;
@@ -858,4 +905,31 @@ body {
   display: block;
   overflow: visible;
   flex: 0 0 var(--sb-mark);
+}
+
+/* Drag to reorder (unpinned Projects, Recents). The lifted unit rides the
+   pointer on the selected plate and its neighbours slide to make room; no
+   shadow, so the lift reads through plate and order alone. Transitions exist
+   only while a drag is live, so the drop never animates from a stale offset. */
+html.reordering,
+html.reordering * {
+  cursor: grabbing !important;
+}
+
+html.reordering [data-reorder] {
+  transition: transform 160ms var(--sb-ease);
+}
+
+html.reordering [data-reorder].dragging {
+  position: relative;
+  z-index: 2;
+  transition: none;
+  background: var(--sb-selected);
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.reordering [data-reorder] {
+    transition: none;
+  }
 }

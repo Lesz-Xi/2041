@@ -45,6 +45,7 @@
 #import "PTYSession.h"
 #import "PTYTab.h"
 #import "iTermAurelianProjectsModel.h"
+#import "iTermWorkspaceOpenTarget.h"
 #import "iTermWorkspaceArtifact.h"
 #import "iTerm2SharedARC-Swift.h"
 #import "iTermUserDefaults.h"
@@ -263,6 +264,7 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
     iTermRootTerminalViewDelegate,
     iTermToolbeltViewDelegate,
     iTermWorkspaceRailViewDelegate,
+    iTermWorkspaceOpenTargetHost,
     NSComboBoxDelegate,
     NSFontChanging,
     NSMenuItemValidation,
@@ -10468,6 +10470,8 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 
 static NSString *const kAurelianNodesFilterKey = @"NoSyncAurelianRecentsFilter";
 static NSString *const kAurelianPinnedSessionGUIDsKey = @"NoSyncAurelianPinnedSessionGUIDs";
+static NSString *const kAurelianRecentsOrderGUIDsKey = @"NoSyncAurelianRecentsOrderGUIDs";
+static const NSUInteger kAurelianRecentsOrderLimit = 500;
 
 // Feeds the Projects sidebar. Project metadata is global, but live Terminal
 // nodes are window-local: each rail controls only tabs owned by its terminal.
@@ -10601,7 +10605,7 @@ static NSString *const kAurelianPinnedSessionGUIDsKey = @"NoSyncAurelianPinnedSe
     rail.sidebarWorkspaceName = workspaceName;
     rail.sidebarMcpDirectory = self.currentSession.currentLocalWorkingDirectory;
     [rail setSidebarProjectItems:projects
-                   unfiledItems:unfiled
+                   unfiledItems:[self workspaceSidebarRowsInRecentsOrder:unfiled]
                     nodesFilter:filter
                     profileName:workspaceName];
 }
@@ -10830,6 +10834,117 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     [self updateWorkspaceSidebarLists];
 }
 
+#pragma mark Open target
+
+// ⌘-click and the header's "Open in" button reach 2041's own preview through
+// here: HTML in the sidecar browser, everything else in the main preview panel
+// (images, Markdown, text; unreadable files get a "Preview unavailable" note).
+- (void)workspaceOpenTargetPreviewFileAtPath:(NSString *)path {
+    NSString *extension = path.pathExtension.lowercaseString;
+    if ([extension isEqualToString:@"html"] || [extension isEqualToString:@"htm"]) {
+        if (!_contentView.shouldShowWorkspaceSidecar) {
+            [self toggleWorkspaceSidecarVisibility:nil];
+        }
+        [_contentView openHTMLFileInBrowserAtPath:path];
+        return;
+    }
+    [self rootTerminalView:_contentView didRequestOpenWorkspaceSidecarPath:path isDirectory:NO];
+}
+
+- (NSString *)workspaceOpenTargetCurrentDirectory {
+    return self.currentSession.currentLocalWorkingDirectory;
+}
+
+#pragma mark Sidebar order
+
+// Session GUIDs in the order the user placed Recents rows. Global like the
+// pinned list; rows are keyed by GUID, so a window only matches its own.
+- (NSArray<NSString *> *)workspaceSidebarRecentsOrder {
+    NSArray *stored = [[NSUserDefaults standardUserDefaults] stringArrayForKey:kAurelianRecentsOrderGUIDsKey];
+    return stored ?: @[];
+}
+
+// Placed rows take the slots they occupy in tab order, in the order they were
+// placed; a row never placed (a new session) keeps its tab-order slot.
+- (NSArray<NSDictionary *> *)workspaceSidebarRowsInRecentsOrder:(NSArray<NSDictionary *> *)rows {
+    NSArray<NSString *> *order = [self workspaceSidebarRecentsOrder];
+    if (!order.count || rows.count < 2) {
+        return rows;
+    }
+    NSMutableArray<NSString *> *natural = [NSMutableArray arrayWithCapacity:rows.count];
+    NSMutableDictionary<NSString *, NSDictionary *> *rowsByGUID = [NSMutableDictionary dictionaryWithCapacity:rows.count];
+    for (NSDictionary *row in rows) {
+        NSString *guid = row[@"id"];
+        if (rowsByGUID[guid]) {
+            // One row per session is the list's invariant; keep tab order if not.
+            return rows;
+        }
+        [natural addObject:guid];
+        rowsByGUID[guid] = row;
+    }
+    NSMutableArray<NSDictionary *> *ordered = [NSMutableArray arrayWithCapacity:rows.count];
+    for (NSString *guid in iTermAurelianSidebarOrderByPlacing(order, natural)) {
+        [ordered addObject:rowsByGUID[guid]];
+    }
+    return ordered;
+}
+
+// The placed rows lead, in their new order, ahead of remembered sessions the
+// page did not show (filtered out, or in another window). Only live sessions
+// are kept, so closed ones drop out of the list on the next move.
+- (void)workspaceSidebarPlaceRecentsInOrder:(NSArray<NSString *> *)guids {
+    iTermController *controller = [iTermController sharedInstance];
+    NSMutableOrderedSet<NSString *> *order = [NSMutableOrderedSet orderedSet];
+    for (NSString *guid in [guids arrayByAddingObjectsFromArray:[self workspaceSidebarRecentsOrder]]) {
+        if (order.count >= kAurelianRecentsOrderLimit) {
+            break;
+        }
+        if ([controller sessionWithGUID:guid]) {
+            [order addObject:guid];
+        }
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:order.array forKey:kAurelianRecentsOrderGUIDsKey];
+    [self updateWorkspaceSidebarLists];
+}
+
+// Recents as the sidebar shows them now: unfiled rows that are not pinned.
+- (NSArray<NSString *> *)workspaceSidebarShownRecentGUIDs {
+    NSMutableArray<NSString *> *shown = [NSMutableArray array];
+    for (NSDictionary *row in _contentView.workspaceRailView.sidebarUnfiledItems) {
+        NSString *guid = [row[@"id"] isKindOfClass:NSString.class] ? row[@"id"] : nil;
+        if (guid.length && ![row[@"pinned"] boolValue]) {
+            [shown addObject:guid];
+        }
+    }
+    return shown;
+}
+
+// Keyboard path for a Recents drag: swap with the neighbouring row.
+- (void)workspaceSidebarMoveRecentSession:(NSString *)guid by:(NSInteger)delta {
+    NSMutableArray<NSString *> *shown = [[[self workspaceSidebarShownRecentGUIDs] mutableCopy] autorelease];
+    const NSUInteger index = [shown indexOfObject:guid];
+    if (index == NSNotFound) {
+        return;
+    }
+    const NSInteger target = (NSInteger)index + delta;
+    if (target < 0 || target >= (NSInteger)shown.count) {
+        return;
+    }
+    [shown exchangeObjectAtIndex:index withObjectAtIndex:target];
+    [self workspaceSidebarPlaceRecentsInOrder:shown];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didReorderSidebarSection:(NSString *)section
+                 identifiers:(NSArray<NSString *> *)identifiers {
+    if ([section isEqualToString:@"projects"]) {
+        [[iTermAurelianProjectsModel sharedInstance] reorderProjectsWithIdentifiers:identifiers];
+        [self refreshWorkspaceSidebarListsForAllTerminals];
+    } else if ([section isEqualToString:@"recents"]) {
+        [self workspaceSidebarPlaceRecentsInOrder:identifiers];
+    }
+}
+
 #pragma mark Sidebar context menus
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
@@ -10979,6 +11094,23 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     }
 
     [menu addItem:[NSMenuItem separatorItem]];
+    NSArray<NSString *> *shownRecents = [self workspaceSidebarShownRecentGUIDs];
+    const NSUInteger recentIndex = [shownRecents indexOfObject:identifier];
+    if (recentIndex != NSNotFound && shownRecents.count > 1) {
+        if (recentIndex > 0) {
+            [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Move Up"
+                                                          keyChar:@""
+                                                           action:@selector(workspaceSidebarMoveRecentUp:)
+                                                    representedObj:identifier]];
+        }
+        if (recentIndex + 1 < shownRecents.count) {
+            [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Move Down"
+                                                          keyChar:@""
+                                                           action:@selector(workspaceSidebarMoveRecentDown:)
+                                                    representedObj:identifier]];
+        }
+        [menu addItem:[NSMenuItem separatorItem]];
+    }
     if (tab && !tab.projectIdentifier.length) {
         [menu addItem:[self workspaceSidebarMenuItemWithTitle:@"Make This a Project"
                                                       keyChar:@""
@@ -11087,6 +11219,18 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 - (void)workspaceSidebarMoveProjectDown:(NSMenuItem *)sender {
     [[iTermAurelianProjectsModel sharedInstance] moveIdentifier:sender.representedObject by:1];
     [self refreshWorkspaceSidebarListsForAllTerminals];
+}
+
+- (void)workspaceSidebarMoveRecentUp:(NSMenuItem *)sender {
+    if ([sender.representedObject isKindOfClass:NSString.class]) {
+        [self workspaceSidebarMoveRecentSession:sender.representedObject by:-1];
+    }
+}
+
+- (void)workspaceSidebarMoveRecentDown:(NSMenuItem *)sender {
+    if ([sender.representedObject isKindOfClass:NSString.class]) {
+        [self workspaceSidebarMoveRecentSession:sender.representedObject by:1];
+    }
 }
 
 - (void)workspaceSidebarTogglePinProject:(NSMenuItem *)sender {
@@ -16332,6 +16476,10 @@ static BOOL iTermApproximatelyEqualRects(NSRect lhs, NSRect rhs, double epsilon)
         decorationSize.height += iTermGetStatusBarHeight();
     }
     decorationSize.width += _contentView.workspaceChromeReservedWidthForWindowSizing;
+    // The main header takes its height from the terminal column; without it
+    // here, fitting the window to the terminal shrinks the window by the
+    // header on every pass until only the header is left.
+    decorationSize.height += _contentView.workspaceChromeReservedHeightForWindowSizing;
     NSSize result = [[self window] frameRectForContentRect:NSMakeRect(0, 0, decorationSize.width, decorationSize.height)].size;
     if (self.shouldCompensateForDisappearingTabBarAccessory) {
         // Tab bar is currently an accessory but is about to go away and should not be included.
