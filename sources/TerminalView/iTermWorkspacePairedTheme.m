@@ -89,3 +89,7 @@ NSColor *iTermWorkspacePairedThemeInkColor(NSString *theme) {
 NSColor *iTermWorkspacePairedThemeSecondaryInkColor(NSString *theme) {
     return iTermWorkspacePairedThemeColor(iTermWorkspacePairedThemeRampForTheme(theme).secondaryInk, 1.0);
 }
+
+NSColor *iTermWorkspacePairedThemeAccentColor(NSString *theme) {
+    return iTermWorkspacePairedThemeColor(0xF0883E, 1.0);
+}

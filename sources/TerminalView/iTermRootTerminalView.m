@@ -11360,6 +11360,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
         // Above the terminal, below the titlebar overlay (added topmost later).
         [self addSubview:_workspaceMainHeaderView positioned:NSWindowAbove relativeTo:self.tabView];
     }
+    [self updateWorkspaceMainHeaderLeadingInset];
 }
 
 - (NSRect)workspaceMainHeaderFrame {
@@ -11400,6 +11401,25 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     }
     return [self workspaceMainHeaderIsDark] ? [NSColor colorWithSRGBRed:225.0 / 255.0 green:222.0 / 255.0 blue:218.0 / 255.0 alpha:0.9]
                                             : [NSColor colorWithWhite:0 alpha:0.82];
+}
+
+// The theme accent: the paired themes' orange (#F0883E, about 6:1 on dark
+// chrome), the same on other dark chrome, and a deeper cut on light chrome
+// (#C2570C) so the mark stays visible there.
+- (NSColor *)workspaceMainHeaderAccentColor {
+    NSString *theme = iTermWorkspaceChromeCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeAccentColor(theme);
+    }
+    return [self workspaceMainHeaderIsDark] ? [NSColor colorWithSRGBRed:0xF0 / 255.0 green:0x88 / 255.0 blue:0x3E / 255.0 alpha:1]
+                                            : [NSColor colorWithSRGBRed:0xC2 / 255.0 green:0x57 / 255.0 blue:0x0C / 255.0 alpha:1];
+}
+
+// Green for commits moving between the branch and its upstream (the ahead and
+// behind arrows); a deeper cut on light chrome.
+- (NSColor *)workspaceMainHeaderSyncColor {
+    return [self workspaceMainHeaderIsDark] ? [NSColor colorWithSRGBRed:0x56 / 255.0 green:0xC2 / 255.0 blue:0x6A / 255.0 alpha:1]
+                                            : [NSColor colorWithSRGBRed:0x2E / 255.0 green:0x8A / 255.0 blue:0x44 / 255.0 alpha:1];
 }
 
 - (NSColor *)workspaceMainHeaderMenuSecondaryInkColor {
@@ -11569,6 +11589,22 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     if (covered) {
         [self addSubview:button positioned:NSWindowAbove relativeTo:nil];
     }
+    [self updateWorkspaceMainHeaderLeadingInset];
+}
+
+// The header's leading content starts after whatever sits over its leading
+// end: the window buttons and the sidebar toggle while the sidebar is closed.
+- (void)updateWorkspaceMainHeaderLeadingInset {
+    if (!_workspaceMainHeaderView) {
+        return;
+    }
+    const CGFloat headerMinX = NSMinX(_workspaceMainHeaderView.frame);
+    NSButton *toggle = self.workspaceRailRevealButton;
+    CGFloat inset = 12;
+    if (toggle && !toggle.isHidden && NSMaxX(toggle.frame) > headerMinX) {
+        inset = NSMaxX(toggle.frame) - headerMinX + 8;
+    }
+    _workspaceMainHeaderView.leadingInset = inset;
 }
 
 - (NSColor *)workspaceMainHeaderHairlineColor {
@@ -11582,6 +11618,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     const CGFloat leftChrome = [self workspaceRailWidth] + [self workspaceFilesTreeWidth];
     if (_workspaceMainHeaderView && !_workspaceMainHeaderView.hidden) {
         _workspaceMainHeaderView.frame = [self workspaceMainHeaderFrame];
+        [self updateWorkspaceMainHeaderLeadingInset];
     }
     if (leftChrome <= 0 || _workspaceDesignLabBackFaceActive) {
         _workspaceLeftChromeEdgeView.hidden = YES;

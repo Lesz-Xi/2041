@@ -23,6 +23,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSColor *)workspaceMainHeaderMenuSurfaceColor;
 - (NSColor *)workspaceMainHeaderMenuInkColor;
 - (NSColor *)workspaceMainHeaderMenuSecondaryInkColor;
+// The theme's accent, for the few marks that should read before the text.
+- (NSColor *)workspaceMainHeaderAccentColor;
+// The colour for commits to push or pull (the repository line's arrows).
+- (NSColor *)workspaceMainHeaderSyncColor;
 @end
 
 @interface iTermWorkspaceMainHeaderView : NSView
@@ -31,6 +35,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, weak, nullable) id<iTermWorkspaceOpenTargetHost> host;
 // Laid out at the trailing edge while it is visible (the sidecar toggle).
 @property(nonatomic, strong, nullable) NSView *trailingAccessoryView;
+// Where the leading content (the repository line) starts. Larger while the
+// window buttons and the sidebar toggle sit over the header's leading end.
+@property(nonatomic) CGFloat leadingInset;
 
 // Re-reads colors and the current open target.
 - (void)refresh;
