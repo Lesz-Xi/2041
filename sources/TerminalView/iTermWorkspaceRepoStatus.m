@@ -6,6 +6,8 @@
 #import "iTermWorkspaceRepoStatus.h"
 
 #import <CoreServices/CoreServices.h>
+#import <signal.h>
+#import <sys/mount.h>
 
 NSString *const iTermWorkspaceRepoMonitorDidChangeNotification = @"iTermWorkspaceRepoMonitorDidChangeNotification";
 
@@ -242,10 +244,15 @@ static NSString *iTermWorkspaceRepoGitPath(void) {
 }
 
 // Runs git in `directory` and returns its stdout, or nil on failure or after
-// `timeout`. Read-only by construction: no optional locks (the user's own git
-// never finds the index locked by us) and no fsmonitor (a repository cannot
-// make us execute its configured command).
-static NSData *iTermWorkspaceRunGit(NSString *directory, NSArray<NSString *> *arguments, NSTimeInterval timeout) {
+// `timeout`. `exitStatus` (optional) receives git's exit status, or -1 when
+// there is no definite answer (git missing, not launched, or killed). No
+// optional locks (the user's own git never finds the index locked by us) and
+// no fsmonitor; repository-configured filters are checked separately
+// (iTermWorkspaceRepoConfiguresFilters), since no flag turns them off.
+static NSData *iTermWorkspaceRunGit(NSString *directory, NSArray<NSString *> *arguments, NSTimeInterval timeout, int *exitStatus) {
+    if (exitStatus) {
+        *exitStatus = -1;
+    }
     NSString *git = iTermWorkspaceRepoGitPath();
     if (!git || !directory.length) {
         return nil;
@@ -273,18 +280,30 @@ static NSData *iTermWorkspaceRunGit(NSString *directory, NSArray<NSString *> *ar
     if (![task launchAndReturnError:nil]) {
         return nil;
     }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)),
-                   dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        if (task.isRunning) {
-            [task terminate];
+    // SIGTERM first, then SIGKILL: a git that ignores the first must not hold
+    // the monitor's queue, which every later refresh waits behind.
+    const pid_t pid = task.processIdentifier;
+    dispatch_queue_t killQueue = dispatch_get_global_queue(QOS_CLASS_UTILITY, 0);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)), killQueue, ^{
+        if (!task.isRunning) {
+            return;
         }
+        [task terminate];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), killQueue, ^{
+            if (task.isRunning) {
+                kill(pid, SIGKILL);
+            }
+        });
     });
     NSData *data = [pipe.fileHandleForReading readDataToEndOfFile];
     [task waitUntilExit];
-    if (task.terminationReason != NSTaskTerminationReasonExit || task.terminationStatus != 0) {
+    if (task.terminationReason != NSTaskTerminationReasonExit) {
         return nil;
     }
-    return data;
+    if (exitStatus) {
+        *exitStatus = task.terminationStatus;
+    }
+    return task.terminationStatus == 0 ? data : nil;
 }
 
 static NSArray<NSString *> *iTermWorkspaceGitLines(NSData *data) {
@@ -327,6 +346,44 @@ static const NSTimeInterval kRepoGitTimeout = 2.0;
 static const NSTimeInterval kRepoRefreshDebounce = 0.35;
 static const NSTimeInterval kRepoRefreshMinimumInterval = 1.0;
 static const NSTimeInterval kRepoSafetyPollInterval = 15.0;
+
+// A clean, smudge or process filter is a command `git status` runs on files
+// whose stat data changed, and no flag turns filters off. Filters from the
+// user's own (global) or the system config are trusted, as the user's git
+// runs them anyway; one the repository configures for itself (local or
+// worktree scope, includes too) is not, so status never runs there. Reading
+// config runs nothing. Fails closed: no definite answer counts as configured.
+static BOOL iTermWorkspaceRepoConfiguresFilters(NSString *root) {
+    int status = -1;
+    NSData *data = iTermWorkspaceRunGit(root,
+                                        @[ @"config", @"--show-scope", @"--get-regexp", @"^filter\\..*\\.(clean|smudge|process)$" ],
+                                        kRepoGitTimeout,
+                                        &status);
+    if (status == 1) {
+        // No filter configured anywhere.
+        return NO;
+    }
+    if (status != 0) {
+        return YES;
+    }
+    for (NSString *line in iTermWorkspaceGitLines(data)) {
+        NSString *scope = [line componentsSeparatedByString:@"\t"].firstObject;
+        if (![scope isEqualToString:@"global"] && ![scope isEqualToString:@"system"]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+// git on a network volume can block in the kernel past any signal, holding the
+// monitor's queue; the line stays off for directories there.
+static BOOL iTermWorkspaceRepoDirectoryIsLocal(NSString *directory) {
+    struct statfs info;
+    if (statfs(directory.fileSystemRepresentation, &info) != 0) {
+        return NO;
+    }
+    return (info.f_flags & MNT_LOCAL) != 0;
+}
 
 @implementation iTermWorkspaceRepoMonitor {
     dispatch_queue_t _queue;
@@ -386,10 +443,27 @@ static const NSTimeInterval kRepoSafetyPollInterval = 15.0;
     if (iTermWorkspaceRepoSame(directory, _directory)) {
         return;
     }
+    NSArray<NSString *> *lines = @[];
+    if (directory && iTermWorkspaceRepoDirectoryIsLocal(directory)) {
+        int status = -1;
+        lines = iTermWorkspaceGitLines(iTermWorkspaceRunGit(directory,
+                                                            @[ @"rev-parse", @"--show-toplevel", @"--absolute-git-dir" ],
+                                                            kRepoGitTimeout,
+                                                            &status));
+        if (status != 0 && status != 128) {
+            // No definite answer (a timeout, or git missing or broken): show
+            // nothing for now and leave the directory unrecorded, so the next
+            // tick asks again instead of treating it as no repository until
+            // the shell moves.
+            _directory = nil;
+            [self queue_stopWatching];
+            _rootPath = nil;
+            _webURL = nil;
+            [self queue_publish:nil];
+            return;
+        }
+    }
     _directory = directory;
-    NSArray<NSString *> *lines = directory ? iTermWorkspaceGitLines(iTermWorkspaceRunGit(directory,
-                                                                                          @[ @"rev-parse", @"--show-toplevel", @"--absolute-git-dir" ],
-                                                                                          kRepoGitTimeout)) : @[];
     NSString *root = lines.count >= 1 ? lines[0] : nil;
     if (iTermWorkspaceRepoSame(root, _rootPath)) {
         // Another folder of the same repository: nothing to re-read.
@@ -404,7 +478,8 @@ static const NSTimeInterval kRepoSafetyPollInterval = 15.0;
     }
     NSString *remote = iTermWorkspaceGitLines(iTermWorkspaceRunGit(root,
                                                                    @[ @"config", @"--get", @"remote.origin.url" ],
-                                                                   kRepoGitTimeout)).firstObject;
+                                                                   kRepoGitTimeout,
+                                                                   NULL)).firstObject;
     _webURL = iTermWorkspaceRepoWebURLForRemote(remote);
     NSMutableArray<NSString *> *watched = [NSMutableArray arrayWithObject:root];
     NSString *gitDir = lines.count >= 2 ? lines[1] : nil;
@@ -444,11 +519,18 @@ static const NSTimeInterval kRepoSafetyPollInterval = 15.0;
         return;
     }
     _lastRefresh = CFAbsoluteTimeGetCurrent();
+    // Checked before every status, since the repository's config can change
+    // while it is followed. No line beats a line that ran the repository's
+    // command to draw itself.
+    if (iTermWorkspaceRepoConfiguresFilters(root)) {
+        [self queue_publish:nil];
+        return;
+    }
     NSArray<NSString *> *base = @[ @"status", @"--porcelain=v2", @"--branch", @"-z", @"--ignore-submodules=all" ];
-    NSData *output = iTermWorkspaceRunGit(root, [base arrayByAddingObject:@"--untracked-files=normal"], kRepoGitTimeout);
+    NSData *output = iTermWorkspaceRunGit(root, [base arrayByAddingObject:@"--untracked-files=normal"], kRepoGitTimeout, NULL);
     if (!output) {
         // Very large trees: try again without scanning for untracked files.
-        output = iTermWorkspaceRunGit(root, [base arrayByAddingObject:@"--untracked-files=no"], kRepoGitTimeout);
+        output = iTermWorkspaceRunGit(root, [base arrayByAddingObject:@"--untracked-files=no"], kRepoGitTimeout, NULL);
     }
     [self queue_publish:output ? iTermWorkspaceRepoStatusFromPorcelainV2(output, root, _webURL) : nil];
 }

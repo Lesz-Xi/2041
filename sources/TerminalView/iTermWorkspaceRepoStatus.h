@@ -55,7 +55,9 @@ extern NSString *const iTermWorkspaceRepoMonitorDidChangeNotification;
 // queue when the directory moves to another repository, when files under the
 // repository change (FSEvents, debounced) and on a slow safety poll. It runs
 // with optional locks and fsmonitor disabled, so it never holds the index lock
-// against the user and never executes a repository-configured command.
+// against the user. `git status` would still run a clean or process filter the
+// repository configures for itself, so a repository whose own config defines
+// one gets no line; neither does a directory on a network volume.
 @interface iTermWorkspaceRepoMonitor : NSObject
 @property(nonatomic, readonly, nullable) iTermWorkspaceRepoStatus *status;
 

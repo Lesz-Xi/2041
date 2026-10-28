@@ -1,7 +1,6 @@
 // The header's repository line: where the shell stands (repository, branch,
-// changed paths, ahead/behind), read-only and local. The model itself is
-// exercised natively (parser, remote URLs, a live repository, and a hostile
-// core.fsmonitor that must never run); these checks pin the wiring.
+// changed paths, ahead/behind), read-only and local. Source-level checks that
+// pin the wiring and the runner's safety rules; nothing here runs git.
 // Run: node --test tests/aurelian_repo_line_test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,6 +17,33 @@ test("git runs read-only: no optional locks, no fsmonitor, no prompts, no submod
   assert.match(model, /environment\[@"GIT_TERMINAL_PROMPT"\] = @"0";/);
   assert.match(model, /@"--ignore-submodules=all"/);
   assert.doesNotMatch(model, /@"\/usr\/bin\/git"/);
+});
+
+test("status never runs where the repository configures its own filter", () => {
+  // Regression: `git status` ran a clean filter from the repository's own
+  // .git/config (filter.x.clean = <any command>) as soon as the shell cd'd in.
+  const check = model.slice(model.indexOf("static BOOL iTermWorkspaceRepoConfiguresFilters("), model.indexOf("static BOOL iTermWorkspaceRepoDirectoryIsLocal("));
+  assert.match(check, /@\[ @"config", @"--show-scope", @"--get-regexp", @"\^filter\\\\\.\.\*\\\\\.\(clean\|smudge\|process\)\$" \]/);
+  // Exit 1 is "no match"; any other non-zero answer fails closed.
+  assert.match(check, /if \(status == 1\) \{[\s\S]*?return NO;\s*\}\s*if \(status != 0\) \{\s*return YES;\s*\}/);
+  // Only the user's own and the system config are trusted.
+  assert.match(check, /if \(!\[scope isEqualToString:@"global"\] && !\[scope isEqualToString:@"system"\]\) \{\s*return YES;/);
+  const refresh = model.slice(model.indexOf("- (void)queue_refresh {"), model.indexOf("- (void)queue_publish:"));
+  assert.ok(refresh.indexOf("iTermWorkspaceRepoConfiguresFilters(root)") >= 0);
+  assert.ok(refresh.indexOf("iTermWorkspaceRepoConfiguresFilters(root)") < refresh.indexOf('@"status"'));
+});
+
+test("a git that ignores SIGTERM is killed, so it cannot hold the queue", () => {
+  const runner = model.slice(model.indexOf("static NSData *iTermWorkspaceRunGit("), model.indexOf("static NSArray<NSString *> *iTermWorkspaceGitLines("));
+  assert.match(runner, /\[task terminate\];\s*dispatch_after\([\s\S]*?if \(task\.isRunning\) \{\s*kill\(pid, SIGKILL\);/);
+});
+
+test("only a definite answer about a directory is remembered; network volumes run no git", () => {
+  const follow = model.slice(model.indexOf("- (void)queue_followDirectory:"), model.indexOf("- (void)queue_fileSystemDidChange {"));
+  assert.match(follow, /if \(directory && iTermWorkspaceRepoDirectoryIsLocal\(directory\)\) \{/);
+  // A timeout or a missing git leaves the directory unrecorded, so the next tick asks again.
+  assert.match(follow, /if \(status != 0 && status != 128\) \{[\s\S]*?_directory = nil;[\s\S]*?return;\s*\}\s*\}\s*_directory = directory;/);
+  assert.match(model, /return \(info\.f_flags & MNT_LOCAL\) != 0;/);
 });
 
 test("the remote's web page never carries credentials", () => {
