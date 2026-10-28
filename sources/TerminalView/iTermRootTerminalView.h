@@ -256,6 +256,10 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 - (void)returnTabBarControlView:(iTermTabBarControlView *)tabBarControl NS_AVAILABLE_MAC(10_14);
 - (CGFloat)maximumToolbeltWidthForViewWidth:(CGFloat)viewWidth;
 - (CGFloat)workspaceChromeReservedWidthForWindowSizing;
+// Height of the main header strip above the terminal column. Window sizing
+// must count it as decoration, or fitting the window to the terminal would
+// shrink it by the header on every pass.
+- (CGFloat)workspaceChromeReservedHeightForWindowSizing;
 - (void)updateToolbeltProportionsIfNeeded;
 - (void)setToolbeltProportions:(NSDictionary *)proportions;
 - (void)invalidateAutomaticTabBarBackingHiding;

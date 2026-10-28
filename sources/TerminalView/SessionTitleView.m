@@ -42,6 +42,11 @@ static const CGFloat kButtonSize = 17;
     NSButton *closeButton_;
     NSButton *lockButton_;
     iTermHamburgerButton *menuButton_;
+    // 2041: close and menu sit at the trailing edge and stay quiet until the
+    // pointer is over this header. Alpha, not `hidden`, so VoiceOver can still
+    // reach and press them at rest.
+    NSTrackingArea *_hoverTrackingArea;
+    BOOL _controlsRevealed;
 }
 
 @synthesize title = title_;
@@ -64,12 +69,15 @@ static const CGFloat kLockButtonSize = 14;
         [closeButton_ setBordered:NO];
         [closeButton_ setTitle:@""];
         [[closeButton_ cell] setHighlightsBy:NSContentsCellMask];
+        [closeButton_ setAccessibilityLabel:@"Close pane"];
+        [closeButton_ setToolTip:@"Close pane"];
         [self addSubview:closeButton_];
 
         __weak __typeof(self) weakSelf = self;
         menuButton_ = [[iTermHamburgerButton alloc] initWithMenuProvider:^NSMenu * _Nonnull {
             return [weakSelf menu];
         }];
+        [menuButton_ setAccessibilityLabel:@"Pane menu"];
 
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(modifierShortcutDidChange:)
@@ -113,12 +121,23 @@ static const CGFloat kLockButtonSize = 14;
 
         [self addSubview:label_];
 
+        closeButton_.alphaValue = 0;
+        menuButton_.alphaValue = 0;
         [self layoutSubviews];
         [menuButton_ setAutoresizingMask:NSViewMinXMargin];
+        [closeButton_ setAutoresizingMask:NSViewMinXMargin];
         [lockButton_ setAutoresizingMask:NSViewMinXMargin]; // Stay at right side
         [label_ setAutoresizingMask:NSViewMaxYMargin | NSViewWidthSizable];
         [self addCursorRect:NSMakeRect(0, 0, frame.size.width, frame.size.height)
                      cursor:[NSCursor arrowCursor]];
+
+        _hoverTrackingArea = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                          options:(NSTrackingMouseEnteredAndExited |
+                                                                   NSTrackingActiveInActiveApp |
+                                                                   NSTrackingInVisibleRect)
+                                                            owner:self
+                                                         userInfo:nil];
+        [self addTrackingArea:_hoverTrackingArea];
 
         [self updateTextColor];
     }
@@ -129,31 +148,36 @@ static const CGFloat kLockButtonSize = 14;
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+// 2041 layout, trailing edge inward: menu, close, then the lock badge when the
+// pane is locked. The leading corner stays free of controls, so the window's
+// own buttons can never cover a pane's close button there.
 - (void)layoutSubviews {
     const NSRect frame = self.frame;
-    double x = kMargin;
-    closeButton_.frame = NSMakeRect(x,
-                                    (frame.size.height - kButtonSize) / 2,
-                                    kButtonSize,
-                                    kButtonSize);
-    x += closeButton_.frame.size.width + kMargin;
     menuButton_.frame = NSMakeRect(frame.size.width - menuButton_.image.size.width - 6,
                                    (frame.size.height - menuButton_.image.size.height) / 2,
                                    menuButton_.image.size.width,
                                    menuButton_.image.size.height);
-    lockButton_.frame = NSMakeRect(menuButton_.frame.origin.x - kMargin - kLockButtonSize,
+    closeButton_.frame = NSMakeRect(NSMinX(menuButton_.frame) - kMargin - kButtonSize,
+                                    (frame.size.height - kButtonSize) / 2,
+                                    kButtonSize,
+                                    kButtonSize);
+    lockButton_.frame = NSMakeRect(NSMinX(closeButton_.frame) - kMargin - kLockButtonSize,
                                    (frame.size.height - kLockButtonSize) / 2,
                                    kLockButtonSize,
                                    kLockButtonSize);
     [label_ sizeToFit];
     NSRect lframe = label_.frame;
+    const CGFloat x = kMargin + 3;
     lframe.origin.x = x;
     lframe.origin.y = (frame.size.height - lframe.size.height) / 2 + kBottomMargin;
-    lframe.size.width = menuButton_.frame.origin.x - x - kMargin;
-    if (!lockButton_.isHidden) {
-        lframe.size.width -= kMargin + kLockButtonSize;
-    }
+    // The title keeps the same width whether or not the controls are showing,
+    // so hovering never reflows it.
+    lframe.size.width = MAX(0, [self minXOfTrailingControls] - x - kMargin);
     label_.frame = lframe;
+}
+
+- (CGFloat)minXOfTrailingControls {
+    return lockButton_.isHidden ? NSMinX(closeButton_.frame) : NSMinX(lockButton_.frame);
 }
 
 - (void)scrollWheel:(NSEvent *)event {
@@ -182,10 +206,10 @@ static const CGFloat kLockButtonSize = 14;
 - (void)layoutStatusBar {
     if (_statusBarViewController) {
         const CGFloat margin = 5;
-        const CGFloat minX = NSMaxX(closeButton_.frame) + margin;
+        const CGFloat minX = margin;
         _statusBarViewController.view.frame = NSMakeRect(minX,
                                                          1,
-                                                         NSMinX(menuButton_.frame) - margin - minX,
+                                                         MAX(0, [self minXOfTrailingControls] - margin - minX),
                                                          self.frame.size.height);
         label_.hidden = YES;
     } else {
@@ -377,6 +401,36 @@ static const CGFloat kLockButtonSize = 14;
     [label_ setTextColor:[NSColor colorWithCalibratedWhite:whiteLevel alpha:1]];
     menuButton_.contentTintColor = [NSColor secondaryLabelColor];
     [self setNeedsDisplay:YES];
+}
+
+#pragma mark - Hover reveal
+
+- (void)mouseEntered:(NSEvent *)event {
+    [super mouseEntered:event];
+    [self setControlsRevealed:YES];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    [super mouseExited:event];
+    [self setControlsRevealed:NO];
+}
+
+- (void)setControlsRevealed:(BOOL)revealed {
+    if (_controlsRevealed == revealed) {
+        return;
+    }
+    _controlsRevealed = revealed;
+    const CGFloat alpha = revealed ? 1 : 0;
+    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+        closeButton_.alphaValue = alpha;
+        menuButton_.alphaValue = alpha;
+        return;
+    }
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = revealed ? 0.12 : 0.18;
+        self->closeButton_.animator.alphaValue = alpha;
+        self->menuButton_.animator.alphaValue = alpha;
+    }];
 }
 
 - (void)mouseDragged:(NSEvent *)theEvent {

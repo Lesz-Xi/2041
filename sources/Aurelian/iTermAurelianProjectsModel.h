@@ -58,9 +58,21 @@ extern NSString *const iTermAurelianProjectsDidChangeNotification;
 - (void)setColorHex:(nullable NSString *)colorHex forIdentifier:(NSString *)identifier;
 - (void)setCollapsed:(BOOL)collapsed forIdentifier:(NSString *)identifier;
 - (void)setPinned:(BOOL)pinned forIdentifier:(NSString *)identifier;
-// Moves a project up (delta<0) or down (delta>0) within the ordered list.
+// Moves a project up (delta<0) or down (delta>0) past projects in the same
+// sidebar list: pinned projects step past pinned ones, unpinned past unpinned.
 - (void)moveIdentifier:(NSString *)identifier by:(NSInteger)delta;
+// Applies an order the user dragged in one sidebar list. Projects absent from
+// `identifiers` (the other list, or unknown) keep their positions.
+- (void)reorderProjectsWithIdentifiers:(NSArray<NSString *> *)identifiers;
 
 @end
+
+// Sidebar ordering shared by Projects and Recents. The identifiers of
+// `current` that also appear in `placed` are rearranged into `placed`'s order,
+// filling only the slots they already occupy; every other identifier keeps its
+// index. Unknown and repeated entries in `placed` are ignored; `current` must
+// not repeat an identifier. Pure.
+NSArray<NSString *> *iTermAurelianSidebarOrderByPlacing(NSArray<NSString *> *placed,
+                                                        NSArray<NSString *> *current);
 
 NS_ASSUME_NONNULL_END

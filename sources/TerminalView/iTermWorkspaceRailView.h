@@ -131,6 +131,12 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
 // Collapse chevron on a project header was clicked.
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
     didRequestToggleProjectCollapse:(NSString *)identifier;
+// A drag ended with a new visible order. section is @"projects" (unpinned
+// project identifiers) or @"recents" (session GUIDs). Only the rows the page
+// showed are listed; the owner merges them with rows it cannot see.
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+    didReorderSidebarSection:(NSString *)section
+                 identifiers:(NSArray<NSString *> *)identifiers;
 @end
 
 // Sentinel path for "Choose folder…" in suggested directories.

@@ -7,6 +7,7 @@
 
 #import "SplitSelectionView.h"
 #import "iTermAdvancedSettingsModel.h"
+#import "NSAppearance+iTerm.h"
 #import "NSColor+iTerm.h"
 
 @interface SplitSelectionView ()
@@ -184,6 +185,11 @@
             break;
     }
 
+    if ([self usesStockTargetColors]) {
+        [self drawQuietTargetInRect:highlightRect];
+        return;
+    }
+
     NSString *hexColor = [iTermAdvancedSettingsModel splitPaneTargetDropFillColor];
     NSColor *color = [NSColor colorFromHexString:hexColor];
     [color ?: [NSColor colorWithCalibratedRed:0.5 green:0 blue:0 alpha:1] set];
@@ -203,6 +209,67 @@
     if (delegate_ && half_ != kNoHalf) {
         [self _showMessage:theMessage inRect:highlightRect];
     }
+}
+
+// 2041: with iTerm's stock drop colors still in place, show where the pane will
+// land as a quiet plate in the pane's own ink, labelled with the placement,
+// instead of a red block. Custom colors from Advanced Settings still win.
+- (BOOL)usesStockTargetColors {
+    NSString *fill = [iTermAdvancedSettingsModel splitPaneTargetDropFillColor];
+    NSString *border = [iTermAdvancedSettingsModel splitPaneTargetDropBorderColor];
+    NSString *inner = [iTermAdvancedSettingsModel splitPaneTargetDropInnerBorderColor];
+    return ([fill caseInsensitiveCompare:@"#800000"] == NSOrderedSame &&
+            [border caseInsensitiveCompare:@"#ffffff"] == NSOrderedSame &&
+            [inner caseInsensitiveCompare:@"#000000"] == NSOrderedSame);
+}
+
+- (nullable NSString *)placementLabel {
+    switch (half_) {
+        case kNorthHalf:
+            return @"Place above";
+        case kSouthHalf:
+            return @"Place below";
+        case kWestHalf:
+            return @"Place left";
+        case kEastHalf:
+            return @"Place right";
+        case kNoHalf:
+        case kFullPane:
+            return nil;
+    }
+    return nil;
+}
+
+- (void)drawQuietTargetInRect:(NSRect)rect {
+    if (NSIsEmptyRect(rect)) {
+        return;
+    }
+    const BOOL dark = self.effectiveAppearance.it_isDark;
+    NSColor *ink = dark ? [NSColor whiteColor] : [NSColor blackColor];
+    NSBezierPath *plate = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(rect, 4.5, 4.5)
+                                                          xRadius:6
+                                                          yRadius:6];
+    [[ink colorWithAlphaComponent:dark ? 0.10 : 0.07] setFill];
+    [plate fill];
+    [[ink colorWithAlphaComponent:dark ? 0.38 : 0.28] setStroke];
+    plate.lineWidth = 1;
+    [plate stroke];
+
+    NSString *label = [self placementLabel];
+    if (!label) {
+        return;
+    }
+    NSMutableParagraphStyle *paragraph = [[NSMutableParagraphStyle alloc] init];
+    paragraph.alignment = NSTextAlignmentCenter;
+    NSDictionary *attributes = @{ NSFontAttributeName: [NSFont systemFontOfSize:13 weight:NSFontWeightMedium],
+                                  NSForegroundColorAttributeName: [ink colorWithAlphaComponent:0.78],
+                                  NSParagraphStyleAttributeName: paragraph };
+    const NSSize size = [label sizeWithAttributes:attributes];
+    const NSRect labelRect = NSMakeRect(NSMinX(rect),
+                                        NSMidY(rect) - size.height / 2,
+                                        NSWidth(rect),
+                                        size.height);
+    [label drawInRect:labelRect withAttributes:attributes];
 }
 
 - (void)drawInspectWithMessage:(NSString *)message rect:(NSRect)dirtyRect {

@@ -32,6 +32,7 @@
 #import "iTermUserDefaults.h"
 #import "iTermVariableScope.h"
 #import "iTermVariables.h"
+#import "iTermWorkspaceOpenTarget.h"
 
 @implementation iTermURLActionHelper {
     NSInteger _openTargetGeneration;
@@ -257,6 +258,20 @@
 
 #pragma mark - Open Target
 
+// 2041: ⌘-click on a local file or folder opens where the main header's
+// "Open in" button points (Finder, Xcode, Antigravity or 2041 Preview). Only
+// windows that host an open target take part; everything else, and any path
+// the target cannot open, keeps the usual semantic-history behaviour.
+- (BOOL)openPathWithWorkspaceTarget:(NSString *)path {
+    NSWindowController *controller = self.delegate.urlActionHelperWindow.windowController;
+    if (![controller conformsToProtocol:@protocol(iTermWorkspaceOpenTargetHost)]) {
+        return NO;
+    }
+    return iTermWorkspaceOpenTargetOpenPath(iTermWorkspaceOpenTargetCurrent(),
+                                            path,
+                                            (id<iTermWorkspaceOpenTargetHost>)controller);
+}
+
 // If iTerm2 is the handler for the scheme, then the profile is launched directly.
 // Otherwise it's passed to the OS to launch.
 - (void)openURL:(NSURL *)url
@@ -272,6 +287,9 @@ workingDirectory:(NSString *)workingDirectory
         launchProfileInCurrentTerminal:profile
                                withURL:url
                                  style:style];
+        return;
+    }
+    if (url.isFileURL && [self openPathWithWorkspaceTarget:url.path]) {
         return;
     }
     if ([url.scheme isEqualToString:@"file"] && url.fragment) {
@@ -404,6 +422,9 @@ workingDirectory:(NSString *)workingDirectory
                                                                   convertNullsToSpace:YES];
                 NSString *extendedSuffix = locatedSuffix.string;
 
+                if ([self openPathWithWorkspaceTarget:action.fullPath]) {
+                    break;
+                }
                 __weak __typeof(self) weakSelf = self;
                 [self openSemanticHistoryPath:action.fullPath
                                 orRawFilename:action.rawFilename

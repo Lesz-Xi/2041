@@ -7,7 +7,9 @@
  *         outbound window.webkit.messageHandlers.sidebar.postMessage({action,...})
  */
 
-type SidebarTheme = "light" | "dark";
+// graphite and carbon are 2041's paired whole-window themes: the dark plate,
+// inked from their own ramp (sidebar.css).
+type SidebarTheme = "light" | "dark" | "graphite" | "carbon";
 type NodeKindFilter = "all" | "shell" | "agent";
 type ProjectKind = "local" | "github" | "quickstart";
 type RailFacet = "workspace" | "operator" | "engine";
@@ -452,10 +454,15 @@ function railTitle(title: string): string {
 // selected/hovered rows, which are harder to read against than the canvas.
 // Preserve the chosen hue while moving only as far toward white/black as a
 // 3.2:1 icon contrast floor requires in either appearance.
+function sidebarThemeFrom(value: unknown): SidebarTheme {
+  return value === "light" || value === "graphite" || value === "carbon" ? value : "dark";
+}
+
 function markerColorForTheme(hex: string, theme: SidebarTheme): string {
   const rgb = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
-  const surface = theme === "dark" ? [66, 66, 66] : [207, 207, 207];
-  const target = theme === "dark" ? 255 : 0;
+  const dark = theme !== "light";
+  const surface = dark ? [66, 66, 66] : [207, 207, 207];
+  const target = dark ? 255 : 0;
   const luminance = (channels: number[]): number => {
     const linear = channels.map((value) => {
       const s = value / 255;
@@ -548,7 +555,7 @@ function makeTerminalNodeRow(row: TerminalNodeRow, nested = false): HTMLElement 
   return node;
 }
 
-function makeProjectSection(project: ProjectRow): HTMLElement {
+function makeProjectSection(project: ProjectRow, reorderable = false): HTMLElement {
   const section = el("div", "section group");
   const header = el("div", "project-header");
 
@@ -625,7 +632,249 @@ function makeProjectSection(project: ProjectRow): HTMLElement {
       section.appendChild(hint);
     }
   }
+  if (reorderable && !project.editing) armReorder(header, section, "projects", project.id);
   return section;
+}
+
+// ── Drag to reorder (unpinned Projects, Recents) ─────────────────────────
+// Pointer-driven inside the page: an HTML5 drag would start an AppKit drag
+// session that could drop a row onto the terminal. While a drag is live,
+// incoming state is held so a background re-render cannot pull the row out
+// from under the pointer. The drop renders the new order at once and reports
+// the visible order to native, which owns persistence and merging.
+type ReorderSection = "projects" | "recents";
+
+interface ReorderUnit {
+  id: string;
+  node: HTMLElement;
+}
+
+interface ActiveReorder {
+  section: ReorderSection;
+  units: ReorderUnit[];
+  handle: HTMLElement;
+  pointerId: number;
+  from: number;
+  to: number;
+  startY: number; // scroll-content coordinates
+  started: boolean;
+  tops: number[]; // scroll-content coordinates at lift
+  heights: number[];
+}
+
+const REORDER_THRESHOLD_PX = 4;
+const REORDER_EDGE_PX = 28;
+const REORDER_SCROLL_STEP_PX = 10;
+const PENDING_ORDER_TTL_MS = 2000;
+
+let reorderUnits: Record<ReorderSection, ReorderUnit[]> = { projects: [], recents: [] };
+let activeReorder: ActiveReorder | null = null;
+let renderHeldForReorder = false;
+let suppressClickAfterReorder = false;
+let pendingOrder: { section: ReorderSection; ids: string[] } | null = null;
+let pendingOrderTimer: number | undefined;
+
+// Pure: `ids` with the entry at `from` moved to `to`.
+function movedIds(ids: string[], from: number, to: number): string[] {
+  const out = ids.slice();
+  const [moved] = out.splice(from, 1);
+  out.splice(to, 0, moved);
+  return out;
+}
+
+// Pure: where the dragged unit lands — the number of other units whose
+// midpoint (measured at lift) lies above the dragged unit's current centre.
+function reorderTargetIndex(midpoints: number[], from: number, center: number): number {
+  let index = 0;
+  for (let i = 0; i < midpoints.length; i++) {
+    if (i !== from && midpoints[i] < center) index++;
+  }
+  return index;
+}
+
+// Pure: rows ranked by `ids`; rows it does not mention follow in their order.
+function rowsInOrder<T extends { id: string }>(rows: T[], ids: string[]): T[] {
+  const rank = new Map<string, number>();
+  ids.forEach((id, index) => rank.set(id, index));
+  const placed = rows.filter((row) => rank.has(row.id))
+    .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  return placed.concat(rows.filter((row) => !rank.has(row.id)));
+}
+
+// Pure: whether `rows` already list the ids they share with `ids` in that order.
+function sharesOrder(rows: { id: string }[], ids: string[]): boolean {
+  const present = new Set(rows.map((row) => row.id));
+  const expected = ids.filter((id) => present.has(id));
+  const wanted = new Set(expected);
+  const actual = rows.map((row) => row.id).filter((id) => wanted.has(id));
+  return actual.length === expected.length && actual.every((id, index) => id === expected[index]);
+}
+
+function rowsOfSection(section: ReorderSection): { id: string }[] {
+  return section === "projects" ? unpinnedProjects() : recentSessions();
+}
+
+function withPendingOrder<T extends { id: string }>(section: ReorderSection, rows: T[]): T[] {
+  return pendingOrder && pendingOrder.section === section ? rowsInOrder(rows, pendingOrder.ids) : rows;
+}
+
+function clearPendingOrder(): void {
+  pendingOrder = null;
+  if (pendingOrderTimer !== undefined) {
+    clearTimeout(pendingOrderTimer);
+    pendingOrderTimer = undefined;
+  }
+}
+
+function setPendingOrder(section: ReorderSection, ids: string[]): void {
+  clearPendingOrder();
+  pendingOrder = { section, ids };
+  // Native normally echoes the order within a frame. If it never does (it
+  // rejected the move), show what native says rather than a private order.
+  pendingOrderTimer = setTimeout(() => {
+    pendingOrderTimer = undefined;
+    if (pendingOrder) {
+      pendingOrder = null;
+      render();
+    }
+  }, PENDING_ORDER_TTL_MS);
+}
+
+function scrollContentY(clientY: number): number {
+  const scroll = document.getElementById("scroll");
+  return scroll ? clientY - scroll.getBoundingClientRect().top + scroll.scrollTop : clientY;
+}
+
+function armReorder(handle: HTMLElement, unit: HTMLElement, section: ReorderSection, id: string): void {
+  reorderUnits[section].push({ id, node: unit });
+  unit.setAttribute("data-reorder", section);
+  handle.addEventListener("pointerdown", (event: PointerEvent) => {
+    if (event.button !== 0 || activeReorder || activeRename) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.(".kebab, .filter, .chevron, input")) return;
+    const units = reorderUnits[section];
+    const from = units.findIndex((candidate) => candidate.id === id);
+    if (from < 0 || units.length < 2) return;
+    activeReorder = {
+      section,
+      units,
+      handle,
+      pointerId: event.pointerId,
+      from,
+      to: from,
+      startY: scrollContentY(event.clientY),
+      started: false,
+      tops: [],
+      heights: [],
+    };
+  });
+}
+
+function liftReorder(drag: ActiveReorder): void {
+  const scroll = document.getElementById("scroll");
+  const originTop = scroll ? scroll.getBoundingClientRect().top - scroll.scrollTop : 0;
+  for (const unit of drag.units) {
+    const rect = unit.node.getBoundingClientRect();
+    drag.tops.push(rect.top - originTop);
+    drag.heights.push(rect.height);
+  }
+  drag.started = true;
+  try {
+    drag.handle.setPointerCapture(drag.pointerId);
+  } catch {
+    /* pointer already released */
+  }
+  document.documentElement.classList.add("reordering");
+  drag.units[drag.from].node.classList.add("dragging");
+}
+
+// How far neighbours shift to close the lifted unit's gap: its height plus the
+// spacing after it (before it, for the last unit).
+function reorderPitch(drag: ActiveReorder): number {
+  const { tops, heights, from } = drag;
+  if (from + 1 < tops.length) return tops[from + 1] - tops[from];
+  if (from > 0) return tops[from] + heights[from] - (tops[from - 1] + heights[from - 1]);
+  return heights[from];
+}
+
+function trackReorder(event: PointerEvent): void {
+  const drag = activeReorder;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  if (!drag.started) {
+    if (Math.abs(scrollContentY(event.clientY) - drag.startY) < REORDER_THRESHOLD_PX) return;
+    liftReorder(drag);
+  }
+  event.preventDefault();
+  const scroll = document.getElementById("scroll");
+  if (scroll) {
+    const bounds = scroll.getBoundingClientRect();
+    if (event.clientY < bounds.top + REORDER_EDGE_PX) scroll.scrollTop -= REORDER_SCROLL_STEP_PX;
+    else if (event.clientY > bounds.bottom - REORDER_EDGE_PX) scroll.scrollTop += REORDER_SCROLL_STEP_PX;
+  }
+  const delta = scrollContentY(event.clientY) - drag.startY;
+  const midpoints = drag.tops.map((top, index) => top + drag.heights[index] / 2);
+  drag.to = reorderTargetIndex(midpoints, drag.from, midpoints[drag.from] + delta);
+  const pitch = reorderPitch(drag);
+  drag.units.forEach((unit, index) => {
+    let offset = 0;
+    if (index === drag.from) offset = delta;
+    else if (drag.from < drag.to && index > drag.from && index <= drag.to) offset = -pitch;
+    else if (drag.to < drag.from && index >= drag.to && index < drag.from) offset = pitch;
+    unit.node.style.transform = offset ? `translateY(${offset}px)` : "";
+  });
+}
+
+function finishReorder(event: PointerEvent | null, commit: boolean): void {
+  const drag = activeReorder;
+  if (!drag || (event && event.pointerId !== drag.pointerId)) return;
+  activeReorder = null;
+  if (!drag.started) return;
+  // Transitions live under .reordering; drop it first so nothing animates
+  // back from a stale offset.
+  document.documentElement.classList.remove("reordering");
+  for (const unit of drag.units) {
+    unit.node.classList.remove("dragging");
+    unit.node.style.transform = "";
+  }
+  // The click that ends a drag must not also open or collapse the row.
+  suppressClickAfterReorder = true;
+  if (commit && drag.to !== drag.from) {
+    const ids = movedIds(drag.units.map((unit) => unit.id), drag.from, drag.to);
+    setPendingOrder(drag.section, ids);
+    post({ action: "reorderSidebar", section: drag.section, ids });
+    renderHeldForReorder = false;
+    render();
+    return;
+  }
+  if (renderHeldForReorder) {
+    renderHeldForReorder = false;
+    render();
+  }
+}
+
+// A re-render replaces the nodes a pending (not yet lifted) drag points at.
+function abandonReorderForRender(): void {
+  if (activeReorder && !activeReorder.started) activeReorder = null;
+}
+
+function wireReorder(): void {
+  document.addEventListener("pointermove", trackReorder);
+  document.addEventListener("pointerup", (event) => finishReorder(event, true));
+  document.addEventListener("pointercancel", (event) => finishReorder(event, false));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && activeReorder?.started) {
+      event.preventDefault();
+      finishReorder(null, false);
+    }
+  });
+  // A new press starts fresh; a click with no new press is the drag's own.
+  document.addEventListener("pointerdown", () => { suppressClickAfterReorder = false; }, true);
+  document.addEventListener("click", (event) => {
+    if (!suppressClickAfterReorder) return;
+    suppressClickAfterReorder = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }, true);
 }
 
 function renderFacets(): void {
@@ -693,6 +942,7 @@ function recentSessions(): TerminalNodeRow[] {
 }
 
 function renderWorkspaceIndex(scroll: HTMLElement): void {
+  reorderUnits = { projects: [], recents: [] };
   const pinned = pinnedProjects();
   const pinnedNodes = pinnedSessions();
   if (pinned.length || pinnedNodes.length) {
@@ -703,23 +953,27 @@ function renderWorkspaceIndex(scroll: HTMLElement): void {
     for (const row of pinnedNodes) scroll.appendChild(makeTerminalNodeRow(row));
   }
 
-  const projects = unpinnedProjects();
+  const projects = withPendingOrder("projects", unpinnedProjects());
   const projectsSection = el("div", "section");
   projectsSection.appendChild(makeEyebrow("Projects", true));
   scroll.appendChild(projectsSection);
   if (projects.length) {
-    for (const project of projects) scroll.appendChild(makeProjectSection(project));
+    for (const project of projects) scroll.appendChild(makeProjectSection(project, projects.length > 1));
   } else if (!pinned.length && current.emptyProjectsHint) {
     const hint = el("div", "empty-hint");
     hint.textContent = current.emptyProjectsHint;
     projectsSection.appendChild(hint);
   }
 
-  const recents = recentSessions();
+  const recents = withPendingOrder("recents", recentSessions());
   if (recents.length) {
     const recentsSection = el("div", "section loose");
     recentsSection.appendChild(makeEyebrow("Recents"));
-    for (const row of recents) recentsSection.appendChild(makeTerminalNodeRow(row));
+    for (const row of recents) {
+      const node = makeTerminalNodeRow(row);
+      if (recents.length > 1 && !row.editing) armReorder(node, node, "recents", row.id);
+      recentsSection.appendChild(node);
+    }
     scroll.appendChild(recentsSection);
   }
 }
@@ -906,6 +1160,7 @@ function renderScroll(): void {
   const scroll = document.getElementById("scroll");
   if (!scroll) return;
   scroll.querySelectorAll(".rsub").forEach((node) => subtitleObserver.unobserve(node));
+  abandonReorderForRender();
   scroll.replaceChildren();
   if (localDestination === "plugins") {
     renderPluginsIndex(scroll);
@@ -1007,7 +1262,7 @@ function setState(state: SidebarState): void {
   const destination: RailDestination = state.destination === "plugins" ? "plugins" : "index";
   localDestination = destination;
   current = {
-    theme: state.theme === "light" ? "light" : "dark",
+    theme: sidebarThemeFrom(state.theme),
     workspaceName: state.workspaceName || state.profileName || "Aurelian",
     profileName: state.profileName || "",
     facet,
@@ -1029,6 +1284,13 @@ function setState(state: SidebarState): void {
     activeRename = null;
     activeRenameFinisher = null;
   }
+  if (pendingOrder && sharesOrder(rowsOfSection(pendingOrder.section), pendingOrder.ids)) {
+    clearPendingOrder();
+  }
+  if (activeReorder?.started) {
+    renderHeldForReorder = true;
+    return;
+  }
   render();
 }
 
@@ -1039,4 +1301,5 @@ function commitActiveRenameAndNewSession(): boolean {
 w.AurelianSidebar = { setState, commitActiveRenameAndNewSession };
 
 wireChrome();
+wireReorder();
 post({ action: "ready" });

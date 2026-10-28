@@ -9,6 +9,7 @@
 
 #import "NSAppearance+iTerm.h"
 #import "iTermWorkspaceChromeMetrics.h"
+#import "iTermWorkspacePairedTheme.h"
 #import "DebugLogging.h"
 #import "iTerm2SharedARC-Swift.h"
 #import "iTermApplication.h"
@@ -198,7 +199,8 @@ static BOOL iTermWorkspaceChromeThemeIsValid(NSString *theme) {
            [theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeDark] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight] ||
-           [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark];
+           [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark] ||
+           iTermWorkspaceThemeIsPaired(theme);
 }
 
 static NSString *iTermWorkspaceChromeCurrentTheme(void) {
@@ -212,7 +214,8 @@ static BOOL iTermWorkspaceMainViewThemeIsValid(NSString *theme) {
            [theme isEqualToString:iTermWorkspaceMainViewThemeMercury] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeSilver] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeTungsten] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeBlack];
+           [theme isEqualToString:iTermWorkspaceMainViewThemeBlack] ||
+           iTermWorkspaceThemeIsPaired(theme);
 }
 
 static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
@@ -343,6 +346,17 @@ static void iTermWorkspaceSetTerminalFontFamily(NSString *name) {
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
 
+// A paired theme names the whole window, so it lands in both keys with a
+// single change notification (one refresh, not two).
+static void iTermWorkspaceSetPairedTheme(NSString *theme) {
+    if (!iTermWorkspaceThemeIsPaired(theme)) {
+        return;
+    }
+    [NSUserDefaults.standardUserDefaults setObject:theme forKey:iTermWorkspaceChromeThemePreferenceKey];
+    [NSUserDefaults.standardUserDefaults setObject:theme forKey:iTermWorkspaceMainViewThemePreferenceKey];
+    [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
+}
+
 static void iTermWorkspaceChromeSetCurrentTheme(NSString *theme) {
     NSString *validTheme = iTermWorkspaceChromeThemeIsValid(theme) ? theme : iTermWorkspaceChromeThemeLight;
     [NSUserDefaults.standardUserDefaults setObject:validTheme forKey:iTermWorkspaceChromeThemePreferenceKey];
@@ -364,7 +378,8 @@ static void iTermWorkspaceSetTerminalTabStyle(iTermPreferencesTabStyle style) {
 static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
     if ([theme isEqualToString:iTermWorkspaceChromeThemeDark] ||
-        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark]) {
+        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark] ||
+        iTermWorkspaceThemeIsPaired(theme)) {
         return [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
@@ -377,7 +392,8 @@ static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
 static BOOL iTermWorkspaceChromeUsesLightThemeForView(NSView *view) {
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
     if ([theme isEqualToString:iTermWorkspaceChromeThemeDark] ||
-        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark]) {
+        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark] ||
+        iTermWorkspaceThemeIsPaired(theme)) {
         return NO;
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
@@ -391,6 +407,9 @@ static BOOL iTermWorkspaceChromeUsesLightThemeForView(NSView *view) {
 // (iTermRootTerminalView.m) so left and right chrome share one material plane.
 static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat alpha) {
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeRailColor(theme, alpha);
+    }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
         return [NSColor colorWithCalibratedRed:232.0 / 255.0 green:232.0 / 255.0 blue:228.0 / 255.0 alpha:alpha];
     }
@@ -612,6 +631,8 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     if ([chromeTheme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
         // One step lighter than Material Light rail (232) so the plate reads without shadow.
         cardBG = [NSColor colorWithCalibratedRed:238.0 / 255.0 green:238.0 / 255.0 blue:234.0 / 255.0 alpha:1.0];
+    } else if (iTermWorkspaceThemeIsPaired(chromeTheme)) {
+        cardBG = iTermWorkspacePairedThemeCardColor(chromeTheme);
     } else if ([chromeTheme isEqualToString:iTermWorkspaceChromeThemeMaterialDark]) {
         // Lifted slightly above Material Dark rail (24/24/23).
         cardBG = [NSColor colorWithCalibratedRed:32.0 / 255.0 green:32.0 / 255.0 blue:30.0 / 255.0 alpha:1.0];
@@ -1250,6 +1271,10 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 }
 
 - (NSString *)filesRailThemeToken {
+    NSString *chromeTheme = iTermWorkspaceChromeCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(chromeTheme)) {
+        return chromeTheme;
+    }
     return iTermWorkspaceChromeUsesLightThemeForView(self) ? @"light" : @"dark";
 }
 
@@ -1606,6 +1631,33 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 // Convert a sidebar CSS viewport rect to screen coordinates.
 // Do not use JS keys x/y: WKScriptMessage promotes {x,y} to CGPoint and drops the rest.
+// The page reports an order after a drag. Web input is untrusted: accept only
+// a known section and a bounded list of distinct, non-empty strings.
+- (void)handleSidebarReorderMessage:(NSDictionary *)msg {
+    static const NSUInteger kMaxReorderIdentifiers = 500;
+    NSString *section = [msg[@"section"] isKindOfClass:NSString.class] ? msg[@"section"] : @"";
+    if (![section isEqualToString:@"projects"] && ![section isEqualToString:@"recents"]) {
+        return;
+    }
+    NSArray *ids = [msg[@"ids"] isKindOfClass:NSArray.class] ? msg[@"ids"] : nil;
+    if (ids.count < 2 || ids.count > kMaxReorderIdentifiers) {
+        return;
+    }
+    NSMutableOrderedSet<NSString *> *identifiers = [NSMutableOrderedSet orderedSet];
+    for (id value in ids) {
+        if (![value isKindOfClass:NSString.class] || ![(NSString *)value length]) {
+            return;
+        }
+        [identifiers addObject:value];
+    }
+    if (identifiers.count != ids.count) {
+        return;
+    }
+    if ([self.delegate respondsToSelector:@selector(workspaceRailView:didReorderSidebarSection:identifiers:)]) {
+        [self.delegate workspaceRailView:self didReorderSidebarSection:section identifiers:identifiers.array];
+    }
+}
+
 - (NSRect)sidebarScreenRectForWebRect:(id)rectObj {
     if (!self.window || !self.filesWebView) {
         return NSZeroRect;
@@ -1788,6 +1840,10 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
             [self.delegate respondsToSelector:@selector(workspaceRailView:didRequestToggleProjectCollapse:)]) {
             [self.delegate workspaceRailView:self didRequestToggleProjectCollapse:identifier];
         }
+        return;
+    }
+    if ([action isEqualToString:@"reorderSidebar"]) {
+        [self handleSidebarReorderMessage:msg];
         return;
     }
     if ([action isEqualToString:@"rowClick"]) {
@@ -2527,6 +2583,26 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     }
 }
 
+// Checked only while the sidebar and the main view both use the theme;
+// choosing either list below afterwards mixes them and clears the check.
+- (NSMenuItem *)workspacePairedThemeMenuItemWithTheme:(NSString *)theme {
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:iTermWorkspacePairedThemeTitle(theme)
+                                                  action:@selector(workspacePairedThemeMenuItemDidClick:)
+                                           keyEquivalent:@""];
+    item.target = self;
+    item.representedObject = theme;
+    const BOOL wholeWindow = [iTermWorkspaceChromeCurrentTheme() isEqualToString:theme] &&
+                             [iTermWorkspaceMainViewCurrentTheme() isEqualToString:theme];
+    item.state = wholeWindow ? NSControlStateValueOn : NSControlStateValueOff;
+    return item;
+}
+
+- (void)workspacePairedThemeMenuItemDidClick:(NSMenuItem *)sender {
+    if ([sender.representedObject isKindOfClass:NSString.class]) {
+        iTermWorkspaceSetPairedTheme(sender.representedObject);
+    }
+}
+
 - (NSMenuItem *)workspaceCursorStyleMenuItemWithTitle:(NSString *)title style:(NSString *)style {
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(workspaceCursorStyleMenuItemDidClick:) keyEquivalent:@""];
     item.target = self;
@@ -2686,12 +2762,20 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 - (NSMenu *)workspaceSettingsMenu {
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Settings"];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Appearance"]];
+    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Theme"]];
+    for (NSString *theme in iTermWorkspacePairedThemeNames()) {
+        [menu addItem:[self workspacePairedThemeMenuItemWithTheme:theme]];
+    }
+    [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Sidebar theme"]];
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Auto" theme:iTermWorkspaceChromeThemeAuto]];
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Light" theme:iTermWorkspaceChromeThemeLight]];
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Dark" theme:iTermWorkspaceChromeThemeDark]];
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Material Light" theme:iTermWorkspaceChromeThemeMaterialLight]];
     [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Material Dark" theme:iTermWorkspaceChromeThemeMaterialDark]];
+    for (NSString *theme in iTermWorkspacePairedThemeNames()) {
+        [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:iTermWorkspacePairedThemeTitle(theme) theme:theme]];
+    }
     [menu addItem:[self workspaceTransparencyMenuItem]];
     [menu addItem:[self workspaceChromeZoomMenuItem]];
     [menu addItem:[NSMenuItem separatorItem]];
@@ -2702,6 +2786,9 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Silver" theme:iTermWorkspaceMainViewThemeSilver]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Tungsten" theme:iTermWorkspaceMainViewThemeTungsten]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Black" theme:iTermWorkspaceMainViewThemeBlack]];
+    for (NSString *theme in iTermWorkspacePairedThemeNames()) {
+        [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:iTermWorkspacePairedThemeTitle(theme) theme:theme]];
+    }
     [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal font"]];
     NSString *currentFont = iTermWorkspaceTerminalFontFamily();

@@ -9,13 +9,15 @@
 #import "NSImage+iTerm.h"
 #import "iTermWorkspaceChromeMetrics.h"
 #import "iTermWorkspaceFilesTreeModel.h"
+#import "iTermWorkspacePairedTheme.h"
 
 static NSString *const iTermWorkspaceChromeThemePreferenceKey = @"NoSyncWorkspaceChromeTheme";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 
 static NSAppearance *iTermFilesTreeChromeAppearance(void) {
     NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
-    if ([theme isEqualToString:@"dark"] || [theme isEqualToString:@"material-dark"]) {
+    if ([theme isEqualToString:@"dark"] || [theme isEqualToString:@"material-dark"] ||
+        iTermWorkspaceThemeIsPaired(theme)) {
         return [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     }
     if ([theme isEqualToString:@"light"] || [theme isEqualToString:@"material-light"]) {
@@ -26,7 +28,8 @@ static NSAppearance *iTermFilesTreeChromeAppearance(void) {
 
 static BOOL iTermFilesTreeUsesLightTheme(NSView *view) {
     NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
-    if ([theme isEqualToString:@"dark"] || [theme isEqualToString:@"material-dark"]) {
+    if ([theme isEqualToString:@"dark"] || [theme isEqualToString:@"material-dark"] ||
+        iTermWorkspaceThemeIsPaired(theme)) {
         return NO;
     }
     if ([theme isEqualToString:@"light"] || [theme isEqualToString:@"material-light"]) {
@@ -37,6 +40,9 @@ static BOOL iTermFilesTreeUsesLightTheme(NSView *view) {
 
 static NSColor *iTermFilesTreeBackground(NSView *view) {
     NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeRailColor(theme, 1);
+    }
     if ([theme isEqualToString:@"material-light"]) {
         return [NSColor colorWithCalibratedRed:232.0 / 255.0 green:232.0 / 255.0 blue:228.0 / 255.0 alpha:1];
     }

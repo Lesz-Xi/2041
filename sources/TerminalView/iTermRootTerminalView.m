@@ -13,6 +13,8 @@
 
 #import "NSAppearance+iTerm.h"
 #import "iTermWorkspaceChromeMetrics.h"
+#import "iTermWorkspacePairedTheme.h"
+#import "iTermWorkspaceMainHeaderView.h"
 #import "NSColor+iTerm.h"
 #import "NSEvent+iTerm.h"
 #import "NSObject+iTerm.h"
@@ -132,7 +134,8 @@ static BOOL iTermWorkspaceChromeThemeIsValid(NSString *theme) {
            [theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeDark] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight] ||
-           [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark];
+           [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark] ||
+           iTermWorkspaceThemeIsPaired(theme);
 }
 
 static NSString *iTermWorkspaceChromeCurrentTheme(void) {
@@ -149,7 +152,8 @@ static BOOL iTermWorkspaceMainViewThemeIsValid(NSString *theme) {
            [theme isEqualToString:iTermWorkspaceMainViewThemeMercury] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeSilver] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeTungsten] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeBlack];
+           [theme isEqualToString:iTermWorkspaceMainViewThemeBlack] ||
+           iTermWorkspaceThemeIsPaired(theme);
 }
 
 static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
@@ -176,7 +180,8 @@ static CGFloat iTermWorkspaceAlphaForBaseAlpha(CGFloat baseAlpha) {
 static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
     if ([theme isEqualToString:iTermWorkspaceChromeThemeDark] ||
-        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark]) {
+        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark] ||
+        iTermWorkspaceThemeIsPaired(theme)) {
         return [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
@@ -189,7 +194,8 @@ static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
 static BOOL iTermWorkspaceChromeUsesLightThemeForView(NSView *view) {
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
     if ([theme isEqualToString:iTermWorkspaceChromeThemeDark] ||
-        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark]) {
+        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark] ||
+        iTermWorkspaceThemeIsPaired(theme)) {
         return NO;
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
@@ -202,7 +208,8 @@ static BOOL iTermWorkspaceChromeUsesLightThemeForView(NSView *view) {
 static NSAppearance *iTermWorkspaceMainViewAppearanceForCurrentTheme(void) {
     NSString *theme = iTermWorkspaceMainViewCurrentTheme();
     if ([theme isEqualToString:iTermWorkspaceMainViewThemeTungsten] ||
-        [theme isEqualToString:iTermWorkspaceMainViewThemeBlack]) {
+        [theme isEqualToString:iTermWorkspaceMainViewThemeBlack] ||
+        iTermWorkspaceThemeIsPaired(theme)) {
         return [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     }
     return [NSAppearance appearanceNamed:NSAppearanceNameAqua];
@@ -211,7 +218,8 @@ static NSAppearance *iTermWorkspaceMainViewAppearanceForCurrentTheme(void) {
 static BOOL iTermWorkspaceMainViewUsesLightThemeForView(NSView *view) {
     NSString *theme = iTermWorkspaceMainViewCurrentTheme();
     if ([theme isEqualToString:iTermWorkspaceMainViewThemeTungsten] ||
-        [theme isEqualToString:iTermWorkspaceMainViewThemeBlack]) {
+        [theme isEqualToString:iTermWorkspaceMainViewThemeBlack] ||
+        iTermWorkspaceThemeIsPaired(theme)) {
         return NO;
     }
     if (iTermWorkspaceMainViewThemeIsValid(theme)) {
@@ -224,6 +232,9 @@ static BOOL iTermWorkspaceMainViewUsesLightThemeForView(NSView *view) {
 // (iTermWorkspaceRailView.m) so left and right chrome share one material plane.
 static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat alpha) {
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeRailColor(theme, alpha);
+    }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
         return [NSColor colorWithCalibratedRed:232.0 / 255.0
                                          green:232.0 / 255.0
@@ -249,6 +260,9 @@ static CGFloat iTermWorkspaceChromeBaseAlphaForView(NSView *view) {
 
 static NSColor *iTermWorkspaceMainViewBackgroundColorForView(NSView *view, CGFloat alpha) {
     NSString *theme = iTermWorkspaceMainViewCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeGroundColor(theme, alpha);
+    }
     if ([theme isEqualToString:iTermWorkspaceMainViewThemeWhite]) {
         return [NSColor colorWithCalibratedRed:250.0 / 255.0
                                          green:250.0 / 255.0
@@ -380,7 +394,8 @@ didRequestSaveWorkspaceScript:(NSString *)kind
     iTermWorkspaceMarkdownPreviewViewDelegate,
     iTermWorkspaceRailIconStripViewDelegate,
     iTermWorkspaceFilesTreeViewDelegate,
-    iTermWorkspaceFileViewerViewDelegate>
+    iTermWorkspaceFileViewerViewDelegate,
+    iTermWorkspaceMainHeaderViewDelegate>
 
 @property(nonatomic, strong) PTYTabView *tabView;
 @property(nonatomic, strong) iTermTabBarControlView *tabBarControl;
@@ -468,6 +483,11 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 
 @interface iTermWorkspaceFloatingSidecarToggleButton : NSButton
 @property(nonatomic) BOOL drawsFloatingChip;
+// The thin edge-panel glyph (outline plus a divider on the panel's side),
+// drawn directly so its ink can follow the surface the button sits on.
+@property(nonatomic) BOOL drawsPanelGlyph;
+@property(nonatomic) BOOL panelOnLeadingEdge;
+@property(nonatomic, strong) NSColor *glyphColor;
 @end
 
 @implementation iTermWorkspaceFloatingSidecarToggleButton
@@ -489,7 +509,37 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 // the icon always reads as a floating control, never as a mark on the prompt.
 // The right-hand sidecar toggle skips the chip: it sits in empty chrome, not
 // over a prompt, and the card reads as extra furniture.
+- (void)setGlyphColor:(NSColor *)glyphColor {
+    if ([_glyphColor isEqual:glyphColor]) {
+        return;
+    }
+    _glyphColor = glyphColor;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)drawPanelGlyph {
+    // ph--sidebar-simple-thin geometry on a 12pt grid, centered.
+    const NSRect glyph = NSMakeRect(round(NSMidX(self.bounds) - 6), round(NSMidY(self.bounds) - 6), 12, 12);
+    const NSRect outlineRect = NSMakeRect(NSMinX(glyph) + 1.3125, NSMinY(glyph) + 2.0625, 9.375, 7.875);
+    const CGFloat panelWidth = 2.625;
+    NSColor *ink = self.glyphColor ?: [NSColor colorWithWhite:0.5 alpha:0.9];
+    NSBezierPath *outline = [NSBezierPath bezierPathWithRoundedRect:outlineRect xRadius:0.6 yRadius:0.6];
+    [ink setStroke];
+    outline.lineWidth = 0.7;
+    [outline stroke];
+    const CGFloat dividerX = self.panelOnLeadingEdge ? NSMinX(outlineRect) + panelWidth : NSMaxX(outlineRect) - panelWidth;
+    NSBezierPath *divider = [NSBezierPath bezierPath];
+    [divider moveToPoint:NSMakePoint(dividerX, NSMinY(outlineRect))];
+    [divider lineToPoint:NSMakePoint(dividerX, NSMaxY(outlineRect))];
+    divider.lineWidth = 0.7;
+    [divider stroke];
+}
+
 - (void)drawRect:(NSRect)dirtyRect {
+    if (self.drawsPanelGlyph) {
+        [self drawPanelGlyph];
+        return;
+    }
     if (self.drawsFloatingChip) {
         NSBezierPath *chip = [NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:7 yRadius:7];
         [iTermWorkspaceMainViewBackgroundColorForView(self, iTermWorkspaceChromeBaseAlphaForView(self)) setFill];
@@ -500,6 +550,38 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
         [chip stroke];
     }
     [super drawRect:dirtyRect];
+}
+
+@end
+
+// One device pixel marking where the sidebar ends, full height. It never takes
+// a click: the rail's resize handle straddles the same edge.
+@interface iTermWorkspaceEdgeHairlineView : NSView
+@property(nonatomic, strong) NSColor *color;
+@end
+
+@implementation iTermWorkspaceEdgeHairlineView
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.wantsLayer = YES;
+    }
+    return self;
+}
+
+- (void)setColor:(NSColor *)color {
+    _color = color;
+    self.layer.backgroundColor = color.CGColor;
+}
+
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    self.layer.backgroundColor = self.color.CGColor;
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+    return nil;
 }
 
 @end
@@ -9411,6 +9493,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 @end
 
 @implementation iTermRootTerminalView {
+    iTermWorkspaceMainHeaderView *_workspaceMainHeaderView;
+    iTermWorkspaceEdgeHairlineView *_workspaceLeftChromeEdgeView;
     BOOL _tabViewFrameReduced;
     BOOL _haveShownToolbelt;
     iTermStoplightHotbox *_stoplightHotbox;
@@ -9474,11 +9558,30 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                        alpha:(lightMainView ? 0.78 : 0.88)];
 }
 
+// Ink for an edge toggle. On the header or the sidebar's band it reads against
+// the chrome; only a toggle floating over the terminal (header switched off)
+// takes the main view's ink. A light chrome over a dark terminal is the case
+// that used to leave the glyphs white on white.
+- (NSColor *)workspaceEdgeToggleGlyphColorOnChrome:(BOOL)onChrome {
+    if (!onChrome) {
+        return [self workspaceFloatingSidecarToggleGlyphColor];
+    }
+    const BOOL lightChrome = iTermWorkspaceChromeUsesLightThemeForView(self);
+    return [NSColor colorWithCalibratedWhite:(lightChrome ? 0.10 : 1)
+                                       alpha:(lightChrome ? 0.72 : 0.80)];
+}
+
 // ph--sidebar-simple-thin geometry (design_system_icon/ph--sidebar-simple-thin.svg),
 // scaled 256→12 and mirrored horizontally so the narrow column sits on the RIGHT —
 // the side the workspace sidecar actually docks on. Thin weight, no filled segment
 // (unlike the rail reveal glyph, which keeps its own filled-left mark).
 - (NSImage *)workspaceFloatingSidecarToggleImageWithDescription:(NSString *)description {
+    return [self workspacePanelToggleImageWithDescription:description dividerOnLeadingEdge:NO];
+}
+
+// The panel glyph shared by both edge toggles; the divider sits on the side of
+// the panel it shows or hides.
+- (NSImage *)workspacePanelToggleImageWithDescription:(NSString *)description dividerOnLeadingEdge:(BOOL)leading {
     NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(12, 12)];
     image.template = NO;
     image.accessibilityDescription = description;
@@ -9494,7 +9597,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [ink setStroke];
     [outline stroke];
 
-    const CGFloat dividerX = NSMaxX(outlineRect) - 2.625;
+    const CGFloat dividerX = leading ? NSMinX(outlineRect) + 2.625 : NSMaxX(outlineRect) - 2.625;
     NSBezierPath *divider = [NSBezierPath bezierPath];
     [divider moveToPoint:NSMakePoint(dividerX, NSMinY(outlineRect))];
     [divider lineToPoint:NSMakePoint(dividerX, NSMaxY(outlineRect))];
@@ -9507,17 +9610,14 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
 - (void)updateWorkspaceSidecarToggleButtonIcon {
     NSString *description = self.shouldShowWorkspaceSidecar ? @"Hide Workspace Sidecar" : @"Show Workspace Sidecar";
-    self.workspaceSidecarToggleButton.toolTip = description;
-    self.workspaceSidecarToggleButton.image = [self workspaceFloatingSidecarToggleImageWithDescription:description];
-    self.workspaceSidecarToggleButton.imagePosition = NSImageOnly;
-    self.workspaceSidecarToggleButton.title = @"";
-    [self.workspaceSidecarToggleButton setNeedsDisplay:YES];
-}
-
-// Same thin outlined panel as the sidecar toggle (ph--sidebar-simple-thin),
-// so the rail collapse glyph matches the right-hand sidecar glyph.
-- (NSImage *)workspaceRailRevealButtonImageWithDescription:(NSString *)description {
-    return [self workspaceFloatingSidecarToggleImageWithDescription:description];
+    iTermWorkspaceFloatingSidecarToggleButton *button = (iTermWorkspaceFloatingSidecarToggleButton *)self.workspaceSidecarToggleButton;
+    button.toolTip = description;
+    button.accessibilityLabel = description;
+    button.image = nil;
+    button.title = @"";
+    button.drawsPanelGlyph = YES;
+    button.panelOnLeadingEdge = NO;
+    button.glyphColor = [self workspaceEdgeToggleGlyphColorOnChrome:[self workspaceMainHeaderVisible]];
 }
 
 - (void)updateWorkspaceRailRevealButtonIcon {
@@ -9525,12 +9625,16 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (!button) {
         return;
     }
-    NSString *description = @"Show Workspace Sidebar";
-    button.toolTip = description;
-    button.image = [self workspaceRailRevealButtonImageWithDescription:description];
-    button.imagePosition = NSImageOnly;
-    button.title = @"";
-    [button setNeedsDisplay:YES];
+    NSString *description = self.shouldShowWorkspaceRail ? @"Hide Workspace Sidebar" : @"Show Workspace Sidebar";
+    iTermWorkspaceFloatingSidecarToggleButton *toggle = (iTermWorkspaceFloatingSidecarToggleButton *)button;
+    toggle.toolTip = description;
+    toggle.accessibilityLabel = description;
+    toggle.image = nil;
+    toggle.title = @"";
+    toggle.drawsPanelGlyph = YES;
+    toggle.panelOnLeadingEdge = YES;
+    toggle.glyphColor = [self workspaceEdgeToggleGlyphColorOnChrome:([self workspaceMainHeaderVisible] ||
+                                                                     self.shouldShowWorkspaceRail)];
 }
 
 - (instancetype)initWithFrame:(NSRect)frameRect
@@ -9596,12 +9700,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [self updateWorkspaceSidecarToggleButtonIcon];
         [self addSubview:_workspaceSidecarToggleButton];
 
-        // Reveal glyph for the collapsed left rail. target=nil routes the action
-        // up the responder chain to PseudoTerminal's -toggleWorkspaceRailVisibility:,
-        // identical to the "Show Workspace Sidebar" (⌘B) menu item. Uses the
-        // same floating-chip button class as the sidecar toggle so it never
-        // visually merges with the terminal content it floats above.
+        // The sidebar toggle, beside the window's buttons in the titlebar band.
+        // target=nil routes the action up the responder chain to
+        // PseudoTerminal's -toggleWorkspaceRailVisibility:, identical to the
+        // "Show Workspace Sidebar" (⌘B) menu item. It sits on chrome, not on
+        // terminal text, so like the sidecar toggle it draws no chip.
         self.workspaceRailRevealButton = [[iTermWorkspaceFloatingSidecarToggleButton alloc] initWithFrame:NSZeroRect];
+        ((iTermWorkspaceFloatingSidecarToggleButton *)_workspaceRailRevealButton).drawsFloatingChip = NO;
         _workspaceRailRevealButton.bordered = NO;
         _workspaceRailRevealButton.refusesFirstResponder = YES;
         _workspaceRailRevealButton.imagePosition = NSImageOnly;
@@ -9848,6 +9953,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         const CGFloat deltaX = event.locationInWindow.x - _workspaceFilesTreeResizeDragStartX;
         self.workspaceFilesTreePreferredWidth = [self constrainedWorkspaceFilesTreeWidthForPreferredWidth:(_workspaceFilesTreeResizeDragStartWidth + deltaX)];
         [self layoutWorkspaceFilesTree];
+        [self layoutWorkspaceLeftChromeEdge];
         [self applyLiveWorkspaceChromeReservation];
         [self.window invalidateCursorRectsForView:self];
         return;
@@ -10491,6 +10597,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     }
     [self updateWorkspaceSidecarToggleButtonIcon];
     [self.workspaceSidecarToggleButton setNeedsDisplay:YES];
+    [_workspaceMainHeaderView refresh];
+    _workspaceLeftChromeEdgeView.color = [self workspaceMainHeaderHairlineColor];
     [self updateWorkspaceRailRevealButtonIcon];
     [self.workspaceRailRevealButton setNeedsDisplay:YES];
     [self.workspaceRailIconStrip reload];
@@ -10957,7 +11065,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         return 0;
     }
     if (!self.shouldShowWorkspaceRail) {
-        return kWorkspaceRailCompactWidth;
+        // Closed means gone: the terminal takes the whole width and only the
+        // toggle in the titlebar band remains. (The compact icon strip that
+        // used to stay behind is never shown now.)
+        return 0;
     }
     return [self constrainedWorkspaceRailWidthForPreferredWidth:self.workspaceRailPreferredWidth];
 }
@@ -11097,6 +11208,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     return [self retinaRound:[self workspaceRailWidth] + [self workspaceFilesTreeWidth] + [self workspaceSidecarReservedWidthForWindowSizing]];
 }
 
+- (CGFloat)workspaceChromeReservedHeightForWindowSizing {
+    return [self workspaceMainHeaderHeight];
+}
+
 - (NSRect)frameByApplyingWorkspaceChromeToFrame:(NSRect)frame {
     if (CGRectIsEmpty(frame)) {
         return frame;
@@ -11167,13 +11282,118 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                [self workspaceRailWindowButtonExclusionTopInset]);
 }
 
+#pragma mark - Main header
+
+// After Conductor's main view: a strip across the terminal column, closed by a
+// hairline, carrying the "Open in" button and the sidecar toggle.
+static const CGFloat kWorkspaceMainHeaderHeight = 33;
+
+// On by default. NoSyncWorkspaceMainHeader = NO hides it; it is read on every
+// layout, so flipping it takes effect at the next relayout.
+- (BOOL)workspaceMainHeaderVisible {
+    NSNumber *enabled = [NSUserDefaults.standardUserDefaults objectForKey:@"NoSyncWorkspaceMainHeader"];
+    return ((enabled == nil || enabled.boolValue) &&
+            [self workspaceRailOwnsTabBarNavigation] &&
+            !_workspaceDesignLabBackFaceActive &&
+            !self.workspaceSidecarExpanded);
+}
+
+- (CGFloat)workspaceMainHeaderHeight {
+    return [self workspaceMainHeaderVisible] ? kWorkspaceMainHeaderHeight : 0;
+}
+
+// The terminal column under the header. The top edge is clamped, not reduced,
+// so re-applying this to an already-placed frame (live resize does) never
+// shrinks the terminal a second time.
+- (NSRect)frameByApplyingWorkspaceChromeToTerminalFrame:(NSRect)frame {
+    NSRect result = [self frameByApplyingWorkspaceChromeToFrame:frame];
+    const CGFloat headerHeight = [self workspaceMainHeaderHeight];
+    if (headerHeight > 0 && !CGRectIsEmpty(result)) {
+        const CGFloat top = NSHeight(self.bounds) - headerHeight;
+        if (NSMaxY(result) > top) {
+            result.size.height = MAX(0, top - NSMinY(result));
+        }
+    }
+    return result;
+}
+
+- (void)layoutWorkspaceMainHeader {
+    if (![self workspaceMainHeaderVisible]) {
+        _workspaceMainHeaderView.hidden = YES;
+        return;
+    }
+    if (!_workspaceMainHeaderView) {
+        _workspaceMainHeaderView = [[iTermWorkspaceMainHeaderView alloc] initWithFrame:NSZeroRect];
+        _workspaceMainHeaderView.delegate = self;
+    }
+    id delegate = self.delegate;
+    _workspaceMainHeaderView.host = ([delegate conformsToProtocol:@protocol(iTermWorkspaceOpenTargetHost)]
+                                     ? (id<iTermWorkspaceOpenTargetHost>)delegate
+                                     : nil);
+    _workspaceMainHeaderView.frame = [self workspaceMainHeaderFrame];
+    _workspaceMainHeaderView.hidden = NO;
+    if (_workspaceMainHeaderView.superview != self) {
+        // Above the terminal, below the titlebar overlay (added topmost later).
+        [self addSubview:_workspaceMainHeaderView positioned:NSWindowAbove relativeTo:self.tabView];
+    }
+}
+
+- (NSRect)workspaceMainHeaderFrame {
+    const NSRect strip = NSMakeRect(0,
+                                    NSHeight(self.bounds) - kWorkspaceMainHeaderHeight,
+                                    NSWidth(self.bounds),
+                                    kWorkspaceMainHeaderHeight);
+    return [self retinaRoundRect:[self frameByApplyingWorkspaceChromeToFrame:strip]];
+}
+
+- (NSColor *)workspaceMainHeaderBackgroundColor {
+    // The header continues the sidebar's chrome across the terminal column.
+    return iTermWorkspaceChromeBackgroundColorForView(self,
+                                                      iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self)));
+}
+
+- (BOOL)workspaceMainHeaderIsDark {
+    return !iTermWorkspaceChromeUsesLightThemeForView(self);
+}
+
+// The menu takes the paired theme's raised card; other themes get one quiet
+// step up from the chrome it hangs over.
+- (NSColor *)workspaceMainHeaderMenuSurfaceColor {
+    NSString *theme = iTermWorkspaceChromeCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeCardColor(theme);
+    }
+    NSColor *chrome = iTermWorkspaceChromeBackgroundColorForView(self, 1.0);
+    NSColor *raised = [self workspaceMainHeaderIsDark] ? [chrome blendedColorWithFraction:0.06 ofColor:NSColor.whiteColor]
+                                                       : [chrome blendedColorWithFraction:0.7 ofColor:NSColor.whiteColor];
+    return raised ?: chrome;
+}
+
+- (NSColor *)workspaceMainHeaderMenuInkColor {
+    NSString *theme = iTermWorkspaceChromeCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeInkColor(theme);
+    }
+    return [self workspaceMainHeaderIsDark] ? [NSColor colorWithSRGBRed:225.0 / 255.0 green:222.0 / 255.0 blue:218.0 / 255.0 alpha:0.9]
+                                            : [NSColor colorWithWhite:0 alpha:0.82];
+}
+
+- (NSColor *)workspaceMainHeaderMenuSecondaryInkColor {
+    NSString *theme = iTermWorkspaceChromeCurrentTheme();
+    if (iTermWorkspaceThemeIsPaired(theme)) {
+        return iTermWorkspacePairedThemeSecondaryInkColor(theme);
+    }
+    return [self workspaceMainHeaderIsDark] ? [NSColor colorWithSRGBRed:225.0 / 255.0 green:222.0 / 255.0 blue:218.0 / 255.0 alpha:0.55]
+                                            : [NSColor colorWithWhite:0 alpha:0.5];
+}
+
 - (NSRect)workspaceLiveTerminalReservationRect {
     NSRect tab = self.tabView.frame;
     if (CGRectIsEmpty(tab)) {
         tab = self.bounds;
     }
     NSRect proposed = NSMakeRect(0, NSMinY(tab), NSWidth(self.bounds), MAX(1, NSHeight(tab)));
-    return [self frameByApplyingWorkspaceChromeToFrame:proposed];
+    return [self frameByApplyingWorkspaceChromeToTerminalFrame:proposed];
 }
 
 - (void)applyLiveWorkspaceChromeReservation {
@@ -11230,6 +11450,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         }
     }
     [self layoutWorkspaceRailRevealButton];
+    [self layoutWorkspaceLeftChromeEdge];
 }
 
 - (void)layoutWorkspaceRail {
@@ -11251,6 +11472,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         }
     }
     [self layoutWorkspaceFilesTree];
+    [self layoutWorkspaceLeftChromeEdge];
+    [self layoutWorkspaceRailRevealButton];
 }
 
 - (void)layoutWorkspaceFilesTree {
@@ -11275,35 +11498,79 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self.workspaceFilesTreeView layoutSubtreeIfNeeded];
 }
 
+// The sidebar toggle stays put in the titlebar band beside the window's
+// buttons, open or closed, so the control is where the hand left it.
 - (void)layoutWorkspaceRailRevealButton {
     NSButton *button = self.workspaceRailRevealButton;
     if (!button) {
         return;
     }
-    // Compact icon strip replaced the floating chip. Keep the button in the
-    // tree for a one-line rollback, but never show it over the prompt.
-    const BOOL hidden = YES;
-    button.hidden = hidden;
-    if (hidden) {
+    button.hidden = _workspaceDesignLabBackFaceActive;
+    if (button.hidden) {
         return;
     }
-    const CGFloat buttonWidth = 24;
+    const CGFloat buttonWidth = 28;
     const CGFloat buttonHeight = 24;
     const NSRect stoplightFrame = [self frameForStandardWindowButtons];
     const BOOL haveStoplights = ![self.delegate anyFullScreen] && !CGRectIsEmpty(stoplightFrame);
-    // Claude places the collapse toggle top-left, in the traffic-light band.
-    const CGFloat buttonX = haveStoplights ? NSMaxX(stoplightFrame) + 8 : 8;
+    // Just past the titlebar overlay's stoplight corner, which keeps the
+    // clicks inside it for the window's own buttons.
+    const CGFloat buttonX = (haveStoplights
+                             ? [self titlebarOverlayContentInsets].left + [self titlebarOverlayCornerWidth]
+                             : 8);
     CGFloat buttonY;
-    if (!CGRectIsEmpty(stoplightFrame)) {
+    if ([self workspaceMainHeaderVisible]) {
+        buttonY = NSHeight(self.bounds) - kWorkspaceMainHeaderHeight / 2.0 - buttonHeight / 2.0;
+    } else if (haveStoplights) {
         buttonY = NSMidY(stoplightFrame) - buttonHeight / 2.0;
     } else {
-        buttonY = NSHeight(self.bounds) - buttonHeight - 8;
+        buttonY = NSHeight(self.bounds) - buttonHeight - 4;
     }
     buttonY = MIN(MAX(8, buttonY), MAX(8, NSHeight(self.bounds) - buttonHeight - 4));
-    button.frame = NSMakeRect(buttonX, buttonY, buttonWidth, buttonHeight);
+    button.frame = [self retinaRoundRect:NSMakeRect(buttonX, buttonY, buttonWidth, buttonHeight)];
     [self updateWorkspaceRailRevealButtonIcon];
-    [button removeFromSuperview];
-    [self addSubview:button positioned:NSWindowAbove relativeTo:nil];
+    // Above the chrome it sits on (rail, files tree, header); re-inserted only
+    // when something has been placed over it, so a click in flight survives.
+    NSArray<NSView *> *subviews = self.subviews;
+    const NSUInteger buttonIndex = [subviews indexOfObject:button];
+    BOOL covered = (buttonIndex == NSNotFound);
+    for (NSView *view in subviews) {
+        if (covered) {
+            break;
+        }
+        if (view == self.workspaceRailView || view == self.workspaceFilesTreeView || view == _workspaceMainHeaderView) {
+            covered = [subviews indexOfObject:view] > buttonIndex;
+        }
+    }
+    if (covered) {
+        [self addSubview:button positioned:NSWindowAbove relativeTo:nil];
+    }
+}
+
+- (NSColor *)workspaceMainHeaderHairlineColor {
+    return [self workspaceMainHeaderIsDark] ? [NSColor colorWithWhite:1 alpha:0.07] : [NSColor colorWithWhite:0 alpha:0.09];
+}
+
+// The sidebar (and the files tree beside it) ends on its own full-height
+// hairline, the same line that closes the header, instead of on a change of
+// tone. The header follows the edge so the two lines meet while dragging too.
+- (void)layoutWorkspaceLeftChromeEdge {
+    const CGFloat leftChrome = [self workspaceRailWidth] + [self workspaceFilesTreeWidth];
+    if (_workspaceMainHeaderView && !_workspaceMainHeaderView.hidden) {
+        _workspaceMainHeaderView.frame = [self workspaceMainHeaderFrame];
+    }
+    if (leftChrome <= 0 || _workspaceDesignLabBackFaceActive) {
+        _workspaceLeftChromeEdgeView.hidden = YES;
+        return;
+    }
+    if (!_workspaceLeftChromeEdgeView) {
+        _workspaceLeftChromeEdgeView = [[iTermWorkspaceEdgeHairlineView alloc] initWithFrame:NSZeroRect];
+        [self addSubview:_workspaceLeftChromeEdgeView positioned:NSWindowAbove relativeTo:nil];
+    }
+    const CGFloat pixel = 1.0 / MAX(1, self.window.backingScaleFactor);
+    _workspaceLeftChromeEdgeView.color = [self workspaceMainHeaderHairlineColor];
+    _workspaceLeftChromeEdgeView.frame = NSMakeRect(leftChrome - pixel, 0, pixel, NSHeight(self.bounds));
+    _workspaceLeftChromeEdgeView.hidden = NO;
 }
 
 - (void)railIconStripExpandLabeledRail {
@@ -11590,6 +11857,22 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     const PSMTabPosition tabPosition = [iTermPreferences intForKey:kPreferenceKeyTabPosition];
     const CGFloat buttonWidth = 28;
     const CGFloat buttonHeight = 24;
+    [self layoutWorkspaceMainHeader];
+    if ([self workspaceMainHeaderVisible]) {
+        // The toggle sits in the header's trailing end instead of floating
+        // over the terminal's top-right corner.
+        // In the header the toggle stays while the sidecar is open, so it can
+        // close it, like the sidebar toggle opposite.
+        self.workspaceSidecarToggleButton.hidden = _workspaceDesignLabBackFaceActive;
+        self.workspaceSidecarToggleButton.frame = NSMakeRect(0, 0, buttonWidth, buttonHeight);
+        [self updateWorkspaceSidecarToggleButtonIcon];
+        _workspaceMainHeaderView.trailingAccessoryView = self.workspaceSidecarToggleButton;
+        [_workspaceMainHeaderView refresh];
+        return;
+    }
+    if (self.workspaceSidecarToggleButton.superview == _workspaceMainHeaderView) {
+        _workspaceMainHeaderView.trailingAccessoryView = nil;
+    }
     const BOOL topTabs = tabPosition == PSMTab_TopTab && tabBarVisible;
     CGFloat buttonX = NSWidth(self.bounds) - 42;
     CGFloat buttonY;
@@ -12277,7 +12560,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
 
     // Apply tab view frame
     DLog(@"repositionWidgets - Set tab view frame to %@", NSStringFromRect(outputs.tabViewFrame));
-    [self.tabView setFrame:[self frameByApplyingWorkspaceChromeToFrame:outputs.tabViewFrame]];
+    [self.tabView setFrame:[self frameByApplyingWorkspaceChromeToTerminalFrame:outputs.tabViewFrame]];
 
     // Layout status bar using calculator outputs
     [self layoutStatusBarWithOutputs:outputs window:thisWindow];
@@ -12305,7 +12588,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
 
     // Apply tab view frame
     DLog(@"repositionWidgets - Set tab view frame to %@", NSStringFromRect(outputs.tabViewFrame));
-    [self.tabView setFrame:[self frameByApplyingWorkspaceChromeToFrame:outputs.tabViewFrame]];
+    [self.tabView setFrame:[self frameByApplyingWorkspaceChromeToTerminalFrame:outputs.tabViewFrame]];
 
     // Layout status bar using calculator outputs
     [self layoutStatusBarWithOutputs:outputs window:thisWindow];
@@ -12346,7 +12629,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
 
     // Apply tab view frame
     DLog(@"repositionWidgets - Set tab view frame to %@", NSStringFromRect(outputs.tabViewFrame));
-    self.tabView.frame = [self frameByApplyingWorkspaceChromeToFrame:outputs.tabViewFrame];
+    self.tabView.frame = [self frameByApplyingWorkspaceChromeToTerminalFrame:outputs.tabViewFrame];
 
     // Layout status bar using calculator outputs
     [self layoutStatusBarWithOutputs:outputs window:thisWindow];
@@ -12382,7 +12665,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
 
     // Apply tab view frame
     DLog(@"repositionWidgets - Set tab view frame to %@", NSStringFromRect(outputs.tabViewFrame));
-    self.tabView.frame = [self frameByApplyingWorkspaceChromeToFrame:outputs.tabViewFrame];
+    self.tabView.frame = [self frameByApplyingWorkspaceChromeToTerminalFrame:outputs.tabViewFrame];
 
     // Layout status bar using calculator outputs
     [self layoutStatusBarWithOutputs:outputs window:thisWindow];
@@ -12407,7 +12690,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
     [self setTabBarControlAutoresizingMask:(NSViewHeightSizable | NSViewMinXMargin)];
 
     DLog(@"repositionWidgets - Set tab view frame to %@", NSStringFromRect(outputs.tabViewFrame));
-    self.tabView.frame = [self frameByApplyingWorkspaceChromeToFrame:outputs.tabViewFrame];
+    self.tabView.frame = [self frameByApplyingWorkspaceChromeToTerminalFrame:outputs.tabViewFrame];
 
     [self layoutStatusBarWithOutputs:outputs window:thisWindow];
 
@@ -12457,7 +12740,11 @@ didRequestSaveWorkspaceScript:(NSString *)kind
 }
 
 - (NSRect)frameForTitlebarOverlay {
-    const CGFloat height = [_delegate rootTerminalViewHeightOfTabBar:self];
+    // With the header showing, the strip is exactly the header band, so the
+    // window buttons share its center line with the toggles and Open in.
+    const CGFloat height = ([self workspaceMainHeaderVisible]
+                            ? kWorkspaceMainHeaderHeight
+                            : [_delegate rootTerminalViewHeightOfTabBar:self]);
     return NSMakeRect(0,
                       self.frame.size.height - height,
                       self.frame.size.width,
@@ -12499,6 +12786,10 @@ didRequestSaveWorkspaceScript:(NSString *)kind
     }
     _titlebarOverlayView.hidden = NO;
     _titlebarOverlayView.frame = [self frameForTitlebarOverlay];
+    // Over the header band the buttons cover no terminal content, so they
+    // stay up at rest, at the window's leading corner (as in Conductor).
+    _titlebarOverlayView.alwaysRevealed = ([self workspaceMainHeaderVisible] &&
+                                           ![self.delegate anyFullScreen]);
     [_titlebarOverlayView updateBackgroundColor];
 
     // The legacy hotbox plays no role in overlay mode.
@@ -12517,6 +12808,12 @@ didRequestSaveWorkspaceScript:(NSString *)kind
         NSRect buttons = _standardWindowButtonsView.frame;
         buttons.origin.x = overlayFill.origin.x + 8;
         buttons.origin.y = floor((NSHeight(overlayFill) - NSHeight(buttons)) / 2.0);
+        const NSRect circles = [self standardWindowButtonsUnion];
+        if (_titlebarOverlayView.alwaysRevealed && !NSIsEmptyRect(circles)) {
+            // Center the buttons themselves, not their padded container, on
+            // the header's line so they sit level with the toggles.
+            buttons.origin.y = [self retinaRound:NSHeight(overlayFill) / 2.0 - NSMidY(circles)];
+        }
         _standardWindowButtonsView.frame = buttons;
     }
 
@@ -12528,7 +12825,9 @@ didRequestSaveWorkspaceScript:(NSString *)kind
     if (_windowTitleLabel.superview != _titlebarOverlayView) {
         [_titlebarOverlayView addSubview:_windowTitleLabel];
     }
-    _windowTitleLabel.hidden = NO;
+    // The overlay is now only the stoplight corner (titlebarOverlayCornerWidth);
+    // pane title bars and the sidebar already name each session.
+    _windowTitleLabel.hidden = YES;
     _windowTitleLabel.alignment = NSTextAlignmentCenter;
     _windowTitleLabel.frame = [self frameForTitlebarOverlayWindowTitleLabel];
 
@@ -12544,6 +12843,19 @@ didRequestSaveWorkspaceScript:(NSString *)kind
     if (_compactProxyIconView) {
         _compactProxyIconView.hidden = YES;
     }
+    // The sidebar toggle is placed from the buttons just laid out.
+    [self layoutWorkspaceRailRevealButton];
+}
+
+// The window buttons' own extent inside their container (which pads them).
+- (NSRect)standardWindowButtonsUnion {
+    NSRect result = NSZeroRect;
+    for (NSView *view in _standardWindowButtonsView.subviews) {
+        if ([view isKindOfClass:[NSButton class]] && !view.isHidden) {
+            result = NSIsEmptyRect(result) ? view.frame : NSUnionRect(result, view.frame);
+        }
+    }
+    return result;
 }
 
 - (void)layoutWindowPaneDecorations {
@@ -12568,7 +12880,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
         // Hiding a layer-backed view leaves its WindowServer host attached.
         // Detach it for legacy/fullscreen mode so a later restore cannot reuse
         // a host created for the pre-fullscreen window surface.
-        [_titlebarOverlayView concealImmediately];
+        [_titlebarOverlayView concealImmediately];  // also clears alwaysRevealed
         _titlebarOverlayView.hidden = YES;
         [_titlebarOverlayView removeFromSuperview];
     }
@@ -13026,6 +13338,12 @@ didRequestSaveWorkspaceScript:(NSString *)kind
 #pragma mark - iTermTitlebarOverlayViewDelegate
 
 - (NSColor *)titlebarOverlayBackgroundColor {
+    if ([self workspaceMainHeaderVisible]) {
+        // The corner sits on the sidebar's band or the header, which already
+        // paint this chrome. Painting it again stacks a translucent light
+        // chrome (0.98) into a visibly lighter patch, so paint nothing.
+        return NSColor.clearColor;
+    }
     return iTermWorkspaceMainViewBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(1));
 }
 
@@ -13069,10 +13387,27 @@ didRequestSaveWorkspaceScript:(NSString *)kind
 }
 
 - (NSEdgeInsets)titlebarOverlayContentInsets {
-    return NSEdgeInsetsMake(0,
-                            [self workspaceRailWidth] + [self workspaceFilesTreeWidth],
-                            0,
-                            [self workspaceSidecarLayoutReservedWidth]);
+    // With the header showing, the window buttons belong at the window's own
+    // leading corner, over the sidebar's band, with the sidebar toggle beside
+    // them. Without it they keep to the terminal column.
+    const CGFloat leading = ([self workspaceMainHeaderVisible]
+                             ? 0
+                             : [self workspaceRailWidth] + [self workspaceFilesTreeWidth]);
+    return NSEdgeInsetsMake(0, leading, 0, [self workspaceSidecarLayoutReservedWidth]);
+}
+
+// The stoplights sit 8pt in from the strip's leading edge (layoutTitlebarOverlay).
+// The overlay wakes only over them plus a small margin; pane title bars along
+// the rest of the strip keep their own close and menu buttons reachable.
+- (CGFloat)titlebarOverlayCornerWidth {
+    const NSRect circles = [self standardWindowButtonsUnion];
+    if (_titlebarOverlayView.alwaysRevealed && !NSIsEmptyRect(circles)) {
+        // Just past the zoom button, so the sidebar toggle can sit beside the
+        // buttons at about one button's spacing.
+        const CGFloat leading = [self titlebarOverlayContentInsets].left;
+        return ceil(NSMinX(_standardWindowButtonsView.frame) + NSMaxX(circles) - leading) + 2;
+    }
+    return 8 + [self widthForStandardButtonsView] + 10;
 }
 
 #pragma mark - iTermGenericStatusBarContainer
