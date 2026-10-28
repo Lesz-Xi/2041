@@ -27,6 +27,7 @@
 #import "iTermPreferences.h"
 #import "iTermSelection.h"
 #import "iTermSemanticHistoryController.h"
+#import "iTermSemanticHistoryPrefsController.h"
 #import "iTermTextExtractor.h"
 #import "iTermURLActionFactory.h"
 #import "iTermUserDefaults.h"
@@ -262,7 +263,18 @@
 // "Open in" button points (Finder, Xcode, Antigravity or 2041 Preview). Only
 // windows that host an open target take part; everything else, and any path
 // the target cannot open, keeps the usual semantic-history behaviour.
-- (BOOL)openPathWithWorkspaceTarget:(NSString *)path {
+//
+// The target stands in for Semantic History's default action only. A profile
+// that chose an editor, command, coprocess or URL keeps its choice, and a path
+// carrying a line number keeps the default action, which opens it at that line.
+- (BOOL)openPathWithWorkspaceTarget:(NSString *)path lineNumber:(NSString *)lineNumber {
+    if (lineNumber.length) {
+        return NO;
+    }
+    NSString *configured = [NSString castFrom:self.semanticHistoryController.prefs[kSemanticHistoryActionKey]];
+    if (configured && ![configured isEqualToString:kSemanticHistoryBestEditorAction]) {
+        return NO;
+    }
     NSWindowController *controller = self.delegate.urlActionHelperWindow.windowController;
     if (![controller conformsToProtocol:@protocol(iTermWorkspaceOpenTargetHost)]) {
         return NO;
@@ -289,7 +301,8 @@ workingDirectory:(NSString *)workingDirectory
                                  style:style];
         return;
     }
-    if (url.isFileURL && [self openPathWithWorkspaceTarget:url.path]) {
+    // A #line:column fragment is a line number; the branch below honours it.
+    if (url.isFileURL && [self openPathWithWorkspaceTarget:url.path lineNumber:url.fragment]) {
         return;
     }
     if ([url.scheme isEqualToString:@"file"] && url.fragment) {
@@ -422,7 +435,7 @@ workingDirectory:(NSString *)workingDirectory
                                                                   convertNullsToSpace:YES];
                 NSString *extendedSuffix = locatedSuffix.string;
 
-                if ([self openPathWithWorkspaceTarget:action.fullPath]) {
+                if ([self openPathWithWorkspaceTarget:action.fullPath lineNumber:action.lineNumber]) {
                     break;
                 }
                 __weak __typeof(self) weakSelf = self;
