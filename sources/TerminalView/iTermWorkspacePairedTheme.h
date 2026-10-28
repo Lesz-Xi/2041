@@ -34,7 +34,7 @@ NSColor *iTermWorkspacePairedThemeCardColor(NSString *theme);
 NSColor *iTermWorkspacePairedThemeInkColor(NSString *theme);
 // Underline and secondary text (ramp step 5).
 NSColor *iTermWorkspacePairedThemeSecondaryInkColor(NSString *theme);
-// The accent both themes share: the 2041 gold from the Paper board.
+// The accent both themes share: a warm terracotta.
 NSColor *iTermWorkspacePairedThemeAccentColor(NSString *theme);
 
 NS_ASSUME_NONNULL_END

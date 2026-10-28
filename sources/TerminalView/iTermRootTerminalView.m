@@ -11379,15 +11379,16 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
                                             : [NSColor colorWithWhite:0 alpha:0.82];
 }
 
-// The theme accent: the paired themes' shared 2041 gold, and the same gold on
-// other dark chrome; on light chrome a deeper cut keeps it readable.
+// The theme accent: the paired themes' terracotta (#CA7C5E, about 5:1 on dark
+// chrome), the same on other dark chrome, and a deeper cut on light chrome
+// (#9A4E33, about 4.8:1) so it stays readable there.
 - (NSColor *)workspaceMainHeaderAccentColor {
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
     if (iTermWorkspaceThemeIsPaired(theme)) {
         return iTermWorkspacePairedThemeAccentColor(theme);
     }
-    return [self workspaceMainHeaderIsDark] ? [NSColor colorWithSRGBRed:0xB8 / 255.0 green:0xA7 / 255.0 blue:0x77 / 255.0 alpha:1]
-                                            : [NSColor colorWithSRGBRed:0x86 / 255.0 green:0x6F / 255.0 blue:0x3A / 255.0 alpha:1];
+    return [self workspaceMainHeaderIsDark] ? [NSColor colorWithSRGBRed:0xCA / 255.0 green:0x7C / 255.0 blue:0x5E / 255.0 alpha:1]
+                                            : [NSColor colorWithSRGBRed:0x9A / 255.0 green:0x4E / 255.0 blue:0x33 / 255.0 alpha:1];
 }
 
 - (NSColor *)workspaceMainHeaderMenuSecondaryInkColor {
