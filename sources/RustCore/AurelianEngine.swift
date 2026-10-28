@@ -32,10 +32,12 @@ public final class AurelianEngine: NSObject {
     /// Host session GUID. Set by VT100ScreenMutableState; used to key sidecar activity.
     @objc public var sessionID: String?
 
-    /// True when this engine was created after the host screen already held
-    /// content it never received (a restored session). Its grid then lacks
-    /// those lines, so hybrid display keeps reading the host buffer.
-    @objc public var startedAfterHostContent = false
+    /// True once the host screen holds content this engine never received: a
+    /// restored session, tmux history, injected data, or output parsed before
+    /// the engine existed. Its grid then disagrees with the host buffer, so
+    /// hybrid display keeps reading the host buffer. Only ever goes false to
+    /// true; VT100ScreenMutableState sets it.
+    @objc public var missedHostContent = false
 
     @objc
     public static func currentType() -> AurelianEngineType {
