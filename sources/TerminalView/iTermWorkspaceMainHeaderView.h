@@ -31,6 +31,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, weak, nullable) id<iTermWorkspaceOpenTargetHost> host;
 // Laid out at the trailing edge while it is visible (the sidecar toggle).
 @property(nonatomic, strong, nullable) NSView *trailingAccessoryView;
+// Where the leading content (the repository line) starts. Larger while the
+// window buttons and the sidebar toggle sit over the header's leading end.
+@property(nonatomic) CGFloat leadingInset;
 
 // Re-reads colors and the current open target.
 - (void)refresh;

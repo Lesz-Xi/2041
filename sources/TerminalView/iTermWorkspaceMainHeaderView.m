@@ -5,6 +5,8 @@
 
 #import "iTermWorkspaceMainHeaderView.h"
 
+#import "iTermWorkspaceRepoStatus.h"
+
 #import <QuartzCore/QuartzCore.h>
 
 // Measured from Conductor: a 48 x 22pt sunken split button (two 24pt
@@ -32,13 +34,19 @@ static const CGFloat kMenuCornerRadius = 8;
 static const CGFloat kMenuMinimumWidth = 160;
 static const CGFloat kMenuGap = 4;
 
-// An app to open with, or (target == nil) the Copy Path action.
+// One row: an app to open with (target set, drawn with its app icon) or an
+// action (a symbol icon and a handler).
 @interface iTermWorkspaceOpenMenuItem : NSObject
 @property(nonatomic, copy, nullable) iTermWorkspaceOpenTarget target;
 @property(nonatomic, copy) NSString *title;
 @property(nonatomic, strong) NSImage *icon;
 @property(nonatomic) BOOL enabled;
 @property(nonatomic) BOOL current;
+// A hairline separates this row from the ones above it.
+@property(nonatomic) BOOL separatedAbove;
+// Secondary ink until pointed at (an aside, like Copy Path).
+@property(nonatomic) BOOL quiet;
+@property(nonatomic, copy, nullable) void (^handler)(void);
 @end
 
 @implementation iTermWorkspaceOpenMenuItem
@@ -108,10 +116,9 @@ static const CGFloat kMenuGap = 4;
 }
 
 - (NSInteger)dividerIndex {
-    // Copy Path sits apart from the apps.
     NSInteger index = 0;
     for (iTermWorkspaceOpenMenuItem *item in self.items) {
-        if (!item.target) {
+        if (item.separatedAbove && index > 0) {
             return index;
         }
         index++;
@@ -190,8 +197,8 @@ static const CGFloat kMenuGap = 4;
             [[NSBezierPath bezierPathWithRoundedRect:row xRadius:kMenuRowRadius yRadius:kMenuRowRadius] fill];
         }
         const CGFloat fraction = item.enabled ? 1 : 0.35;
-        // The action reads quieter than the choices until it is pointed at.
-        NSColor *ink = (item.target || highlighted) ? self.inkColor : self.secondaryInkColor;
+        // An aside reads quieter than the choices until it is pointed at.
+        NSColor *ink = (!item.quiet || highlighted) ? self.inkColor : self.secondaryInkColor;
         const NSRect iconRect = NSMakeRect(NSMinX(row) + kMenuContentInset,
                                            NSMidY(row) - kMenuIconSize / 2,
                                            kMenuIconSize,
@@ -356,6 +363,237 @@ static const CGFloat kMenuGap = 4;
 
 @end
 
+#pragma mark - Repository line
+
+static const CGFloat kRepoLineHeight = 22;
+static const CGFloat kRepoLinePadding = 6;
+static const CGFloat kRepoLineMinimumWidth = 48;
+static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
+
+typedef NS_ENUM(NSInteger, iTermWorkspaceRepoToken) {
+    iTermWorkspaceRepoTokenChanged,
+    iTermWorkspaceRepoTokenAhead,
+    iTermWorkspaceRepoTokenBehind,
+    iTermWorkspaceRepoTokenConflicted,
+};
+
+// Muted, so the line stays chrome rather than a status bar: amber for changes
+// (the 2041 gold family), sage for commits to push, blue for commits to pull,
+// coral for conflicts. Each has a darker cut for light chrome so it keeps its
+// contrast there.
+static NSColor *iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoToken token, BOOL dark) {
+    switch (token) {
+        case iTermWorkspaceRepoTokenChanged:
+            return dark ? [NSColor colorWithSRGBRed:0.85 green:0.72 blue:0.45 alpha:1]
+                        : [NSColor colorWithSRGBRed:0.60 green:0.45 blue:0.14 alpha:1];
+        case iTermWorkspaceRepoTokenAhead:
+            return dark ? [NSColor colorWithSRGBRed:0.56 green:0.78 blue:0.57 alpha:1]
+                        : [NSColor colorWithSRGBRed:0.20 green:0.49 blue:0.27 alpha:1];
+        case iTermWorkspaceRepoTokenBehind:
+            return dark ? [NSColor colorWithSRGBRed:0.55 green:0.71 blue:0.92 alpha:1]
+                        : [NSColor colorWithSRGBRed:0.18 green:0.40 blue:0.68 alpha:1];
+        case iTermWorkspaceRepoTokenConflicted:
+            return dark ? [NSColor colorWithSRGBRed:0.92 green:0.56 blue:0.49 alpha:1]
+                        : [NSColor colorWithSRGBRed:0.71 green:0.25 blue:0.20 alpha:1];
+    }
+    return NSColor.secondaryLabelColor;
+}
+
+// Where the shell is standing, in the header's leading space: the repository,
+// its branch, then only the facts that are not quiet (changed paths, commits
+// ahead or behind, conflicts). Clean and in sync shows just the name and
+// branch. Pressing it opens the repository menu.
+@interface iTermWorkspaceRepoLineView : NSView
+@property(nonatomic, strong, nullable) iTermWorkspaceRepoStatus *status;
+@property(nonatomic, strong) NSColor *inkColor;
+@property(nonatomic, strong) NSColor *secondaryInkColor;
+@property(nonatomic) BOOL dark;
+@property(nonatomic, copy, nullable) void (^action)(void);
+- (CGFloat)fittingWidth;
+@end
+
+@implementation iTermWorkspaceRepoLineView {
+    NSTrackingArea *_trackingArea;
+    BOOL _hovered;
+}
+
+- (BOOL)isFlipped {
+    return NO;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event {
+    return YES;
+}
+
+- (void)setStatus:(iTermWorkspaceRepoStatus *)status {
+    _status = status;
+    [self setNeedsDisplay:YES];
+}
+
+- (NSAttributedString *)attributedLine {
+    iTermWorkspaceRepoStatus *status = self.status;
+    NSMutableAttributedString *line = [[NSMutableAttributedString alloc] init];
+    if (!status) {
+        return line;
+    }
+    NSColor *ink = self.inkColor ?: NSColor.labelColor;
+    NSColor *secondary = self.secondaryInkColor ?: NSColor.secondaryLabelColor;
+    NSFont *font = [NSFont systemFontOfSize:12];
+    NSFont *digits = [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightRegular];
+    void (^append)(NSString *, NSFont *, NSColor *) = ^(NSString *text, NSFont *textFont, NSColor *color) {
+        [line appendAttributedString:[[NSAttributedString alloc] initWithString:text
+                                                                     attributes:@{ NSFontAttributeName: textFont,
+                                                                                   NSForegroundColorAttributeName: color }]];
+    };
+    append(status.name, font, secondary);
+    append(@"  ", font, secondary);
+    NSImageSymbolConfiguration *config = [[NSImageSymbolConfiguration configurationWithPointSize:10 weight:NSFontWeightLight]
+                                          configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithHierarchicalColor:secondary]];
+    NSImage *branchGlyph = [[NSImage imageWithSystemSymbolName:@"arrow.triangle.branch" accessibilityDescription:nil]
+                            imageWithSymbolConfiguration:config];
+    if (branchGlyph) {
+        NSTextAttachment *attachment = [[NSTextAttachment alloc] init];
+        attachment.image = branchGlyph;
+        attachment.bounds = NSMakeRect(0, -1, branchGlyph.size.width, branchGlyph.size.height);
+        [line appendAttributedString:[NSAttributedString attributedStringWithAttachment:attachment]];
+        append(@" ", font, secondary);
+    }
+    append(status.branch ?: [@"@" stringByAppendingString:status.headShort ?: @"?"], font, ink);
+    // Each fact in its own quiet colour, glyph and number together, so the
+    // kind of change reads before the count does.
+    void (^token)(NSString *, CGFloat, NSInteger, NSColor *) = ^(NSString *symbol, CGFloat pointSize, NSInteger count, NSColor *color) {
+        append(@"   ", digits, color);
+        NSImageSymbolConfiguration *tokenConfig = [[NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightThin]
+                                                   configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithHierarchicalColor:color]];
+        NSImage *glyph = [[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] imageWithSymbolConfiguration:tokenConfig];
+        if (glyph) {
+            NSTextAttachment *attachment = [[NSTextAttachment alloc] init];
+            attachment.image = glyph;
+            attachment.bounds = NSMakeRect(0,
+                                           round((digits.capHeight - glyph.size.height) / 2),
+                                           glyph.size.width,
+                                           glyph.size.height);
+            [line appendAttributedString:[NSAttributedString attributedStringWithAttachment:attachment]];
+            append(@"\u2009", digits, color);
+        }
+        append([NSString stringWithFormat:@"%ld", (long)count], digits, color);
+    };
+    if (status.conflictedCount > 0) {
+        token(@"exclamationmark.triangle", 10, status.conflictedCount, iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoTokenConflicted, self.dark));
+    }
+    if (status.changedCount > 0) {
+        token(@"circle.fill", 5, status.changedCount, iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoTokenChanged, self.dark));
+    }
+    if (status.ahead > 0) {
+        token(@"arrow.up", 10, status.ahead, iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoTokenAhead, self.dark));
+    }
+    if (status.behind > 0) {
+        token(@"arrow.down", 10, status.behind, iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoTokenBehind, self.dark));
+    }
+    NSMutableParagraphStyle *paragraph = [[NSMutableParagraphStyle alloc] init];
+    paragraph.lineBreakMode = NSLineBreakByTruncatingTail;
+    [line addAttribute:NSParagraphStyleAttributeName value:paragraph range:NSMakeRange(0, line.length)];
+    return line;
+}
+
+- (CGFloat)fittingWidth {
+    if (!self.status) {
+        return 0;
+    }
+    return ceil([self attributedLine].size.width) + 2 * kRepoLinePadding;
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    if (!self.status) {
+        return;
+    }
+    if (_hovered) {
+        [(self.dark ? [NSColor colorWithWhite:1 alpha:0.06] : [NSColor colorWithWhite:0 alpha:0.05]) setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:6 yRadius:6] fill];
+    }
+    NSAttributedString *line = [self attributedLine];
+    const CGFloat height = ceil(line.size.height);
+    [line drawWithRect:NSMakeRect(kRepoLinePadding,
+                                  floor((NSHeight(self.bounds) - height) / 2),
+                                  MAX(0, NSWidth(self.bounds) - 2 * kRepoLinePadding),
+                                  height)
+               options:(NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine)];
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_trackingArea) {
+        [self removeTrackingArea:_trackingArea];
+    }
+    _trackingArea = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                 options:(NSTrackingMouseEnteredAndExited |
+                                                          NSTrackingActiveInKeyWindow |
+                                                          NSTrackingInVisibleRect)
+                                                   owner:self
+                                                userInfo:nil];
+    [self addTrackingArea:_trackingArea];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    _hovered = YES;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    _hovered = NO;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    // Taken here so the header's background does not start a window drag.
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    if (NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds) && self.action) {
+        self.action();
+    }
+}
+
+- (BOOL)isAccessibilityElement {
+    return YES;
+}
+
+- (NSAccessibilityRole)accessibilityRole {
+    return NSAccessibilityButtonRole;
+}
+
+- (NSString *)accessibilityLabel {
+    iTermWorkspaceRepoStatus *status = self.status;
+    if (!status) {
+        return nil;
+    }
+    NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithObject:[NSString stringWithFormat:@"Repository %@", status.name]];
+    [parts addObject:status.branch ? [NSString stringWithFormat:@"branch %@", status.branch]
+                                   : [NSString stringWithFormat:@"detached at %@", status.headShort ?: @"unknown commit"]];
+    if (status.conflictedCount > 0) {
+        [parts addObject:[NSString stringWithFormat:@"%ld conflicted", (long)status.conflictedCount]];
+    }
+    if (status.changedCount > 0) {
+        [parts addObject:[NSString stringWithFormat:@"%ld changed", (long)status.changedCount]];
+    }
+    if (status.ahead > 0) {
+        [parts addObject:[NSString stringWithFormat:@"%ld ahead", (long)status.ahead]];
+    }
+    if (status.behind > 0) {
+        [parts addObject:[NSString stringWithFormat:@"%ld behind", (long)status.behind]];
+    }
+    return [parts componentsJoinedByString:@", "];
+}
+
+- (BOOL)accessibilityPerformPress {
+    if (self.action) {
+        self.action();
+    }
+    return YES;
+}
+
+@end
+
 @interface iTermWorkspaceMainHeaderView ()<iTermWorkspaceOpenMenuViewDelegate>
 @end
 
@@ -366,6 +604,9 @@ static const CGFloat kMenuGap = 4;
     iTermWorkspaceOpenMenuView *_menuView;
     id _menuEventMonitor;
     NSArray<id> *_menuObservers;
+    iTermWorkspaceRepoLineView *_repoLine;
+    iTermWorkspaceRepoMonitor *_repoMonitor;
+    NSTimer *_directoryTimer;
 }
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
@@ -379,6 +620,18 @@ static const CGFloat kMenuGap = 4;
         _menuButton = [self segmentButtonWithAction:@selector(showTargetMenu:)];
         _menuButton.toolTip = @"Choose where to open";
         _menuButton.accessibilityLabel = @"Choose where to open";
+        _repoLine = [[iTermWorkspaceRepoLineView alloc] initWithFrame:NSZeroRect];
+        _repoLine.hidden = YES;
+        __weak __typeof(self) weakSelf = self;
+        _repoLine.action = ^{
+            [weakSelf showRepositoryMenu];
+        };
+        [self addSubview:_repoLine];
+        _repoMonitor = [[iTermWorkspaceRepoMonitor alloc] init];
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(repositoryStatusDidChange:)
+                                                   name:iTermWorkspaceRepoMonitorDidChangeNotification
+                                                 object:_repoMonitor];
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(openTargetDidChange:)
                                                    name:iTermWorkspaceOpenTargetDidChangeNotification
@@ -390,6 +643,8 @@ static const CGFloat kMenuGap = 4;
 
 - (void)dealloc {
     [self closeTargetMenu];
+    [_directoryTimer invalidate];
+    [_repoMonitor stop];
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
@@ -397,7 +652,45 @@ static const CGFloat kMenuGap = 4;
     [super viewDidMoveToWindow];
     if (!self.window) {
         [self closeTargetMenu];
+        [_directoryTimer invalidate];
+        _directoryTimer = nil;
+        [_repoMonitor stop];
+        return;
     }
+    if (!_directoryTimer) {
+        // The shell's directory has no change notification; a light tick reads
+        // it, and git only runs when it lands in another repository.
+        __weak __typeof(self) weakSelf = self;
+        _directoryTimer = [NSTimer scheduledTimerWithTimeInterval:kRepoDirectoryPollInterval
+                                                          repeats:YES
+                                                            block:^(NSTimer *timer) {
+            [weakSelf followCurrentDirectory];
+        }];
+        _directoryTimer.tolerance = 0.3;
+    }
+    [self followCurrentDirectory];
+}
+
+#pragma mark - Repository
+
+- (void)followCurrentDirectory {
+    if (!self.window || self.isHiddenOrHasHiddenAncestor) {
+        return;
+    }
+    [_repoMonitor followDirectory:[self currentDirectory]];
+}
+
+- (void)repositoryStatusDidChange:(NSNotification *)notification {
+    _repoLine.status = _repoMonitor.status;
+    [self layoutContents];
+}
+
+- (void)setLeadingInset:(CGFloat)leadingInset {
+    if (_leadingInset == leadingInset) {
+        return;
+    }
+    _leadingInset = leadingInset;
+    [self layoutContents];
 }
 
 - (void)viewDidHide {
@@ -465,6 +758,10 @@ static const CGFloat kMenuGap = 4;
                                   accessibilityDescription:@"Choose where to open"] imageWithSymbolConfiguration:config];
     _menuButton.image = chevron;
     _menuButton.contentTintColor = [self inkColor];
+    _repoLine.inkColor = [self.delegate workspaceMainHeaderMenuInkColor];
+    _repoLine.secondaryInkColor = [self.delegate workspaceMainHeaderMenuSecondaryInkColor];
+    _repoLine.dark = self.isDark;
+    [_repoLine setNeedsDisplay:YES];
     [self layoutContents];
     [self setNeedsDisplay:YES];
 }
@@ -493,6 +790,15 @@ static const CGFloat kMenuGap = 4;
     const NSRect split = [self splitButtonFrame];
     _openButton.frame = NSMakeRect(NSMinX(split), NSMinY(split), kSegmentWidth, NSHeight(split));
     _menuButton.frame = NSMakeRect(NSMinX(split) + kSegmentWidth, NSMinY(split), kSegmentWidth, NSHeight(split));
+    // The repository line takes what is left between the leading inset and
+    // the split button, and gives way entirely rather than squeeze.
+    const CGFloat x = MAX(kRepoLinePadding, self.leadingInset - kRepoLinePadding);
+    const CGFloat width = MIN([_repoLine fittingWidth], NSMinX(split) - 12 - x);
+    _repoLine.hidden = (_repoLine.status == nil || width < kRepoLineMinimumWidth);
+    _repoLine.frame = NSMakeRect(x,
+                                 floor((NSHeight(self.bounds) - kRepoLineHeight) / 2),
+                                 MAX(0, width),
+                                 kRepoLineHeight);
 }
 
 - (void)setFrameSize:(NSSize)newSize {
@@ -576,8 +882,72 @@ static const CGFloat kMenuGap = 4;
     copyPath.title = @"Copy Path";
     copyPath.icon = [NSImage imageWithSystemSymbolName:@"doc.on.doc" accessibilityDescription:@"Copy Path"];
     copyPath.enabled = [self currentDirectory] != nil;
+    copyPath.separatedAbove = YES;
+    copyPath.quiet = YES;
+    __weak __typeof(self) weakSelf = self;
+    copyPath.handler = ^{
+        [weakSelf copyCurrentDirectory:nil];
+    };
     [items addObject:copyPath];
+    [self presentMenuWithItems:items anchorRect:[self splitButtonFrame] alignTrailing:YES];
+}
 
+// The repository line's menu: the repository's and branch's web pages when the
+// remote is a known host, and the two things worth copying.
+- (void)showRepositoryMenu {
+    if (_menuPanel) {
+        [self closeTargetMenu];
+        return;
+    }
+    iTermWorkspaceRepoStatus *status = _repoMonitor.status;
+    if (!status || !self.window) {
+        return;
+    }
+    NSMutableArray<iTermWorkspaceOpenMenuItem *> *items = [NSMutableArray array];
+    iTermWorkspaceOpenMenuItem *(^action)(NSString *, NSString *, void (^)(void)) = ^(NSString *title, NSString *symbol, void (^handler)(void)) {
+        iTermWorkspaceOpenMenuItem *item = [[iTermWorkspaceOpenMenuItem alloc] init];
+        item.title = title;
+        item.icon = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:title];
+        item.enabled = YES;
+        item.handler = handler;
+        return item;
+    };
+    NSString *host = iTermWorkspaceRepoHostName(status);
+    NSURL *repositoryURL = status.webURL;
+    if (repositoryURL) {
+        NSString *title = host ? [NSString stringWithFormat:@"Open Repository on %@", host] : @"Open Repository Page";
+        [items addObject:action(title, @"arrow.up.right", ^{
+            [NSWorkspace.sharedWorkspace openURL:repositoryURL];
+        })];
+    }
+    NSURL *branchURL = iTermWorkspaceRepoWebURLForBranch(status);
+    if (branchURL) {
+        [items addObject:action([NSString stringWithFormat:@"Open Branch on %@", host], @"arrow.triangle.branch", ^{
+            [NSWorkspace.sharedWorkspace openURL:branchURL];
+        })];
+    }
+    NSString *branch = status.branch;
+    if (branch.length) {
+        iTermWorkspaceOpenMenuItem *copyBranch = action(@"Copy Branch Name", @"doc.on.doc", ^{
+            [NSPasteboard.generalPasteboard clearContents];
+            [NSPasteboard.generalPasteboard setString:branch forType:NSPasteboardTypeString];
+        });
+        copyBranch.separatedAbove = YES;
+        [items addObject:copyBranch];
+    }
+    NSString *root = status.rootPath;
+    iTermWorkspaceOpenMenuItem *copyRoot = action(@"Copy Repository Path", @"folder", ^{
+        [NSPasteboard.generalPasteboard clearContents];
+        [NSPasteboard.generalPasteboard setString:root forType:NSPasteboardTypeString];
+    });
+    copyRoot.separatedAbove = !branch.length;
+    [items addObject:copyRoot];
+    [self presentMenuWithItems:items anchorRect:_repoLine.frame alignTrailing:NO];
+}
+
+- (void)presentMenuWithItems:(NSArray<iTermWorkspaceOpenMenuItem *> *)items
+                  anchorRect:(NSRect)anchorRect
+               alignTrailing:(BOOL)alignTrailing {
     _menuView = [[iTermWorkspaceOpenMenuView alloc] initWithFrame:NSZeroRect];
     _menuView.delegate = self;
     _menuView.items = items;
@@ -595,7 +965,9 @@ static const CGFloat kMenuGap = 4;
     const NSSize size = [_menuView fittingMenuSize];
     _menuView.frame = NSMakeRect(0, 0, size.width, size.height);
 
-    _menuPanel = [[iTermWorkspaceOpenMenuPanel alloc] initWithContentRect:[self menuPanelFrameForSize:size]
+    _menuPanel = [[iTermWorkspaceOpenMenuPanel alloc] initWithContentRect:[self menuPanelFrameForSize:size
+                                                                                         anchorRect:anchorRect
+                                                                                      alignTrailing:alignTrailing]
                                                                 styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
                                                                   backing:NSBackingStoreBuffered
                                                                     defer:YES];
@@ -624,11 +996,14 @@ static const CGFloat kMenuGap = 4;
     NSAccessibilityPostNotification(_menuView, NSAccessibilityCreatedNotification);
 }
 
-// Hangs just under the split button, its trailing edge on the button's, kept
-// on screen.
-- (NSRect)menuPanelFrameForSize:(NSSize)size {
-    const NSRect split = [self.window convertRectToScreen:[self convertRect:[self splitButtonFrame] toView:nil]];
-    NSRect frame = NSMakeRect(NSMaxX(split) - size.width, NSMinY(split) - kMenuGap - size.height, size.width, size.height);
+// Hangs just under its anchor, edge-aligned with it (trailing for the split
+// button, leading for the repository line), kept on screen.
+- (NSRect)menuPanelFrameForSize:(NSSize)size anchorRect:(NSRect)anchorRect alignTrailing:(BOOL)alignTrailing {
+    const NSRect anchor = [self.window convertRectToScreen:[self convertRect:anchorRect toView:nil]];
+    NSRect frame = NSMakeRect(alignTrailing ? NSMaxX(anchor) - size.width : NSMinX(anchor),
+                              NSMinY(anchor) - kMenuGap - size.height,
+                              size.width,
+                              size.height);
     const NSRect visible = self.window.screen.visibleFrame;
     if (!NSIsEmptyRect(visible)) {
         frame.origin.x = MAX(NSMinX(visible) + kMenuGap, MIN(NSMinX(frame), NSMaxX(visible) - size.width - kMenuGap));
@@ -712,10 +1087,10 @@ static const CGFloat kMenuGap = 4;
 
 - (void)openMenuView:(iTermWorkspaceOpenMenuView *)view didChooseItem:(iTermWorkspaceOpenMenuItem *)item {
     [self closeTargetMenu];
-    if (item.target) {
+    if (item.handler) {
+        item.handler();
+    } else if (item.target) {
         [self chooseTarget:item.target];
-    } else {
-        [self copyCurrentDirectory:nil];
     }
 }
 

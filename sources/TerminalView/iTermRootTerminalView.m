@@ -11336,6 +11336,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
         // Above the terminal, below the titlebar overlay (added topmost later).
         [self addSubview:_workspaceMainHeaderView positioned:NSWindowAbove relativeTo:self.tabView];
     }
+    [self updateWorkspaceMainHeaderLeadingInset];
 }
 
 - (NSRect)workspaceMainHeaderFrame {
@@ -11545,6 +11546,22 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     if (covered) {
         [self addSubview:button positioned:NSWindowAbove relativeTo:nil];
     }
+    [self updateWorkspaceMainHeaderLeadingInset];
+}
+
+// The header's leading content starts after whatever sits over its leading
+// end: the window buttons and the sidebar toggle while the sidebar is closed.
+- (void)updateWorkspaceMainHeaderLeadingInset {
+    if (!_workspaceMainHeaderView) {
+        return;
+    }
+    const CGFloat headerMinX = NSMinX(_workspaceMainHeaderView.frame);
+    NSButton *toggle = self.workspaceRailRevealButton;
+    CGFloat inset = 12;
+    if (toggle && !toggle.isHidden && NSMaxX(toggle.frame) > headerMinX) {
+        inset = NSMaxX(toggle.frame) - headerMinX + 8;
+    }
+    _workspaceMainHeaderView.leadingInset = inset;
 }
 
 - (NSColor *)workspaceMainHeaderHairlineColor {
@@ -11558,6 +11575,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     const CGFloat leftChrome = [self workspaceRailWidth] + [self workspaceFilesTreeWidth];
     if (_workspaceMainHeaderView && !_workspaceMainHeaderView.hidden) {
         _workspaceMainHeaderView.frame = [self workspaceMainHeaderFrame];
+        [self updateWorkspaceMainHeaderLeadingInset];
     }
     if (leftChrome <= 0 || _workspaceDesignLabBackFaceActive) {
         _workspaceLeftChromeEdgeView.hidden = YES;
