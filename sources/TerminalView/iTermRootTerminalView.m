@@ -11302,6 +11302,18 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     return [self workspaceMainHeaderVisible] ? kWorkspaceMainHeaderHeight : 0;
 }
 
+// The shared status bar's height while it sits at the top of the window with
+// the header showing. It then hangs under the header, and the terminal column
+// starts under both (windowDecorationSize counts both heights).
+- (CGFloat)workspaceMainHeaderTopStatusBarHeight {
+    if (![self workspaceMainHeaderVisible] ||
+        ![_delegate rootTerminalViewSharedStatusBarViewController] ||
+        [iTermPreferences unsignedIntegerForKey:kPreferenceKeyStatusBarPosition] != iTermStatusBarPositionTop) {
+        return 0;
+    }
+    return iTermGetStatusBarHeight();
+}
+
 // The terminal column under the header. The top edge is clamped, not reduced,
 // so re-applying this to an already-placed frame (live resize does) never
 // shrinks the terminal a second time.
@@ -11309,10 +11321,22 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     NSRect result = [self frameByApplyingWorkspaceChromeToFrame:frame];
     const CGFloat headerHeight = [self workspaceMainHeaderHeight];
     if (headerHeight > 0 && !CGRectIsEmpty(result)) {
-        const CGFloat top = NSHeight(self.bounds) - headerHeight;
+        const CGFloat top = NSHeight(self.bounds) - headerHeight - [self workspaceMainHeaderTopStatusBarHeight];
         if (NSMaxY(result) > top) {
             result.size.height = MAX(0, top - NSMinY(result));
         }
+    }
+    return result;
+}
+
+// A shared status bar at the top moves down under the header rather than
+// being covered by it. Clamped like the terminal column, so re-applying it to
+// a placed frame changes nothing.
+- (NSRect)frameByApplyingWorkspaceChromeToStatusBarFrame:(NSRect)frame {
+    NSRect result = [self frameByApplyingWorkspaceChromeToFrame:frame];
+    if ([self workspaceMainHeaderTopStatusBarHeight] > 0 && !CGRectIsEmpty(result)) {
+        const CGFloat top = NSHeight(self.bounds) - [self workspaceMainHeaderHeight];
+        result.origin.y = MIN(NSMinY(result), top - NSHeight(result));
     }
     return result;
 }
@@ -13144,7 +13168,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
 - (void)layoutStatusBarWithOutputs:(iTermLayoutOutputs)outputs
                             window:(NSWindow *)thisWindow {
     iTermStatusBarViewController *statusBarViewController = [_delegate rootTerminalViewSharedStatusBarViewController];
-    NSRect statusBarFrame = [self frameByApplyingWorkspaceChromeToFrame:outputs.statusBarFrame];
+    NSRect statusBarFrame = [self frameByApplyingWorkspaceChromeToStatusBarFrame:outputs.statusBarFrame];
 
     if (_statusBarViewController.view != statusBarViewController.view ||
         _statusBarViewController.view.superview != _statusBarContainer) {

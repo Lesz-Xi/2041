@@ -25,8 +25,19 @@ test("every terminal frame is placed under the header", () => {
 
 test("the header reservation is a clamp, so live resize cannot shrink the terminal twice", () => {
   const body = root.slice(root.indexOf("- (NSRect)frameByApplyingWorkspaceChromeToTerminalFrame:"));
-  assert.match(body, /const CGFloat top = NSHeight\(self\.bounds\) - headerHeight;\s*if \(NSMaxY\(result\) > top\) \{\s*result\.size\.height = MAX\(0, top - NSMinY\(result\)\);/);
+  assert.match(body, /const CGFloat top = NSHeight\(self\.bounds\) - headerHeight - \[self workspaceMainHeaderTopStatusBarHeight\];\s*if \(NSMaxY\(result\) > top\) \{\s*result\.size\.height = MAX\(0, top - NSMinY\(result\)\);/);
   assert.match(root, /static const CGFloat kWorkspaceMainHeaderHeight = 33;/);
+});
+
+test("a shared status bar at the top hangs under the header, not under its paint", () => {
+  // Regression: the status bar was placed at the window top behind the header,
+  // while window sizing still counted both heights, leaving the terminal a
+  // status bar's height of empty space.
+  assert.match(root, /- \(CGFloat\)workspaceMainHeaderTopStatusBarHeight \{\s*if \(!\[self workspaceMainHeaderVisible\] \|\|\s*!\[_delegate rootTerminalViewSharedStatusBarViewController\] \|\|\s*\[iTermPreferences unsignedIntegerForKey:kPreferenceKeyStatusBarPosition\] != iTermStatusBarPositionTop\) \{\s*return 0;\s*\}\s*return iTermGetStatusBarHeight\(\);/);
+  const statusBar = root.slice(root.indexOf("- (NSRect)frameByApplyingWorkspaceChromeToStatusBarFrame:"));
+  assert.match(statusBar, /const CGFloat top = NSHeight\(self\.bounds\) - \[self workspaceMainHeaderHeight\];\s*result\.origin\.y = MIN\(NSMinY\(result\), top - NSHeight\(result\)\);/);
+  const layout = root.slice(root.indexOf("- (void)layoutStatusBarWithOutputs:"));
+  assert.match(layout, /NSRect statusBarFrame = \[self frameByApplyingWorkspaceChromeToStatusBarFrame:outputs\.statusBarFrame\];/);
 });
 
 test("window sizing counts the header as decoration (otherwise every fit shrinks the window by it)", () => {
@@ -93,11 +104,23 @@ test("the dropdown never takes focus from the terminal and closes like a menu", 
 });
 
 test("⌘-click on detected paths and on file:// links goes to the open target first", () => {
-  assert.match(helper, /case kURLActionOpenExistingFile: \{[\s\S]*?if \(\[self openPathWithWorkspaceTarget:action\.fullPath\]\) \{\s*break;\s*\}[\s\S]*?openSemanticHistoryPath:action\.fullPath/);
-  assert.match(helper, /if \(url\.isFileURL && \[self openPathWithWorkspaceTarget:url\.path\]\) \{\s*return;\s*\}/);
+  assert.match(helper, /case kURLActionOpenExistingFile: \{[\s\S]*?if \(\[self openPathWithWorkspaceTarget:action\.fullPath lineNumber:action\.lineNumber\]\) \{\s*break;\s*\}[\s\S]*?openSemanticHistoryPath:action\.fullPath/);
+  assert.match(helper, /if \(url\.isFileURL && \[self openPathWithWorkspaceTarget:url\.path lineNumber:url\.fragment\]\) \{\s*return;\s*\}/);
   assert.match(helper, /conformsToProtocol:@protocol\(iTermWorkspaceOpenTargetHost\)\]\) \{\s*return NO;/);
   assert.match(terminal, /iTermWorkspaceRailViewDelegate,\s*iTermWorkspaceOpenTargetHost,/);
   assert.match(terminal, /- \(void\)workspaceOpenTargetPreviewFileAtPath:\(NSString \*\)path \{/);
+});
+
+test("the open target never overrides a chosen Semantic History action or a line number", () => {
+  // Regression: ⌘-click on `main.c:42` opened a preview at the top of the file
+  // and ignored a profile's "open with editor" or "run command" choice.
+  const route = helper.slice(helper.indexOf("- (BOOL)openPathWithWorkspaceTarget:(NSString *)path lineNumber:(NSString *)lineNumber {"),
+                             helper.indexOf("- (void)openURL:(NSURL *)url"));
+  assert.match(route, /if \(lineNumber\.length\) \{\s*return NO;\s*\}/);
+  assert.match(route, /NSString \*configured = \[NSString castFrom:self\.semanticHistoryController\.prefs\[kSemanticHistoryActionKey\]\];\s*if \(configured && !\[configured isEqualToString:kSemanticHistoryBestEditorAction\]\) \{\s*return NO;\s*\}/);
+  // Both gates come before anything is opened.
+  assert.ok(route.indexOf("lineNumber.length") < route.indexOf("iTermWorkspaceOpenTargetOpenPath("));
+  assert.ok(route.indexOf("kSemanticHistoryBestEditorAction") < route.indexOf("iTermWorkspaceOpenTargetOpenPath("));
 });
 
 test("both new modules are compiled into the app", () => {
