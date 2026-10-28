@@ -43,14 +43,14 @@ test("the module is compiled into the app", () => {
   assert.match(project, new RegExp(`\\t\\t\\t\\t${match[1]} /\\* iTermWorkspaceRepoStatus\\.m in Sources \\*/,`));
 });
 
-test("status facts are thin glyphs in the theme accent, told apart by glyph", () => {
-  assert.match(header, /configurationWithPointSize:pointSize weight:NSFontWeightThin/);
-  for (const [symbol, size] of [["exclamationmark\\.triangle", 10], ["circle\\.fill", 4], ["arrow\\.up", 10], ["arrow\\.down", 10]]) {
-    assert.match(header, new RegExp(`token\\(@"${symbol}", ${size}, status\\.\\w+, accent\\);`));
+test("status glyphs: orange accent for changes and conflicts, green for ahead/behind; counts in quiet ink", () => {
+  assert.match(header, /configurationWithPointSize:pointSize weight:NSFontWeightRegular/);
+  assert.doesNotMatch(header, /NSFontWeightThin/);
+  for (const [symbol, size, colour] of [["exclamationmark\\.triangle", 10, "accent"], ["circle\\.fill", 4, "accent"], ["arrow\\.up", 10, "sync"], ["arrow\\.down", 10, "sync"]]) {
+    assert.match(header, new RegExp(`token\\(@"${symbol}", ${size}, status\\.\\w+, ${colour}\\);`));
   }
-  assert.match(header, /_repoLine\.accentColor = \[self\.delegate workspaceMainHeaderAccentColor\];/);
-  assert.match(root, /- \(NSColor \*\)workspaceMainHeaderAccentColor \{[\s\S]*?return iTermWorkspacePairedThemeAccentColor\(theme\);/);
-  assert.doesNotMatch(header, /iTermWorkspaceRepoTokenColor/);
-  // The glyph carries the accent; its number sits in the secondary ink.
+  assert.match(header, /_repoLine\.syncColor = \[self\.delegate workspaceMainHeaderSyncColor\];/);
+  assert.match(root, /- \(NSColor \*\)workspaceMainHeaderSyncColor \{/);
+  assert.match(root, /colorWithSRGBRed:0xF0 \/ 255\.0 green:0x88 \/ 255\.0 blue:0x3E \/ 255\.0/);
   assert.match(header, /append\(\[NSString stringWithFormat:@"%ld", \(long\)count\], digits, secondary\);/);
 });

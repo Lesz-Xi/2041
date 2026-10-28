@@ -11379,16 +11379,23 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
                                             : [NSColor colorWithWhite:0 alpha:0.82];
 }
 
-// The theme accent: the paired themes' terracotta (#CA7C5E, about 5:1 on dark
+// The theme accent: the paired themes' orange (#F0883E, about 6:1 on dark
 // chrome), the same on other dark chrome, and a deeper cut on light chrome
-// (#9A4E33, about 4.8:1) so it stays readable there.
+// (#C2570C) so the mark stays visible there.
 - (NSColor *)workspaceMainHeaderAccentColor {
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
     if (iTermWorkspaceThemeIsPaired(theme)) {
         return iTermWorkspacePairedThemeAccentColor(theme);
     }
-    return [self workspaceMainHeaderIsDark] ? [NSColor colorWithSRGBRed:0xCA / 255.0 green:0x7C / 255.0 blue:0x5E / 255.0 alpha:1]
-                                            : [NSColor colorWithSRGBRed:0x9A / 255.0 green:0x4E / 255.0 blue:0x33 / 255.0 alpha:1];
+    return [self workspaceMainHeaderIsDark] ? [NSColor colorWithSRGBRed:0xF0 / 255.0 green:0x88 / 255.0 blue:0x3E / 255.0 alpha:1]
+                                            : [NSColor colorWithSRGBRed:0xC2 / 255.0 green:0x57 / 255.0 blue:0x0C / 255.0 alpha:1];
+}
+
+// Green for commits moving between the branch and its upstream (the ahead and
+// behind arrows); a deeper cut on light chrome.
+- (NSColor *)workspaceMainHeaderSyncColor {
+    return [self workspaceMainHeaderIsDark] ? [NSColor colorWithSRGBRed:0x56 / 255.0 green:0xC2 / 255.0 blue:0x6A / 255.0 alpha:1]
+                                            : [NSColor colorWithSRGBRed:0x2E / 255.0 green:0x8A / 255.0 blue:0x44 / 255.0 alpha:1];
 }
 
 - (NSColor *)workspaceMainHeaderMenuSecondaryInkColor {

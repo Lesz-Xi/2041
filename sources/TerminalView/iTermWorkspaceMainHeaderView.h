@@ -25,6 +25,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSColor *)workspaceMainHeaderMenuSecondaryInkColor;
 // The theme's accent, for the few marks that should read before the text.
 - (NSColor *)workspaceMainHeaderAccentColor;
+// The colour for commits to push or pull (the repository line's arrows).
+- (NSColor *)workspaceMainHeaderSyncColor;
 @end
 
 @interface iTermWorkspaceMainHeaderView : NSView

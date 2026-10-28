@@ -378,8 +378,10 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
 @property(nonatomic, strong, nullable) iTermWorkspaceRepoStatus *status;
 @property(nonatomic, strong) NSColor *inkColor;
 @property(nonatomic, strong) NSColor *secondaryInkColor;
-// The theme accent: every status fact wears it, told apart by its glyph.
+// The theme accent, on the changed-files dot and the conflict mark.
 @property(nonatomic, strong) NSColor *accentColor;
+// Green, on the ahead and behind arrows.
+@property(nonatomic, strong) NSColor *syncColor;
 @property(nonatomic) BOOL dark;
 @property(nonatomic, copy, nullable) void (^action)(void);
 - (CGFloat)fittingWidth;
@@ -432,13 +434,15 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
         append(@" ", font, secondary);
     }
     append(status.branch ?: [@"@" stringByAppendingString:status.headShort ?: @"?"], font, ink);
-    // The glyph wears the theme accent and says which kind of change it is;
-    // the number sits in the quiet secondary ink beside it, so the mark is
-    // seen first and the count still reads.
+    // The glyph carries the colour and says which kind of change it is (the
+    // accent for local changes and conflicts, green for commits to push or
+    // pull); the number sits in the quiet secondary ink beside it, so the
+    // mark is seen first and the count still reads.
     NSColor *accent = self.accentColor ?: secondary;
+    NSColor *sync = self.syncColor ?: secondary;
     void (^token)(NSString *, CGFloat, NSInteger, NSColor *) = ^(NSString *symbol, CGFloat pointSize, NSInteger count, NSColor *color) {
         append(@"   ", digits, color);
-        NSImageSymbolConfiguration *tokenConfig = [[NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightThin]
+        NSImageSymbolConfiguration *tokenConfig = [[NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightRegular]
                                                    configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithHierarchicalColor:color]];
         NSImage *glyph = [[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] imageWithSymbolConfiguration:tokenConfig];
         if (glyph) {
@@ -460,10 +464,10 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
         token(@"circle.fill", 4, status.changedCount, accent);
     }
     if (status.ahead > 0) {
-        token(@"arrow.up", 10, status.ahead, accent);
+        token(@"arrow.up", 10, status.ahead, sync);
     }
     if (status.behind > 0) {
-        token(@"arrow.down", 10, status.behind, accent);
+        token(@"arrow.down", 10, status.behind, sync);
     }
     NSMutableParagraphStyle *paragraph = [[NSMutableParagraphStyle alloc] init];
     paragraph.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -736,6 +740,7 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
     _repoLine.inkColor = [self.delegate workspaceMainHeaderMenuInkColor];
     _repoLine.secondaryInkColor = [self.delegate workspaceMainHeaderMenuSecondaryInkColor];
     _repoLine.accentColor = [self.delegate workspaceMainHeaderAccentColor];
+    _repoLine.syncColor = [self.delegate workspaceMainHeaderSyncColor];
     _repoLine.dark = self.isDark;
     [_repoLine setNeedsDisplay:YES];
     [self layoutContents];
