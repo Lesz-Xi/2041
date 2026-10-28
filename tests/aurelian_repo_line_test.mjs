@@ -43,11 +43,12 @@ test("the module is compiled into the app", () => {
   assert.match(project, new RegExp(`\\t\\t\\t\\t${match[1]} /\\* iTermWorkspaceRepoStatus\\.m in Sources \\*/,`));
 });
 
-test("status facts are thin glyphs in their own muted colours, with a light-chrome cut", () => {
+test("status facts are thin glyphs in the theme accent, told apart by glyph", () => {
   assert.match(header, /configurationWithPointSize:pointSize weight:NSFontWeightThin/);
-  for (const [symbol, kind] of [["circle.fill", "Changed"], ["arrow.up", "Ahead"], ["arrow.down", "Behind"], ["exclamationmark.triangle", "Conflicted"]]) {
-    assert.match(header, new RegExp(`token\\(@"${symbol.replace(".", "\\.")}", \\d+, status\\.\\w+, iTermWorkspaceRepoTokenColor\\(iTermWorkspaceRepoToken${kind}, self\\.dark\\)\\);`));
+  for (const [symbol, size] of [["exclamationmark\\.triangle", 10], ["circle\\.fill", 4], ["arrow\\.up", 10], ["arrow\\.down", 10]]) {
+    assert.match(header, new RegExp(`token\\(@"${symbol}", ${size}, status\\.\\w+, accent\\);`));
   }
-  const palette = header.slice(header.indexOf("static NSColor *iTermWorkspaceRepoTokenColor"), header.indexOf("// Where the shell is standing"));
-  assert.equal((palette.match(/return dark \?/g) ?? []).length, 4);
+  assert.match(header, /_repoLine\.accentColor = \[self\.delegate workspaceMainHeaderAccentColor\];/);
+  assert.match(root, /- \(NSColor \*\)workspaceMainHeaderAccentColor \{[\s\S]*?return iTermWorkspacePairedThemeAccentColor\(theme\);/);
+  assert.doesNotMatch(header, /iTermWorkspaceRepoTokenColor/);
 });

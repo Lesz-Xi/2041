@@ -23,6 +23,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSColor *)workspaceMainHeaderMenuSurfaceColor;
 - (NSColor *)workspaceMainHeaderMenuInkColor;
 - (NSColor *)workspaceMainHeaderMenuSecondaryInkColor;
+// The theme's accent, for the few marks that should read before the text.
+- (NSColor *)workspaceMainHeaderAccentColor;
 @end
 
 @interface iTermWorkspaceMainHeaderView : NSView

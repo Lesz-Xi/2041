@@ -370,35 +370,6 @@ static const CGFloat kRepoLinePadding = 6;
 static const CGFloat kRepoLineMinimumWidth = 48;
 static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
 
-typedef NS_ENUM(NSInteger, iTermWorkspaceRepoToken) {
-    iTermWorkspaceRepoTokenChanged,
-    iTermWorkspaceRepoTokenAhead,
-    iTermWorkspaceRepoTokenBehind,
-    iTermWorkspaceRepoTokenConflicted,
-};
-
-// Muted, so the line stays chrome rather than a status bar: amber for changes
-// (the 2041 gold family), sage for commits to push, blue for commits to pull,
-// coral for conflicts. Each has a darker cut for light chrome so it keeps its
-// contrast there.
-static NSColor *iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoToken token, BOOL dark) {
-    switch (token) {
-        case iTermWorkspaceRepoTokenChanged:
-            return dark ? [NSColor colorWithSRGBRed:0.85 green:0.72 blue:0.45 alpha:1]
-                        : [NSColor colorWithSRGBRed:0.60 green:0.45 blue:0.14 alpha:1];
-        case iTermWorkspaceRepoTokenAhead:
-            return dark ? [NSColor colorWithSRGBRed:0.56 green:0.78 blue:0.57 alpha:1]
-                        : [NSColor colorWithSRGBRed:0.20 green:0.49 blue:0.27 alpha:1];
-        case iTermWorkspaceRepoTokenBehind:
-            return dark ? [NSColor colorWithSRGBRed:0.55 green:0.71 blue:0.92 alpha:1]
-                        : [NSColor colorWithSRGBRed:0.18 green:0.40 blue:0.68 alpha:1];
-        case iTermWorkspaceRepoTokenConflicted:
-            return dark ? [NSColor colorWithSRGBRed:0.92 green:0.56 blue:0.49 alpha:1]
-                        : [NSColor colorWithSRGBRed:0.71 green:0.25 blue:0.20 alpha:1];
-    }
-    return NSColor.secondaryLabelColor;
-}
-
 // Where the shell is standing, in the header's leading space: the repository,
 // its branch, then only the facts that are not quiet (changed paths, commits
 // ahead or behind, conflicts). Clean and in sync shows just the name and
@@ -407,6 +378,8 @@ static NSColor *iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoToken token, BOOL
 @property(nonatomic, strong, nullable) iTermWorkspaceRepoStatus *status;
 @property(nonatomic, strong) NSColor *inkColor;
 @property(nonatomic, strong) NSColor *secondaryInkColor;
+// The theme accent: every status fact wears it, told apart by its glyph.
+@property(nonatomic, strong) NSColor *accentColor;
 @property(nonatomic) BOOL dark;
 @property(nonatomic, copy, nullable) void (^action)(void);
 - (CGFloat)fittingWidth;
@@ -459,8 +432,9 @@ static NSColor *iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoToken token, BOOL
         append(@" ", font, secondary);
     }
     append(status.branch ?: [@"@" stringByAppendingString:status.headShort ?: @"?"], font, ink);
-    // Each fact in its own quiet colour, glyph and number together, so the
-    // kind of change reads before the count does.
+    // Each fact in the theme accent, glyph and number together; the glyph
+    // says which kind of change it is, so the line needs one colour only.
+    NSColor *accent = self.accentColor ?: secondary;
     void (^token)(NSString *, CGFloat, NSInteger, NSColor *) = ^(NSString *symbol, CGFloat pointSize, NSInteger count, NSColor *color) {
         append(@"   ", digits, color);
         NSImageSymbolConfiguration *tokenConfig = [[NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightThin]
@@ -479,16 +453,16 @@ static NSColor *iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoToken token, BOOL
         append([NSString stringWithFormat:@"%ld", (long)count], digits, color);
     };
     if (status.conflictedCount > 0) {
-        token(@"exclamationmark.triangle", 10, status.conflictedCount, iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoTokenConflicted, self.dark));
+        token(@"exclamationmark.triangle", 10, status.conflictedCount, accent);
     }
     if (status.changedCount > 0) {
-        token(@"circle.fill", 5, status.changedCount, iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoTokenChanged, self.dark));
+        token(@"circle.fill", 4, status.changedCount, accent);
     }
     if (status.ahead > 0) {
-        token(@"arrow.up", 10, status.ahead, iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoTokenAhead, self.dark));
+        token(@"arrow.up", 10, status.ahead, accent);
     }
     if (status.behind > 0) {
-        token(@"arrow.down", 10, status.behind, iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoTokenBehind, self.dark));
+        token(@"arrow.down", 10, status.behind, accent);
     }
     NSMutableParagraphStyle *paragraph = [[NSMutableParagraphStyle alloc] init];
     paragraph.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -760,6 +734,7 @@ static NSColor *iTermWorkspaceRepoTokenColor(iTermWorkspaceRepoToken token, BOOL
     _menuButton.contentTintColor = [self inkColor];
     _repoLine.inkColor = [self.delegate workspaceMainHeaderMenuInkColor];
     _repoLine.secondaryInkColor = [self.delegate workspaceMainHeaderMenuSecondaryInkColor];
+    _repoLine.accentColor = [self.delegate workspaceMainHeaderAccentColor];
     _repoLine.dark = self.isDark;
     [_repoLine setNeedsDisplay:YES];
     [self layoutContents];
