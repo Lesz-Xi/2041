@@ -432,8 +432,9 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
         append(@" ", font, secondary);
     }
     append(status.branch ?: [@"@" stringByAppendingString:status.headShort ?: @"?"], font, ink);
-    // Each fact in the theme accent, glyph and number together; the glyph
-    // says which kind of change it is, so the line needs one colour only.
+    // The glyph wears the theme accent and says which kind of change it is;
+    // the number sits in the quiet secondary ink beside it, so the mark is
+    // seen first and the count still reads.
     NSColor *accent = self.accentColor ?: secondary;
     void (^token)(NSString *, CGFloat, NSInteger, NSColor *) = ^(NSString *symbol, CGFloat pointSize, NSInteger count, NSColor *color) {
         append(@"   ", digits, color);
@@ -450,7 +451,7 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
             [line appendAttributedString:[NSAttributedString attributedStringWithAttachment:attachment]];
             append(@"\u2009", digits, color);
         }
-        append([NSString stringWithFormat:@"%ld", (long)count], digits, color);
+        append([NSString stringWithFormat:@"%ld", (long)count], digits, secondary);
     };
     if (status.conflictedCount > 0) {
         token(@"exclamationmark.triangle", 10, status.conflictedCount, accent);

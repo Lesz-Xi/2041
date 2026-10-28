@@ -51,4 +51,6 @@ test("status facts are thin glyphs in the theme accent, told apart by glyph", ()
   assert.match(header, /_repoLine\.accentColor = \[self\.delegate workspaceMainHeaderAccentColor\];/);
   assert.match(root, /- \(NSColor \*\)workspaceMainHeaderAccentColor \{[\s\S]*?return iTermWorkspacePairedThemeAccentColor\(theme\);/);
   assert.doesNotMatch(header, /iTermWorkspaceRepoTokenColor/);
+  // The glyph carries the accent; its number sits in the secondary ink.
+  assert.match(header, /append\(\[NSString stringWithFormat:@"%ld", \(long\)count\], digits, secondary\);/);
 });
