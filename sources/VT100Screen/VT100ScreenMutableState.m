@@ -5046,6 +5046,10 @@ basedAtAbsoluteLineNumber:(long long)absoluteLineNumber
             engine = [[AurelianEngine alloc] initWithCols:size.width
                                                      rows:size.height
                                            maxScrollback:(NSInteger)self.maxScrollbackLines];
+            // Content already on screen (restored sessions) never reaches the
+            // engine, so its grid cannot stand in for the host's display.
+            engine.startedAfterHostContent = (self.numberOfScrollbackLines > 0 ||
+                                              [self.currentGrid numberOfNonEmptyLinesIncludingWhitespaceAsEmpty:YES] > 0);
             self.aurelianEngine = engine;
         } else {
             [engine resizeWithCols:size.width rows:size.height];

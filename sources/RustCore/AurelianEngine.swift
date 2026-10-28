@@ -32,6 +32,11 @@ public final class AurelianEngine: NSObject {
     /// Host session GUID. Set by VT100ScreenMutableState; used to key sidecar activity.
     @objc public var sessionID: String?
 
+    /// True when this engine was created after the host screen already held
+    /// content it never received (a restored session). Its grid then lacks
+    /// those lines, so hybrid display keeps reading the host buffer.
+    @objc public var startedAfterHostContent = false
+
     @objc
     public static func currentType() -> AurelianEngineType {
         let advanced = Int(iTermAdvancedSettingsModel.aurelianEngineType())

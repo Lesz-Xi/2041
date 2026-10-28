@@ -74,6 +74,13 @@ public final class AurelianMetalBridge: NSObject {
         guard let engine = screen.mutableState.aurelianEngine else {
             return nil
         }
+        // Hybrid only: a grid that missed content already on screen (a
+        // restored session) would draw a different screen from the host
+        // buffer and cursor, and every resize would flash between the two.
+        // Cutover has no host buffer to fall back on.
+        if engine.startedAfterHostContent && !AurelianEngine.shouldUseRustAsMutator() {
+            return nil
+        }
         let scrollback = Int(screen.numberOfScrollbackLines())
         let cutover = AurelianEngine.shouldUseRustAsMutator()
         guard let abs = absoluteGridLine(displayLine: Int(line),
