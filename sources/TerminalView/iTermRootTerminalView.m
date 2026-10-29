@@ -9944,17 +9944,14 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if (_workspaceRailResizing) {
         const CGFloat deltaX = event.locationInWindow.x - _workspaceRailResizeDragStartX;
         self.workspaceRailPreferredWidth = [self constrainedWorkspaceRailWidthForPreferredWidth:(_workspaceRailResizeDragStartWidth + deltaX)];
-        [self synchronizeWorkspaceRailGeometry];
-        [self applyLiveWorkspaceChromeReservation];
+        [self layoutWorkspaceLeftChromeForLiveResize];
         [self.window invalidateCursorRectsForView:self];
         return;
     }
     if (_workspaceFilesTreeResizing) {
         const CGFloat deltaX = event.locationInWindow.x - _workspaceFilesTreeResizeDragStartX;
         self.workspaceFilesTreePreferredWidth = [self constrainedWorkspaceFilesTreeWidthForPreferredWidth:(_workspaceFilesTreeResizeDragStartWidth + deltaX)];
-        [self layoutWorkspaceFilesTree];
-        [self layoutWorkspaceLeftChromeEdge];
-        [self applyLiveWorkspaceChromeReservation];
+        [self layoutWorkspaceLeftChromeForLiveResize];
         [self.window invalidateCursorRectsForView:self];
         return;
     }
@@ -10584,7 +10581,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                !(self.window.styleMask & NSWindowStyleMaskFullScreen);
     self.color = revealDesktop ? [color colorWithAlphaComponent:0] : color;
     if (_workspaceChromeLiveFill) {
-        _workspaceChromeLiveFill.color = self.color;
+        _workspaceChromeLiveFill.color = [self workspaceLiveFillColor];
     }
 }
 
@@ -11440,9 +11437,31 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     return [self frameByApplyingWorkspaceChromeToTerminalFrame:proposed];
 }
 
+// The left chrome moves as one strip on every drag frame: the sidebar, the
+// Files panel beside it, and the edge hairline and header that follow them;
+// then the terminal's reserved frame. Each drag used to move only its own
+// panel, so dragging the sidebar left the Files panel behind, a bare band
+// beside it and the terminal sliding underneath.
+- (void)layoutWorkspaceLeftChromeForLiveResize {
+    [self synchronizeWorkspaceRailGeometry];
+    [self layoutWorkspaceFilesTree];
+    [self layoutWorkspaceLeftChromeEdge];
+    [self applyLiveWorkspaceChromeReservation];
+}
+
+// What a frozen terminal leaves uncovered while chrome is dragged is painted
+// as the terminal itself: its main-view background (the backing colour can be
+// a tab colour or white, which read as a light band), or clear when the
+// window shows the desktop through.
+- (NSColor *)workspaceLiveFillColor {
+    const BOOL revealDesktop = iTermWorkspaceTransparencyPercent() > 0 &&
+                               !(self.window.styleMask & NSWindowStyleMaskFullScreen);
+    return revealDesktop ? NSColor.clearColor : iTermWorkspaceMainViewBackgroundColorForView(self, 1);
+}
+
 - (void)applyLiveWorkspaceChromeReservation {
     const NSRect live = [self workspaceLiveTerminalReservationRect];
-    NSColor *fillColor = self.color ?: iTermWorkspaceMainViewBackgroundColorForView(self, 1);
+    NSColor *fillColor = [self workspaceLiveFillColor];
     if (!_workspaceChromeLiveFill) {
         _workspaceChromeLiveFill = [[iTermLayerBackedSolidColorView alloc] initWithFrame:live color:fillColor];
         _workspaceChromeLiveFill.autoresizingMask = NSViewHeightSizable;
