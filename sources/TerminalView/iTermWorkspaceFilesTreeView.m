@@ -38,19 +38,23 @@ static BOOL iTermFilesTreeUsesLightTheme(NSView *view) {
     return !(view.effectiveAppearance ?: NSApp.effectiveAppearance).it_isDark;
 }
 
+// The panel is workspace chrome: Settings > Transparency thins it exactly as it
+// thins the sidebar (base 0.98 light, 1.0 dark), so at 100% the desktop shows
+// through both instead of through the sidebar beside an opaque slab.
 static NSColor *iTermFilesTreeBackground(NSView *view) {
     NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
+    const BOOL light = iTermFilesTreeUsesLightTheme(view);
+    const CGFloat alpha = iTermWorkspaceChromeAlpha(light ? 0.98 : 1.0);
     if (iTermWorkspaceThemeIsPaired(theme)) {
-        return iTermWorkspacePairedThemeRailColor(theme, 1);
+        return iTermWorkspacePairedThemeRailColor(theme, alpha);
     }
     if ([theme isEqualToString:@"material-light"]) {
-        return [NSColor colorWithCalibratedRed:232.0 / 255.0 green:232.0 / 255.0 blue:228.0 / 255.0 alpha:1];
+        return [NSColor colorWithCalibratedRed:232.0 / 255.0 green:232.0 / 255.0 blue:228.0 / 255.0 alpha:alpha];
     }
     if ([theme isEqualToString:@"material-dark"]) {
-        return [NSColor colorWithCalibratedRed:24.0 / 255.0 green:24.0 / 255.0 blue:23.0 / 255.0 alpha:1];
+        return [NSColor colorWithCalibratedRed:24.0 / 255.0 green:24.0 / 255.0 blue:23.0 / 255.0 alpha:alpha];
     }
-    const BOOL light = iTermFilesTreeUsesLightTheme(view);
-    return [NSColor colorWithCalibratedWhite:(light ? 0.94 : 0.09) alpha:1];
+    return [NSColor colorWithCalibratedWhite:(light ? 0.94 : 0.09) alpha:alpha];
 }
 
 static NSColor *iTermFilesTreeHairline(NSView *view) {

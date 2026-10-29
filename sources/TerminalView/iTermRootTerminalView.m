@@ -125,7 +125,6 @@ static NSString *const iTermWorkspaceMainViewThemeMercury = @"mercury";
 static NSString *const iTermWorkspaceMainViewThemeSilver = @"silver";
 static NSString *const iTermWorkspaceMainViewThemeTungsten = @"tungsten";
 static NSString *const iTermWorkspaceMainViewThemeBlack = @"black";
-static NSString *const iTermWorkspaceTransparencyPreferenceKey = @"NoSyncWorkspaceTransparency";
 static NSString *const iTermWorkspaceRailWidthPreferenceKey = @"NoSyncWorkspaceRailWidth";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 
@@ -168,13 +167,13 @@ static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
     return iTermWorkspaceMainViewThemeMercury;
 }
 
+// The shared Transparency rule (iTermWorkspaceChromeMetrics).
 static double iTermWorkspaceTransparencyPercent(void) {
-    double value = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceTransparencyPreferenceKey];
-    return MIN(100.0, MAX(0.0, value));
+    return iTermWorkspaceChromeTransparencyPercent();
 }
 
 static CGFloat iTermWorkspaceAlphaForBaseAlpha(CGFloat baseAlpha) {
-    return MAX(0.0, MIN(1.0, baseAlpha * (1.0 - (CGFloat)iTermWorkspaceTransparencyPercent() / 100.0)));
+    return iTermWorkspaceChromeAlpha(baseAlpha);
 }
 
 static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {

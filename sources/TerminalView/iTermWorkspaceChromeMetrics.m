@@ -6,6 +6,7 @@
 #import "iTermWorkspaceChromeMetrics.h"
 
 static NSString *const iTermWorkspaceChromeZoomPercentKey = @"NoSyncWorkspaceChromeZoomPercent";
+static NSString *const iTermWorkspaceChromeTransparencyKey = @"NoSyncWorkspaceTransparency";
 NSString *const iTermWorkspaceChromeZoomDidChangeNotification = @"iTermWorkspaceChromeZoomDidChangeNotification";
 
 static const CGFloat kMinPercent = 80;
@@ -47,4 +48,13 @@ void iTermWorkspaceSetChromeZoomPercent(CGFloat percent) {
 
 void iTermWorkspaceAdjustChromeZoomByPercent(CGFloat delta) {
     iTermWorkspaceSetChromeZoomPercent(iTermWorkspaceChromeZoomPercent() + delta);
+}
+
+double iTermWorkspaceChromeTransparencyPercent(void) {
+    const double value = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceChromeTransparencyKey];
+    return isfinite(value) ? MIN(100.0, MAX(0.0, value)) : 0;
+}
+
+CGFloat iTermWorkspaceChromeAlpha(CGFloat baseAlpha) {
+    return MAX(0.0, MIN(1.0, baseAlpha * (1.0 - (CGFloat)iTermWorkspaceChromeTransparencyPercent() / 100.0)));
 }

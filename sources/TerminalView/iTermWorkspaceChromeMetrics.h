@@ -18,4 +18,10 @@ CGFloat iTermWorkspaceChromeSize(CGFloat base);
 void iTermWorkspaceSetChromeZoomPercent(CGFloat percent);
 void iTermWorkspaceAdjustChromeZoomByPercent(CGFloat delta);
 
+// One Transparency rule for workspace chrome (sidebar, Files, sidecar,
+// header): the Settings > Transparency percent (0-100), and a surface's alpha
+// for it. `baseAlpha` is the surface's opacity at 0%; 100% makes it clear.
+double iTermWorkspaceChromeTransparencyPercent(void);
+CGFloat iTermWorkspaceChromeAlpha(CGFloat baseAlpha);
+
 NS_ASSUME_NONNULL_END
