@@ -659,7 +659,8 @@ test("MCP inventory shows scope and disabled overrides without implying live con
     new URL("../sources/TerminalView/iTermWorkspaceRailView.m", import.meta.url),
     "utf8"
   );
-  const state = objectiveCMethodSource(native, "- (void)pushSidebarState {", "- (void)" );
+  // The state builder; -pushSidebarState only schedules it.
+  const state = objectiveCMethodSource(native, "- (void)pushSidebarStateNow {", "- (void)" );
   assert.match(state, /@"mcpConnections": mcpConnections/);
   assert.doesNotMatch(state, /kSecValueData|FIRECRAWL_AUTHORIZATION/);
   const inventory = objectiveCMethodSource(native, "- (NSArray<NSDictionary *> *)sidebarMcpConnections {", "- (void)showFirecrawlConnectionError:");

@@ -45,6 +45,9 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceFilesTreeTab) {
 @property(nonatomic) CGFloat scrollOffset;
 @property(nonatomic, readonly) NSArray<NSString *> *expandedPaths;
 @property(nonatomic, readonly) NSArray<iTermWorkspaceFilesNode *> *changeNodes;
+// Whether file changes under the root reload the tree. The view turns this
+// off while it is hidden, so a hidden tree costs nothing when files change.
+@property(nonatomic) BOOL watching;
 
 - (void)setRootPath:(nullable NSString *)rootPath;
 - (void)reload;

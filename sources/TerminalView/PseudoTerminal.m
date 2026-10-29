@@ -46,6 +46,7 @@
 #import "PTYTab.h"
 #import "iTermAurelianProjectsModel.h"
 #import "iTermWorkspaceOpenTarget.h"
+#import "iTermWorkspaceRepoStatus.h"
 #import "iTermWorkspaceArtifact.h"
 #import "iTerm2SharedARC-Swift.h"
 #import "iTermUserDefaults.h"
@@ -922,6 +923,10 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
                                                            selector:@selector(activeSpaceDidChange:)
                                                                name:NSWorkspaceActiveSpaceDidChangeNotification
                                                              object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(workspaceGitStatusDidChange:)
+                                                 name:iTermWorkspaceGitStatusCacheDidChangeNotification
+                                               object:nil];
     [iTermNamedMarksDidChangeNotification subscribeWithOwner:self block:^(iTermNamedMarksDidChangeNotification * _Nonnull notif) {
         if (notif.sessionGuid == nil || [notif.sessionGuid isEqualToString:weakSelf.currentSession.guid]) {
             [weakSelf refreshNamedMarks];
@@ -8829,40 +8834,6 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     };
 }
 
-// Runs /usr/bin/git with the given arguments and returns raw stdout data, or
-// nil on any failure (not a repo, git absent, non-zero exit). Synchronous: the
-// caller is already the synchronous file-enumeration path, and the sidecar
-// refresh that drives it is debounced upstream.
-- (NSData *)workspaceSidecarDataFromGitArguments:(NSArray<NSString *> *)arguments {
-    NSString *const gitPath = @"/usr/bin/git";
-    if (![NSFileManager.defaultManager isExecutableFileAtPath:gitPath]) {
-        return nil;
-    }
-    NSTask *task = [[[NSTask alloc] init] autorelease];
-    task.launchPath = gitPath;
-    task.arguments = arguments;
-    NSPipe *outPipe = [NSPipe pipe];
-    task.standardOutput = outPipe;
-    task.standardError = [NSPipe pipe];
-    task.standardInput = [NSPipe pipe];
-    // Never let the git shim block on a terminal or auth prompt.
-    NSMutableDictionary *env = [[NSProcessInfo.processInfo.environment mutableCopy] autorelease] ?: [NSMutableDictionary dictionary];
-    env[@"GIT_TERMINAL_PROMPT"] = @"0";
-    env[@"GIT_OPTIONAL_LOCKS"] = @"0";
-    task.environment = env;
-    @try {
-        [task launch];
-    } @catch (NSException *exception) {
-        return nil;
-    }
-    NSData *data = [[outPipe fileHandleForReading] readDataToEndOfFile];
-    [task waitUntilExit];
-    if (task.terminationStatus != 0) {
-        return nil;
-    }
-    return data;
-}
-
 - (NSString *)workspaceSidecarGitStatusFromCode:(NSString *)xy {
     if (xy.length == 0) {
         return @"modified";
@@ -8881,73 +8852,24 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     return @"modified";
 }
 
-// Runs `git status --porcelain=v1 -uall --no-renames -z` once for the repo
-// containing `directory` and returns the complete, uncapped set of entries
-// scoped to `directory` as {"path": absolutePath, "xy": XY} dictionaries, in
-// git's own order. Returns nil if `directory` isn't inside a git repo (an
-// empty, non-nil array means "in a repo, nothing changed"). Writes the
-// resolved repo root to `outRoot`. Shared by the capped display list
-// (-workspaceSidecarGitChangeItemsForDirectory:changeCount:) and the
-// code-change artifact's digest so a refresh never shells out to git twice.
-- (nullable NSArray<NSDictionary<NSString *, NSString *> *> *)workspaceSidecarGitStatusRawEntriesForDirectory:(NSString *)directory
-                                                                                                       repoRoot:(NSString * _Nullable * _Nonnull)outRoot {
+// The git status entries scoped to `directory`, as {"path": absolutePath,
+// "xy": XY, "directory": BOOL} dictionaries in git's own order, read from the
+// shared cache: the main thread never runs git. Returns nil while the answer
+// is not known yet or `directory` isn't inside a git repo (an empty, non-nil
+// array means "in a repo, nothing changed"); a refresh that changes the answer
+// posts iTermWorkspaceGitStatusCacheDidChangeNotification, which rebuilds the
+// Files rail. Writes the repo root to `outRoot`. Shared by the capped display
+// list (-workspaceSidecarGitChangeItemsForDirectory:changeCount:) and the
+// code-change artifact's digest.
+- (nullable NSArray<NSDictionary<NSString *, id> *> *)workspaceSidecarGitStatusRawEntriesForDirectory:(NSString *)directory
+                                                                                               repoRoot:(NSString * _Nullable * _Nonnull)outRoot {
     if (outRoot) {
         *outRoot = nil;
     }
     if (!directory.length) {
         return nil;
     }
-    NSData *topData = [self workspaceSidecarDataFromGitArguments:@[ @"-C", directory, @"rev-parse", @"--show-toplevel" ]];
-    if (!topData.length) {
-        return nil;
-    }
-    NSString *root = [[[[NSString alloc] initWithData:topData encoding:NSUTF8StringEncoding] autorelease]
-                      stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (!root.length) {
-        return nil;
-    }
-    if (outRoot) {
-        *outRoot = root;
-    }
-    // -z NUL-separates entries so paths with spaces/newlines parse safely, and
-    // --no-renames keeps every entry to a single "XY<space>PATH" record.
-    NSData *statusData = [self workspaceSidecarDataFromGitArguments:@[ @"-C", root, @"status",
-                                                                       @"--porcelain=v1", @"-uall",
-                                                                       @"--no-renames", @"-z" ]];
-    if (!statusData.length) {
-        return @[];
-    }
-
-    const char nul = 0;
-    NSData *separator = [NSData dataWithBytes:&nul length:1];
-    NSString *dirPrefix = [directory hasSuffix:@"/"] ? directory : [directory stringByAppendingString:@"/"];
-
-    NSMutableArray<NSDictionary<NSString *, NSString *> *> *entries = [NSMutableArray array];
-    NSUInteger location = 0;
-    while (location < statusData.length) {
-        NSRange searchRange = NSMakeRange(location, statusData.length - location);
-        NSRange nulRange = [statusData rangeOfData:separator options:0 range:searchRange];
-        NSUInteger tokenEnd = (nulRange.location == NSNotFound) ? statusData.length : nulRange.location;
-        NSData *tokenData = [statusData subdataWithRange:NSMakeRange(location, tokenEnd - location)];
-        location = (nulRange.location == NSNotFound) ? statusData.length : NSMaxRange(nulRange);
-
-        NSString *token = [[[NSString alloc] initWithData:tokenData encoding:NSUTF8StringEncoding] autorelease];
-        if (token.length < 4) {
-            continue;
-        }
-        NSString *xy = [token substringToIndex:2];
-        NSString *relative = [token substringFromIndex:3];
-        if (!relative.length) {
-            continue;
-        }
-        NSString *absolute = [root stringByAppendingPathComponent:relative];
-        // Keep the working set scoped to the directory the tree is showing.
-        if (![absolute isEqualToString:directory] && ![absolute hasPrefix:dirPrefix]) {
-            continue;
-        }
-        [entries addObject:@{ @"path": absolute, @"xy": xy }];
-    }
-    return entries;
+    return [[iTermWorkspaceGitStatusCache sharedInstance] entriesUnderDirectory:directory repoRoot:outRoot];
 }
 
 - (NSArray<NSDictionary *> *)workspaceSidecarGitChangeItemsForDirectory:(NSString *)directory
@@ -8956,8 +8878,8 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         *outCount = 0;
     }
     NSString *root = nil;
-    NSArray<NSDictionary<NSString *, NSString *> *> *entries = [self workspaceSidecarGitStatusRawEntriesForDirectory:directory
-                                                                                                              repoRoot:&root];
+    NSArray<NSDictionary<NSString *, id> *> *entries = [self workspaceSidecarGitStatusRawEntriesForDirectory:directory
+                                                                                                      repoRoot:&root];
     if (!entries) {
         return @[];
     }
@@ -8966,7 +8888,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 
     NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
     NSUInteger count = 0;
-    for (NSDictionary<NSString *, NSString *> *entry in entries) {
+    for (NSDictionary<NSString *, id> *entry in entries) {
         NSString *absolute = entry[@"path"];
         NSString *xy = entry[@"xy"];
         count++;
@@ -8978,7 +8900,8 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         [rows addObject:@{
             @"name": display,
             @"path": absolute,
-            @"isDirectory": @NO,
+            // An untracked directory is one entry, not one per file.
+            @"isDirectory": @([entry[@"directory"] boolValue]),
             @"depth": @1,
             @"expanded": @NO,
             @"inert": @NO,
@@ -9016,13 +8939,13 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 // tree can still be admitted.
 - (nullable iTermWorkspaceArtifact *)workspaceCodeChangeArtifactForDirectory:(NSString *)directory {
     NSString *root = nil;
-    NSArray<NSDictionary<NSString *, NSString *> *> *entries = [self workspaceSidecarGitStatusRawEntriesForDirectory:directory
-                                                                                                              repoRoot:&root];
+    NSArray<NSDictionary<NSString *, id> *> *entries = [self workspaceSidecarGitStatusRawEntriesForDirectory:directory
+                                                                                                      repoRoot:&root];
     if (!root.length) {
         return nil;
     }
     NSMutableArray<NSString *> *lines = [NSMutableArray arrayWithCapacity:entries.count];
-    for (NSDictionary<NSString *, NSString *> *entry in entries) {
+    for (NSDictionary<NSString *, id> *entry in entries) {
         [lines addObject:[NSString stringWithFormat:@"%@\t%@", entry[@"xy"], entry[@"path"]]];
     }
     [lines sortUsingSelector:@selector(compare:)];
@@ -9370,6 +9293,19 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     rail.selectedFilePath = previewPath.length ? previewPath : self.selectedWorkspaceCanvasArtifactPath;
     [rail reloadData];
     self.lastWorkspaceFilesRailDirectory = directory ?: @"";
+}
+
+// git status arrives after the rail was built (it never runs on the main
+// thread): rebuild the rail's list when its repository's answer changed.
+- (void)workspaceGitStatusDidChange:(NSNotification *)notification {
+    NSString *root = notification.userInfo[iTermWorkspaceGitStatusRootKey];
+    NSString *directory = self.lastWorkspaceFilesRailDirectory;
+    if (!directory.length ||
+        ![[[iTermWorkspaceGitStatusCache sharedInstance] repositoryRootForDirectory:directory] isEqualToString:root]) {
+        return;
+    }
+    [self updateWorkspaceFilesRailWithDirectory:directory
+                                      fileItems:[self workspaceSidecarFileItemsForDirectory:directory]];
 }
 
 // Rebuild Files for the active session cwd. Independent of Sidecar visibility.

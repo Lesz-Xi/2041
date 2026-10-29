@@ -4,6 +4,7 @@
 //
 
 #import "iTermWorkspaceFilesTreeModel.h"
+#import "iTermWorkspaceRepoStatus.h"
 
 #import <AppKit/AppKit.h>
 #import <CoreServices/CoreServices.h>
@@ -43,8 +44,27 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
         _mutableChangeNodes = [NSMutableArray array];
         _nodesByPath = [NSMutableDictionary dictionary];
         _expandedPaths = [NSMutableOrderedSet orderedSet];
+        _watching = YES;
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(gitStatusDidChange:)
+                                                   name:iTermWorkspaceGitStatusCacheDidChangeNotification
+                                                 object:nil];
     }
     return self;
+}
+
+- (void)setWatching:(BOOL)watching {
+    if (_watching == watching) {
+        return;
+    }
+    _watching = watching;
+    if (!watching) {
+        [self stopWatching];
+    } else if (_rootPath.length) {
+        // Catch up on whatever changed while nothing was watching.
+        [[iTermWorkspaceGitStatusCache sharedInstance] invalidateDirectory:_rootPath];
+        [self reload];
+    }
 }
 
 - (void)dealloc {
@@ -248,7 +268,9 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
     [self loadChildrenOfNode:_rootNode];
     [self materializeExpandedNodes];
     [self reloadGitChanges];
-    [self startWatching];
+    if (_watching) {
+        [self startWatching];
+    }
     [self.delegate filesTreeModelDidReload:self];
 }
 
@@ -534,34 +556,6 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
 
 #pragma mark - Git
 
-- (NSData *)gitDataWithArguments:(NSArray<NSString *> *)arguments {
-    if (![NSFileManager.defaultManager isExecutableFileAtPath:@"/usr/bin/git"]) {
-        return nil;
-    }
-    NSTask *task = [[NSTask alloc] init];
-    task.launchPath = @"/usr/bin/git";
-    task.arguments = arguments;
-    NSPipe *outPipe = [NSPipe pipe];
-    task.standardOutput = outPipe;
-    task.standardError = [NSPipe pipe];
-    task.standardInput = [NSPipe pipe];
-    NSMutableDictionary *env = [NSProcessInfo.processInfo.environment mutableCopy] ?: [NSMutableDictionary dictionary];
-    env[@"GIT_TERMINAL_PROMPT"] = @"0";
-    env[@"GIT_OPTIONAL_LOCKS"] = @"0";
-    task.environment = env;
-    @try {
-        [task launch];
-    } @catch (__unused NSException *ex) {
-        return nil;
-    }
-    NSData *data = [outPipe.fileHandleForReading readDataToEndOfFile];
-    [task waitUntilExit];
-    if (task.terminationStatus != 0) {
-        return nil;
-    }
-    return data;
-}
-
 - (NSString *)gitStatusFromXY:(NSString *)xy {
     if (xy.length == 0) {
         return @"modified";
@@ -580,61 +574,37 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
     return @"modified";
 }
 
+// Change markers from the shared git status cache: the main thread never runs
+// git. A refresh that lands later re-applies them (-gitStatusDidChange:).
 - (void)reloadGitChanges {
     [_mutableChangeNodes removeAllObjects];
     if (!_rootPath.length) {
         return;
     }
-    NSData *topData = [self gitDataWithArguments:@[ @"-C", _rootPath, @"rev-parse", @"--show-toplevel" ]];
-    if (!topData.length) {
-        return;
-    }
-    NSString *root = [[[NSString alloc] initWithData:topData encoding:NSUTF8StringEncoding]
-                      stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (!root.length) {
-        return;
-    }
-    NSData *statusData = [self gitDataWithArguments:@[ @"-C", root, @"status",
-                                                       @"--porcelain=v1", @"-uall",
-                                                       @"--no-renames", @"-z" ]];
-    if (!statusData.length) {
-        return;
-    }
-    const char nul = 0;
-    NSData *separator = [NSData dataWithBytes:&nul length:1];
-    NSString *dirPrefix = [_rootPath hasSuffix:@"/"] ? _rootPath : [_rootPath stringByAppendingString:@"/"];
-    NSUInteger location = 0;
-    while (location < statusData.length) {
-        NSRange searchRange = NSMakeRange(location, statusData.length - location);
-        NSRange nulRange = [statusData rangeOfData:separator options:0 range:searchRange];
-        NSUInteger tokenEnd = (nulRange.location == NSNotFound) ? statusData.length : nulRange.location;
-        NSData *tokenData = [statusData subdataWithRange:NSMakeRange(location, tokenEnd - location)];
-        location = (nulRange.location == NSNotFound) ? statusData.length : NSMaxRange(nulRange);
-        NSString *token = [[NSString alloc] initWithData:tokenData encoding:NSUTF8StringEncoding];
-        if (token.length < 4) {
-            continue;
-        }
-        NSString *xy = [token substringToIndex:2];
-        NSString *relative = [token substringFromIndex:3];
-        if (!relative.length) {
-            continue;
-        }
-        NSString *absolute = [root stringByAppendingPathComponent:relative];
-        if (![absolute isEqualToString:_rootPath] && ![absolute hasPrefix:dirPrefix]) {
-            continue;
-        }
-        BOOL isDir = NO;
-        [NSFileManager.defaultManager fileExistsAtPath:absolute isDirectory:&isDir];
+    NSArray<NSDictionary<NSString *, id> *> *entries =
+        [[iTermWorkspaceGitStatusCache sharedInstance] entriesUnderDirectory:_rootPath repoRoot:NULL];
+    for (NSDictionary<NSString *, id> *entry in entries) {
+        NSString *absolute = entry[@"path"];
         iTermWorkspaceFilesNode *node = [[iTermWorkspaceFilesNode alloc] initWithPath:absolute
                                                                                  name:absolute.lastPathComponent
-                                                                            directory:isDir];
-        node.gitStatus = [self gitStatusFromXY:xy];
+                                                                            directory:[entry[@"directory"] boolValue]];
+        node.gitStatus = [self gitStatusFromXY:entry[@"xy"]];
         [_mutableChangeNodes addObject:node];
-        iTermWorkspaceFilesNode *treeNode = _nodesByPath[absolute];
-        if (treeNode) {
-            treeNode.gitStatus = node.gitStatus;
-        }
+        _nodesByPath[absolute].gitStatus = node.gitStatus;
     }
+}
+
+- (void)gitStatusDidChange:(NSNotification *)notification {
+    NSString *root = notification.userInfo[iTermWorkspaceGitStatusRootKey];
+    if (!_rootNode ||
+        ![[[iTermWorkspaceGitStatusCache sharedInstance] repositoryRootForDirectory:_rootPath] isEqualToString:root]) {
+        return;
+    }
+    for (iTermWorkspaceFilesNode *node in _nodesByPath.allValues) {
+        node.gitStatus = nil;
+    }
+    [self reloadGitChanges];
+    [self.delegate filesTreeModelDidReload:self];
 }
 
 #pragma mark - FSEvents
@@ -651,7 +621,14 @@ static void iTermWorkspaceFilesTreeFSCallback(ConstFSEventStreamRef streamRef,
     (void)eventFlags;
     (void)eventIds;
     iTermWorkspaceFilesTreeModel *model = (__bridge iTermWorkspaceFilesTreeModel *)clientCallBackInfo;
-    [model scheduleReload];
+    [model fileSystemDidChange];
+}
+
+- (void)fileSystemDidChange {
+    if (_rootPath.length) {
+        [[iTermWorkspaceGitStatusCache sharedInstance] invalidateDirectory:_rootPath];
+    }
+    [self scheduleReload];
 }
 
 - (void)scheduleReload {

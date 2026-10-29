@@ -250,6 +250,9 @@ static NSString *iTermWorkspaceRepoGitPath(void) {
 // no fsmonitor; repository-configured filters are checked separately
 // (iTermWorkspaceRepoConfiguresFilters), since no flag turns them off.
 static NSData *iTermWorkspaceRunGit(NSString *directory, NSArray<NSString *> *arguments, NSTimeInterval timeout, int *exitStatus) {
+    // Waiting on git blocks the calling thread for up to `timeout`; on the main
+    // thread that froze every window (a 26,000-entry status took 1.25 s).
+    NSCAssert(!NSThread.isMainThread, @"git must not run on the main thread");
     if (exitStatus) {
         *exitStatus = -1;
     }
@@ -346,6 +349,9 @@ static const NSTimeInterval kRepoGitTimeout = 2.0;
 static const NSTimeInterval kRepoRefreshDebounce = 0.35;
 static const NSTimeInterval kRepoRefreshMinimumInterval = 1.0;
 static const NSTimeInterval kRepoSafetyPollInterval = 15.0;
+// A repository whose status takes 0.5 s is refreshed at most every 5 s, so a
+// stream of file changes costs a tenth of a core, not all of one.
+static const NSTimeInterval kRepoRefreshCostMultiple = 10.0;
 
 // A clean, smudge or process filter is a command `git status` runs on files
 // whose stat data changed, and no flag turns filters off. Filters from the
@@ -395,6 +401,7 @@ static BOOL iTermWorkspaceRepoDirectoryIsLocal(NSString *directory) {
     dispatch_source_t _pollTimer;
     BOOL _refreshScheduled;
     CFAbsoluteTime _lastRefresh;
+    NSTimeInterval _lastRefreshDuration;
 }
 
 - (instancetype)init {
@@ -501,7 +508,8 @@ static BOOL iTermWorkspaceRepoDirectoryIsLocal(NSString *directory) {
     }
     _refreshScheduled = YES;
     const NSTimeInterval sinceLast = CFAbsoluteTimeGetCurrent() - _lastRefresh;
-    const NSTimeInterval delay = MAX(kRepoRefreshDebounce, kRepoRefreshMinimumInterval - sinceLast);
+    const NSTimeInterval spacing = MAX(kRepoRefreshMinimumInterval, kRepoRefreshCostMultiple * _lastRefreshDuration);
+    const NSTimeInterval delay = MAX(kRepoRefreshDebounce, spacing - sinceLast);
     __weak __typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), _queue, ^{
         __strong __typeof(weakSelf) strongSelf = weakSelf;
@@ -532,6 +540,7 @@ static BOOL iTermWorkspaceRepoDirectoryIsLocal(NSString *directory) {
         // Very large trees: try again without scanning for untracked files.
         output = iTermWorkspaceRunGit(root, [base arrayByAddingObject:@"--untracked-files=no"], kRepoGitTimeout, NULL);
     }
+    _lastRefreshDuration = CFAbsoluteTimeGetCurrent() - _lastRefresh;
     [self queue_publish:output ? iTermWorkspaceRepoStatusFromPorcelainV2(output, root, _webURL) : nil];
 }
 
@@ -598,6 +607,264 @@ static BOOL iTermWorkspaceRepoDirectoryIsLocal(NSString *directory) {
         dispatch_source_cancel(_pollTimer);
         _pollTimer = nil;
     }
+}
+
+@end
+
+#pragma mark - Status cache for the Files rail and tree
+
+NSString *const iTermWorkspaceGitStatusCacheDidChangeNotification = @"iTermWorkspaceGitStatusCacheDidChangeNotification";
+NSString *const iTermWorkspaceGitStatusRootKey = @"root";
+
+static const NSTimeInterval kGitStatusTimeout = 4.0;
+static const NSTimeInterval kGitStatusMinimumInterval = 2.0;
+static const NSTimeInterval kGitStatusCostMultiple = 10.0;
+// Without a change on disk, a read refreshes an answer older than this.
+static const NSTimeInterval kGitStatusMaximumAge = 15.0;
+// How soon to ask again whether a directory is in a repository.
+static const NSTimeInterval kGitStatusNotARepositoryRecheck = 30.0;
+static const NSTimeInterval kGitStatusNoAnswerRecheck = 5.0;
+
+// The caller's spelling, without a trailing slash; never resolved, so the
+// answer comes back in the same spelling.
+static NSString *iTermWorkspaceGitStatusKey(NSString *directory) {
+    if (directory.length > 1 && [directory hasSuffix:@"/"]) {
+        return [directory substringToIndex:directory.length - 1];
+    }
+    return directory;
+}
+
+BOOL iTermWorkspacePathIsInside(NSString *path, NSString *directory) {
+    if (!path.length || !directory.length) {
+        return NO;
+    }
+    if ([path isEqualToString:directory]) {
+        return YES;
+    }
+    NSString *prefix = [directory hasSuffix:@"/"] ? directory : [directory stringByAppendingString:@"/"];
+    return [path hasPrefix:prefix];
+}
+
+// `git status --porcelain=v1 --no-renames -z`: NUL-separated "XY PATH"
+// records, PATH relative to the root; an untracked directory ends in "/".
+static NSArray<NSDictionary<NSString *, id> *> *iTermWorkspaceGitStatusEntries(NSData *data, NSString *root) {
+    NSMutableArray<NSDictionary<NSString *, id> *> *entries = [NSMutableArray array];
+    const char *bytes = data.bytes;
+    const NSUInteger length = data.length;
+    NSUInteger start = 0;
+    for (NSUInteger i = 0; i <= length; i++) {
+        if (i < length && bytes[i] != 0) {
+            continue;
+        }
+        if (i - start >= 4) {
+            NSString *token = [[NSString alloc] initWithBytes:bytes + start length:i - start encoding:NSUTF8StringEncoding];
+            NSString *relative = token.length >= 4 ? [token substringFromIndex:3] : nil;
+            if (relative.length) {
+                [entries addObject:@{ @"path": [root stringByAppendingPathComponent:relative],
+                                      @"xy": [token substringToIndex:2],
+                                      @"directory": @([relative hasSuffix:@"/"]) }];
+            }
+        }
+        start = i + 1;
+    }
+    return entries;
+}
+
+@interface iTermWorkspaceGitStatusRecord : NSObject
+// nil until the first answer.
+@property(nonatomic, copy, nullable) NSArray<NSDictionary<NSString *, id> *> *entries;
+@property(nonatomic) NSTimeInterval refreshedAt;
+@property(nonatomic) NSTimeInterval lastDuration;
+@property(nonatomic) BOOL stale;
+@property(nonatomic) BOOL inFlight;
+@end
+
+@implementation iTermWorkspaceGitStatusRecord
+@end
+
+@implementation iTermWorkspaceGitStatusCache {
+    dispatch_queue_t _queue;
+    // All of the below are confined to the main thread.
+    NSMutableDictionary<NSString *, id> *_rootForDirectory;  // root, or NSNull: not in a repository
+    // git reports real paths; a directory can be spelled otherwise.
+    NSMutableDictionary<NSString *, NSString *> *_realPathForDirectory;
+    NSMutableDictionary<NSString *, NSNumber *> *_retryRootAt;
+    NSMutableSet<NSString *> *_resolving;
+    NSMutableDictionary<NSString *, iTermWorkspaceGitStatusRecord *> *_records;
+}
+
++ (instancetype)sharedInstance {
+    static iTermWorkspaceGitStatusCache *instance;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        instance = [[self alloc] init];
+    });
+    return instance;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _queue = dispatch_queue_create("com.aurelian.workspace-git-status",
+                                       dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
+        _rootForDirectory = [NSMutableDictionary dictionary];
+        _realPathForDirectory = [NSMutableDictionary dictionary];
+        _retryRootAt = [NSMutableDictionary dictionary];
+        _resolving = [NSMutableSet set];
+        _records = [NSMutableDictionary dictionary];
+    }
+    return self;
+}
+
+- (nullable NSArray<NSDictionary<NSString *, id> *> *)entriesUnderDirectory:(NSString *)directory
+                                                                    repoRoot:(NSString * _Nullable * _Nullable)repoRoot {
+    NSAssert(NSThread.isMainThread, @"main thread only");
+    if (repoRoot) {
+        *repoRoot = nil;
+    }
+    NSString *key = iTermWorkspaceGitStatusKey(directory);
+    if (!key.length) {
+        return nil;
+    }
+    id root = _rootForDirectory[key];
+    if (!root || ([root isKindOfClass:NSNull.class] &&
+                  NSDate.timeIntervalSinceReferenceDate >= _retryRootAt[key].doubleValue)) {
+        [self resolveDirectory:key];
+    }
+    if (![root isKindOfClass:NSString.class]) {
+        return nil;
+    }
+    if (repoRoot) {
+        *repoRoot = root;
+    }
+    iTermWorkspaceGitStatusRecord *record = [self recordForRoot:root];
+    [self refreshRootIfDue:root];
+    if (!record.entries) {
+        return nil;
+    }
+    NSString *real = _realPathForDirectory[key] ?: key;
+    NSMutableArray<NSDictionary<NSString *, id> *> *under = [NSMutableArray array];
+    for (NSDictionary<NSString *, id> *entry in record.entries) {
+        NSString *path = entry[@"path"];
+        if (!iTermWorkspacePathIsInside(path, real)) {
+            continue;
+        }
+        if ([real isEqualToString:key]) {
+            [under addObject:entry];
+        } else {
+            NSMutableDictionary<NSString *, id> *respelled = [entry mutableCopy];
+            respelled[@"path"] = [key stringByAppendingString:[path substringFromIndex:real.length]];
+            [under addObject:respelled];
+        }
+    }
+    return under;
+}
+
+- (nullable NSString *)repositoryRootForDirectory:(NSString *)directory {
+    NSAssert(NSThread.isMainThread, @"main thread only");
+    id root = _rootForDirectory[iTermWorkspaceGitStatusKey(directory) ?: @""];
+    return [root isKindOfClass:NSString.class] ? root : nil;
+}
+
+- (void)invalidateDirectory:(NSString *)directory {
+    NSAssert(NSThread.isMainThread, @"main thread only");
+    id root = _rootForDirectory[iTermWorkspaceGitStatusKey(directory) ?: @""];
+    if ([root isKindOfClass:NSString.class]) {
+        [self recordForRoot:root].stale = YES;
+    }
+}
+
+- (iTermWorkspaceGitStatusRecord *)recordForRoot:(NSString *)root {
+    iTermWorkspaceGitStatusRecord *record = _records[root];
+    if (!record) {
+        record = [[iTermWorkspaceGitStatusRecord alloc] init];
+        _records[root] = record;
+    }
+    return record;
+}
+
+- (void)resolveDirectory:(NSString *)directory {
+    if ([_resolving containsObject:directory]) {
+        return;
+    }
+    [_resolving addObject:directory];
+    dispatch_async(_queue, ^{
+        NSString *root = nil;
+        int status = -1;
+        char real[PATH_MAX];
+        NSString *realDirectory = realpath(directory.fileSystemRepresentation, real) ? @(real) : directory;
+        if (iTermWorkspaceRepoDirectoryIsLocal(directory)) {
+            root = iTermWorkspaceGitLines(iTermWorkspaceRunGit(directory,
+                                                               @[ @"rev-parse", @"--show-toplevel" ],
+                                                               kRepoGitTimeout,
+                                                               &status)).firstObject;
+        } else {
+            status = 128;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self->_resolving removeObject:directory];
+            if (root.length) {
+                self->_rootForDirectory[directory] = root;
+                self->_realPathForDirectory[directory] = realDirectory;
+                [self refreshRootIfDue:root];
+                return;
+            }
+            // 128 is git's definite "not a repository"; anything else (a
+            // timeout, no git) is asked again sooner.
+            self->_rootForDirectory[directory] = NSNull.null;
+            const NSTimeInterval recheck = status == 128 ? kGitStatusNotARepositoryRecheck : kGitStatusNoAnswerRecheck;
+            self->_retryRootAt[directory] = @(NSDate.timeIntervalSinceReferenceDate + recheck);
+        });
+    });
+}
+
+- (void)refreshRootIfDue:(NSString *)root {
+    iTermWorkspaceGitStatusRecord *record = [self recordForRoot:root];
+    if (record.inFlight) {
+        return;
+    }
+    const NSTimeInterval now = NSDate.timeIntervalSinceReferenceDate;
+    const NSTimeInterval age = now - record.refreshedAt;
+    if (record.entries && !record.stale && age < kGitStatusMaximumAge) {
+        return;
+    }
+    const NSTimeInterval spacing = MAX(kGitStatusMinimumInterval, kGitStatusCostMultiple * record.lastDuration);
+    const NSTimeInterval wait = record.entries ? MAX(0, spacing - age) : 0;
+    record.inFlight = YES;
+    record.stale = NO;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), _queue, ^{
+        const CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
+        NSArray<NSDictionary<NSString *, id> *> *entries = nil;
+        // Same rules as the repository line: no status where the repository
+        // configures its own filters, which `git status` would run.
+        if (iTermWorkspaceRepoDirectoryIsLocal(root) && !iTermWorkspaceRepoConfiguresFilters(root)) {
+            NSData *data = iTermWorkspaceRunGit(root,
+                                                @[ @"status", @"--porcelain=v1", @"--untracked-files=normal",
+                                                   @"--no-renames", @"--ignore-submodules=all", @"-z" ],
+                                                kGitStatusTimeout,
+                                                NULL);
+            if (data) {
+                entries = iTermWorkspaceGitStatusEntries(data, root);
+            }
+        }
+        const NSTimeInterval duration = CFAbsoluteTimeGetCurrent() - start;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            iTermWorkspaceGitStatusRecord *current = [self recordForRoot:root];
+            current.inFlight = NO;
+            current.refreshedAt = NSDate.timeIntervalSinceReferenceDate;
+            current.lastDuration = duration;
+            // No answer (a timeout, or a repository we will not run status
+            // in) keeps what was shown; the first time, it shows nothing.
+            NSArray<NSDictionary<NSString *, id> *> *next = entries ?: (current.entries ?: @[]);
+            if ([next isEqualToArray:current.entries ?: @[]] && current.entries) {
+                return;
+            }
+            current.entries = next;
+            [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceGitStatusCacheDidChangeNotification
+                                                              object:self
+                                                            userInfo:@{ iTermWorkspaceGitStatusRootKey: root }];
+        });
+    });
 }
 
 @end
