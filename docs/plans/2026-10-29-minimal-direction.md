@@ -278,6 +278,22 @@ A deep audit of the Minimal and popup commits (`eeebeb6`, `debbd73`) and the att
   - the soft pill's click areas versus its drawn segments;
   - a gap left by the hidden tab-style row in Settings.
 
+## Transparency architecture (2026-10-29)
+
+**Symptom:** with Transparency on, an expanded sidecar showed the terminal's text through itself (Context, Browser and Design alike), most of all in full screen.
+
+**Representation:** Transparency means seeing the desktop through 2041. Applied as each surface's own alpha, it let 2041 show through itself wherever surfaces stack. Three rules:
+
+1. **Transparency belongs to the window.** One rule, `iTermWorkspaceTransparencyPercentForWindow(window)`, used by every surface: the terminal (`PTYTextView`), the chrome alpha (`iTermWorkspaceChromeAlphaForWindow`), the backing, the well and the sidecar panel.
+   - **Full screen:** 0, since there is no desktop to show. A child panel answers for its host window.
+   - **Before:** only the terminal knew about full screen; the chrome stayed see-through over black.
+   - **Transitions:** entering or leaving full screen reposts the transparency notification.
+2. **What covers, replaces.** An expanded sidecar replaces everything right of the rail: the terminal, its well, the Files panel and the edge line are drawn at alpha 0.
+   - Alpha, not hidden: hiding the terminal would move keyboard focus and relayout.
+   - It matches opaque mode, where the panel already hid the terminal.
+   - **Built (uncommitted; in the run checkout, awaiting a build):** rules 1 and 2.
+3. **One translucent layer per point.** Next step, with Phase 5's transparency pass. The root backing still paints under the rail, header and Files fills, so stacked fills are denser than the slider says (the audit's sheet-plate finding). The fix: the backing paints only where no other fill does.
+
 ## Phase 5: themes, transparency and acceptance
 
 - **Every theme:**

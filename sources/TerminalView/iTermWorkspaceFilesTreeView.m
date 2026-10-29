@@ -44,7 +44,7 @@ static BOOL iTermFilesTreeUsesLightTheme(NSView *view) {
 static NSColor *iTermFilesTreeBackground(NSView *view) {
     NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     const BOOL light = iTermFilesTreeUsesLightTheme(view);
-    const CGFloat alpha = iTermWorkspaceChromeAlpha(light ? 0.98 : 1.0);
+    const CGFloat alpha = iTermWorkspaceChromeAlphaForWindow(light ? 0.98 : 1.0, view.window);
     if (iTermWorkspaceThemeIsPaired(theme)) {
         return iTermWorkspacePairedThemeRailColor(theme, alpha);
     }

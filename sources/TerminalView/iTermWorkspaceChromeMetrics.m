@@ -66,8 +66,41 @@ double iTermWorkspaceChromeTransparencyPercent(void) {
     return isfinite(value) ? MIN(100.0, MAX(0.0, value)) : 0;
 }
 
-CGFloat iTermWorkspaceChromeAlpha(CGFloat baseAlpha) {
-    return MAX(0.0, MIN(1.0, baseAlpha * (1.0 - (CGFloat)iTermWorkspaceChromeTransparencyPercent() / 100.0)));
+static NSWindow *iTermWorkspaceHostWindow(NSWindow *window) {
+    while (window.parentWindow) {
+        window = window.parentWindow;
+    }
+    return window;
+}
+
+double iTermWorkspaceTransparencyPercentForWindow(NSWindow *window) {
+    if (iTermWorkspaceHostWindow(window).styleMask & NSWindowStyleMaskFullScreen) {
+        return 0;
+    }
+    return iTermWorkspaceChromeTransparencyPercent();
+}
+
+CGFloat iTermWorkspaceChromeAlphaForWindow(CGFloat baseAlpha, NSWindow *window) {
+    return MAX(0.0, MIN(1.0, baseAlpha * (1.0 - (CGFloat)iTermWorkspaceTransparencyPercentForWindow(window) / 100.0)));
+}
+
+void iTermWorkspaceObserveFullScreenTransparency(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        for (NSNotificationName name in @[ NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification ]) {
+            [NSNotificationCenter.defaultCenter addObserverForName:name
+                                                            object:nil
+                                                             queue:nil
+                                                        usingBlock:^(NSNotification *notification) {
+                if (iTermWorkspaceChromeTransparencyPercent() <= 0) {
+                    return;
+                }
+                [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceTransparencyDidChangeNotification
+                                                                  object:nil
+                                                                userInfo:@{ iTermWorkspaceTransparencyCrossedZeroKey: @YES }];
+            }];
+        }
+    });
 }
 
 void iTermWorkspaceSetChromeTransparencyPercent(double percent) {

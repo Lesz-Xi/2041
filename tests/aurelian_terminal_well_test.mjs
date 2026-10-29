@@ -94,7 +94,7 @@ test("a tab switch never repaints the well's margin", () => {
 test("around the well the window is one sheet with the sidebar and header", () => {
   const backing = fn(root, "- (void)setWorkspaceBackingColor:(NSColor *)color {");
   assert.ok(backing.indexOf("workspaceTerminalWellIsActive") < backing.indexOf("revealDesktop"));
-  assert.match(backing, /self\.color = iTermWorkspaceChromeBackgroundColorForView\(self, iTermWorkspaceAlphaForBaseAlpha\(iTermWorkspaceChromeBaseAlphaForView\(self\)\)\);/);
+  assert.match(backing, /self\.color = iTermWorkspaceChromeBackgroundColorForView\(self, iTermWorkspaceAlphaForBaseAlpha\(self, iTermWorkspaceChromeBaseAlphaForView\(self\)\)\);/);
   assert.match(fn(root, "- (NSColor *)workspaceMainHeaderBackgroundColor {"), /iTermWorkspaceChromeBackgroundColorForView/);
   assert.match(fn(root, "- (void)updateWorkspaceMainViewTheme {"), /\[self layoutWorkspaceTerminalWell\];/);
 });

@@ -262,8 +262,9 @@ static void iTermWorkspaceSetTransparencyPercent(double value) {
     iTermWorkspaceSetChromeTransparencyPercent(value);
 }
 
-static CGFloat iTermWorkspaceAlphaForBaseAlpha(CGFloat baseAlpha) {
-    return iTermWorkspaceChromeAlpha(baseAlpha);
+// The chrome's alpha in the window the view sits in (none in full screen).
+static CGFloat iTermWorkspaceAlphaForBaseAlpha(NSView *view, CGFloat baseAlpha) {
+    return iTermWorkspaceChromeAlphaForWindow(baseAlpha, view.window);
 }
 
 static void iTermWorkspaceRegisterBundledTerminalFonts(void) {
@@ -2291,7 +2292,7 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
 
 - (void)drawRect:(NSRect)dirtyRect {
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(lightTheme ? 0.98 : 1.0)) setFill];
+    [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, lightTheme ? 0.98 : 1.0)) setFill];
     NSRectFill(self.bounds);
 
     if (iTermWorkspaceChromeShowsHairlines()) {

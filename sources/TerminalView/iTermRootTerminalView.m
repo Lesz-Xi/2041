@@ -162,12 +162,10 @@ static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
 }
 
 // The shared Transparency rule (iTermWorkspaceChromeMetrics).
-static double iTermWorkspaceTransparencyPercent(void) {
-    return iTermWorkspaceChromeTransparencyPercent();
-}
 
-static CGFloat iTermWorkspaceAlphaForBaseAlpha(CGFloat baseAlpha) {
-    return iTermWorkspaceChromeAlpha(baseAlpha);
+// The chrome's alpha in the window the view sits in (none in full screen).
+static CGFloat iTermWorkspaceAlphaForBaseAlpha(NSView *view, CGFloat baseAlpha) {
+    return iTermWorkspaceChromeAlphaForWindow(baseAlpha, view.window);
 }
 
 static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
@@ -315,7 +313,7 @@ static NSString *iTermDesignLabRGBAFromColor(NSColor *color, CGFloat alpha) {
 }
 
 static NSColor *iTermWorkspaceChromePreviewBackgroundColorForView(NSView *view) {
-    return iTermWorkspaceMainViewBackgroundColorForView(view, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceMainViewUsesLightThemeForView(view) ? 0.985 : 0.97));
+    return iTermWorkspaceMainViewBackgroundColorForView(view, iTermWorkspaceAlphaForBaseAlpha(view, iTermWorkspaceMainViewUsesLightThemeForView(view) ? 0.985 : 0.97));
 }
 
 static const CGFloat iTermCompactProxyIconSize = 16;
@@ -667,7 +665,7 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    const CGFloat alpha = iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self));
+    const CGFloat alpha = iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self));
     [iTermWorkspaceChromeBackgroundColorForView(self, alpha) setFill];
     NSRectFill(self.bounds);
 
@@ -2524,7 +2522,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                                                selector:@selector(workspaceTransparencyDidChange:)
                                                    name:iTermWorkspaceTransparencyDidChangeNotification
                                                  object:nil];
-        self.layer.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self))).CGColor;
+        self.layer.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self))).CGColor;
 
         _titleLabel = [NSTextField newLabelStyledTextField];
         _titleLabel.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
@@ -2964,10 +2962,10 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 // opaque; the rest of the theme pass (the Design Lab's theme, the controls)
 // does not depend on it.
 - (void)workspaceTransparencyDidChange:(NSNotification *)notification {
-    NSColor *backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self)));
+    NSColor *backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
     self.layer.backgroundColor = backgroundColor.CGColor;
     if ([self.window isKindOfClass:NSClassFromString(@"iTermWorkspaceSidecarPanel")]) {
-        self.window.opaque = (iTermWorkspaceTransparencyPercent() <= 0.0);
+        self.window.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
         self.window.backgroundColor = backgroundColor;
     }
 }
@@ -2990,14 +2988,14 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 - (void)updateWorkspaceChromeTheme {
     self.appearance = iTermWorkspaceChromeAppearanceForCurrentTheme();
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    NSColor *backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self)));
+    NSColor *backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
     self.layer.backgroundColor = backgroundColor.CGColor;
     // Only the sidecar panel may take this appearance. Assigning it to the
     // parent terminal window paints the native titlebar dark while the
     // workspace is in a light main-view theme.
     if ([self.window isKindOfClass:NSClassFromString(@"iTermWorkspaceSidecarPanel")]) {
         self.window.appearance = self.appearance;
-        self.window.opaque = (iTermWorkspaceTransparencyPercent() <= 0.0);
+        self.window.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
         self.window.backgroundColor = backgroundColor;
     }
     _expandButton.appearance = self.appearance;
@@ -6673,7 +6671,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self))) setFill];
+    [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self))) setFill];
     NSRectFill(dirtyRect);
 }
 
@@ -9987,6 +9985,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                                  selector:@selector(workspaceTransparencyDidChange:)
                                                      name:iTermWorkspaceTransparencyDidChangeNotification
                                                    object:nil];
+        iTermWorkspaceObserveFullScreenTransparency();
     }
     return self;
 }
@@ -10738,7 +10737,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     if ([self workspaceTerminalWellIsActive]) {
         // Around the well the window is one sheet with the sidebar and the
         // header, whatever colour the terminal or its tab carries.
-        self.color = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self)));
+        self.color = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
         if (_workspaceChromeLiveFill) {
             _workspaceChromeLiveFill.color = [self workspaceLiveFillColor];
         }
@@ -10747,8 +10746,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     // Tab-color changes must not repaint an opaque plate behind the terminal.
     // The terminal renderer owns the visible background alpha; this view only
     // fills the canvas when transparency is off (or in native fullscreen).
-    const BOOL revealDesktop = iTermWorkspaceTransparencyPercent() > 0 &&
-                               !(self.window.styleMask & NSWindowStyleMaskFullScreen);
+    const BOOL revealDesktop = iTermWorkspaceTransparencyPercentForWindow(self.window) > 0;
     self.color = revealDesktop ? [color colorWithAlphaComponent:0] : color;
     if (_workspaceChromeLiveFill) {
         _workspaceChromeLiveFill.color = [self workspaceLiveFillColor];
@@ -11578,8 +11576,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
         _workspaceTerminalWellView.layer.cornerCurve = kCACornerCurveContinuous;
         [self addSubview:_workspaceTerminalWellView positioned:NSWindowBelow relativeTo:self.tabView];
     }
-    const BOOL seeThrough = (iTermWorkspaceTransparencyPercent() > 0 &&
-                             !(self.window.styleMask & NSWindowStyleMaskFullScreen)) ||
+    const BOOL seeThrough = iTermWorkspaceTransparencyPercentForWindow(self.window) > 0 ||
                             !_backgroundImage.hidden;
     _workspaceTerminalWellView.color = seeThrough ? NSColor.clearColor
                                                   : iTermWorkspaceMainViewBackgroundColorForView(self, 1);
@@ -11638,7 +11635,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 - (NSColor *)workspaceMainHeaderBackgroundColor {
     // The header continues the sidebar's chrome across the terminal column.
     return iTermWorkspaceChromeBackgroundColorForView(self,
-                                                      iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self)));
+                                                      iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
 }
 
 - (BOOL)workspaceMainHeaderIsDark {
@@ -11721,8 +11718,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 // a tab colour or white, which read as a light band), or clear when the
 // window shows the desktop through.
 - (NSColor *)workspaceLiveFillColor {
-    const BOOL revealDesktop = iTermWorkspaceTransparencyPercent() > 0 &&
-                               !(self.window.styleMask & NSWindowStyleMaskFullScreen);
+    const BOOL revealDesktop = iTermWorkspaceTransparencyPercentForWindow(self.window) > 0;
     return revealDesktop ? NSColor.clearColor : iTermWorkspaceMainViewBackgroundColorForView(self, 1);
 }
 
@@ -12020,7 +12016,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     panel.opaque = YES;
     panel.hasShadow = NO;
     panel.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self.workspaceSidecarView,
-                                                                      iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self.workspaceSidecarView)));
+                                                                      iTermWorkspaceAlphaForBaseAlpha(self.workspaceSidecarView, iTermWorkspaceChromeBaseAlphaForView(self.workspaceSidecarView)));
     panel.contentView = self.workspaceSidecarView;
     self.workspaceSidecarView.frame = ((NSView *)panel.contentView).bounds;
     self.workspaceSidecarView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -12149,9 +12145,27 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     }
 }
 
+// An expanded sidecar replaces everything right of the rail; it does not cover
+// it. With Transparency its panel is see-through, so what it replaces must not
+// draw at all, or the terminal's text and the Files panel show through it.
+// Alpha, not hidden: hiding the terminal would move keyboard focus and relayout.
+- (void)setWorkspaceColumnReplacedByExpandedSidecar:(BOOL)replaced {
+    const CGFloat alpha = replaced ? 0 : 1;
+    NSView *replacedViews[] = { self.tabView, self.workspaceFilesTreeView, _workspaceLeftChromeEdgeView, _workspaceTerminalWellView };
+    for (size_t i = 0; i < sizeof(replacedViews) / sizeof(*replacedViews); i++) {
+        if (replacedViews[i].alphaValue != alpha) {
+            replacedViews[i].alphaValue = alpha;
+        }
+    }
+}
+
 - (void)layoutWorkspaceSidecar {
     const CGFloat sidecarWidth = [self workspaceSidecarWidth];
     NSWindow *parentWindow = self.window;
+    [self setWorkspaceColumnReplacedByExpandedSidecar:(self.workspaceSidecarExpanded &&
+                                                       sidecarWidth > 0 &&
+                                                       !_workspaceDesignLabBackFaceActive &&
+                                                       parentWindow != nil)];
     if (_workspaceDesignLabBackFaceActive || sidecarWidth <= 0 || !parentWindow) {
         [self detachWorkspaceSidecarWindow];
     } else {
@@ -13697,7 +13711,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
         // chrome (0.98) into a visibly lighter patch, so paint nothing.
         return NSColor.clearColor;
     }
-    return iTermWorkspaceMainViewBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(1));
+    return iTermWorkspaceMainViewBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, 1));
 }
 
 // Same policy as shouldRevealHotbox, tested against the overlay's strip: never

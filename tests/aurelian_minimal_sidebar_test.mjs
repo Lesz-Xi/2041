@@ -37,10 +37,10 @@ test("the sidebar and the sheet round the well are one colour", () => {
   const rail = read("sources/TerminalView/iTermWorkspaceRailView.m");
   const root = read("sources/TerminalView/iTermRootTerminalView.m");
   const railDraw = fn(rail, "- (void)drawRect:(NSRect)dirtyRect {\n    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);");
-  assert.match(railDraw, /iTermWorkspaceChromeBackgroundColorForView\(self, iTermWorkspaceAlphaForBaseAlpha\(lightTheme \? 0\.98 : 1\.0\)\)/);
+  assert.match(railDraw, /iTermWorkspaceChromeBackgroundColorForView\(self, iTermWorkspaceAlphaForBaseAlpha\(self, lightTheme \? 0\.98 : 1\.0\)\)/);
   assert.match(root, /static CGFloat iTermWorkspaceChromeBaseAlphaForView\(NSView \*view\) \{\n {4}return iTermWorkspaceChromeUsesLightThemeForView\(view\) \? 0\.98 : 1\.0;/);
   assert.match(fn(root, "- (void)setWorkspaceBackingColor:(NSColor *)color {"),
-    /iTermWorkspaceChromeBackgroundColorForView\(self, iTermWorkspaceAlphaForBaseAlpha\(iTermWorkspaceChromeBaseAlphaForView\(self\)\)\)/);
+    /iTermWorkspaceChromeBackgroundColorForView\(self, iTermWorkspaceAlphaForBaseAlpha\(self, iTermWorkspaceChromeBaseAlphaForView\(self\)\)\)/);
   assert.match(fn(root, "- (NSColor *)workspaceMainHeaderBackgroundColor {"),
-    /iTermWorkspaceChromeBackgroundColorForView\(self,\s*iTermWorkspaceAlphaForBaseAlpha\(iTermWorkspaceChromeBaseAlphaForView\(self\)\)\)/);
+    /iTermWorkspaceChromeBackgroundColorForView\(self,\s*iTermWorkspaceAlphaForBaseAlpha\(self, iTermWorkspaceChromeBaseAlphaForView\(self\)\)\)/);
 });

@@ -22,7 +22,16 @@ void iTermWorkspaceAdjustChromeZoomByPercent(CGFloat delta);
 // header): the Settings > Transparency percent (0-100), and a surface's alpha
 // for it. `baseAlpha` is the surface's opacity at 0%; 100% makes it clear.
 double iTermWorkspaceChromeTransparencyPercent(void);
-CGFloat iTermWorkspaceChromeAlpha(CGFloat baseAlpha);
+// Transparency shows the desktop through a window, so it belongs to the
+// window: none in full screen, where there is no desktop to show, and a child
+// panel (the sidecar) takes its host window's. Every surface reads it here:
+// the terminal, the chrome, the backing and the sidecar panel. A nil window
+// reads the setting.
+double iTermWorkspaceTransparencyPercentForWindow(NSWindow * _Nullable window);
+CGFloat iTermWorkspaceChromeAlphaForWindow(CGFloat baseAlpha, NSWindow * _Nullable window);
+// Entering or leaving full screen changes a window's transparency without the
+// setting changing; this reposts the transparency notification then. Idempotent.
+void iTermWorkspaceObserveFullScreenTransparency(void);
 
 // Transparency is an alpha that the terminal renderer and the chrome read when
 // they draw, not a theme. Changing it posts this, never the chrome theme
