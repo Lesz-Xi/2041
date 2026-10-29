@@ -3574,11 +3574,15 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 - (WKWebView *)createBrowserTabWithURL:(NSURL *)url
                          configuration:(WKWebViewConfiguration *)configuration
                              selecting:(BOOL)selecting {
-    // The `configuration:` argument is ignored — the Aurelian browser adapter
-    // vends WKWebViews with the full iterm2-about: scheme handler stack
-    // wired up (bookmarks / history / settings pages). Any per-tab config
-    // callers wanted to inject is now the adapter's responsibility.
-    WKWebView *webView = [_browserAdapter createTabWebView] ?: [self newBrowserWebViewWithConfiguration:configuration];
+    // A page opening a window (window.open, a sign-in popup) passes WebKit's
+    // configuration, and the tab must be made from it: WebKit throws when
+    // handed any other web view, and only that configuration keeps the popup
+    // tied to its opener. Tabs the user opens come from the browser adapter,
+    // which vends WKWebViews with the iterm2-about: scheme handlers wired up
+    // (bookmarks / history / settings pages).
+    WKWebView *webView = (configuration
+                          ? [self newBrowserWebViewWithConfiguration:configuration]
+                          : ([_browserAdapter createTabWebView] ?: [self newBrowserWebView]));
     webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     webView.hidden = YES;
     [self addSubview:webView];
@@ -6195,6 +6199,15 @@ static const CGFloat iTermDesignLabMineMaxTextPixelHeight = 400;
     if ([self browserTabIndexForWebView:webView] == _activeBrowserTabIndex) {
         _browserReloadButton.title = @"↻";
         [self updateBrowserControls];
+    }
+}
+
+// A page closed the window it opened, as a sign-in popup does once it has
+// handed the result back: close that tab.
+- (void)webViewDidClose:(WKWebView *)webView {
+    const NSInteger index = [self browserTabIndexForWebView:webView];
+    if (index >= 0) {
+        [self closeBrowserTabAtIndex:index];
     }
 }
 
