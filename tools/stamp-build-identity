@@ -1,0 +1,46 @@
+#!/bin/bash
+# Stamp 2O41's own identity into the generated Info.plist before a build: the
+# commit it is built from, whether the working tree had local changes, and the
+# date. The About card reads these. Also drops iTerm2's update feed and key, so
+# a plist generated from an older template can never point an updater at
+# iTerm2's servers.
+#
+# Runs from the Makefile, outside Xcode's script sandbox, where git can read
+# the repository. Leaves the plist untouched when nothing changed, so an
+# unchanged tree does not force Info.plist reprocessing and re-signing.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+plist=plists/iTerm2.plist
+[ -f "$plist" ] || cp plists/dev-iTerm2.plist "$plist"
+
+# Read-only: no optional locks, so another git in this repository never finds
+# the index locked by the build.
+commit=$(git --no-optional-locks rev-parse --short HEAD 2>/dev/null || true)
+changes=false
+if [ -n "$commit" ] && ! git --no-optional-locks diff --quiet HEAD -- 2>/dev/null; then
+    changes=true
+fi
+today=$(date +%Y-%m-%d)
+
+work=$(mktemp "${TMPDIR:-/tmp}/stamp-build-identity.XXXXXX")
+trap 'rm -f "$work"' EXIT
+cp "$plist" "$work"
+for key in SUFeedURLForFinal SUFeedURLForTesting SUPublicEDKey \
+           AurelianBuildCommit AurelianBuildHasLocalChanges AurelianBuildDate; do
+    /usr/libexec/PlistBuddy -c "Delete :$key" "$work" >/dev/null 2>&1 || true
+done
+if [ -n "$commit" ]; then
+    /usr/libexec/PlistBuddy -c "Add :AurelianBuildCommit string $commit" \
+                            -c "Add :AurelianBuildHasLocalChanges bool $changes" "$work"
+fi
+/usr/libexec/PlistBuddy -c "Add :AurelianBuildDate string $today" "$work"
+
+summary="${commit:-no commit}"
+[ "$changes" = true ] && summary="$summary with local changes"
+if cmp -s "$work" "$plist"; then
+    echo "2O41 build identity unchanged: $summary ($today)"
+else
+    cp "$work" "$plist"
+    echo "2O41 build identity: $summary ($today)"
+fi

@@ -23,38 +23,37 @@
                                     <action selector="showAbout:" target="201" id="509"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Show Tip of the Day" identifier="Show Tip of the Day" id="ft3-BP-igZ">
+                            <menuItem title="Field Guide" identifier="Field Guide" id="ft3-BP-igZ">
                                 <connections>
-                                    <action selector="showTipOfTheDay:" target="201" id="mc2-ec-uGY"/>
+                                    <action selector="showFieldGuide:" target="201" id="mc2-ec-uGY"/>
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="Dxk-DH-qzi">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Check for Updates…" identifier="Check For Updates…" id="880">
-                                <connections>
-                                    <action selector="checkForUpdatesFromMenu:" target="201" id="vmh-LD-TwW"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem isSeparatorItem="YES" id="Dpc-y9-dq3">
-                                <modifierMask key="keyEquivalentModifierMask" command="YES"/>
-                            </menuItem>
-                            <menuItem title="Toggle Debug Logging" enabled="NO" identifier="Toggle Debug Logging" id="950">
+                            <menuItem title="Diagnostics" identifier="Diagnostics" id="aur-diag-item">
                                 <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="debugLogging:" target="-1" id="951"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="Copy Performance Stats" identifier="Copy Performance Stats" id="cYu-lQ-5GD">
-                                <connections>
-                                    <action selector="copyPerformanceStats:" target="201" id="Q9K-AS-x9Q"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="Capture GPU Frame" keyEquivalent="G" identifier="Capture Metal Frame" id="8KO-hG-xdC">
-                                <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
-                                <connections>
-                                    <action selector="captureNextMetalFrame:" target="-1" id="vR7-q7-IN8"/>
-                                </connections>
+                                <menu key="submenu" title="Diagnostics" id="aur-diag-menu">
+                                    <items>
+                                        <menuItem title="Toggle Debug Logging" enabled="NO" identifier="Toggle Debug Logging" id="950">
+                                            <modifierMask key="keyEquivalentModifierMask"/>
+                                            <connections>
+                                                <action selector="debugLogging:" target="-1" id="951"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Copy Performance Stats" identifier="Copy Performance Stats" id="cYu-lQ-5GD">
+                                            <connections>
+                                                <action selector="copyPerformanceStats:" target="201" id="Q9K-AS-x9Q"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Capture GPU Frame" keyEquivalent="G" identifier="Capture Metal Frame" id="8KO-hG-xdC">
+                                            <modifierMask key="keyEquivalentModifierMask" control="YES" option="YES" command="YES"/>
+                                            <connections>
+                                                <action selector="captureNextMetalFrame:" target="-1" id="vR7-q7-IN8"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="199">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
@@ -2078,7 +2077,6 @@ CQ
                 <outlet property="_namedMarksMenuItem" destination="bWZ-Rb-J4D" id="M8H-RD-WYb"/>
                 <outlet property="_removeRecentProfilesFromDockMenuItem" destination="WcV-7l-ycc" id="Fyb-Mv-FK0"/>
                 <outlet property="_scriptsMenu" destination="CZD-7u-bch" id="2Q5-aI-74T"/>
-                <outlet property="_showTipOfTheDay" destination="ft3-BP-igZ" id="WZt-qp-iuC"/>
                 <outlet property="_splitHorizontally" destination="1289" id="Arv-ON-Put"/>
                 <outlet property="_splitHorizontallyWithCurrentProfile" destination="1201" id="FLl-hN-paX"/>
                 <outlet property="_splitVertically" destination="1291" id="HKF-80-dqT"/>
@@ -2090,7 +2088,6 @@ CQ
                 <outlet property="maximizePane" destination="1233" id="1237"/>
                 <outlet property="selectTab" destination="847" id="863"/>
                 <outlet property="showFullScreenTabs" destination="1257" id="1260"/>
-                <outlet property="suUpdater" destination="879" id="FRj-mW-Vma"/>
                 <outlet property="toolbeltMenu" destination="1296" id="1299"/>
                 <outlet property="useTransparency" destination="1228" id="1230"/>
                 <outlet property="windowArrangementsAsTabs_" destination="z6V-EJ-Ntf" id="wse-Wc-WVw"/>
@@ -2100,7 +2097,6 @@ CQ
             </connections>
         </customObject>
         <customObject id="266" userLabel="Font Manager" customClass="NSFontManager"/>
-        <customObject id="879" userLabel="SUUpdater" customClass="SUUpdater"/>
         <customObject id="vNk-ru-3oN" userLabel="Snippets Menu Controller" customClass="iTermSnippetsMenuController">
             <connections>
                 <outlet property="_menuItem" destination="s0f-jP-7Pk" id="Yh8-jB-GRV"/>

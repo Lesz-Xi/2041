@@ -20,8 +20,7 @@ class MainMenuMangler: NSObject {
 
     private let iconMap = [
         // Aurelian menu
-        "Show Tip of the Day": "lightbulb",
-        "Check For Updates…": "arrow.triangle.2.circlepath",
+        "Field Guide": "map",
         "Toggle Debug Logging": "ladybug",
         "Copy Performance Stats": "hare",
         "Capture Metal Frame": "camera",

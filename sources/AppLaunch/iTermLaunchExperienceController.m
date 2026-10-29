@@ -18,7 +18,6 @@
 #import "iTermOptionalComponentDownloadWindowController.h"
 #import "iTermPreferences.h"
 #import "iTermSlowOperationGateway.h"
-#import "iTermTipController.h"
 #import "iTermTuple.h"
 #import "iTermUserDefaults.h"
 #import "iTermWarning.h"
@@ -72,10 +71,8 @@ typedef NS_ENUM(NSUInteger, iTermLaunchExperienceChoice) {
         // This is important because it is an unsafe change.
         return iTermLaunchExperienceChoiceDefaultPasteBehaviorChangeWarning;
     }
-    if ([[iTermTipController sharedInstance] willAskPermission]) {
-        // This is just a nice thing to have.
-        return iTermLaunchExperienceChoiceTipOfTheDay;
-    }
+    // 2O41 never schedules a tip of the day; its Field Guide opens only from
+    // the app menu.
     return iTermLaunchExperienceChoiceNone;
 }
 
@@ -113,11 +110,9 @@ typedef NS_ENUM(NSUInteger, iTermLaunchExperienceChoice) {
             _choice = iTermLaunchExperienceChoiceWhatsNew;
             return self;
         }
-        const NSInteger runCount = [iTermLaunchExperienceController incrementRunCount];
-        if (runCount == 2 && ![[SUUpdater sharedUpdater] automaticallyChecksForUpdates]) {
-            // Sparkle will do its thing this launch.
-            _choice = iTermLaunchExperienceChoiceNone;
-        } else if ([iTermLaunchExperienceController quelled]) {
+        // 2O41 has no updater, so the second launch is like any other.
+        [iTermLaunchExperienceController incrementRunCount];
+        if ([iTermLaunchExperienceController quelled]) {
             // Do nothing, we're quelled.
             _choice = iTermLaunchExperienceChoiceNone;
         } else {
@@ -140,19 +135,11 @@ typedef NS_ENUM(NSUInteger, iTermLaunchExperienceChoice) {
 - (void)performStartupActivities {
     switch (_choice) {
         case iTermLaunchExperienceChoiceTipOfTheDay:
-            // Will prompt for access.
-            [self.class quellAnnoyancesForDays:1];
-            [[iTermTipController sharedInstance] startWithPermissionPromptAllowed:YES notBefore:[NSDate date]];
-            return;
         case iTermLaunchExperienceChoiceNone:
-            // This is the steady-state.
-            [[iTermTipController sharedInstance] startWithPermissionPromptAllowed:NO notBefore:[NSDate date]];
-            return;
         case iTermLaunchExperienceChoiceWhatsNew:
         case iTermLaunchExperienceChoiceDefaultPasteBehaviorChangeWarning:
-            // If permission was already granted then allow a tip after 24 hours.
-            [[iTermTipController sharedInstance] startWithPermissionPromptAllowed:NO
-                                                                        notBefore:[NSDate dateWithTimeIntervalSinceNow:24 * 60 * 60]];
+            // 2O41 never starts iTerm2's tip of the day: no daily tip and no
+            // permission prompt.
             return;
     }
 }
