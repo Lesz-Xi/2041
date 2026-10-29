@@ -618,27 +618,42 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
 
 @end
 
-// "● 2 need you  ⌃⌘J": how many of this window's sessions are waiting for
-// you, and the key that jumps to the next one. Pressing it jumps too. It
-// wears the sidebar's waiting orange (docs/plans/2026-10-29-attention-rest-memory.md).
+// "▪ 2 need you ⌃⌘J": how many of this window's sessions need you, and the
+// key that jumps to the next one; pressing it jumps too. Monochrome, a frame
+// drawn by a hairline, the key in a key cap. Its 4 pt mark blinks like the
+// terminal's cursor, the sign for "waiting for your input": a hard on/off at
+// 530 ms for 8 s after the count rises, then steady, and steady from the start
+// under reduced motion (docs/plans/2026-10-29-attention-rest-memory.md).
 @interface iTermWorkspaceNeedsYouView : NSView
 @property(nonatomic) NSUInteger count;
 @property(nonatomic) BOOL dark;
 @property(nonatomic, copy) NSString *keyHint;
+@property(nonatomic, strong) NSColor *inkColor;
 @property(nonatomic, strong) NSColor *secondaryInkColor;
 @property(nonatomic, copy, nullable) void (^action)(void);
 - (CGFloat)fittingWidth;
+// The count rose: the mark blinks for a while.
+- (void)blink;
 @end
 
 // Between the count and the split button.
 static const CGFloat kNeedsYouSpacing = 8;
-static const CGFloat kNeedsYouPadding = 9;
-static const CGFloat kNeedsYouDotSize = 6;
-static const CGFloat kNeedsYouDotGap = 7;
+static const CGFloat kNeedsYouLeading = 9;
+static const CGFloat kNeedsYouTrailing = 4;
+static const CGFloat kNeedsYouMarkSize = 4;
+static const CGFloat kNeedsYouGap = 7;
+static const CGFloat kNeedsYouKeyCapHeight = 16;
+static const CGFloat kNeedsYouKeyCapPadding = 5;
+static const NSTimeInterval kNeedsYouBlinkHalfPeriod = 0.53;
+// Sixteen halves: about 8.5 s, ending on.
+static const NSInteger kNeedsYouBlinkToggles = 16;
 
 @implementation iTermWorkspaceNeedsYouView {
     NSTrackingArea *_trackingArea;
     BOOL _hovered;
+    BOOL _markHidden;
+    NSTimer *_blinkTimer;
+    NSInteger _blinkTogglesLeft;
 }
 
 - (BOOL)isFlipped {
@@ -649,67 +664,134 @@ static const CGFloat kNeedsYouDotGap = 7;
     return YES;
 }
 
-- (NSColor *)waitingColor {
-    return self.dark ? [NSColor colorWithSRGBRed:0xE0 / 255.0 green:0x82 / 255.0 blue:0x3A / 255.0 alpha:1]
-                     : [NSColor colorWithSRGBRed:0xC2 / 255.0 green:0x57 / 255.0 blue:0x0C / 255.0 alpha:1];
+- (NSColor *)ink {
+    return self.inkColor ?: NSColor.labelColor;
 }
 
-- (NSColor *)waitingInkColor {
-    return self.dark ? [NSColor colorWithSRGBRed:0xE9 / 255.0 green:0xA3 / 255.0 blue:0x6B / 255.0 alpha:1]
-                     : [NSColor colorWithSRGBRed:0x9A / 255.0 green:0x43 / 255.0 blue:0x09 / 255.0 alpha:1];
+// The working mark's ink: snow white on dark, near-black on light.
+- (NSColor *)markColor {
+    return self.dark ? NSColor.whiteColor
+                     : [NSColor colorWithSRGBRed:0x11 / 255.0 green:0x11 / 255.0 blue:0x11 / 255.0 alpha:1];
 }
 
 - (NSString *)countText {
     return [NSString stringWithFormat:@"%lu %@ you", (unsigned long)self.count, self.count == 1 ? @"needs" : @"need"];
 }
 
-- (NSAttributedString *)line {
-    NSMutableAttributedString *line = [[NSMutableAttributedString alloc] initWithString:[self countText]
-                                                                             attributes:@{
+- (NSAttributedString *)countLine {
+    return [[NSAttributedString alloc] initWithString:[self countText]
+                                           attributes:@{
         NSFontAttributeName: [NSFont systemFontOfSize:11 weight:NSFontWeightMedium],
-        NSForegroundColorAttributeName: [self waitingInkColor]
+        NSForegroundColorAttributeName: [self ink]
     }];
-    if (self.keyHint.length) {
-        [line appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:self.keyHint]
-                                                                     attributes:@{
-            NSFontAttributeName: [NSFont systemFontOfSize:11],
-            NSForegroundColorAttributeName: self.secondaryInkColor ?: NSColor.secondaryLabelColor
-        }]];
+}
+
+- (nullable NSAttributedString *)keyLine {
+    if (!self.keyHint.length) {
+        return nil;
     }
-    return line;
+    return [[NSAttributedString alloc] initWithString:self.keyHint
+                                           attributes:@{
+        NSFontAttributeName: [NSFont systemFontOfSize:10.5],
+        NSForegroundColorAttributeName: self.secondaryInkColor ?: NSColor.secondaryLabelColor
+    }];
 }
 
 - (CGFloat)fittingWidth {
-    return ceil(2 * kNeedsYouPadding + kNeedsYouDotSize + kNeedsYouDotGap + [self line].size.width);
+    CGFloat width = kNeedsYouLeading + kNeedsYouMarkSize + kNeedsYouGap + [self countLine].size.width;
+    NSAttributedString *key = [self keyLine];
+    width += key ? kNeedsYouGap + key.size.width + 2 * kNeedsYouKeyCapPadding + kNeedsYouTrailing : kNeedsYouLeading;
+    return ceil(width);
 }
 
 - (void)setCount:(NSUInteger)count {
     _count = count;
+    if (count == 0) {
+        [self stopBlinking];
+    }
     [self setNeedsDisplay:YES];
+}
+
+- (NSRect)markRect {
+    return NSMakeRect(kNeedsYouLeading,
+                      round(NSMidY(self.bounds) - kNeedsYouMarkSize / 2),
+                      kNeedsYouMarkSize,
+                      kNeedsYouMarkSize);
+}
+
+- (void)blink {
+    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+        return;
+    }
+    _blinkTogglesLeft = kNeedsYouBlinkToggles;
+    if (_blinkTimer) {
+        return;
+    }
+    __weak __typeof(self) weakSelf = self;
+    _blinkTimer = [NSTimer timerWithTimeInterval:kNeedsYouBlinkHalfPeriod repeats:YES block:^(NSTimer *timer) {
+        [weakSelf blinkStep];
+    }];
+    // Common modes, so it keeps time while a window is being dragged too.
+    [NSRunLoop.mainRunLoop addTimer:_blinkTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)blinkStep {
+    _markHidden = !_markHidden;
+    _blinkTogglesLeft -= 1;
+    if (_blinkTogglesLeft <= 0) {
+        [self stopBlinking];
+    }
+    [self setNeedsDisplayInRect:NSInsetRect([self markRect], -1, -1)];
+}
+
+- (void)stopBlinking {
+    [_blinkTimer invalidate];
+    _blinkTimer = nil;
+    _blinkTogglesLeft = 0;
+    _markHidden = NO;
+}
+
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    if (!self.window) {
+        [self stopBlinking];
+    }
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
     const CGFloat pixel = 1.0 / MAX(1, self.window.backingScaleFactor);
-    NSColor *waiting = [self waitingColor];
-    NSBezierPath *plate = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, pixel / 2, pixel / 2)
-                                                          xRadius:6
-                                                          yRadius:6];
-    [[waiting colorWithAlphaComponent:(self.dark ? 0.10 : 0.06) + (_hovered ? 0.06 : 0)] setFill];
-    [plate fill];
-    [[waiting colorWithAlphaComponent:self.dark ? 0.35 : 0.28] setStroke];
-    plate.lineWidth = pixel;
-    [plate stroke];
+    NSColor *ink = [self ink];
+    NSBezierPath *frame = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, pixel / 2, pixel / 2)
+                                                          xRadius:4
+                                                          yRadius:4];
+    if (_hovered) {
+        [[ink colorWithAlphaComponent:0.06] setFill];
+        [frame fill];
+    }
+    [[ink colorWithAlphaComponent:0.18] setStroke];
+    frame.lineWidth = pixel;
+    [frame stroke];
+
+    if (!_markHidden) {
+        [[self markColor] setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:[self markRect] xRadius:0.5 yRadius:0.5] fill];
+    }
 
     const CGFloat midY = NSMidY(self.bounds);
-    [waiting setFill];
-    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(kNeedsYouPadding,
-                                                       round(midY - kNeedsYouDotSize / 2),
-                                                       kNeedsYouDotSize,
-                                                       kNeedsYouDotSize)] fill];
-    NSAttributedString *line = [self line];
-    const NSSize size = line.size;
-    [line drawAtPoint:NSMakePoint(kNeedsYouPadding + kNeedsYouDotSize + kNeedsYouDotGap,
-                                  round(midY - size.height / 2))];
+    NSAttributedString *count = [self countLine];
+    CGFloat x = kNeedsYouLeading + kNeedsYouMarkSize + kNeedsYouGap;
+    [count drawAtPoint:NSMakePoint(x, round(midY - count.size.height / 2))];
+    NSAttributedString *key = [self keyLine];
+    if (key) {
+        x += count.size.width + kNeedsYouGap;
+        const NSRect cap = NSMakeRect(round(x),
+                                      round(midY - kNeedsYouKeyCapHeight / 2),
+                                      ceil(key.size.width + 2 * kNeedsYouKeyCapPadding),
+                                      kNeedsYouKeyCapHeight);
+        [[ink colorWithAlphaComponent:0.08] setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:cap xRadius:3 yRadius:3] fill];
+        [key drawAtPoint:NSMakePoint(NSMinX(cap) + kNeedsYouKeyCapPadding, round(midY - key.size.height / 2))];
+    }
 }
 
 - (void)updateTrackingAreas {
@@ -937,6 +1019,9 @@ static const CGFloat kNeedsYouDotGap = 7;
     const NSUInteger before = _needsYouCount;
     _needsYouCount = needsYouCount;
     _needsYou.count = needsYouCount;
+    if (needsYouCount > before) {
+        [_needsYou blink];
+    }
     [self layoutContents];
     if (before == 0 && needsYouCount > 0 && self.window.isKeyWindow) {
         NSAccessibilityPostNotificationWithUserInfo(self.window,
@@ -979,6 +1064,7 @@ static const CGFloat kNeedsYouDotGap = 7;
     _repoLine.dark = self.isDark;
     [_repoLine setNeedsDisplay:YES];
     _needsYou.dark = self.isDark;
+    _needsYou.inkColor = [self.delegate workspaceMainHeaderMenuInkColor];
     _needsYou.secondaryInkColor = [self.delegate workspaceMainHeaderMenuSecondaryInkColor];
     [_needsYou setNeedsDisplay:YES];
     [self layoutContents];

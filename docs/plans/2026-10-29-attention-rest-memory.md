@@ -75,6 +75,7 @@ A thin **meaning layer** over the existing transport, plus a **placement**, the 
 
   Colours: waiting `#C2570C`, done `#2E8A44`, failed `#B4382F` (lighter in the dark themes); working is monochrome (its brightest dot snow white on the dark themes) and resting stays muted. Reduced motion shows every end state at once (working holds the Lab's still pose). A mark only plays its arrival when its state changes, and looping marks share one clock.
 - **The header keeps the dot pill:** "● 2 need you ⌃⌘J" (Paper: "Icons · Needs you").
+- **Header pill, revised 2026-10-29 (Chief chose B, Frame):** monochrome. The orange meant only "waiting", and the count now covers failed and done too. A rectangle drawn by a hairline, the key in a key cap, and a 4 pt square mark in the working ink (snow white on dark). The mark blinks like the terminal's cursor: a hard on/off at 530 ms for about 8 s after the count rises, then steady; steady from the start under reduced motion. Paper: page "Needs you · pill".
 - **Jump key: ⌃⌘J** (changed from ⇧⌘J during phase 3; Chief kept it after using it). ⌘J is Jump to Selection, ⌥⌘J is the Script Console, and ⇧⌘J is Jump to Mark.
 - **Rows never reorder.** A mark appears where the session already is. A collapsed project shows its most urgent session's mark.
 - References: Paper file "2041 Design" (artboards "Phosphor A · Seal", "Phosphor Light · three sets"); HTML prototypes `docs/prototypes/2026-10-29-attention-icons-{a-seal,b-bell,c-hand}.html` (kept local, not committed).
@@ -100,7 +101,7 @@ A thin **meaning layer** over the existing transport, plus a **placement**, the 
   - Gone sessions leave the sidebar's bookkeeping.
   - Accepted: a TUI killed without a following shell prompt can leave a stale "working". Spoofing by any terminal output is inherent to OSC 21337; the text is never rendered as HTML.
 - **Phase 3 (built, verified, uncommitted):**
-  - The header pill ("● N need you ⌃⌘J") counts this window's waiting sessions and jumps when pressed.
+  - The header pill ("● N need you ⌃⌘J") counts this window's sessions that need you, exactly what the jump visits (waiting, failed, done), and jumps when pressed. It first counted only waiting sessions, so a TUI turn that finished while you were elsewhere showed no pill; fixed 2026-10-29.
   - View › Jump to Session That Needs You visits waiting, then failed, then done, each oldest first, through the sidebar's own row path. It is disabled when nothing needs you.
   - VoiceOver announces when the count goes from none to some.
   - Verification: node 101/101 (the attention test fails 8/8 on main), XCTest 12/12, ibtool compiles the nib, syntax clean.

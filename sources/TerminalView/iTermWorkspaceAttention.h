@@ -65,8 +65,9 @@ iTermWorkspaceAttentionState iTermWorkspaceAttentionStateForStatusText(NSString 
 // visits them: waiting, then failed, then done, each oldest first.
 - (NSArray<NSString *> *)jumpOrderForSessionIDs:(NSArray<NSString *> *)sessionIDs;
 
-// How many of `sessionIDs` are waiting for you: the header's count.
-- (NSUInteger)waitingCountForSessionIDs:(NSArray<NSString *> *)sessionIDs;
+// How many of `sessionIDs` need you: waiting, failed or done, exactly the
+// sessions the jump visits. The header's count.
+- (NSUInteger)needsYouCountForSessionIDs:(NSArray<NSString *> *)sessionIDs;
 
 @end
 

@@ -246,10 +246,10 @@ static NSInteger iTermWorkspaceAttentionJumpRank(iTermWorkspaceAttentionState st
     return needing;
 }
 
-- (NSUInteger)waitingCountForSessionIDs:(NSArray<NSString *> *)sessionIDs {
+- (NSUInteger)needsYouCountForSessionIDs:(NSArray<NSString *> *)sessionIDs {
     NSUInteger count = 0;
     for (NSString *sessionID in sessionIDs) {
-        if ([self stateForSessionID:sessionID] == iTermWorkspaceAttentionStateWaiting) {
+        if (iTermWorkspaceAttentionJumpRank([self stateForSessionID:sessionID]) != NSNotFound) {
             count += 1;
         }
     }

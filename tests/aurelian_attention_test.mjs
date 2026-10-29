@@ -341,9 +341,25 @@ test("phase 3: the header counts who needs you, and the jump key visits them", (
   assert.match(layout, /_needsYou\.hidden = \(_needsYouCount == 0\);/);
   assert.match(layout, /NSMinX\(split\) - kNeedsYouSpacing - pillWidth/);
   assert.match(layout, /trailingEdge - 12 - x/);
-  // It reads "1 needs you" / "2 need you", in the sidebar's waiting orange.
+  // It reads "1 needs you" / "2 need you", in monochrome: no orange (it counts
+  // done and failed too), a hairline frame, the key in a key cap.
   assert.match(slice(header, "- (NSString *)countText {"), /self\.count == 1 \? @"needs" : @"need"/);
-  assert.match(slice(header, "- (NSColor *)waitingColor {"), /0xC2[^;]*0x57[^;]*0x0C/);
+  assert.doesNotMatch(header, /waitingColor|0xE0 \/ 255\.0 green:0x82|0xC2 \/ 255\.0 green:0x57/);
+  const draw = slice(header, "- (void)drawRect:(NSRect)dirtyRect {\n    const CGFloat pixel = 1.0 / MAX(1, self.window.backingScaleFactor);\n    NSColor *ink = [self ink];");
+  assert.match(draw, /xRadius:4\s*yRadius:4\]/);
+  assert.match(draw, /\[\[ink colorWithAlphaComponent:0\.18\] setStroke\];/);
+  assert.match(draw, /if \(!_markHidden\) \{/);
+  assert.match(header, /static const CGFloat kNeedsYouMarkSize = 4;/);
+  assert.match(slice(header, "- (NSColor *)markColor {"), /self\.dark \? NSColor\.whiteColor/);
+  // The mark blinks like a cursor when the count rises: 530 ms halves, ending
+  // on, steady under reduced motion, on a timer that runs during drags too.
+  assert.match(header, /kNeedsYouBlinkHalfPeriod = 0\.53;/);
+  assert.match(header, /kNeedsYouBlinkToggles = 16;/);
+  const blink = slice(header, "- (void)blink {");
+  assert.match(blink, /accessibilityDisplayShouldReduceMotion\) \{\n {8}return;/);
+  assert.match(blink, /forMode:NSRunLoopCommonModes/);
+  assert.match(slice(header, "- (void)stopBlinking {"), /_markHidden = NO;/);
+  assert.match(slice(header, "- (void)setNeedsYouCount:(NSUInteger)needsYouCount {"), /if \(needsYouCount > before\) \{\n {8}\[_needsYou blink\];/);
   // Going from none to some is announced, once, by the key window.
   const setCount = slice(header, "- (void)setNeedsYouCount:(NSUInteger)needsYouCount {");
   assert.match(setCount, /before == 0 && needsYouCount > 0 && self\.window\.isKeyWindow/);
@@ -358,9 +374,12 @@ test("phase 3: the header counts who needs you, and the jump key visits them", (
   assert.match(slice(root, "- (void)setWorkspaceNeedsYouCount:(NSUInteger)count keyHint:(NSString *)keyHint {"), /_workspaceNeedsYouCount = count;/);
   assert.match(root, /_workspaceMainHeaderView\.needsYouCount = _workspaceNeedsYouCount;/);
 
-  // The window counts its own live sessions that are waiting.
+  // The window counts its own live sessions that need you: exactly what the
+  // jump visits (waiting, failed, done), never only the waiting ones.
   const refreshHeader = slice(pt, "- (void)workspaceAttentionRefreshHeader {");
-  assert.match(refreshHeader, /waitingCountForSessionIDs:\[self workspaceAttentionLiveSessionIDs\]/);
+  assert.match(refreshHeader, /needsYouCountForSessionIDs:\[self workspaceAttentionLiveSessionIDs\]/);
+  const model = read("../sources/TerminalView/iTermWorkspaceAttention.m");
+  assert.match(slice(model, "- (NSUInteger)needsYouCountForSessionIDs:"), /iTermWorkspaceAttentionJumpRank\(\[self stateForSessionID:sessionID\]\) != NSNotFound/);
   assert.match(refreshHeader, /keyHint:count \? iTermWorkspaceAttentionJumpKeyHint\(\) : @""/);
   // The jump never stays put, goes through the sidebar's own row path, and
   // the menu item is off when nothing needs you.

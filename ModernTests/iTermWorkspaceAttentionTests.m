@@ -119,8 +119,10 @@
                           (@[ @"wait-old", @"wait-new", @"failed", @"done" ]));
     // Only the given sessions count: another window's are not this header's.
     XCTAssertEqualObjects(([_attention jumpOrderForSessionIDs:@[ @"done", @"busy" ]]), @[ @"done" ]);
-    XCTAssertEqual([_attention waitingCountForSessionIDs:all], 2u);
-    XCTAssertEqual(([_attention waitingCountForSessionIDs:@[ @"done", @"busy" ]]), 0u);
+    // The header counts exactly what the jump visits, so a turn that finished
+    // while you were elsewhere counts as well as a question.
+    XCTAssertEqual([_attention needsYouCountForSessionIDs:all], 4u);
+    XCTAssertEqual(([_attention needsYouCountForSessionIDs:@[ @"done", @"busy" ]]), 1u);
 }
 
 - (void)testForgettingAClosedSessionDropsItsEntry {

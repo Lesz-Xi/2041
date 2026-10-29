@@ -10622,7 +10622,7 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
     if ([self workspaceAttentionIsLooking]) {
         [attention noteSessionSeen:self.currentSession.guid ?: @""];
     }
-    const NSUInteger count = [attention waitingCountForSessionIDs:[self workspaceAttentionLiveSessionIDs]];
+    const NSUInteger count = [attention needsYouCountForSessionIDs:[self workspaceAttentionLiveSessionIDs]];
     [_contentView setWorkspaceNeedsYouCount:count keyHint:count ? iTermWorkspaceAttentionJumpKeyHint() : @""];
 }
 
