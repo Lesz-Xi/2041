@@ -9,10 +9,11 @@
 
 #import <QuartzCore/QuartzCore.h>
 
-// Measured from Conductor: a 48 x 22pt sunken split button (two 24pt
-// segments) a few points in from the trailing edge.
-static const CGFloat kSegmentWidth = 24;
-static const CGFloat kSplitHeight = 22;
+// Measured from Conductor: a 56 x 24pt split button (two near-square 28pt
+// segments, a 14pt app icon) a few points in from the trailing edge.
+static const CGFloat kSegmentWidth = 28;
+static const CGFloat kSplitHeight = 24;
+static const CGFloat kSplitIconSize = 14;
 static const CGFloat kTrailingMargin = 8;
 static const CGFloat kAccessorySpacing = 6;
 
@@ -771,12 +772,14 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
 - (void)refresh {
     const iTermWorkspaceOpenTarget target = iTermWorkspaceOpenTargetCurrent();
     NSString *title = iTermWorkspaceOpenTargetTitle(target);
-    _openButton.image = iTermWorkspaceOpenTargetIcon(target);
+    NSImage *icon = [iTermWorkspaceOpenTargetIcon(target) copy];
+    icon.size = NSMakeSize(kSplitIconSize, kSplitIconSize);
+    _openButton.image = icon;
     _openButton.toolTip = [NSString stringWithFormat:@"Open in %@", title];
     _openButton.accessibilityLabel = [NSString stringWithFormat:@"Open in %@", title];
 
-    NSImageSymbolConfiguration *config = [NSImageSymbolConfiguration configurationWithPointSize:10
-                                                                                        weight:NSFontWeightSemibold];
+    NSImageSymbolConfiguration *config = [NSImageSymbolConfiguration configurationWithPointSize:9
+                                                                                        weight:NSFontWeightRegular];
     NSImage *chevron = [[NSImage imageWithSystemSymbolName:@"chevron.down"
                                   accessibilityDescription:@"Choose where to open"] imageWithSymbolConfiguration:config];
     _menuButton.image = chevron;
@@ -855,16 +858,20 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
     [[self.delegate workspaceMainHeaderHairlineColor] set];
     NSRectFillUsingOperation(NSMakeRect(0, 0, NSWidth(self.bounds), pixel), NSCompositingOperationSourceOver);
 
-    // The split button is drawn thin: a hairline outline on the bare chrome
-    // and a hairline between its two halves, no plate.
+    // The split button is drawn thin: a faint hairline outline on the bare
+    // chrome, no plate, and one hairline wall between the halves that runs
+    // edge to edge, so it reads as two cells rather than a pill.
     const NSRect split = NSInsetRect([self splitButtonFrame], pixel / 2, pixel / 2);
     NSBezierPath *plate = [NSBezierPath bezierPathWithRoundedRect:split xRadius:6 yRadius:6];
-    NSColor *edge = dark ? [NSColor colorWithWhite:1 alpha:0.16] : [NSColor colorWithWhite:0 alpha:0.14];
+    NSColor *edge = dark ? [NSColor colorWithWhite:1 alpha:0.11] : [NSColor colorWithWhite:0 alpha:0.09];
     [edge setStroke];
     plate.lineWidth = pixel;
     [plate stroke];
     [edge set];
-    NSRectFillUsingOperation(NSMakeRect(NSMinX(split) + kSegmentWidth, NSMinY(split) + 4, pixel, NSHeight(split) - 8),
+    NSRectFillUsingOperation(NSMakeRect(NSMinX(split) + kSegmentWidth - pixel / 2,
+                                        NSMinY(split) + pixel / 2,
+                                        pixel,
+                                        NSHeight(split) - pixel),
                              NSCompositingOperationSourceOver);
 }
 

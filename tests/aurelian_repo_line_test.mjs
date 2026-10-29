@@ -99,3 +99,14 @@ test("the Open-in split button is drawn thin: an outline, no plate", () => {
   assert.doesNotMatch(draw, /\[plate fill\]/);
   assert.match(draw, /\[plate stroke\];/);
 });
+
+test("the Open-in split button keeps Conductor's proportions: two square cells, a full wall, a light chevron", () => {
+  assert.match(header, /static const CGFloat kSegmentWidth = 28;/);
+  assert.match(header, /static const CGFloat kSplitHeight = 24;/);
+  assert.match(header, /icon\.size = NSMakeSize\(kSplitIconSize, kSplitIconSize\);/);
+  assert.match(header, /configurationWithPointSize:9\s+weight:NSFontWeightRegular\]/);
+  const draw = header.slice(header.indexOf("    // The split button is drawn thin"), header.indexOf("#pragma mark - Actions"));
+  // The wall between the halves spans the button's full inner height.
+  assert.match(draw, /NSMinY\(split\) \+ pixel \/ 2,\s+pixel,\s+NSHeight\(split\) - pixel\)/);
+  assert.doesNotMatch(draw, /NSHeight\(split\) - 8/);
+});
