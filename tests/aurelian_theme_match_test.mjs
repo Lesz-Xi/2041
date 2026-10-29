@@ -83,3 +83,21 @@ test("each Appearance's terminal is one tonal step from its sheet", () => {
   assert.match(map, /@"material-dark"\][^}]*return @"black";/);
   assert.match(map, /iTermWorkspaceThemeIsPaired\(appearance\)\) \{\n {8}return appearance;/);
 });
+
+test("a macOS light/dark flip reaches the chrome and the terminal when the Appearance follows it", () => {
+  // Match Appearance resolved the system's look only when asked, and nothing
+  // asked after a flip: on Auto the chrome changed and the terminals did not.
+  const observer = paired.slice(paired.indexOf("@implementation iTermWorkspaceSystemAppearanceObserver"));
+  assert.match(observer, /\[NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:iTermWorkspaceSystemAppearanceContext\];/);
+  // Later, on the main queue, and once per real change of look.
+  assert.match(observer, /dispatch_async\(dispatch_get_main_queue\(\), \^\{\n {8}\[self systemLookMayHaveChanged\];/);
+  const changed = fn(observer, "- (void)systemLookMayHaveChanged {");
+  assert.match(changed, /if \(look == _look \|\| \[look isEqualToString:_look\]\) \{\n {8}return;/);
+  // Only an Appearance that follows the system reposts: a named one does not change.
+  assert.match(changed, /if \(!iTermWorkspaceAppearanceFollowsSystem\(\[NSUserDefaults\.standardUserDefaults stringForKey:iTermWorkspaceAppearanceThemeKey\]\)\) \{\n {8}return;/);
+  assert.match(changed, /postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil\];/);
+  assert.match(paired, /static NSString \*const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";/);
+  // Installed once, from the window's root view.
+  assert.match(fn(paired, "void iTermWorkspaceFollowSystemAppearance(void) {"), /dispatch_once\(&once,/);
+  assert.match(root, /iTermWorkspaceFollowSystemAppearance\(\);/);
+});

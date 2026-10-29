@@ -57,4 +57,17 @@ NSString *iTermWorkspaceMainViewThemeChoice(void);
 // The theme the main view paints: the choice, with Match Appearance resolved.
 NSString *iTermWorkspaceMainViewResolvedTheme(void);
 
+#pragma mark - Following the system's look
+
+// An Appearance that names no look of its own (Auto, or anything unknown)
+// follows the system's light or dark; the named ones (Light, Dark, the
+// Material pair and the paired themes) do not.
+BOOL iTermWorkspaceAppearanceFollowsSystem(NSString * _Nullable appearance);
+
+// While the Appearance follows the system, a macOS light/dark flip changes
+// what the chrome and a matching main view wear, but nothing re-resolved them.
+// This watches the system's look and posts the chrome theme change once per
+// flip, and only then: a named Appearance does not change. Idempotent.
+void iTermWorkspaceFollowSystemAppearance(void);
+
 NS_ASSUME_NONNULL_END

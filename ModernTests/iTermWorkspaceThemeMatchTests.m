@@ -68,6 +68,27 @@ static NSString *const kAppearanceKey = @"NoSyncWorkspaceChromeTheme";
     XCTAssertEqualObjects(iTermWorkspaceMainViewResolvedTheme(), @"carbon");
 }
 
+- (void)testOnlyAnAppearanceWithNoLookOfItsOwnFollowsTheSystem {
+    for (NSString *named in @[ @"light", @"material-light", @"dark", @"material-dark", @"graphite", @"carbon" ]) {
+        XCTAssertFalse(iTermWorkspaceAppearanceFollowsSystem(named), @"%@", named);
+    }
+    XCTAssertTrue(iTermWorkspaceAppearanceFollowsSystem(@"auto"));
+    XCTAssertTrue(iTermWorkspaceAppearanceFollowsSystem(@"sepia"));
+    XCTAssertTrue(iTermWorkspaceAppearanceFollowsSystem(nil));
+}
+
+- (void)testFollowingTheSystemIsExactlyWhenTheMatchingTerminalDependsOnIt {
+    // A macOS light/dark flip reposts the theme only when the Appearance
+    // follows the system; that must be exactly when the Appearance's own
+    // terminal changes with the system's look, or a flip is missed or wasted.
+    for (NSString *appearance in @[ @"light", @"material-light", @"dark", @"material-dark",
+                                    @"graphite", @"carbon", @"auto", @"sepia" ]) {
+        const BOOL depends = ![iTermWorkspaceMainViewThemeForAppearance(appearance, YES)
+                                  isEqualToString:iTermWorkspaceMainViewThemeForAppearance(appearance, NO)];
+        XCTAssertEqual(iTermWorkspaceAppearanceFollowsSystem(appearance), depends, @"%@", appearance);
+    }
+}
+
 - (void)testAnExplicitTerminalOverridesTheAppearance {
     // How a light sheet keeps a dark well: choose the terminal yourself.
     [NSUserDefaults.standardUserDefaults setObject:@"carbon" forKey:kMainViewKey];

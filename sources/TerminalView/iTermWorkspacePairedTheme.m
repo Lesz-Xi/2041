@@ -99,6 +99,7 @@ NSColor *iTermWorkspacePairedThemeAccentColor(NSString *theme) {
 
 static NSString *const iTermWorkspaceMainViewThemeKey = @"NoSyncWorkspaceMainViewTheme";
 static NSString *const iTermWorkspaceAppearanceThemeKey = @"NoSyncWorkspaceChromeTheme";
+static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 
 static BOOL iTermWorkspaceMainViewThemeIsExplicit(NSString * _Nullable theme) {
     static NSSet<NSString *> *themes;
@@ -136,4 +137,74 @@ NSString *iTermWorkspaceMainViewResolvedTheme(void) {
                                                                                             NSAppearanceNameDarkAqua ]];
     return iTermWorkspaceMainViewThemeForAppearance([NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceAppearanceThemeKey],
                                                     [look isEqualToString:NSAppearanceNameDarkAqua]);
+}
+
+#pragma mark - Following the system's look
+
+BOOL iTermWorkspaceAppearanceFollowsSystem(NSString * _Nullable appearance) {
+    return !(iTermWorkspaceThemeIsPaired(appearance) ||
+             [appearance isEqualToString:@"material-light"] || [appearance isEqualToString:@"light"] ||
+             [appearance isEqualToString:@"material-dark"] || [appearance isEqualToString:@"dark"]);
+}
+
+static NSAppearanceName iTermWorkspaceSystemLook(void) {
+    return [NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+}
+
+static void *iTermWorkspaceSystemAppearanceContext = &iTermWorkspaceSystemAppearanceContext;
+
+@interface iTermWorkspaceSystemAppearanceObserver : NSObject
+@end
+
+@implementation iTermWorkspaceSystemAppearanceObserver {
+    NSAppearanceName _look;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _look = [iTermWorkspaceSystemLook() copy];
+        [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:iTermWorkspaceSystemAppearanceContext];
+    }
+    return self;
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary<NSKeyValueChangeKey, id> *)change
+                       context:(void *)context {
+    if (context != iTermWorkspaceSystemAppearanceContext) {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+        return;
+    }
+    // Later, on the main queue: KVO can arrive in the middle of an
+    // appearance change, and the theme change reloads every session.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self systemLookMayHaveChanged];
+    });
+}
+
+- (void)systemLookMayHaveChanged {
+    NSAppearanceName look = iTermWorkspaceSystemLook();
+    if (look == _look || [look isEqualToString:_look]) {
+        return;
+    }
+    _look = [look copy];
+    if (!iTermWorkspaceAppearanceFollowsSystem([NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceAppearanceThemeKey])) {
+        return;
+    }
+    DLog(@"System look changed to %@; the Appearance follows it", look);
+    [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
+}
+
+@end
+
+// Held for the app's lifetime: KVO does not retain its observer.
+static iTermWorkspaceSystemAppearanceObserver *iTermWorkspaceSharedSystemAppearanceObserver;
+
+void iTermWorkspaceFollowSystemAppearance(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        iTermWorkspaceSharedSystemAppearanceObserver = [[iTermWorkspaceSystemAppearanceObserver alloc] init];
+    });
 }

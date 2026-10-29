@@ -10020,6 +10020,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                                      name:iTermWorkspaceTransparencyDidChangeNotification
                                                    object:nil];
         iTermWorkspaceObserveFullScreenTransparency();
+        iTermWorkspaceFollowSystemAppearance();
     }
     return self;
 }
