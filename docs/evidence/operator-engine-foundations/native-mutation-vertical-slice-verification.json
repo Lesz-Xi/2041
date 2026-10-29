@@ -1,0 +1,538 @@
+{
+  "schema": "aurelian.native-mutation.vertical-slice-verification.v1",
+  "base": "451c2a88ef5c3fe042681ac7d7d311fd3a4fb00c",
+  "branch": "feat/operator-engine-native-mutation-fixture",
+  "scope": "Owned-fixture synchronous namespace deletion + gated current reads only. Partial coordinator acceptance; no app wiring, production, provider, release or publication claim.",
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "c7c8d686d4f93c99508afa46c61f7c57594a19235475546e222dcaa972dbe486",
+    "sources/ContextWorkflow/ContextWorkValidation.swift": "eb50cdb061ecd9004cfdfac2ba54da36b6b8f4dd107e125a21a2adc80edc6550",
+    "sources/ContextWorkflow/ContextCheckpointBackup.swift": "2c60d3318f93671f0c343e2f8692f0529b6d4ccf46e77d1b2ae9c55fc5a2b23e",
+    "sources/ContextWorkflow/ContextRecoveryAuthority.swift": "f703a0b9d2bbb3177d33711cfcae58dc85b2c51aec0c737b5120bb49d6a7aa70",
+    "sources/ContextWorkflow/ContextNativeMutationCoordinator.swift": "02730c0d143efe40c32e7396bc730c36c207dfd2a46208ee10871168447c4411",
+    "ModernTests/ContextNativeMutationCoordinatorTests.swift": "d48a1b974788a78e237e857b42f18a34990a0d76d8212db9cd1c80a6877b129e",
+    "tools/test_native_mutation.py": "ac7fc70303f43de5e665dee84cbb08f2da4b294f5b16e717e874caa9c15bf0ee",
+    "iTerm2.xcodeproj/project.pbxproj": "e235101b088ce29d3b8268ecf016a4f37eadf51c0c465c02e8ed57dee96c088c",
+    "tools/native-mutation-probe/main.swift": "b06adddb4b8b6382048a2df59fbc6d133d0da6879509f1134e5dc276834cacc0",
+    "tools/test_native_mutation_controls.py": "26a26a2c62cf87290e466d6294202efe5e9f73e0b55c1c67fc86ed6659ec1cbf",
+    "tools/test_native_mutation_death.py": "53350f2d641e4d916b9d2879bd1f5b30add12a1a7bce2066aa51ca3e29bc8020",
+    "tools/verify_native_mutation_checkpoint.py": "8e44050cdf2845aacd63c37f62636fac519c83126c0903ae81d80f316427b5c7"
+  },
+  "api_red": {
+    "baseline_compile_exit": 0,
+    "missing_api_compile_exit": 1,
+    "intended_missing_symbol": "ContextNativeMutationCoordinator",
+    "original_test_sha256": "273e5ec87bbdb7b1b6cf71002095930e9ec39ac2f65bd08cb8b71dbc3deb309b",
+    "log_sha256": {
+      "baseline-compile.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "compile.log": "24c8e1b943328c59e35f41b4e5891ad08a2731135e712ed84780be9aae42dd05"
+    }
+  },
+  "native": {
+    "unique_xctests": 20,
+    "suite_runs": 10,
+    "executions": 200,
+    "backend_fixture_completions": 360,
+    "failures": 0,
+    "skips": 0,
+    "run_log_sha256": {
+      "stdout.log": "b1d34a5b843b01ec80ed627ee2554e05d43bc5df989df2cd49ca58a70f54feb0",
+      "repeat-1.stdout.log": "b1d34a5b843b01ec80ed627ee2554e05d43bc5df989df2cd49ca58a70f54feb0",
+      "repeat-2.stdout.log": "b1d34a5b843b01ec80ed627ee2554e05d43bc5df989df2cd49ca58a70f54feb0",
+      "repeat-3.stdout.log": "b1d34a5b843b01ec80ed627ee2554e05d43bc5df989df2cd49ca58a70f54feb0",
+      "repeat-4.stdout.log": "b1d34a5b843b01ec80ed627ee2554e05d43bc5df989df2cd49ca58a70f54feb0",
+      "repeat-5.stdout.log": "b1d34a5b843b01ec80ed627ee2554e05d43bc5df989df2cd49ca58a70f54feb0",
+      "repeat-6.stdout.log": "b1d34a5b843b01ec80ed627ee2554e05d43bc5df989df2cd49ca58a70f54feb0",
+      "repeat-7.stdout.log": "b1d34a5b843b01ec80ed627ee2554e05d43bc5df989df2cd49ca58a70f54feb0",
+      "repeat-8.stdout.log": "b1d34a5b843b01ec80ed627ee2554e05d43bc5df989df2cd49ca58a70f54feb0",
+      "repeat-9.stdout.log": "b1d34a5b843b01ec80ed627ee2554e05d43bc5df989df2cd49ca58a70f54feb0"
+    }
+  },
+  "process_death": {
+    "scope": "SIGKILL/reopen owned synthetic native fixtures. Not power-loss or app disaster recovery.",
+    "source_sha256": {
+      "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+      "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+      "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+      "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+      "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+      "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+      "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+      "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+      "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+      "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+      "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+      "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "c7c8d686d4f93c99508afa46c61f7c57594a19235475546e222dcaa972dbe486",
+      "sources/ContextWorkflow/ContextWorkValidation.swift": "eb50cdb061ecd9004cfdfac2ba54da36b6b8f4dd107e125a21a2adc80edc6550",
+      "sources/ContextWorkflow/ContextCheckpointBackup.swift": "2c60d3318f93671f0c343e2f8692f0529b6d4ccf46e77d1b2ae9c55fc5a2b23e",
+      "sources/ContextWorkflow/ContextRecoveryAuthority.swift": "f703a0b9d2bbb3177d33711cfcae58dc85b2c51aec0c737b5120bb49d6a7aa70",
+      "sources/ContextWorkflow/ContextNativeMutationCoordinator.swift": "02730c0d143efe40c32e7396bc730c36c207dfd2a46208ee10871168447c4411",
+      "tools/native-mutation-probe/main.swift": "b06adddb4b8b6382048a2df59fbc6d133d0da6879509f1134e5dc276834cacc0",
+      "tools/test_native_mutation_death.py": "53350f2d641e4d916b9d2879bd1f5b30add12a1a7bce2066aa51ca3e29bc8020"
+    },
+    "compile_command": [
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc",
+      "-swift-version",
+      "5",
+      "-warnings-as-errors",
+      "-sdk",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+      "-F",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+      "-I",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-L",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-lXCTestSwiftSupport",
+      "-Xlinker",
+      "-rpath",
+      "-Xlinker",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks",
+      "-Xlinker",
+      "-rpath",
+      "-Xlinker",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib",
+      "-Xlinker",
+      "-rpath",
+      "-Xlinker",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks",
+      "-D",
+      "AUTHORED_FOUNDATION_STANDALONE",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextWorkIDs.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextWorkModels.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextWorkflowEvent.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextAuthoredWork.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextCheckpointReadMetrics.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextValidatedCheckpointRead.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextAuthoredWorkStore.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextAuthoredWindowSelection.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextAuthoredWorkHost.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextObservationAdmission.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextDurableObservationAdmission.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextWorkValidation.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextCheckpointBackup.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextRecoveryAuthority.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/sources/ContextWorkflow/ContextNativeMutationCoordinator.swift",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/checkout/tools/native-mutation-probe/main.swift",
+      "-o",
+      "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO/final-clean-death/probe"
+    ],
+    "process_death_cases_completed": 10,
+    "records": [
+      {
+        "candidate": "bundle",
+        "boundary": "after-intent",
+        "death_signal": "SIGKILL",
+        "observed": {
+          "cleanup": "pendingUnreserved",
+          "denial": "accepted",
+          "observations": 2,
+          "pending": 1
+        },
+        "reopen_and_replay_completed": true,
+        "log_sha256": "88e75285e5884327e731e0bb650989a10de3d92328644632bd9b4a1321daa35e"
+      },
+      {
+        "candidate": "bundle",
+        "boundary": "after-reservation",
+        "death_signal": "SIGKILL",
+        "observed": {
+          "cleanup": "rejectedNoLocalCommit",
+          "denial": "accepted",
+          "observations": 2,
+          "pending": 0
+        },
+        "reopen_and_replay_completed": true,
+        "log_sha256": "3b300f6aa7d61948c3f6e167d535ce429eb64c6546da80dcd21e0b13b759a0fd"
+      },
+      {
+        "candidate": "bundle",
+        "boundary": "observation-before-commit",
+        "death_signal": "SIGKILL",
+        "observed": {
+          "cleanup": "rejectedNoLocalCommit",
+          "denial": "accepted",
+          "observations": 2,
+          "pending": 0
+        },
+        "reopen_and_replay_completed": true,
+        "log_sha256": "3b300f6aa7d61948c3f6e167d535ce429eb64c6546da80dcd21e0b13b759a0fd"
+      },
+      {
+        "candidate": "bundle",
+        "boundary": "observation-after-commit",
+        "death_signal": "SIGKILL",
+        "observed": {
+          "cleanup": "committed",
+          "denial": "accepted",
+          "observations": 1,
+          "pending": 0
+        },
+        "reopen_and_replay_completed": true,
+        "log_sha256": "1f555332a345013fb99854c5be322e74a97689bbc72a015d5b69f6765584d1f1"
+      },
+      {
+        "candidate": "bundle",
+        "boundary": "after-outcome",
+        "death_signal": "SIGKILL",
+        "observed": {
+          "cleanup": "committed",
+          "denial": "accepted",
+          "observations": 1,
+          "pending": 0
+        },
+        "reopen_and_replay_completed": true,
+        "log_sha256": "1f555332a345013fb99854c5be322e74a97689bbc72a015d5b69f6765584d1f1"
+      },
+      {
+        "candidate": "sqlite",
+        "boundary": "after-intent",
+        "death_signal": "SIGKILL",
+        "observed": {
+          "cleanup": "pendingUnreserved",
+          "denial": "accepted",
+          "observations": 2,
+          "pending": 1
+        },
+        "reopen_and_replay_completed": true,
+        "log_sha256": "88e75285e5884327e731e0bb650989a10de3d92328644632bd9b4a1321daa35e"
+      },
+      {
+        "candidate": "sqlite",
+        "boundary": "after-reservation",
+        "death_signal": "SIGKILL",
+        "observed": {
+          "cleanup": "rejectedNoLocalCommit",
+          "denial": "accepted",
+          "observations": 2,
+          "pending": 0
+        },
+        "reopen_and_replay_completed": true,
+        "log_sha256": "3b300f6aa7d61948c3f6e167d535ce429eb64c6546da80dcd21e0b13b759a0fd"
+      },
+      {
+        "candidate": "sqlite",
+        "boundary": "observation-before-commit",
+        "death_signal": "SIGKILL",
+        "observed": {
+          "cleanup": "rejectedNoLocalCommit",
+          "denial": "accepted",
+          "observations": 2,
+          "pending": 0
+        },
+        "reopen_and_replay_completed": true,
+        "log_sha256": "3b300f6aa7d61948c3f6e167d535ce429eb64c6546da80dcd21e0b13b759a0fd"
+      },
+      {
+        "candidate": "sqlite",
+        "boundary": "observation-after-commit",
+        "death_signal": "SIGKILL",
+        "observed": {
+          "cleanup": "committed",
+          "denial": "accepted",
+          "observations": 1,
+          "pending": 0
+        },
+        "reopen_and_replay_completed": true,
+        "log_sha256": "1f555332a345013fb99854c5be322e74a97689bbc72a015d5b69f6765584d1f1"
+      },
+      {
+        "candidate": "sqlite",
+        "boundary": "after-outcome",
+        "death_signal": "SIGKILL",
+        "observed": {
+          "cleanup": "committed",
+          "denial": "accepted",
+          "observations": 1,
+          "pending": 0
+        },
+        "reopen_and_replay_completed": true,
+        "log_sha256": "1f555332a345013fb99854c5be322e74a97689bbc72a015d5b69f6765584d1f1"
+      }
+    ],
+    "app_or_power_loss_claim": false
+  },
+  "sensitivity": {
+    "scope": "Four disposable compiling controls, mapped to S2/S4/S5/S6. S1/S3 remain unexecuted.",
+    "source_sha256": {
+      "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+      "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+      "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+      "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+      "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+      "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+      "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+      "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+      "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+      "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8",
+      "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+      "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "c7c8d686d4f93c99508afa46c61f7c57594a19235475546e222dcaa972dbe486",
+      "sources/ContextWorkflow/ContextWorkValidation.swift": "eb50cdb061ecd9004cfdfac2ba54da36b6b8f4dd107e125a21a2adc80edc6550",
+      "sources/ContextWorkflow/ContextCheckpointBackup.swift": "2c60d3318f93671f0c343e2f8692f0529b6d4ccf46e77d1b2ae9c55fc5a2b23e",
+      "sources/ContextWorkflow/ContextRecoveryAuthority.swift": "f703a0b9d2bbb3177d33711cfcae58dc85b2c51aec0c737b5120bb49d6a7aa70",
+      "sources/ContextWorkflow/ContextNativeMutationCoordinator.swift": "02730c0d143efe40c32e7396bc730c36c207dfd2a46208ee10871168447c4411",
+      "ModernTests/ContextNativeMutationCoordinatorTests.swift": "d48a1b974788a78e237e857b42f18a34990a0d76d8212db9cd1c80a6877b129e"
+    },
+    "controls_completed": 4,
+    "unexecuted_contract_controls": [
+      "S1-denial-before-effect",
+      "S3-final-publication"
+    ],
+    "records": [
+      {
+        "control": "S2-direct-authority-fence",
+        "test": "testPersistedDenialFencesPresentPayload",
+        "compiled": true,
+        "intended_assertion_failed": true,
+        "failures": 2,
+        "fixture_completions": [
+          [
+            "-[ContextNativeMutationCoordinatorTests testPersistedDenialFencesPresentPayload]",
+            "bundle"
+          ],
+          [
+            "-[ContextNativeMutationCoordinatorTests testPersistedDenialFencesPresentPayload]",
+            "sqlite"
+          ]
+        ],
+        "variant_source_sha256": "212ed4cc57ce6ca036371569d85fb1e4020d01497cf924a56aa6e555c85189bf",
+        "evidence_sha256": "e1969bde662577c587c360a83ec0be2ce4caad5190fc8d2da383a576598a236c"
+      },
+      {
+        "control": "S4-receipt-publication",
+        "test": "testReceiptRequiredForCommittedResult",
+        "compiled": true,
+        "intended_assertion_failed": true,
+        "failures": 4,
+        "fixture_completions": [
+          [
+            "-[ContextNativeMutationCoordinatorTests testReceiptRequiredForCommittedResult]",
+            "bundle"
+          ],
+          [
+            "-[ContextNativeMutationCoordinatorTests testReceiptRequiredForCommittedResult]",
+            "sqlite"
+          ]
+        ],
+        "variant_source_sha256": "2ff4adac76a9e8659875d7c55318793bebd555bfd9661813e4a78e8248fbd1fb",
+        "evidence_sha256": "d4ab26f0a38fd79eb38f383b667d2d426b17939aa094b06adbd9ec14068ec1c8"
+      },
+      {
+        "control": "S5-preserved-proof",
+        "test": "testNonTargetDriftIsPreservedAndNotCertified",
+        "compiled": true,
+        "intended_assertion_failed": true,
+        "failures": 4,
+        "fixture_completions": [
+          [
+            "-[ContextNativeMutationCoordinatorTests testNonTargetDriftIsPreservedAndNotCertified]",
+            "bundle"
+          ],
+          [
+            "-[ContextNativeMutationCoordinatorTests testNonTargetDriftIsPreservedAndNotCertified]",
+            "sqlite"
+          ]
+        ],
+        "variant_source_sha256": "3fca32fd2547633d30f3f3300b60310f2d234eb0c241c1c372df3a5a3036beea",
+        "evidence_sha256": "c950e79512e933130e419cf834c162ec2c4a2f6a8d56194ae5b0e8b627293834"
+      },
+      {
+        "control": "S6-owner-fence",
+        "test": "testForeignOwnerCannotRead",
+        "compiled": true,
+        "intended_assertion_failed": true,
+        "failures": 2,
+        "fixture_completions": [
+          [
+            "-[ContextNativeMutationCoordinatorTests testForeignOwnerCannotRead]",
+            "bundle"
+          ],
+          [
+            "-[ContextNativeMutationCoordinatorTests testForeignOwnerCannotRead]",
+            "sqlite"
+          ]
+        ],
+        "variant_source_sha256": "6dabcffc9f614bc0c6a5eef10a578f51e39caa1c2b00a800ef405bf50467020c",
+        "evidence_sha256": "f92b58f1d8e5cc8e7107e8d6cfbf838be811ab1e89f6b83b401bc5b2ca5abed9"
+      }
+    ]
+  },
+  "incumbent_regressions": {
+    "authored": 95,
+    "project_identity": 3,
+    "authority": 27,
+    "backup": 15,
+    "retention": 16,
+    "source_node": 24,
+    "failures": 0,
+    "scope": "Selected standalone incumbent suites, not full hosted ModernTests/CI."
+  },
+  "mc_coverage": {
+    "MC01": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC02": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC03": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC04": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC05": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC06": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC07": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC08": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC09": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC10": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC11": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC12": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC13": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC14": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC15": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC16": {
+      "status": "pending",
+      "remaining": "Pending async final-slot publication/cached-result races not implemented/executed."
+    },
+    "MC17": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC18": {
+      "status": "pending",
+      "remaining": "Scoped observation/authored export preview and derived-context routes not implemented."
+    },
+    "MC19": {
+      "status": "pending",
+      "remaining": "Managed backup/certification/restore activation remain unsupported; refusal is not integration proof."
+    },
+    "MC20": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC21": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC22": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC23": {
+      "status": "pending",
+      "remaining": "Cancellation/close/deadline API and before/after-effect tests not implemented."
+    },
+    "MC24": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC25": {
+      "status": "pending",
+      "remaining": "Independent-instance contention/reopen covered; competing exact-command publication race still pending."
+    },
+    "MC26": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC27": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    },
+    "MC28": {
+      "status": "partial",
+      "remaining": "Composite acceptance obligations and independent review are not closed by the executed fixture subset."
+    }
+  },
+  "unexecuted_controls": [
+    "S1-denial-before-effect",
+    "S3-final-publication"
+  ],
+  "implementation_gaps": [
+    "publishSelectedRead async candidate/ticket/slot API",
+    "scoped export previews",
+    "managed backup adapter beyond private pair readback/count diagnostics",
+    "deadline/cancellation interface",
+    "full bounds/alias/rebind/concurrency matrix",
+    "full Xcode/hosted CI and independent review"
+  ],
+  "review_fixes": [
+    "Pair validation/hash moved outside simultaneous content reservations; source binding checked afterward.",
+    "Bound/canonicalize pure authority seed bridge before decode.",
+    "Validate native project/alias closure before fixture creation and on reopen.",
+    "A finalized old command acknowledges prior publication only against an already recognized native head; foreign drift cannot advance authority."
+  ],
+  "retained_negative_evidence": [
+    "Initial implementation compile: optional reconciliation binding required explicit unwrap.",
+    "Second compile: initializer defer captured self before initialization; switched to local scope holder.",
+    "Selected-page compile: incumbent page is optional; explicit missing-target handling added.",
+    "Probe compile: private result type required private top-level binding.",
+    "Initial process-death helper raced SIGKILL with _exit(99); rejected by harness, fixed to require actual -SIGKILL status. Not counted as a completed death case.",
+    "Merged XCTest stderr interleaved inside buffered stdout completion markers. Aggregate verifier rejected the logs; subsequent runs separated streams and validated each backend completion. Earlier mixed-stream runs are not used in the 200/360 totals."
+  ],
+  "raw_fault_injection_boundary": "Non-target drift injections bypass native gate intentionally using privileged test I/O; not supported ordinary writers or hostile-filesystem authentication proof.",
+  "power_loss_or_secure_erasure_proven": false,
+  "primary_preserved": true,
+  "app_enabled": false,
+  "committed_or_published": false,
+  "evidence_parent": "/private/var/folders/fg/41nnqq515td4lj4c4b26m6580000gn/T/aurelian-mutation-implementation.YRrDLO",
+  "evidence_files_sha256": {
+    "api-red/result.json": "2a03ad2667da6b073d8ded583a6cc0add046952c61b93c3d502693615685bb02",
+    "final-clean/result.json": "2f5d659b54951c9ec87910201e2abb82f4ff5c7421b3266f64e7aaafaad70a52",
+    "final-clean-death/result.json": "9b39b9e12745616e38d413bee9dcfb4871dced550410a1ba1fd77a5f17de3c28",
+    "final-clean-controls/result.json": "953f8d4309e0bee59b87269a10d120c1e0f729b15b739bf732d300c2bcb9c907",
+    "final-incumbent-authority.json": "3d10caccdbce8b1f666c9bb045a74558e2f8eaadab59b25d546d5542fa9d5294",
+    "final-incumbent-retention.json": "55669fc43a9efd891e275437c4da0db4a616a27e32963adf963cdc23cb0f89a9",
+    "incumbent-authored.log": "dfe5a3fc6ac4d3057e59e42fe03aebcea26202a805db660c67c85fd9b833e1dc",
+    "incumbent-backup.log": "db25d2b093f426719d1744cce5205736338b8ef87f080e32b09a46445bd2b875",
+    "final-source.log": "7b7ed00d5c9f43e271a964dacab08cfc61eb0fd2838fbda58101c402189647aa"
+  }
+}

@@ -1,0 +1,380 @@
+{
+  "schema": "aurelian.native-s1.mc-coverage-delta.v1",
+  "scope": "Author the conservative MC01\u2013MC28 coverage delta from current named fixtures, not suite totals.",
+  "source_sha256": {
+    "ModernTests/ContextNativeMutationCoordinatorTests.swift": "19088f0ea8fab97b8ae96559522d4a519844668f3e660d57cf26e816e8f2f5a7",
+    "docs/decisions/AURELIAN_OPERATOR_ENGINE_NATIVE_MUTATION_COORDINATOR_CONTRACT.md": "5f98058e4d132054399e4e3fd1383021624b628b5d39749917fab09e83030a7f",
+    "sources/ContextWorkflow/ContextNativeMutationCoordinator.swift": "b9442b0a3709254a19365d572f6801cc89b21fca0322814a3bfa99ccb5b324cc"
+  },
+  "new_tests": [
+    "testS1AuthorityCommitRefusalNeverStartsLocalEffect",
+    "testS1LostIntentAcknowledgmentDoesNotReserveOrDelete",
+    "testS1PersistedDenialPrecedesPhysicalDeletion"
+  ],
+  "cases": [
+    {
+      "id": "MC01",
+      "status": "subset-demonstrated",
+      "observed": "Canonical envelope and read bounds subsets",
+      "tests": [
+        "testUnknownEnvelopeFieldsAndUnavailableRootsNeverReinitialize",
+        "testBoundedEnvelopesAndInvalidReadBudgets"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Full command Unicode/size/unsupported-operation and metadata bounds matrix",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC02",
+      "status": "subset-demonstrated",
+      "observed": "Owner/scope/registration rejection subsets",
+      "tests": [
+        "testForeignOwnerCannotRead",
+        "testChangedRequestScopeAndStalePreparedCommandReject",
+        "testNativeRegistrationCannotBeReplacedAtReopen"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Complete foreign lineage/namespace and unqualified legacy command rejection matrix",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC03",
+      "status": "subset-demonstrated",
+      "observed": "Changed scope and historical exact replay subsets",
+      "tests": [
+        "testChangedRequestScopeAndStalePreparedCommandReject",
+        "testFinalizedReplayAcknowledgesPriorPublicationAfterTrackedNativeHead"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Body/kind variants are not implemented operations; complete replay/CAS accounting",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC04",
+      "status": "subset-demonstrated",
+      "observed": "Physical durable denial before reservation/effect; refusal and lost-intent acknowledgment",
+      "tests": [
+        "testS1PersistedDenialPrecedesPhysicalDeletion",
+        "testS1AuthorityCommitRefusalNeverStartsLocalEffect",
+        "testS1LostIntentAcknowledgmentDoesNotReserveOrDelete"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Scoped current deletion ordering demonstrated; independent review and full matching acceptance remain",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC05",
+      "status": "subset-demonstrated",
+      "observed": "Pending denial, no implicit resume; existing after-intent SIGKILL/reopen",
+      "tests": [
+        "testIntentInterruptionRemainsPendingAndNeverResumes",
+        "testPersistedDenialFencesPresentPayload"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Full capture/derived/app delivery route coverage, not only current closed reads",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC06",
+      "status": "subset-demonstrated",
+      "observed": "Lost intent acknowledgment; reserved interruption",
+      "tests": [
+        "testAuthorityLostIntentAcknowledgmentStillDenies",
+        "testReservedUnchangedStateRejectsButPreservesDenial",
+        "testS1LostIntentAcknowledgmentDoesNotReserveOrDelete"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Targeted reservation-CAS acknowledgment loss and no-second-reservation accounting",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC07",
+      "status": "subset-demonstrated",
+      "observed": "Target cleanup, unaffected/authored state preservation and receipt required; S4",
+      "tests": [
+        "testOwnedDeletionPreservesOtherNamespaceAndReconcilesOnReopen",
+        "testS1PersistedDenialPrecedesPhysicalDeletion",
+        "testReceiptRequiredForCommittedResult"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Complete exact receipt field/closure attribution matrix and independent acceptance",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC08",
+      "status": "subset-demonstrated",
+      "observed": "Reserved pre-effect interruption with unchanged start, durable denial retained",
+      "tests": [
+        "testReservedUnchangedStateRejectsButPreservesDenial"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Broader effect-CAS refusal/unavailable readback combinations",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC09",
+      "status": "subset-demonstrated",
+      "observed": "Effect CAS lost acknowledgment with exact receipt readback",
+      "tests": [
+        "testObservationLostAcknowledgmentReconcilesExactReceipt"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Explicit no-second-publication accounting across all supported replay participants",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC10",
+      "status": "subset-demonstrated",
+      "observed": "Existing after-effect SIGKILL and receipt-before-outcome historical preview",
+      "tests": [
+        "testManagedPurgedReceiptWithoutOutcomeDoesNotBecomeBackupDiagnosticGrant",
+        "testOwnedDeletionPreservesOtherNamespaceAndReconcilesOnReopen"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Complete independent reopened outcome/receipt attribution combinations",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC11",
+      "status": "subset-demonstrated",
+      "observed": "Final historical replay at a recognized later native head",
+      "tests": [
+        "testFinalizedReplayAcknowledgesPriorPublicationAfterTrackedNativeHead"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Explicit outcome-CAS lost acknowledgment and changed-final-result refusal",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC12",
+      "status": "subset-demonstrated",
+      "observed": "Unexplained drift preserved and inconsistent, never converted to grant",
+      "tests": [
+        "testNonTargetDriftIsPreservedAndNotCertified",
+        "testManagedUnexplainedCleanupDriftNeverBecomesExportOrBackupGrant"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Independent supported writer conflict matrix; general writers are unsupported",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC13",
+      "status": "subset-demonstrated",
+      "observed": "Removed receipt cannot establish committed attribution; S4/S5",
+      "tests": [
+        "testReceiptRequiredForCommittedResult"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Mismatched receipt fields and unexplained tombstone combinations",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC14",
+      "status": "subset-demonstrated",
+      "observed": "Unknown fields/missing paths and final missing gate fail closed",
+      "tests": [
+        "testUnknownEnvelopeFieldsAndUnavailableRootsNeverReinitialize",
+        "testManagedPublicationMissingAuthorityGateCannotPublishOrRepair"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Per-root corrupt/unsupported/rebound/permission/readback matrix, including typed unknowns",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC15",
+      "status": "subset-demonstrated",
+      "observed": "Ordinary codecs reject managed roots; independent gate/reopened read handles",
+      "tests": [
+        "testOldCodecsAndOrdinaryStoresRejectManagedEnvelope",
+        "testGateIsSharedByIndependentInstancesAndNotRecreated",
+        "testManagedPublicationRejectsReopenedClientAndBorrowedTicket"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Complete old-handle/direct-path coverage across app participants",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC16",
+      "status": "subset-demonstrated",
+      "observed": "Managed selected-read candidate/final native slot fence; four S3 variants",
+      "tests": [
+        "testManagedFinalPublicationRejectsPersistedDenialWithPayloadStillPresent",
+        "testManagedPublicationRejectsDenialAndPurgeAfterWarmReads",
+        "testManagedPublicationChecksLateCancellationAtTicket",
+        "testManagedPublicationSamplesDeadlineAtFinalTicket"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Other cached/derived/async deliveries and complete lifecycle surface",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC17",
+      "status": "subset-demonstrated",
+      "observed": "Closed association/admission and independent authored receipt subsets",
+      "tests": [
+        "testPersistedDenialFencesPresentPayload",
+        "testAuthoredBodiesAndReceiptsRemainIndependentOfObservationDeletion"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Dedicated association/admission publication race coverage; effectful association writes unsupported",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC18",
+      "status": "subset-demonstrated",
+      "observed": "Scoped non-admitting previews and shared final gate; E1/E3",
+      "tests": [
+        "testManagedRejectedCleanupCannotExportDeniedPayloadOrDiagnoseBackup",
+        "testManagedScopedExportDoesNotLeakOtherProjectAndPreservesUnaffectedScope",
+        "testManagedExportReturnHoldsSharedGateAgainstIndependentDenial"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Derived context and full current consumer delivery; no callback/app surface added",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC19",
+      "status": "subset-demonstrated",
+      "observed": "Count-only non-grant/legacy rejection; E2/E4/E5 and five type refusals",
+      "tests": [
+        "testManagedBackupDiagnosticAPIReturnsCountsNotSnapshot",
+        "testManagedUnresolvedEmptyNamespaceStillBlocksAllRootBackupDiagnostic",
+        "testManagedBackupDiagnosticReturnHoldsSharedGateAgainstIndependentDenial"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Eligible managed backup publication/certification/restore are unsupported, not integrated passes",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC20",
+      "status": "subset-demonstrated",
+      "observed": "Rejected/pending/inconsistent subsets block payload or diagnostic",
+      "tests": [
+        "testManagedRejectedCleanupCannotExportDeniedPayloadOrDiagnoseBackup",
+        "testManagedUnexplainedCleanupDriftNeverBecomesExportOrBackupGrant",
+        "testManagedUnresolvedEmptyNamespaceStillBlocksAllRootBackupDiagnostic"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Distinct localUnknown plus conflicting new intent behavior; no certification API",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC21",
+      "status": "subset-demonstrated",
+      "observed": "Authored and historical aliases preserved separately from denied observations",
+      "tests": [
+        "testAuthoredBodiesAndReceiptsRemainIndependentOfObservationDeletion",
+        "testManagedPurgedExportPreservesHistoricalAliasAndUnaffectedOriginalBytes"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Historical/external copies cannot be recalled; no secure-erasure or activation proof",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC22",
+      "status": "subset-demonstrated",
+      "observed": "Background-only IO, bounded read slots, overflow and count-only diagnostic",
+      "tests": [
+        "testMainThreadDenied",
+        "testManagedExportBackupReadsRemainBackgroundOnly",
+        "testManagedPublicationSlotCapacityScopeAndClockOverflow"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Complete command/receipt metadata, queues, content-free errors and app delivery",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC23",
+      "status": "unsupported-mutation-lifecycle",
+      "observed": "Read-ticket cancellation/deadline only; not mutation lifecycle",
+      "tests": [
+        "testManagedPublicationChecksLateCancellationAtTicket",
+        "testManagedPublicationSamplesDeadlineAtFinalTicket"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Mutation cancel/close/deadline protocol unsupported; requires explicit contract amendment before implementation",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC24",
+      "status": "subset-demonstrated",
+      "observed": "Envelope sequence and read-slot capacity subsets",
+      "tests": [
+        "testEnvelopeSequenceOverflowRejectsBeforeIntentPublication",
+        "testManagedPublicationSlotCapacityScopeAndClockOverflow"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Authority intent/receipt counters, metadata capacity and no-eviction/recycling matrix",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC25",
+      "status": "subset-demonstrated",
+      "observed": "Shared independent-client gate and stale prepared command subsets",
+      "tests": [
+        "testGateIsSharedByIndependentInstancesAndNotRecreated",
+        "testChangedRequestScopeAndStalePreparedCommandReject"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Dedicated two independently prepared same-effect clients, at-most-one physical commit accounting",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC26",
+      "status": "subset-demonstrated",
+      "observed": "Prior same-ID replay after another tracked native command",
+      "tests": [
+        "testFinalizedReplayAcknowledgesPriorPublicationAfterTrackedNativeHead"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Different-ID repeated deletion of the same namespace: no backdated attribution or revival",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC27",
+      "status": "subset-demonstrated",
+      "observed": "Ordered released reservations, retained final gate and independent lock probe; E5/S3",
+      "tests": [
+        "testManagedBackupCaptureReleasesBothReservationsBeforeValidationHook",
+        "testManagedPublicationGateExcludesIndependentDenialThroughSlot",
+        "testGateIsSharedByIndependentInstancesAndNotRecreated"
+      ],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Measured bounded holds, explicit reentrancy and complete lock-order/app participant proof",
+      "complete_contract_acceptance": false
+    },
+    {
+      "id": "MC28",
+      "status": "subset-demonstrated",
+      "observed": "Current 49-test native suite, standalone regressions, scheduler controls and 24 selected Node source tests",
+      "tests": [],
+      "test_source": "ModernTests/ContextNativeMutationCoordinatorTests.swift",
+      "remaining_obligation": "Full matching app/native/hosted parity, broader incumbent host suites and independent review",
+      "complete_contract_acceptance": false
+    }
+  ],
+  "sensitivity_groups_demonstrated": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6"
+  ],
+  "compiling_variants": 14,
+  "sensitivity_is_full_contract_acceptance": false,
+  "m11_m14_closed": false,
+  "next_bounded_existing_api_tests": [
+    "MC25 independent same-effect clients with physical commit accounting",
+    "MC26 different-ID same-namespace repeat attribution",
+    "MC11 outcome acknowledgment loss and changed-final-result rejection",
+    "MC06 reservation acknowledgment loss",
+    "MC14/MC20 distinct missing/unavailable/localUnknown delivery",
+    "MC01/MC24 complete command/intent/receipt bounds"
+  ],
+  "gated_surface": "MC23 mutation lifecycle, eligible backup/certification and app integration cannot be added silently",
+  "limits": [
+    "Suite counts and compiling variants do not close MC01\u2013MC28 or phase/release gates",
+    "Local filesystem/source hashes do not authenticate a hostile privileged writer"
+  ]
+}

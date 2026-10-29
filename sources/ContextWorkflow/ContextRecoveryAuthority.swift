@@ -122,6 +122,25 @@ private func authorityWorkIDIsValid(_ value: ContextWorkID) -> Bool {
     let text = value.rawValue
     return text.utf8.count <= 1024 && !text.contains("\0") && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 }
+// Native coordinator diagnostic bridge. Pure bounded metadata; not a body/action permit.
+struct RecoveryAuthorityMutationEntry {
+    let intent: RecoveryAuthorityIntent
+    let incarnation: UUID
+    let intentRevision: AuthoredWorkVersion
+    let startingCheckpoint: RecoveryAuthorityCheckpoint
+    let status: RecoveryAuthorityIntentStatus
+    let effectID: UUID?
+    let outcome: RecoveryAuthorityOutcome?
+}
+struct RecoveryAuthorityMutationSnapshot {
+    let lineage: UUID, incarnation: UUID
+    let revision: AuthoredWorkVersion
+    let projects: Set<UUID>
+    let checkpoint: RecoveryAuthorityCheckpoint
+    let retiredNamespaces: Set<RecoveryAuthorityNamespaceKey>
+    let entries: [RecoveryAuthorityMutationEntry]
+}
+
 private struct RecoveryAuthorityEntry: Codable {
     let intent: RecoveryAuthorityIntent
     let incarnation: UUID
@@ -264,6 +283,35 @@ final class ContextRecoveryAuthorityMachine {
         let data = try AuthoredWorkCodec.encode(state)
         guard data.count <= maximumMetadataBytes else { throw RecoveryAuthorityError.tooLarge }
         return data
+    }
+    // Complete a newly generated, unconfigured empty synthetic seed after its managed
+    // content envelopes are encoded. Pure bytes only; never writes/re-enrolls a root.
+    static func mutationInitialPair(_ seed: Data, checkpoint: RecoveryAuthorityCheckpoint) throws -> Data {
+        try requireAuthorityBackground()
+        guard seed.count <= maximumMetadataBytes else { throw RecoveryAuthorityError.tooLarge }
+        let state = try JSONDecoder().decode(RecoveryAuthorityState.self, from: seed)
+        try state.validate()
+        guard try encode(state) == seed, state.revision == .init(0), state.coverageEpoch == .init(0), state.policy == .unconfigured,
+              state.intents.isEmpty, state.certificates.isEmpty, state.retiredNamespaces.isEmpty,
+              state.deletedRecords.isEmpty, state.protectedRequestID == nil else { throw RecoveryAuthorityError.invalidDescriptor }
+        return try encode(RecoveryAuthorityState(schema: state.schema, lineage: state.lineage,
+            ownerIncarnation: state.ownerIncarnation, revision: state.revision, coverageEpoch: state.coverageEpoch,
+            checkpoint: checkpoint, enrolledCheckpoint: checkpoint, policy: state.policy, projects: state.projects,
+            retiredNamespaces: [], deletedRecords: [], intents: [], certificates: [], protectedRequestID: nil))
+    }
+    // Used only by the fixture-managed envelope adapter. Validate the incumbent state
+    // without opening a machine, minting an owner or granting execution authority.
+    static func mutationSnapshot(_ data: Data) throws -> RecoveryAuthorityMutationSnapshot {
+        try requireAuthorityBackground()
+        guard data.count <= maximumMetadataBytes else { throw RecoveryAuthorityError.tooLarge }
+        let state = try JSONDecoder().decode(RecoveryAuthorityState.self, from: data)
+        try state.validate()
+        guard try encode(state) == data else { throw RecoveryAuthorityError.corruptState }
+        return .init(lineage: state.lineage, incarnation: state.ownerIncarnation, revision: state.revision,
+            projects: Set(state.projects), checkpoint: state.checkpoint, retiredNamespaces: Set(state.retiredNamespaces),
+            entries: state.intents.map { .init(intent: $0.intent, incarnation: $0.incarnation,
+                intentRevision: $0.intentRevision, startingCheckpoint: $0.startingCheckpoint,
+                status: $0.status, effectID: $0.effectID, outcome: $0.outcome) })
     }
     private func load() throws -> Loaded {
         guard let data = try backend.read() else { throw RecoveryAuthorityError.authorityUnavailable }

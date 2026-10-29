@@ -1,0 +1,55 @@
+{
+  "schema": "aurelian.mutation-contract.codec-review.v1",
+  "base": "451c2a88ef5c3fe042681ac7d7d311fd3a4fb00c",
+  "scope": "Unchanged-codec characterization only. Not coordinator implementation, API-red, MC/S execution, app integration or production acceptance.",
+  "compiler": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)\nTarget: arm64-apple-macosx28.0",
+  "xcode": "Xcode 26.6\nBuild version 17F113",
+  "compile_flags": [
+    "-swift-version",
+    "5",
+    "-warnings-as-errors",
+    "-target",
+    "arm64-apple-macosx14.0",
+    "-sdk",
+    "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+    "-D",
+    "AUTHORED_FOUNDATION_STANDALONE"
+  ],
+  "source_sha256": {
+    "sources/ContextWorkflow/ContextWorkIDs.swift": "36dc0d7895f9f744897240f5e7e03ba5fc81aaf21839d5bf86d31e45c7e4e9d0",
+    "sources/ContextWorkflow/ContextWorkModels.swift": "9706d7d09d4cab2c79ae95288b48a3e7e065c9ec393c6b81e2358275366cf296",
+    "sources/ContextWorkflow/ContextWorkflowEvent.swift": "bba3c0b9d0d38570883a98374195a374fe275c53d6a1e652b3b91db73234741c",
+    "sources/ContextWorkflow/ContextAuthoredWork.swift": "312d0d0901d5a050ebd3080c10324b07f41ab07473f28e88f08cd48ae18c5dbc",
+    "sources/ContextWorkflow/ContextCheckpointReadMetrics.swift": "8283d21c58ac703d2a48eafeb83a5d6f59b69ffa131d71f5950d724d80912050",
+    "sources/ContextWorkflow/ContextValidatedCheckpointRead.swift": "4bdc6dab6b3b0ef2191a0d81e5b678f3e83e00283799a1468d8309eea6a283e4",
+    "sources/ContextWorkflow/ContextObservationAdmission.swift": "0840d5874ec3e0336cd1457b2c0a5b3e0a7d03f24c5b173c82e8dd0f2e88f306",
+    "sources/ContextWorkflow/ContextDurableObservationAdmission.swift": "c7c8d686d4f93c99508afa46c61f7c57594a19235475546e222dcaa972dbe486",
+    "sources/ContextWorkflow/ContextAuthoredWorkStore.swift": "aef8304cb052c2b711fa85fd33b3cd82430971a65b7d6dfd3d77a4978559444d",
+    "sources/ContextWorkflow/ContextAuthoredWindowSelection.swift": "dcf09f42affdedfb8680aca615f3e0ab62581456381d94f040e70ea652b237f6",
+    "sources/ContextWorkflow/ContextSelectedWorkReadScheduler.swift": "05ff9b65a03687033da496a9869ada30c636c3205d7e3bb5d9f428918d523fe5",
+    "sources/ContextWorkflow/ContextAuthoredWorkHost.swift": "53632d690e063271eca9c3e504b7718fbc96c22f7df826c09cdb7a63d405dee8"
+  },
+  "probe_source_sha256": "96f565762f0ea92489db5cc26c4e97abd1e3c625dfd2ad7517f589556c8d52ed",
+  "probe_source_location": "codec-review-probe/main.swift in the isolated worktree parent; not a repository test source",
+  "probe_command": "xcrun swiftc <compile_flags> <source_sha256 keys in order> <probe_source_location> -o codec-review-probe/probe; codec-review-probe/probe",
+  "compile_exit_status": 0,
+  "run_exit_status": 0,
+  "checks_completed": 4,
+  "observed": {
+    "authoredUnknownSchemaRejected": true,
+    "authoredV1DropsUnknownReceipt": true,
+    "observationUnknownSchemaRejected": true,
+    "observationV1DropsUnknownReceipt": true,
+    "scope": "Incumbent codec characterization only; not coordinator, API-red or MC acceptance."
+  },
+  "earlier_failed_compile": {
+    "exit_status": 1,
+    "reason": "Unqualified xcrun --show-sdk-path selected CommandLineTools Swift 6.4 SDK while swiftc was Xcode Swift 6.3.3. Re-run explicitly pinned the Xcode SDK. Not API-red or coordinator failure.",
+    "diagnostic_sha256": "194665af4ad04c155625449442c4b9f38627d0555b4bd783a06949187ef74575"
+  },
+  "coordinator_cases_executed": 0,
+  "api_red_executed": false,
+  "sensitivity_variants_executed": 0,
+  "inference": "Unknown additive receipt fields are not preserved by incumbent v1 codecs. Choose a separately versioned managed envelope; this probe does not implement or validate the proposed envelope.",
+  "probe_source_utf8": "import Foundation\n\nstruct CodecReviewReport: Encodable {\n    let authoredV1DropsUnknownReceipt: Bool\n    let observationV1DropsUnknownReceipt: Bool\n    let authoredUnknownSchemaRejected: Bool\n    let observationUnknownSchemaRejected: Bool\n    let scope = \"Incumbent codec characterization only; not coordinator, API-red or MC acceptance.\"\n}\n\nfunc addingReceipt(_ data: Data) throws -> Data {\n    guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { exit(2) }\n    object[\"coordinatorReceipts\"] = [\"fixture-request\": \"fixture-only-proof\"]\n    return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])\n}\nfunc changingSchema(_ data: Data) throws -> Data {\n    guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { exit(2) }\n    object[\"schema\"] = \"aurelian.fixture-managed-review.unsupported.v1\"\n    return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])\n}\nfunc hasReceipt(_ data: Data) throws -> Bool {\n    guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { exit(2) }\n    return object[\"coordinatorReceipts\"] != nil\n}\nlet authored = try AuthoredWorkCodec.encode(AuthoredLedger())\nlet observation = try AuthoredWorkCodec.encode(ContextQualifiedObservationLedger())\nlet authoredWithReceipt = try addingReceipt(authored)\nlet observationWithReceipt = try addingReceipt(observation)\nguard try hasReceipt(authoredWithReceipt), try hasReceipt(observationWithReceipt) else { exit(3) }\nlet authoredRoundTrip = try AuthoredWorkCodec.encode(AuthoredWorkCodec.decodeLedger(authoredWithReceipt))\nlet observationRoundTrip = try AuthoredWorkCodec.encode(ContextQualifiedObservationLedger.decode(observationWithReceipt))\nlet authoredLoss = try !hasReceipt(authoredRoundTrip)\nlet observationLoss = try !hasReceipt(observationRoundTrip)\nvar authoredRejection = false\nvar observationRejection = false\ndo { _ = try AuthoredWorkCodec.decodeLedger(changingSchema(authored)) }\ncatch AuthoredWorkError.unsupportedSchema { authoredRejection = true }\ndo { _ = try ContextQualifiedObservationLedger.decode(changingSchema(observation)) }\ncatch AuthoredWorkError.unsupportedSchema { observationRejection = true }\nlet report = CodecReviewReport(authoredV1DropsUnknownReceipt: authoredLoss,\n    observationV1DropsUnknownReceipt: observationLoss,\n    authoredUnknownSchemaRejected: authoredRejection,\n    observationUnknownSchemaRejected: observationRejection)\nlet encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]\nprint(String(decoding: try encoder.encode(report), as: UTF8.self))\nguard authoredLoss, observationLoss, authoredRejection, observationRejection else { exit(1) }\n"
+}
