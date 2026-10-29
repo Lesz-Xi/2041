@@ -8934,14 +8934,15 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
 // just the kMaxShownChanges rows the UI displays), so two different real
 // change-sets never collide onto the same digest just because both display
 // "40 shown, N more". Returns nil when `directory` isn't inside a git repo
-// (no code-change artifact to show); an empty-but-present repo (nothing
-// changed) still returns an artifact, digest of the empty set, so a clean
-// tree can still be admitted.
+// or its status is not known (not yet, or a repository whose filters keep
+// status from running): an unknown status must never read, or be admitted, as
+// a clean tree. An empty-but-present repo (nothing changed) still returns an
+// artifact, digest of the empty set, so a clean tree can still be admitted.
 - (nullable iTermWorkspaceArtifact *)workspaceCodeChangeArtifactForDirectory:(NSString *)directory {
     NSString *root = nil;
     NSArray<NSDictionary<NSString *, id> *> *entries = [self workspaceSidecarGitStatusRawEntriesForDirectory:directory
                                                                                                       repoRoot:&root];
-    if (!root.length) {
+    if (!root.length || !entries) {
         return nil;
     }
     NSMutableArray<NSString *> *lines = [NSMutableArray arrayWithCapacity:entries.count];
@@ -9295,17 +9296,22 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     self.lastWorkspaceFilesRailDirectory = directory ?: @"";
 }
 
-// git status arrives after the rail was built (it never runs on the main
-// thread): rebuild the rail's list when its repository's answer changed.
+// git status arrives after the Context panel was built (it never runs on the
+// main thread): rebuild the panel's Code changes card when its repository's
+// answer changed. That card exists only while work records are off. The Files
+// tree follows the same notification itself; the rail's file list is not
+// rebuilt here, since no page renders it.
 - (void)workspaceGitStatusDidChange:(NSNotification *)notification {
+    if (!_contentView.shouldShowWorkspaceSidecar || [iTermUserDefaults contextWorkRecordsEnabled]) {
+        return;
+    }
     NSString *root = notification.userInfo[iTermWorkspaceGitStatusRootKey];
-    NSString *directory = self.lastWorkspaceFilesRailDirectory;
+    NSString *directory = [self workspaceSidecarActiveDirectory];
     if (!directory.length ||
         ![[[iTermWorkspaceGitStatusCache sharedInstance] repositoryRootForDirectory:directory] isEqualToString:root]) {
         return;
     }
-    [self updateWorkspaceFilesRailWithDirectory:directory
-                                      fileItems:[self workspaceSidecarFileItemsForDirectory:directory]];
+    [self pushWorkspaceArtifactsForDirectory:directory];
 }
 
 // Rebuild Files for the active session cwd. Independent of Sidecar visibility.

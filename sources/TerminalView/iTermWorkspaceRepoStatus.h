@@ -86,8 +86,10 @@ extern NSString *const iTermWorkspaceGitStatusRootKey;
 // Main thread. Entries under `directory` from the last refresh of its
 // repository, each {"path": absolute path, "xy": porcelain v1 code,
 // "directory": YES for an untracked directory}, paths spelled under
-// `directory` as the caller spelled it; nil while not known yet or when
-// `directory` is not in a repository. `repoRoot` receives the root when known.
+// `directory` as the caller spelled it; nil while not known yet (for good in a
+// repository where status never runs) or when `directory` is not in a
+// repository, so an empty array always means git answered "nothing changed".
+// `repoRoot` receives the root when known, even while the entries are not.
 - (nullable NSArray<NSDictionary<NSString *, id> *> *)entriesUnderDirectory:(NSString *)directory
                                                                     repoRoot:(NSString * _Nullable * _Nullable)repoRoot;
 // Main thread. Files under `directory` changed: its repository's next read
