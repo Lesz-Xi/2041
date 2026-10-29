@@ -671,8 +671,11 @@ static NSArray<NSDictionary<NSString *, id> *> *iTermWorkspaceGitStatusEntries(N
 }
 
 @interface iTermWorkspaceGitStatusRecord : NSObject
-// nil until the first answer.
+// nil until git answers: unknown, never "nothing changed". It can stay nil in
+// a repository that configures its own filters, where status never runs.
 @property(nonatomic, copy, nullable) NSArray<NSDictionary<NSString *, id> *> *entries;
+// A refresh finished at least once, with or without an answer; spaces the next.
+@property(nonatomic) BOOL refreshed;
 @property(nonatomic) NSTimeInterval refreshedAt;
 @property(nonatomic) NSTimeInterval lastDuration;
 @property(nonatomic) BOOL stale;
@@ -825,11 +828,11 @@ static NSArray<NSDictionary<NSString *, id> *> *iTermWorkspaceGitStatusEntries(N
     }
     const NSTimeInterval now = NSDate.timeIntervalSinceReferenceDate;
     const NSTimeInterval age = now - record.refreshedAt;
-    if (record.entries && !record.stale && age < kGitStatusMaximumAge) {
+    if (record.refreshed && !record.stale && age < kGitStatusMaximumAge) {
         return;
     }
     const NSTimeInterval spacing = MAX(kGitStatusMinimumInterval, kGitStatusCostMultiple * record.lastDuration);
-    const NSTimeInterval wait = record.entries ? MAX(0, spacing - age) : 0;
+    const NSTimeInterval wait = record.refreshed ? MAX(0, spacing - age) : 0;
     record.inFlight = YES;
     record.stale = NO;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), _queue, ^{
@@ -851,18 +854,22 @@ static NSArray<NSDictionary<NSString *, id> *> *iTermWorkspaceGitStatusEntries(N
         dispatch_async(dispatch_get_main_queue(), ^{
             iTermWorkspaceGitStatusRecord *current = [self recordForRoot:root];
             current.inFlight = NO;
+            current.refreshed = YES;
             current.refreshedAt = NSDate.timeIntervalSinceReferenceDate;
             current.lastDuration = duration;
             // No answer (a timeout, or a repository we will not run status
-            // in) keeps what was shown; the first time, it shows nothing.
-            NSArray<NSDictionary<NSString *, id> *> *next = entries ?: (current.entries ?: @[]);
-            if ([next isEqualToArray:current.entries ?: @[]] && current.entries) {
-                return;
+            // in) keeps what was shown; the first time, the answer stays
+            // unknown rather than becoming an empty "nothing changed".
+            if (entries && ![entries isEqualToArray:current.entries]) {
+                current.entries = entries;
+                [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceGitStatusCacheDidChangeNotification
+                                                                  object:self
+                                                                userInfo:@{ iTermWorkspaceGitStatusRootKey: root }];
             }
-            current.entries = next;
-            [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceGitStatusCacheDidChangeNotification
-                                                              object:self
-                                                            userInfo:@{ iTermWorkspaceGitStatusRootKey: root }];
+            // Files changed while git ran: this answer may predate them.
+            if (current.stale) {
+                [self refreshRootIfDue:root];
+            }
         });
     });
 }
