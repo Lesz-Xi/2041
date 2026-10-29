@@ -98,6 +98,8 @@ interface SidebarState {
   nodesFilter: NodeKindFilter;
   emptyProjectsHint?: string;
   zoom?: number;
+  // Draw the structural rules (the Hairlines switch); off by default.
+  hairlines?: boolean;
 }
 
 interface SidebarMessage {
@@ -1185,6 +1187,7 @@ function render(): void {
       ? current.zoom
       : 1;
     document.documentElement.style.setProperty("--sb-zoom", String(zoom));
+    document.documentElement.setAttribute("data-hairlines", current.hairlines ? "on" : "off");
     renderFacets();
     renderScroll();
   } finally {
@@ -1279,6 +1282,7 @@ function setState(state: SidebarState): void {
     nodesFilter: state.nodesFilter || "all",
     emptyProjectsHint: state.emptyProjectsHint || "",
     zoom: typeof state.zoom === "number" && Number.isFinite(state.zoom) ? state.zoom : 1,
+    hairlines: state.hairlines === true,
   };
   if (activeRename && !stateContainsActiveRename(current)) {
     activeRename = null;

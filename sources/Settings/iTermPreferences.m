@@ -580,7 +580,7 @@ static NSString *sPreviousVersion;
                   kPreferenceKeyAIPermissionActInWebBrowser: @(iTermAIPermissionAsk),
 
                   kPreferenceKeyTabStyle_Deprecated: @(TAB_STYLE_LIGHT),
-                  kPreferenceKeyTabStyle: @(TAB_STYLE_LIGHT),
+                  kPreferenceKeyTabStyle: @(TAB_STYLE_MINIMAL),
                   
                   kPreferenceKeyTabPosition: @(TAB_POSITION_LEFT),
                   kPreferenceKeyStatusBarPosition: @(iTermStatusBarPositionTop),
@@ -966,15 +966,11 @@ static NSString *sPreviousVersion;
     return wordChars ?: @"";
 }
 
-// Migrates all pre-10.14 users now on 10.14 to automatic, since anything else looks bad.
+// 2041 has one tab style, Minimal. Whatever is stored (Compact, or the classic
+// tab bar: Light, Dark, their high-contrast forms and Automatic, which 2041
+// called Regular) reads as Minimal.
 + (NSNumber *)computedTabStyle {
-    NSNumber *value;
-    value = [[iTermUserDefaults userDefaults] objectForKey:kPreferenceKeyTabStyle];
-    if (value) {
-        return value;
-    }
-    // New value is not set yet. This migrates all users to automatic.
-    return @(TAB_STYLE_AUTOMATIC);
+    return @(TAB_STYLE_MINIMAL);
 }
 
 + (NSNumber *)computedLeftControlRemapping {

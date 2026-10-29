@@ -155,25 +155,17 @@ static BOOL iTermWorkspaceMainViewThemeIsValid(NSString *theme) {
            iTermWorkspaceThemeIsPaired(theme);
 }
 
+// The main view follows the Appearance unless a terminal theme was chosen
+// (iTermWorkspacePairedTheme.h).
 static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceMainViewThemePreferenceKey];
-    if (iTermWorkspaceMainViewThemeIsValid(theme)) {
-        return theme;
-    }
-    NSString *legacyTheme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
-    if (iTermWorkspaceMainViewThemeIsValid(legacyTheme)) {
-        return legacyTheme;
-    }
-    return iTermWorkspaceMainViewThemeMercury;
+    return iTermWorkspaceMainViewResolvedTheme();
 }
 
 // The shared Transparency rule (iTermWorkspaceChromeMetrics).
-static double iTermWorkspaceTransparencyPercent(void) {
-    return iTermWorkspaceChromeTransparencyPercent();
-}
 
-static CGFloat iTermWorkspaceAlphaForBaseAlpha(CGFloat baseAlpha) {
-    return iTermWorkspaceChromeAlpha(baseAlpha);
+// The chrome's alpha in the window the view sits in (none in full screen).
+static CGFloat iTermWorkspaceAlphaForBaseAlpha(NSView *view, CGFloat baseAlpha) {
+    return iTermWorkspaceChromeAlphaForWindow(baseAlpha, view.window);
 }
 
 static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
@@ -321,7 +313,7 @@ static NSString *iTermDesignLabRGBAFromColor(NSColor *color, CGFloat alpha) {
 }
 
 static NSColor *iTermWorkspaceChromePreviewBackgroundColorForView(NSView *view) {
-    return iTermWorkspaceMainViewBackgroundColorForView(view, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceMainViewUsesLightThemeForView(view) ? 0.985 : 0.97));
+    return iTermWorkspaceMainViewBackgroundColorForView(view, iTermWorkspaceAlphaForBaseAlpha(view, iTermWorkspaceMainViewUsesLightThemeForView(view) ? 0.985 : 0.97));
 }
 
 static const CGFloat iTermCompactProxyIconSize = 16;
@@ -585,6 +577,32 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 
 @end
 
+// The sheet round the terminal well while the window is see-through: a shape
+// filling the terminal's space minus the well (layoutWorkspaceTerminalWell).
+// It is decoration, so it never takes a click.
+@interface iTermWorkspaceTerminalMarginView : NSView
+@property(nonatomic, readonly) CAShapeLayer *shapeLayer;
+@end
+
+@implementation iTermWorkspaceTerminalMarginView
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.wantsLayer = YES;
+        _shapeLayer = [CAShapeLayer layer];
+        _shapeLayer.fillRule = kCAFillRuleEvenOdd;
+        [self.layer addSublayer:_shapeLayer];
+    }
+    return self;
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+    return nil;
+}
+
+@end
+
 // Compact left rail: Obsidian-style full-height icon strip. Destinations are
 // Aurelian's (Workspace / Operator / Create / Plugins), not a tool clone.
 @protocol iTermWorkspaceRailIconStripViewDelegate<NSObject>
@@ -673,7 +691,7 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    const CGFloat alpha = iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self));
+    const CGFloat alpha = iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self));
     [iTermWorkspaceChromeBackgroundColorForView(self, alpha) setFill];
     NSRectFill(self.bounds);
 
@@ -697,13 +715,15 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
         [pill fill];
     }
 
-    [[NSColor colorWithCalibratedWhite:(light ? 0 : 1) alpha:(light ? 0.10 : 0.12)] setStroke];
-    NSBezierPath *hairline = [NSBezierPath bezierPath];
-    const CGFloat x = NSWidth(self.bounds) - 0.5;
-    [hairline moveToPoint:NSMakePoint(x, 0)];
-    [hairline lineToPoint:NSMakePoint(x, NSHeight(self.bounds))];
-    hairline.lineWidth = 1;
-    [hairline stroke];
+    if (iTermWorkspaceChromeShowsHairlines()) {
+        [[NSColor colorWithCalibratedWhite:(light ? 0 : 1) alpha:(light ? 0.10 : 0.12)] setStroke];
+        NSBezierPath *hairline = [NSBezierPath bezierPath];
+        const CGFloat x = NSWidth(self.bounds) - 0.5;
+        [hairline moveToPoint:NSMakePoint(x, 0)];
+        [hairline lineToPoint:NSMakePoint(x, NSHeight(self.bounds))];
+        hairline.lineWidth = 1;
+        [hairline stroke];
+    }
 }
 
 - (void)reload {
@@ -1994,6 +2014,74 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
 @protocol iTermWorkspaceFileViewerViewDelegate;
 
+// Minimal's mode switcher: a soft pill. A tonal track with the chosen segment
+// raised on it and no outline. The segments fill the control equally, so the
+// segments drawn are the ones that track the mouse.
+@interface iTermWorkspaceSoftSegmentedCell : NSSegmentedCell
+@end
+
+@implementation iTermWorkspaceSoftSegmentedCell
+
+- (void)drawWithFrame:(NSRect)cellFrame inView:(NSView *)controlView {
+    const NSInteger count = self.segmentCount;
+    if (count <= 0) {
+        return;
+    }
+    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(controlView);
+    NSColor *ink = lightTheme ? NSColor.blackColor : NSColor.whiteColor;
+    const NSRect track = NSInsetRect(cellFrame, 0.5, 0.5);
+    const CGFloat trackRadius = NSHeight(track) / 2;
+    [[ink colorWithAlphaComponent:(lightTheme ? 0.05 : 0.06)] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:track xRadius:trackRadius yRadius:trackRadius] fill];
+    const CGFloat segmentWidth = NSWidth(track) / count;
+    for (NSInteger i = 0; i < count; i++) {
+        const NSRect segment = NSMakeRect(NSMinX(track) + i * segmentWidth, NSMinY(track), segmentWidth, NSHeight(track));
+        if ([self isSelectedForSegment:i]) {
+            const NSRect knob = NSInsetRect(segment, 2, 2);
+            const CGFloat knobRadius = NSHeight(knob) / 2;
+            [(lightTheme ? [NSColor colorWithWhite:1 alpha:0.92] : [ink colorWithAlphaComponent:0.12]) setFill];
+            [[NSBezierPath bezierPathWithRoundedRect:knob xRadius:knobRadius yRadius:knobRadius] fill];
+        }
+        [self drawSegment:i inFrame:segment withView:controlView];
+    }
+}
+
+- (void)drawSegment:(NSInteger)segment inFrame:(NSRect)frame withView:(NSView *)controlView {
+    NSImage *image = [self imageForSegment:segment];
+    if (!image) {
+        [super drawSegment:segment inFrame:frame withView:controlView];
+        return;
+    }
+    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(controlView);
+    const BOOL selected = [self isSelectedForSegment:segment];
+    NSColor *tint = [(lightTheme ? NSColor.blackColor : NSColor.whiteColor) colorWithAlphaComponent:(selected ? 0.86 : 0.5)];
+    const NSSize size = image.size;
+    const NSRect rect = NSMakeRect(round(NSMidX(frame) - size.width / 2),
+                                   round(NSMidY(frame) - size.height / 2),
+                                   size.width,
+                                   size.height);
+    iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
+    [[tintedImage imageTintedWithColor:tint size:size] drawInRect:rect
+                                                          fromRect:NSZeroRect
+                                                         operation:NSCompositingOperationSourceOver
+                                                          fraction:1
+                                                    respectFlipped:YES
+                                                             hints:nil];
+}
+
+@end
+
+@interface iTermWorkspaceSoftSegmentedControl : NSSegmentedControl
+@end
+
+@implementation iTermWorkspaceSoftSegmentedControl
+
++ (Class)cellClass {
+    return iTermWorkspaceSoftSegmentedCell.class;
+}
+
+@end
+
 @interface iTermWorkspaceSidecarView : NSView<NSTextFieldDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSMenuDelegate, iTermSidecarBrowserAdapterDelegate, iTermWorkspaceSidecarArtifactRowViewDelegate, iTermContextWorkViewDelegate>
 @property(nonatomic, assign, nullable) id<iTermWorkspaceSidecarViewDelegate> delegate;
 @property(nonatomic, copy) NSString *workspaceName;
@@ -2006,6 +2094,14 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 @property(nonatomic, copy) NSArray<iTermWorkspaceArtifact *> *artifacts;
 @property(nonatomic) NSInteger selectedModeIndex;
 @property(nonatomic) BOOL panelExpanded;
+// Whether the terminal sits in Minimal's well; its edge is then the boundary
+// and the sidecar draws none of its own.
+@property(nonatomic, readonly) BOOL workspaceTerminalWellActive;
+// Minimal: the mode row sits in the header's lane (laneHeight, 0 when there
+// is no header) and the content starts level with the terminal's first line.
+- (void)setWorkspaceTitleLaneHeight:(CGFloat)laneHeight
+                   terminalTopInset:(CGFloat)terminalTopInset
+                         wellActive:(BOOL)wellActive;
 - (void)setContextSnapshot:(iTermContextSnapshot *)snapshot;
 // Push the active work-mode artifact into the Console (mode 0). Pass a nil path
 // to clear it and fall back to the provenance empty state.
@@ -2069,6 +2165,10 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 - (void)drawRect:(NSRect)dirtyRect {
     [super drawRect:dirtyRect];
 
+    // With the terminal in its well, the well's edge is the only boundary.
+    if (!iTermWorkspaceChromeShowsHairlines() || self.sidecarView.workspaceTerminalWellActive) {
+        return;
+    }
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
     const CGFloat height = NSHeight(self.bounds);
     const CGFloat scale = MAX(1, self.window.backingScaleFactor);
@@ -2192,6 +2292,8 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     NSString *_designLabCaptureId;
     NSArray<NSString *> *_designLabRetainedSections;
     NSString *_designLabRetainedSourceHTML;
+    CGFloat _workspaceTitleLaneHeight;
+    CGFloat _workspaceTerminalTopInset;
 }
 
 - (NSAttributedString *)browserChromeTitle:(NSString *)title
@@ -2442,7 +2544,11 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                                                selector:@selector(workspaceChromeZoomDidChange:)
                                                    name:iTermWorkspaceChromeZoomDidChangeNotification
                                                  object:nil];
-        self.layer.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self))).CGColor;
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(workspaceTransparencyDidChange:)
+                                                   name:iTermWorkspaceTransparencyDidChangeNotification
+                                                 object:nil];
+        self.layer.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self))).CGColor;
 
         _titleLabel = [NSTextField newLabelStyledTextField];
         _titleLabel.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
@@ -2486,7 +2592,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
 
         // Sidecar modes: Context · Web · Design. Files lives on the left rail.
-        _modeControl = [[NSSegmentedControl alloc] initWithFrame:NSZeroRect];
+        _modeControl = [[iTermWorkspaceSoftSegmentedControl alloc] initWithFrame:NSZeroRect];
         _modeControl.segmentCount = 3;
         [_modeControl setLabel:@"" forSegment:0];
         [_modeControl setLabel:@"" forSegment:1];
@@ -2495,9 +2601,8 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [_modeControl setToolTip:@"Context" forSegment:0];
         [_modeControl setToolTip:@"Web" forSegment:1];
         [_modeControl setToolTip:@"Design" forSegment:2];
-        [_modeControl setWidth:42 forSegment:0];
-        [_modeControl setWidth:42 forSegment:1];
-        [_modeControl setWidth:42 forSegment:2];
+        // Equal segments filling the pill (see iTermWorkspaceSoftSegmentedCell).
+        _modeControl.segmentDistribution = NSSegmentDistributionFillEqually;
         _modeControl.controlSize = NSControlSizeSmall;
         _modeControl.selectedSegment = 0;
         _modeControl.refusesFirstResponder = YES;
@@ -2868,6 +2973,9 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 
 - (void)workspaceChromeThemeDidChange:(NSNotification *)notification {
     [self updateWorkspaceChromeTheme];
+    // The Hairlines switch posts this too without changing the appearance,
+    // which is all the Context view watches.
+    [_contextWorkView refreshChrome];
 }
 
 - (void)workspaceChromeZoomDidChange:(NSNotification *)notification {
@@ -2876,18 +2984,49 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [self setNeedsDisplay:YES];
 }
 
+// Transparency thins the panel's fill and decides whether its window is
+// opaque; the rest of the theme pass (the Design Lab's theme, the controls)
+// does not depend on it.
+- (void)workspaceTransparencyDidChange:(NSNotification *)notification {
+    NSColor *backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
+    self.layer.backgroundColor = backgroundColor.CGColor;
+    if ([self.window isKindOfClass:NSClassFromString(@"iTermWorkspaceSidecarPanel")]) {
+        self.window.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
+        // The panel's view paints the fill; a see-through window painting it
+        // too would double it.
+        self.window.backgroundColor = self.window.opaque ? backgroundColor : NSColor.clearColor;
+    }
+}
+
+- (void)setWorkspaceTitleLaneHeight:(CGFloat)laneHeight
+                   terminalTopInset:(CGFloat)terminalTopInset
+                         wellActive:(BOOL)wellActive {
+    if (laneHeight == _workspaceTitleLaneHeight &&
+        terminalTopInset == _workspaceTerminalTopInset &&
+        wellActive == _workspaceTerminalWellActive) {
+        return;
+    }
+    _workspaceTitleLaneHeight = laneHeight;
+    _workspaceTerminalTopInset = terminalTopInset;
+    _workspaceTerminalWellActive = wellActive;
+    [self setNeedsLayout:YES];
+    [_resizeHandleView setNeedsDisplay:YES];
+}
+
 - (void)updateWorkspaceChromeTheme {
     self.appearance = iTermWorkspaceChromeAppearanceForCurrentTheme();
     const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    NSColor *backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self)));
+    NSColor *backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
     self.layer.backgroundColor = backgroundColor.CGColor;
     // Only the sidecar panel may take this appearance. Assigning it to the
     // parent terminal window paints the native titlebar dark while the
     // workspace is in a light main-view theme.
     if ([self.window isKindOfClass:NSClassFromString(@"iTermWorkspaceSidecarPanel")]) {
         self.window.appearance = self.appearance;
-        self.window.opaque = (iTermWorkspaceTransparencyPercent() <= 0.0);
-        self.window.backgroundColor = backgroundColor;
+        self.window.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
+        // The panel's view paints the fill; a see-through window painting it
+        // too would double it.
+        self.window.backgroundColor = self.window.opaque ? backgroundColor : NSColor.clearColor;
     }
     _expandButton.appearance = self.appearance;
     _sourceOpenFolderButton.appearance = self.appearance;
@@ -3479,11 +3618,15 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 - (WKWebView *)createBrowserTabWithURL:(NSURL *)url
                          configuration:(WKWebViewConfiguration *)configuration
                              selecting:(BOOL)selecting {
-    // The `configuration:` argument is ignored — the Aurelian browser adapter
-    // vends WKWebViews with the full iterm2-about: scheme handler stack
-    // wired up (bookmarks / history / settings pages). Any per-tab config
-    // callers wanted to inject is now the adapter's responsibility.
-    WKWebView *webView = [_browserAdapter createTabWebView] ?: [self newBrowserWebViewWithConfiguration:configuration];
+    // A page opening a window (window.open, a sign-in popup) passes WebKit's
+    // configuration, and the tab must be made from it: WebKit throws when
+    // handed any other web view, and only that configuration keeps the popup
+    // tied to its opener. Tabs the user opens come from the browser adapter,
+    // which vends WKWebViews with the iterm2-about: scheme handlers wired up
+    // (bookmarks / history / settings pages).
+    WKWebView *webView = (configuration
+                          ? [self newBrowserWebViewWithConfiguration:configuration]
+                          : ([_browserAdapter createTabWebView] ?: [self newBrowserWebView]));
     webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     webView.hidden = YES;
     [self addSubview:webView];
@@ -6103,6 +6246,15 @@ static const CGFloat iTermDesignLabMineMaxTextPixelHeight = 400;
     }
 }
 
+// A page closed the window it opened, as a sign-in popup does once it has
+// handed the result back: close that tab.
+- (void)webViewDidClose:(WKWebView *)webView {
+    const NSInteger index = [self browserTabIndexForWebView:webView];
+    if (index >= 0) {
+        [self closeBrowserTabAtIndex:index];
+    }
+}
+
 - (WKWebView *)webView:(WKWebView *)webView
 createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
    forNavigationAction:(WKNavigationAction *)navigationAction
@@ -6240,6 +6392,12 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     const CGFloat chromeH = iTermWorkspaceChromeSize(24);
     const CGFloat segmentW = iTermWorkspaceChromeSize(42);
     const CGFloat modeMinWidth = segmentW * 3 + 8;
+    // Minimal: the mode row sits in the header's lane, so the switcher, the
+    // header and the sidecar's buttons read as one line.
+    const CGFloat lane = _workspaceTitleLaneHeight;
+    if (lane > 0) {
+        y = MAX(0, floor((lane - chromeH) / 2));
+    }
     _toggleButton.frame = NSMakeRect(NSWidth(self.bounds) - kWorkspaceSidecarInset - chromeBtn,
                                      y,
                                      chromeBtn,
@@ -6252,14 +6410,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     const BOOL previewing = [self filePreviewActive];
     _modeControl.hidden = previewing;
     const CGFloat chromeRight = NSMinX(_expandButton.frame) - 6;
-    CGFloat modeWidth = holdingDocument
-        ? iTermWorkspaceChromeSize(132)
-        : MIN(iTermWorkspaceChromeSize(168), MAX(modeMinWidth, chromeRight - kWorkspaceSidecarInset));
+    // The pill is as wide as its three segments.
+    const CGFloat modeWidth = holdingDocument ? iTermWorkspaceChromeSize(132) : modeMinWidth;
     if (!holdingDocument && NSMaxX(NSMakeRect(kWorkspaceSidecarInset, y, modeWidth, chromeH)) > chromeRight) {
         _expandButton.hidden = YES;
         _toggleButton.frame = NSMakeRect(NSWidth(self.bounds) - kWorkspaceSidecarInset - chromeBtn, y, chromeBtn, chromeH);
-        modeWidth = MIN(iTermWorkspaceChromeSize(168),
-                        MAX(modeMinWidth, NSMinX(_toggleButton.frame) - 6 - kWorkspaceSidecarInset));
     } else {
         _expandButton.hidden = previewing;
     }
@@ -6324,7 +6479,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         return;
     }
 
-    y += iTermWorkspaceChromeSize(34);
+    // ...and the content starts level with the terminal's first line.
+    y = (lane > 0
+         ? MAX(y + chromeH + 5, _workspaceTerminalTopInset)
+         : y + iTermWorkspaceChromeSize(34));
     _filePreviewView.hidden = YES;
 
     if (showingProvenanceHeader) {
@@ -6543,7 +6701,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self))) setFill];
+    [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self))) setFill];
     NSRectFill(dirtyRect);
 }
 
@@ -7525,6 +7683,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(workspaceChromeThemeDidChange:)
                                                    name:iTermWorkspaceChromeThemeDidChangeNotification
+                                                 object:nil];
+        // Its fill is thinned by Transparency too.
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(workspaceChromeThemeDidChange:)
+                                                   name:iTermWorkspaceTransparencyDidChangeNotification
                                                  object:nil];
         [self updateWorkspaceChromeTheme];
     }
@@ -9494,6 +9657,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 @implementation iTermRootTerminalView {
     iTermWorkspaceMainHeaderView *_workspaceMainHeaderView;
     iTermWorkspaceEdgeHairlineView *_workspaceLeftChromeEdgeView;
+    iTermLayerBackedSolidColorView *_workspaceTerminalWellView;
+    BOOL _workspaceTerminalWellWasActive;
+    iTermWorkspaceTerminalMarginView *_workspaceTerminalMarginView;
+    CAShapeLayer *_workspaceTerminalWellRingLayer;
     BOOL _tabViewFrameReduced;
     BOOL _haveShownToolbelt;
     iTermStoplightHotbox *_stoplightHotbox;
@@ -9672,6 +9839,12 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         _tabView.tabViewType = NSNoTabsNoBorder;
         _tabView.swipeHandler = delegate;
         [self addSubview:_tabView];
+        // The terminal well follows the terminal wherever layout puts it.
+        _tabView.postsFrameChangedNotifications = YES;
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(workspaceTabViewFrameDidChange:)
+                                                     name:NSViewFrameDidChangeNotification
+                                                   object:_tabView];
 
         self.workspaceRailView = [[iTermWorkspaceRailView alloc] initWithFrame:NSMakeRect(0, 0, [self workspaceRailWidth], NSHeight(self.bounds))];
         _workspaceRailView.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin;
@@ -9840,6 +10013,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                                  selector:@selector(workspaceMainViewThemeDidChange:)
                                                      name:iTermWorkspaceChromeThemeDidChangeNotification
                                                    object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(workspaceTransparencyDidChange:)
+                                                     name:iTermWorkspaceTransparencyDidChangeNotification
+                                                   object:nil];
+        iTermWorkspaceObserveFullScreenTransparency();
     }
     return self;
 }
@@ -10567,17 +10745,45 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self updateBorderViews];
 }
 
+// Transparency thins the backing, the header and the icon strip, and decides
+// whether the well shows the desktop through. All of them read it when drawn,
+// so a slider tick repaints and re-lays nothing else.
+- (void)workspaceTransparencyDidChange:(NSNotification *)notification {
+    [self setWorkspaceBackingColor:iTermWorkspaceMainViewBackgroundColorForView(self, 1)];
+    [self layoutWorkspaceTerminalWell];
+    [_workspaceMainHeaderView setNeedsDisplay:YES];
+    [self.workspaceRailIconStrip setNeedsDisplay:YES];
+    [self setNeedsDisplay:YES];
+}
+
 - (void)workspaceMainViewThemeDidChange:(NSNotification *)notification {
     [self updateWorkspaceMainViewTheme];
+    // The Hairlines switch posts this too. The left chrome edge is shown or
+    // hidden only when it is laid out, and setNeedsLayout: alone never lays
+    // it out here (this view has no -layout of its own).
+    [self layoutWorkspaceLeftChromeEdge];
     [self setNeedsLayout:YES];
 }
 
 - (void)setWorkspaceBackingColor:(NSColor *)color {
+    if ([self workspaceTerminalWellIsActive]) {
+        // Around the well the window is one sheet with the sidebar and the
+        // header, whatever colour the terminal or its tab carries. See-through,
+        // the backing paints nothing: the sidebar, header and Files paint their
+        // own fills and the margin view the sheet round the well
+        // (layoutWorkspaceTerminalWell), so no point gets two translucent fills.
+        self.color = (iTermWorkspaceTransparencyPercentForWindow(self.window) > 0
+                      ? NSColor.clearColor
+                      : iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self))));
+        if (_workspaceChromeLiveFill) {
+            _workspaceChromeLiveFill.color = [self workspaceLiveFillColor];
+        }
+        return;
+    }
     // Tab-color changes must not repaint an opaque plate behind the terminal.
     // The terminal renderer owns the visible background alpha; this view only
     // fills the canvas when transparency is off (or in native fullscreen).
-    const BOOL revealDesktop = iTermWorkspaceTransparencyPercent() > 0 &&
-                               !(self.window.styleMask & NSWindowStyleMaskFullScreen);
+    const BOOL revealDesktop = iTermWorkspaceTransparencyPercentForWindow(self.window) > 0;
     self.color = revealDesktop ? [color colorWithAlphaComponent:0] : color;
     if (_workspaceChromeLiveFill) {
         _workspaceChromeLiveFill.color = [self workspaceLiveFillColor];
@@ -10586,6 +10792,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
 - (void)updateWorkspaceMainViewTheme {
     [self setWorkspaceBackingColor:iTermWorkspaceMainViewBackgroundColorForView(self, 1)];
+    [self layoutWorkspaceTerminalWell];
     NSAppearance *appearance = iTermWorkspaceMainViewAppearanceForCurrentTheme();
     if (appearance) {
         self.appearance = appearance;
@@ -11200,12 +11407,19 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     return [self workspaceSidecarLayoutReservedWidth];
 }
 
+// Window sizing adds these to the terminal's size, so they must count every
+// point the terminal frame gives up, the well's insets included: anything left
+// out shrinks the window by that much on every fit (a theme change, closing a
+// tab) until the well switches off.
 - (CGFloat)workspaceChromeReservedWidthForWindowSizing {
-    return [self retinaRound:[self workspaceRailWidth] + [self workspaceFilesTreeWidth] + [self workspaceSidecarReservedWidthForWindowSizing]];
+    const NSEdgeInsets well = [self workspaceTerminalWellInsets];
+    return [self retinaRound:([self workspaceRailWidth] + [self workspaceFilesTreeWidth] +
+                              [self workspaceSidecarReservedWidthForWindowSizing] + well.left + well.right)];
 }
 
 - (CGFloat)workspaceChromeReservedHeightForWindowSizing {
-    return [self workspaceMainHeaderHeight];
+    const NSEdgeInsets well = [self workspaceTerminalWellInsets];
+    return [self workspaceMainHeaderHeight] + well.top + well.bottom;
 }
 
 - (NSRect)frameByApplyingWorkspaceChromeToFrame:(NSRect)frame {
@@ -11222,7 +11436,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     const CGFloat filesWidth = MIN([self workspaceFilesTreeWidth], MAX(0, NSWidth(frame) - railWidth));
     const CGFloat leftChrome = railWidth + filesWidth;
     const CGFloat terminalWidthAfterLeft = MAX(0, NSWidth(frame) - leftChrome);
-    const CGFloat maximumSidecarReservation = MAX(0, terminalWidthAfterLeft - kWorkspaceMinimumTerminalLayoutWidth);
+    const NSEdgeInsets well = [self workspaceTerminalWellInsets];
+    const CGFloat maximumSidecarReservation = MAX(0, terminalWidthAfterLeft - kWorkspaceMinimumTerminalLayoutWidth - well.left - well.right);
     const CGFloat sidecarWidth = MIN([self workspaceSidecarLayoutReservedWidth], maximumSidecarReservation);
     frame.origin.x += leftChrome;
     frame.size.width = MAX(0, terminalWidthAfterLeft - sidecarWidth);
@@ -11241,7 +11456,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 - (CGFloat)workspaceRailContentAlignedTopInset {
     const CGFloat fallback = [self retinaRound:MAX(0, [self.delegate rootTerminalViewHeightOfTabBar:self])];
     if (!CGRectIsEmpty(self.tabView.frame)) {
-        const CGFloat computed = [self retinaRound:MAX(0, NSHeight(self.bounds) - NSMaxY(self.tabView.frame))];
+        const NSRect space = [self workspaceTerminalSpaceForTerminalFrame:self.tabView.frame];
+        const CGFloat computed = [self retinaRound:MAX(0, NSHeight(self.bounds) - NSMaxY(space))];
         const CGFloat maximumReasonableInset = fallback + iTermStoplightHotboxHeight + kWorkspaceRailWindowButtonPadding;
         if (computed <= maximumReasonableInset) {
             return computed;
@@ -11322,7 +11538,138 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
             result.size.height = MAX(0, top - NSMinY(result));
         }
     }
+    const NSEdgeInsets well = [self workspaceTerminalWellInsets];
+    if (well.left > 0 && !CGRectIsEmpty(result)) {
+        result = [self retinaRoundRect:NSMakeRect(NSMinX(result) + well.left,
+                                                  NSMinY(result) + well.bottom,
+                                                  MAX(0, NSWidth(result) - well.left - well.right),
+                                                  MAX(0, NSHeight(result) - well.top - well.bottom))];
+    }
     return result;
+}
+
+#pragma mark - Terminal well
+
+// Minimal's terminal well, on by default (NoSyncWorkspaceTerminalWell NO turns
+// it off): only in the workspace layout, and only in a window large enough to
+// give the space up (iTermWorkspaceTerminalWellInsets).
+- (NSEdgeInsets)workspaceTerminalWellInsets {
+    if (![self workspaceMainHeaderVisible]) {
+        return NSEdgeInsetsZero;
+    }
+    return iTermWorkspaceTerminalWellInsets(self.bounds.size);
+}
+
+- (BOOL)workspaceTerminalWellIsActive {
+    return [self workspaceTerminalWellInsets].left > 0;
+}
+
+// How far below the top of the window the terminal's first line sits: the
+// header, a shared status bar hung under it, then the well's top inset (the
+// same steps frameByApplyingWorkspaceChromeToTerminalFrame: takes).
+- (CGFloat)workspaceTerminalTopInset {
+    return ([self workspaceMainHeaderHeight] +
+            [self workspaceMainHeaderTopStatusBarHeight] +
+            [self workspaceTerminalWellInsets].top);
+}
+
+// The space a terminal frame was placed in, before the well's insets. Code
+// that measures from the terminal's edges (the live-resize reservation, the
+// sidebar's aligned top) measures from here, so the well never moves it.
+- (NSRect)workspaceTerminalSpaceForTerminalFrame:(NSRect)frame {
+    const NSEdgeInsets well = [self workspaceTerminalWellInsets];
+    if (well.left <= 0 || CGRectIsEmpty(frame)) {
+        return frame;
+    }
+    return NSMakeRect(NSMinX(frame) - well.left,
+                      NSMinY(frame) - well.bottom,
+                      NSWidth(frame) + well.left + well.right,
+                      NSHeight(frame) + well.top + well.bottom);
+}
+
+- (void)workspaceTabViewFrameDidChange:(NSNotification *)notification {
+    [self layoutWorkspaceTerminalWell];
+}
+
+// The well is the terminal's own background, rounded, showing its padding
+// around the terminal. The terminal is never masked, so the GPU renderer pays
+// nothing for the corners. The well goes clear when the terminal shows the
+// desktop or a background image through, which the terminal draws itself.
+- (void)layoutWorkspaceTerminalWell {
+    const BOOL active = [self workspaceTerminalWellIsActive];
+    if (active != _workspaceTerminalWellWasActive) {
+        // The window crossed the well's size threshold: the backing behind
+        // the terminal switches between the sheet and the terminal's colour.
+        _workspaceTerminalWellWasActive = active;
+        [self setWorkspaceBackingColor:iTermWorkspaceMainViewBackgroundColorForView(self, 1)];
+    }
+    if (!active || CGRectIsEmpty(self.tabView.frame) || self.tabView.hidden) {
+        _workspaceTerminalWellView.hidden = YES;
+        _workspaceTerminalMarginView.hidden = YES;
+        return;
+    }
+    if (!_workspaceTerminalWellView) {
+        _workspaceTerminalWellView = [[iTermLayerBackedSolidColorView alloc] initWithFrame:NSZeroRect
+                                                                                     color:NSColor.clearColor];
+        _workspaceTerminalWellRingLayer = [CAShapeLayer layer];
+        _workspaceTerminalWellRingLayer.fillRule = kCAFillRuleEvenOdd;
+        [_workspaceTerminalWellView.layer addSublayer:_workspaceTerminalWellRingLayer];
+        [self addSubview:_workspaceTerminalWellView positioned:NSWindowBelow relativeTo:self.tabView];
+        _workspaceTerminalMarginView = [[iTermWorkspaceTerminalMarginView alloc] initWithFrame:NSZeroRect];
+        [self addSubview:_workspaceTerminalMarginView positioned:NSWindowBelow relativeTo:_workspaceTerminalWellView];
+    }
+    // Opaque, the well is the terminal's colour, rounded, over the sheet the
+    // backing paints. See-through (Transparency in this window), every point
+    // gets exactly one translucent fill: the backing paints nothing, the
+    // margin view paints the sheet round the well, the well only its ring
+    // round the terminal, and the terminal paints itself. Shapes, not masks:
+    // the terminal is never masked.
+    const double transparency = iTermWorkspaceTransparencyPercentForWindow(self.window);
+    const BOOL seeThrough = transparency > 0;
+    const CGFloat padding = iTermWorkspaceTerminalWellPadding();
+    const NSRect wellFrame = NSInsetRect(self.tabView.frame, -padding, -padding);
+    const CGFloat radius = MIN(iTermWorkspaceTerminalWellRadius(), MIN(NSWidth(wellFrame), NSHeight(wellFrame)) / 2);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _workspaceTerminalWellView.color = (seeThrough || !_backgroundImage.hidden) ? NSColor.clearColor
+                                                                              : iTermWorkspaceMainViewBackgroundColorForView(self, 1);
+    // Circular while see-through, so the layer's edge meets the shapes' edge.
+    _workspaceTerminalWellView.layer.cornerCurve = seeThrough ? kCACornerCurveCircular : kCACornerCurveContinuous;
+    _workspaceTerminalWellView.layer.cornerRadius = radius;
+    // With hairlines on, the well's edge is the main view's only line.
+    _workspaceTerminalWellView.layer.borderWidth =
+        iTermWorkspaceChromeShowsHairlines() ? 1.0 / MAX(1, self.window.backingScaleFactor) : 0;
+    _workspaceTerminalWellView.layer.borderColor = [self workspaceMainHeaderHairlineColor].CGColor;
+    _workspaceTerminalWellView.frame = wellFrame;
+    _workspaceTerminalWellView.hidden = NO;
+    _workspaceTerminalWellRingLayer.hidden = !seeThrough;
+    _workspaceTerminalMarginView.hidden = !seeThrough;
+    if (seeThrough) {
+        // The ring round the terminal, in the terminal's colour at the
+        // terminal's alpha, so the well reads as the terminal's own.
+        const NSRect wellBounds = (NSRect){ NSZeroPoint, wellFrame.size };
+        CGMutablePathRef ring = CGPathCreateMutable();
+        CGPathAddRoundedRect(ring, NULL, wellBounds, radius, radius);
+        CGPathAddRect(ring, NULL, NSInsetRect(wellBounds, padding, padding));
+        _workspaceTerminalWellRingLayer.frame = wellBounds;
+        _workspaceTerminalWellRingLayer.path = ring;
+        CGPathRelease(ring);
+        _workspaceTerminalWellRingLayer.fillColor = iTermWorkspaceMainViewBackgroundColorForView(self, 1.0 - transparency / 100.0).CGColor;
+
+        // The sheet round the well: the terminal's space minus the well.
+        const NSRect space = [self workspaceTerminalSpaceForTerminalFrame:self.tabView.frame];
+        const NSRect spaceBounds = (NSRect){ NSZeroPoint, space.size };
+        CGMutablePathRef margin = CGPathCreateMutable();
+        CGPathAddRect(margin, NULL, spaceBounds);
+        CGPathAddRoundedRect(margin, NULL, NSOffsetRect(wellFrame, -NSMinX(space), -NSMinY(space)), radius, radius);
+        _workspaceTerminalMarginView.frame = space;
+        _workspaceTerminalMarginView.shapeLayer.frame = spaceBounds;
+        _workspaceTerminalMarginView.shapeLayer.path = margin;
+        CGPathRelease(margin);
+        _workspaceTerminalMarginView.shapeLayer.fillColor =
+            iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self))).CGColor;
+    }
+    [CATransaction commit];
 }
 
 // A shared status bar at the top moves down under the header rather than
@@ -11370,7 +11717,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 - (NSColor *)workspaceMainHeaderBackgroundColor {
     // The header continues the sidebar's chrome across the terminal column.
     return iTermWorkspaceChromeBackgroundColorForView(self,
-                                                      iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self)));
+                                                      iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
 }
 
 - (BOOL)workspaceMainHeaderIsDark {
@@ -11428,7 +11775,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 }
 
 - (NSRect)workspaceLiveTerminalReservationRect {
-    NSRect tab = self.tabView.frame;
+    NSRect tab = [self workspaceTerminalSpaceForTerminalFrame:self.tabView.frame];
     if (CGRectIsEmpty(tab)) {
         tab = self.bounds;
     }
@@ -11453,8 +11800,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 // a tab colour or white, which read as a light band), or clear when the
 // window shows the desktop through.
 - (NSColor *)workspaceLiveFillColor {
-    const BOOL revealDesktop = iTermWorkspaceTransparencyPercent() > 0 &&
-                               !(self.window.styleMask & NSWindowStyleMaskFullScreen);
+    const BOOL revealDesktop = iTermWorkspaceTransparencyPercentForWindow(self.window) > 0;
     return revealDesktop ? NSColor.clearColor : iTermWorkspaceMainViewBackgroundColorForView(self, 1);
 }
 
@@ -11629,16 +11975,17 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     return [self workspaceMainHeaderIsDark] ? [NSColor colorWithWhite:1 alpha:0.07] : [NSColor colorWithWhite:0 alpha:0.09];
 }
 
-// The sidebar (and the files tree beside it) ends on its own full-height
-// hairline, the same line that closes the header, instead of on a change of
-// tone. The header follows the edge so the two lines meet while dragging too.
+// With hairlines on, the sidebar (and the files tree beside it) ends on its
+// own full-height hairline, the same line that closes the header; otherwise
+// it ends on the change of tone. The header follows the edge so the two lines
+// meet while dragging too.
 - (void)layoutWorkspaceLeftChromeEdge {
     const CGFloat leftChrome = [self workspaceRailWidth] + [self workspaceFilesTreeWidth];
     if (_workspaceMainHeaderView && !_workspaceMainHeaderView.hidden) {
         _workspaceMainHeaderView.frame = [self workspaceMainHeaderFrame];
         [self updateWorkspaceMainHeaderLeadingInset];
     }
-    if (leftChrome <= 0 || _workspaceDesignLabBackFaceActive) {
+    if (leftChrome <= 0 || _workspaceDesignLabBackFaceActive || !iTermWorkspaceChromeShowsHairlines()) {
         _workspaceLeftChromeEdgeView.hidden = YES;
         return;
     }
@@ -11751,7 +12098,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     panel.opaque = YES;
     panel.hasShadow = NO;
     panel.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self.workspaceSidecarView,
-                                                                      iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self.workspaceSidecarView)));
+                                                                      iTermWorkspaceAlphaForBaseAlpha(self.workspaceSidecarView, iTermWorkspaceChromeBaseAlphaForView(self.workspaceSidecarView)));
     panel.contentView = self.workspaceSidecarView;
     self.workspaceSidecarView.frame = ((NSView *)panel.contentView).bounds;
     self.workspaceSidecarView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -11880,9 +12227,27 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     }
 }
 
+// An expanded sidecar replaces everything right of the rail; it does not cover
+// it. With Transparency its panel is see-through, so what it replaces must not
+// draw at all, or the terminal's text and the Files panel show through it.
+// Alpha, not hidden: hiding the terminal would move keyboard focus and relayout.
+- (void)setWorkspaceColumnReplacedByExpandedSidecar:(BOOL)replaced {
+    const CGFloat alpha = replaced ? 0 : 1;
+    NSView *replacedViews[] = { self.tabView, self.workspaceFilesTreeView, _workspaceLeftChromeEdgeView, _workspaceTerminalWellView, _workspaceTerminalMarginView };
+    for (size_t i = 0; i < sizeof(replacedViews) / sizeof(*replacedViews); i++) {
+        if (replacedViews[i].alphaValue != alpha) {
+            replacedViews[i].alphaValue = alpha;
+        }
+    }
+}
+
 - (void)layoutWorkspaceSidecar {
     const CGFloat sidecarWidth = [self workspaceSidecarWidth];
     NSWindow *parentWindow = self.window;
+    [self setWorkspaceColumnReplacedByExpandedSidecar:(self.workspaceSidecarExpanded &&
+                                                       sidecarWidth > 0 &&
+                                                       !_workspaceDesignLabBackFaceActive &&
+                                                       parentWindow != nil)];
     if (_workspaceDesignLabBackFaceActive || sidecarWidth <= 0 || !parentWindow) {
         [self detachWorkspaceSidecarWindow];
     } else {
@@ -11916,6 +12281,11 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
         if (panel.contentView != self.workspaceSidecarView) {
             self.workspaceSidecarView.frame = ((NSView *)panel.contentView).bounds;
         }
+        // The panel's top is the window's only when no tab strip sits above
+        // it; only then can its mode row share the header's lane.
+        [self.workspaceSidecarView setWorkspaceTitleLaneHeight:(topChromeHeight > 0 ? 0 : [self workspaceMainHeaderHeight])
+                                              terminalTopInset:[self workspaceTerminalTopInset]
+                                                    wellActive:[self workspaceTerminalWellIsActive]];
         [self.workspaceSidecarView setNeedsLayout:YES];
         [self.workspaceSidecarView layoutSubtreeIfNeeded];
         if (liveDrag) {
@@ -13423,7 +13793,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
         // chrome (0.98) into a visibly lighter patch, so paint nothing.
         return NSColor.clearColor;
     }
-    return iTermWorkspaceMainViewBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(1));
+    return iTermWorkspaceMainViewBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, 1));
 }
 
 // Same policy as shouldRevealHotbox, tested against the overlay's strip: never

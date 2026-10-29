@@ -201,6 +201,7 @@
 #import "iTermWarning.h"
 #import "iTermWebSocketCookieJar.h"
 #import "iTermWorkspacePairedTheme.h"
+#import "iTermWorkspaceChromeMetrics.h"
 #import "iTermWorkingDirectoryPoller.h"
 #import <apr-1/apr_base64.h>
 #include <stdlib.h>
@@ -238,11 +239,8 @@ NSString *const kPTYSessionCapturedOutputDidChange = @"kPTYSessionCapturedOutput
 static NSString *const kSuppressAnnoyingBellOffer = @"NoSyncSuppressAnnyoingBellOffer";
 static NSString *const kSilenceAnnoyingBellAutomatically = @"NoSyncSilenceAnnoyingBellAutomatically";
 
-static NSString *const iTermWorkspaceChromeThemePreferenceKey = @"NoSyncWorkspaceChromeTheme";
-static NSString *const iTermWorkspaceMainViewThemePreferenceKey = @"NoSyncWorkspaceMainViewTheme";
 static NSString *const iTermWorkspaceMainViewThemeWhite = @"white";
 static NSString *const iTermWorkspaceMainViewThemePorcelain = @"porcelain";
-static NSString *const iTermWorkspaceMainViewThemeMercury = @"mercury";
 static NSString *const iTermWorkspaceMainViewThemeSilver = @"silver";
 static NSString *const iTermWorkspaceMainViewThemeTungsten = @"tungsten";
 static NSString *const iTermWorkspaceMainViewThemeBlack = @"black";
@@ -255,26 +253,10 @@ static NSString *const iTermWorkspaceCursorStyleDidChangeNotification = @"iTermW
 static NSString *const iTermWorkspaceTerminalFontPreferenceKey = @"NoSyncWorkspaceTerminalFont";
 static NSString *const iTermWorkspaceTerminalFontMenlo = @"Menlo";
 
-static BOOL iTermWorkspaceMainViewThemeIsValid(NSString *theme) {
-    return [theme isEqualToString:iTermWorkspaceMainViewThemeWhite] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemePorcelain] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeMercury] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeSilver] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeTungsten] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeBlack] ||
-           iTermWorkspaceThemeIsPaired(theme);
-}
-
+// The main view follows the Appearance unless a terminal theme was chosen
+// (iTermWorkspacePairedTheme.h).
 static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceMainViewThemePreferenceKey];
-    if (iTermWorkspaceMainViewThemeIsValid(theme)) {
-        return theme;
-    }
-    NSString *legacyTheme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
-    if (iTermWorkspaceMainViewThemeIsValid(legacyTheme)) {
-        return legacyTheme;
-    }
-    return iTermWorkspaceMainViewThemeMercury;
+    return iTermWorkspaceMainViewResolvedTheme();
 }
 
 static BOOL iTermWorkspaceMainViewThemeIsLight(void) {
@@ -1085,6 +1067,10 @@ typedef NS_ENUM(NSUInteger, PTYSessionTurdType) {
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(workspaceMainViewThemeDidChange:)
                                                      name:iTermWorkspaceChromeThemeDidChangeNotification
+                                                   object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(workspaceTransparencyDidChange:)
+                                                     name:iTermWorkspaceTransparencyDidChangeNotification
                                                    object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(workspaceCursorStyleDidChange:)
@@ -13163,6 +13149,17 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     [self setFontTable:[iTermFontTable fontTableForProfile:profile]
      horizontalSpacing:[iTermProfilePreferences floatForKey:KEY_HORIZONTAL_SPACING inProfile:self.profile]
        verticalSpacing:[iTermProfilePreferences floatForKey:KEY_VERTICAL_SPACING inProfile:self.profile]];
+}
+
+// Transparency is read when drawing (PTYTextView's transparencyAlpha), so a
+// slider tick only hands the session view its new alpha. Crossing zero also
+// turns the window's transparency on or off. Unlike a theme change, nothing
+// reloads the colours or jiggles the terminal.
+- (void)workspaceTransparencyDidChange:(NSNotification *)notification {
+    if ([notification.userInfo[iTermWorkspaceTransparencyCrossedZeroKey] boolValue]) {
+        [self useTransparencyDidChange];
+    }
+    [self invalidateBlend];
 }
 
 - (void)workspaceMainViewThemeDidChange:(NSNotification *)notification {

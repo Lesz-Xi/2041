@@ -9,6 +9,7 @@
 
 NSString *const iTermWorkspacePairedThemeGraphite = @"graphite";
 NSString *const iTermWorkspacePairedThemeCarbon = @"carbon";
+NSString *const iTermWorkspaceMainViewThemeMatchAppearance = @"match";
 
 typedef struct {
     uint32_t ground;
@@ -92,4 +93,47 @@ NSColor *iTermWorkspacePairedThemeSecondaryInkColor(NSString *theme) {
 
 NSColor *iTermWorkspacePairedThemeAccentColor(NSString *theme) {
     return iTermWorkspacePairedThemeColor(0xF0883E, 1.0);
+}
+
+#pragma mark - The main view matches the Appearance
+
+static NSString *const iTermWorkspaceMainViewThemeKey = @"NoSyncWorkspaceMainViewTheme";
+static NSString *const iTermWorkspaceAppearanceThemeKey = @"NoSyncWorkspaceChromeTheme";
+
+static BOOL iTermWorkspaceMainViewThemeIsExplicit(NSString * _Nullable theme) {
+    static NSSet<NSString *> *themes;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        themes = [NSSet setWithArray:@[ @"white", @"porcelain", @"mercury", @"silver", @"tungsten", @"black" ]];
+    });
+    return theme != nil && ([themes containsObject:theme] || iTermWorkspaceThemeIsPaired(theme));
+}
+
+NSString *iTermWorkspaceMainViewThemeForAppearance(NSString * _Nullable appearance, BOOL systemIsDark) {
+    if (iTermWorkspaceThemeIsPaired(appearance)) {
+        return appearance;
+    }
+    if ([appearance isEqualToString:@"material-light"] || [appearance isEqualToString:@"light"]) {
+        return @"white";
+    }
+    if ([appearance isEqualToString:@"material-dark"] || [appearance isEqualToString:@"dark"]) {
+        return @"black";
+    }
+    return systemIsDark ? @"black" : @"white";
+}
+
+NSString *iTermWorkspaceMainViewThemeChoice(void) {
+    NSString *stored = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceMainViewThemeKey];
+    return iTermWorkspaceMainViewThemeIsExplicit(stored) ? stored : iTermWorkspaceMainViewThemeMatchAppearance;
+}
+
+NSString *iTermWorkspaceMainViewResolvedTheme(void) {
+    NSString *choice = iTermWorkspaceMainViewThemeChoice();
+    if (![choice isEqualToString:iTermWorkspaceMainViewThemeMatchAppearance]) {
+        return choice;
+    }
+    NSAppearanceName look = [NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua,
+                                                                                            NSAppearanceNameDarkAqua ]];
+    return iTermWorkspaceMainViewThemeForAppearance([NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceAppearanceThemeKey],
+                                                    [look isEqualToString:NSAppearanceNameDarkAqua]);
 }

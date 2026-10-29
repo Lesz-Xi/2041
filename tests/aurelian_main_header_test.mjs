@@ -44,7 +44,8 @@ test("window sizing counts the header as decoration (otherwise every fit shrinks
   // Regression: without this, fitting the window to the terminal collapsed it
   // to a strip exactly one header tall.
   assert.match(terminal, /- \(NSSize\)windowDecorationSize \{[\s\S]*?decorationSize\.height \+= _contentView\.workspaceChromeReservedHeightForWindowSizing;[\s\S]*?frameRectForContentRect/);
-  assert.match(root, /- \(CGFloat\)workspaceChromeReservedHeightForWindowSizing \{\s*return \[self workspaceMainHeaderHeight\];/);
+  // The header, plus the well's insets (aurelian_terminal_well_test.mjs).
+  assert.match(root, /- \(CGFloat\)workspaceChromeReservedHeightForWindowSizing \{[\s\S]*?return \[self workspaceMainHeaderHeight\] \+ /);
 });
 
 test("the header never paints outside its strip", () => {
@@ -65,7 +66,9 @@ test("the header is on by default and NoSyncWorkspaceMainHeader = NO hides it", 
 test("the sidecar toggle lives in the header and the header sits below the titlebar overlay", () => {
   assert.match(root, /_workspaceMainHeaderView\.trailingAccessoryView = self\.workspaceSidecarToggleButton;/);
   assert.match(root, /addSubview:_workspaceMainHeaderView positioned:NSWindowAbove relativeTo:self\.tabView\]/);
-  assert.match(header, /The hairline that closes the strip off from the terminal below/);
+  // The line under the strip is one of the structural lines the Hairlines
+  // switch draws (tests/aurelian_hairlines_test.mjs).
+  assert.match(header, /With hairlines on, a line closes the strip off from the terminal below\./);
 });
 
 test("choosing an app in the menu only selects it; nothing opens", () => {

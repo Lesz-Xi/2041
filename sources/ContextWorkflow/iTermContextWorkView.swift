@@ -470,6 +470,23 @@ final class iTermContextWorkView: NSView {
         rebuild()
     }
 
+    /// Restyles, in place, the chrome that follows the Hairlines switch rather
+    /// than the appearance: the drawer divider, the cards and the empty script
+    /// slot. Nothing is rebuilt, so an unsaved script edit survives, and the
+    /// theme notification (one per Transparency slider tick) stays cheap.
+    @objc func refreshChrome() {
+        let light = usesLight
+        dividerView.needsDisplay = true
+        wellView.applyChrome(light: light)
+        var pending: [NSView] = [stack]
+        while let view = pending.popLast() {
+            if let card = view as? ContextWorkCardView {
+                card.applyChrome(light: light)
+            }
+            pending.append(contentsOf: view.subviews)
+        }
+    }
+
     @objc func apply(_ objcSnapshot: iTermContextSnapshot) {
         let next = objcSnapshot.snapshot
         if persistenceLocator != next.workspaceLocator {
@@ -646,11 +663,7 @@ final class iTermContextWorkView: NSView {
         for item in lines.suffix(12) {
             rows.append(activityRow(item))
         }
-        let view = card(rows)
-        if working {
-            view.layer?.borderColor = ContextWorkChrome.brass.withAlphaComponent(0.55).cgColor
-        }
-        return view
+        return card(rows, running: working)
     }
 
     private func activityRow(_ item: ContextSnapshotActivityLine) -> NSView {
@@ -762,8 +775,9 @@ final class iTermContextWorkView: NSView {
         }
     }
 
-    private func card(_ views: [NSView]) -> NSView {
+    private func card(_ views: [NSView], running: Bool = false) -> NSView {
         let box = ContextWorkCardView()
+        box.running = running
         let inner = NSStackView()
         inner.orientation = .vertical
         inner.alignment = .leading
@@ -1230,6 +1244,7 @@ private final class ContextTaskRunDividerView: NSView {
     var onReset: (() -> Void)?
 
     private var dragOriginY: CGFloat?
+    private var hovering = false
 
     override var acceptsFirstResponder: Bool { true }
 
@@ -1273,6 +1288,25 @@ private final class ContextTaskRunDividerView: NSView {
         addCursorRect(bounds, cursor: .resizeUpDown)
     }
 
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero,
+                                       // The sidecar is a child panel that is often not key.
+                                       options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
+                                       owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        hovering = true
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hovering = false
+        needsDisplay = true
+    }
+
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         if event.clickCount == 2 {
@@ -1282,6 +1316,7 @@ private final class ContextTaskRunDividerView: NSView {
         dragOriginY = event.locationInWindow.y
         onBeginDrag?()
         NSCursor.resizeUpDown.set()
+        needsDisplay = true
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -1293,6 +1328,7 @@ private final class ContextTaskRunDividerView: NSView {
         guard dragOriginY != nil else { return }
         dragOriginY = nil
         onFinishDrag?()
+        needsDisplay = true
     }
 
     override func keyDown(with event: NSEvent) {
@@ -1327,6 +1363,11 @@ private final class ContextTaskRunDividerView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        // Hairlines off: space sets the drawer apart, and the line shows only
+        // while the divider is pointed at, dragged or focused, so it can
+        // still be found.
+        let handling = hovering || dragOriginY != nil || window?.firstResponder === self
+        guard iTermWorkspaceChromeShowsHairlines() || handling else { return }
         let scale = max(1, window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1)
         let height = 1 / scale
         NSColor.separatorColor.setFill()
@@ -1394,10 +1435,20 @@ private final class ContextScriptWellView: NSView {
         titleField.textColor = .labelColor
         purposeField.textColor = .secondaryLabelColor
         layer?.cornerRadius = 12
-        layer?.backgroundColor = (light
-            ? NSColor.white.withAlphaComponent(0.03)
-            : NSColor.white.withAlphaComponent(0.025)).cgColor
+        applyChrome(light: light)
         needsLayout = true
+    }
+
+    /// Hairlines on: a dashed outline (drawn in draw(_:)). Off: a recessed
+    /// tonal well instead.
+    func applyChrome(light: Bool) {
+        let fill: NSColor
+        if iTermWorkspaceChromeShowsHairlines() {
+            fill = light ? NSColor.white.withAlphaComponent(0.03) : NSColor.white.withAlphaComponent(0.025)
+        } else {
+            fill = light ? NSColor.black.withAlphaComponent(0.035) : NSColor.white.withAlphaComponent(0.04)
+        }
+        layer?.backgroundColor = fill.cgColor
         needsDisplay = true
     }
 
@@ -1430,6 +1481,7 @@ private final class ContextScriptWellView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        guard iTermWorkspaceChromeShowsHairlines() else { return }
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 12, yRadius: 12)
         path.lineWidth = 1
         let dash: [CGFloat] = [5, 4]
@@ -1608,12 +1660,17 @@ private final class ContextScriptEditorView: NSView, NSTextViewDelegate {
 }
 
 private final class ContextWorkCardView: NSView {
+    /// Running work keeps a brass edge whatever the Hairlines switch says: it
+    /// is a state, not a rule.
+    var running = false
+
     override var isFlipped: Bool { true }
 
     func applyChrome(light: Bool) {
         wantsLayer = true
         layer?.cornerRadius = 10
-        layer?.borderWidth = 0.5
+        // Hairlines off: the card is its fill alone.
+        layer?.borderWidth = (running || iTermWorkspaceChromeShowsHairlines()) ? 0.5 : 0
         let fill = light
             ? NSColor.white.withAlphaComponent(0.42)
             : NSColor.black.withAlphaComponent(0.18)
@@ -1621,7 +1678,7 @@ private final class ContextWorkCardView: NSView {
             ? NSColor.black.withAlphaComponent(0.09)
             : NSColor(calibratedRed: 231/255, green: 226/255, blue: 216/255, alpha: 0.10)
         layer?.backgroundColor = fill.cgColor
-        layer?.borderColor = hair.cgColor
+        layer?.borderColor = running ? ContextWorkChrome.brass.withAlphaComponent(0.55).cgColor : hair.cgColor
     }
 }
 

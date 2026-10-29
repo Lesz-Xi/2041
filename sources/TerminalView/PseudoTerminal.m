@@ -7430,11 +7430,16 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
             lightCount++;
         }
     }
-    if (lightCount > darkCount) {
-        // Matches bottom line color for tab bar
-        _contentView.color = [NSColor colorWithSRGBRed:170/255.0 green:167/255.0 blue:170/255.0 alpha:1];
-    } else {
-        _contentView.color = [NSColor windowBackgroundColor];
+    // Around Minimal's well the backing is the window's sheet: picking it by
+    // the sessions' brightness painted the well's margin the system's dark
+    // window colour on a light theme.
+    if (![_contentView workspaceTerminalWellIsActive]) {
+        if (lightCount > darkCount) {
+            // Matches bottom line color for tab bar
+            _contentView.color = [NSColor colorWithSRGBRed:170/255.0 green:167/255.0 blue:170/255.0 alpha:1];
+        } else {
+            _contentView.color = [NSColor windowBackgroundColor];
+        }
     }
     [self updateProxyIcon];
     [_contentView layoutIfStatusBarChanged];

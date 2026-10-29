@@ -1005,6 +1005,7 @@ function render() {
             ? current.zoom
             : 1;
         document.documentElement.style.setProperty("--sb-zoom", String(zoom));
+        document.documentElement.setAttribute("data-hairlines", current.hairlines ? "on" : "off");
         renderFacets();
         renderScroll();
     }
@@ -1104,6 +1105,7 @@ function setState(state) {
         nodesFilter: state.nodesFilter || "all",
         emptyProjectsHint: state.emptyProjectsHint || "",
         zoom: typeof state.zoom === "number" && Number.isFinite(state.zoom) ? state.zoom : 1,
+        hairlines: state.hairlines === true,
     };
     if (activeRename && !stateContainsActiveRename(current)) {
         activeRename = null;

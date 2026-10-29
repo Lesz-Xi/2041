@@ -13,11 +13,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class iTermWorkspaceFilesNode;
 
-typedef NS_ENUM(NSInteger, iTermWorkspaceFilesTreeTab) {
-    iTermWorkspaceFilesTreeTabAll = 0,
-    iTermWorkspaceFilesTreeTabChanges
-};
-
 @interface iTermWorkspaceFilesNode : NSObject
 @property(nonatomic, copy) NSString *path;
 @property(nonatomic, copy) NSString *name;
@@ -40,11 +35,9 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceFilesTreeTab) {
 @property(nonatomic, weak, nullable) id<iTermWorkspaceFilesTreeModelDelegate> delegate;
 @property(nonatomic, copy, nullable) NSString *rootPath;
 @property(nonatomic, strong, nullable) iTermWorkspaceFilesNode *rootNode;
-@property(nonatomic) iTermWorkspaceFilesTreeTab tab;
 @property(nonatomic, copy, nullable) NSString *selectedPath;
 @property(nonatomic) CGFloat scrollOffset;
 @property(nonatomic, readonly) NSArray<NSString *> *expandedPaths;
-@property(nonatomic, readonly) NSArray<iTermWorkspaceFilesNode *> *changeNodes;
 // Whether file changes under the root reload the tree. The view turns this
 // off while it is hidden, so a hidden tree costs nothing when files change.
 @property(nonatomic) BOOL watching;

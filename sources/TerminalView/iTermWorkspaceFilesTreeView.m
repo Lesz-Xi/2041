@@ -44,7 +44,7 @@ static BOOL iTermFilesTreeUsesLightTheme(NSView *view) {
 static NSColor *iTermFilesTreeBackground(NSView *view) {
     NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     const BOOL light = iTermFilesTreeUsesLightTheme(view);
-    const CGFloat alpha = iTermWorkspaceChromeAlpha(light ? 0.98 : 1.0);
+    const CGFloat alpha = iTermWorkspaceChromeAlphaForWindow(light ? 0.98 : 1.0, view.window);
     if (iTermWorkspaceThemeIsPaired(theme)) {
         return iTermWorkspacePairedThemeRailColor(theme, alpha);
     }
@@ -62,9 +62,41 @@ static NSColor *iTermFilesTreeHairline(NSView *view) {
     return [NSColor colorWithCalibratedWhite:(light ? 0 : 1) alpha:(light ? 0.10 : 0.12)];
 }
 
+// The Files panel's text is the sidebar's: sidebar.css --sb-ink and
+// --sb-ink-secondary for the same theme token (a paired theme's own block, or
+// light or dark), so the two columns read as one.
+// aurelian_files_panel_test.mjs holds these to the CSS.
+typedef struct {
+    CGFloat red, green, blue;
+    CGFloat ink, secondary;
+} iTermFilesTreeSidebarInk;
+
+static iTermFilesTreeSidebarInk iTermFilesTreeSidebarInkForView(NSView *view) {
+    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
+    if ([theme isEqualToString:iTermWorkspacePairedThemeCarbon]) {
+        return (iTermFilesTreeSidebarInk){ 225, 222, 218, 0.87, 0.60 };
+    }
+    if ([theme isEqualToString:iTermWorkspacePairedThemeGraphite]) {
+        return (iTermFilesTreeSidebarInk){ 221, 220, 218, 0.94, 0.56 };
+    }
+    if (iTermFilesTreeUsesLightTheme(view)) {
+        return (iTermFilesTreeSidebarInk){ 20, 20, 20, 0.92, 0.58 };
+    }
+    return (iTermFilesTreeSidebarInk){ 231, 226, 216, 0.94, 0.56 };
+}
+
+static NSColor *iTermFilesTreeInkColor(iTermFilesTreeSidebarInk ink, CGFloat alpha) {
+    return [NSColor colorWithSRGBRed:ink.red / 255.0 green:ink.green / 255.0 blue:ink.blue / 255.0 alpha:alpha];
+}
+
 static NSColor *iTermFilesTreeInk(NSView *view) {
-    const BOOL light = iTermFilesTreeUsesLightTheme(view);
-    return [NSColor colorWithCalibratedWhite:(light ? 0.10 : 0.92) alpha:1];
+    const iTermFilesTreeSidebarInk ink = iTermFilesTreeSidebarInkForView(view);
+    return iTermFilesTreeInkColor(ink, ink.ink);
+}
+
+static NSColor *iTermFilesTreeSecondaryInk(NSView *view) {
+    const iTermFilesTreeSidebarInk ink = iTermFilesTreeSidebarInkForView(view);
+    return iTermFilesTreeInkColor(ink, ink.secondary);
 }
 
 static NSImage *iTermFilesTreeFolderImage(BOOL open) {
@@ -282,9 +314,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 @end
 
 @implementation iTermWorkspaceFilesTreeView {
-    NSTextField *_titleLabel;
-    NSButton *_allTab;
-    NSButton *_changesTab;
+    NSTextField *_heading;
     NSScrollView *_scrollView;
     NSOutlineView *_outline;
     iTermWorkspaceFilesTreeModel *_model;
@@ -303,18 +333,11 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
         _model = [[iTermWorkspaceFilesTreeModel alloc] init];
         _model.delegate = self;
 
-        _titleLabel = [[NSTextField alloc] initWithFrame:NSZeroRect];
-        _titleLabel.bezeled = NO;
-        _titleLabel.editable = NO;
-        _titleLabel.drawsBackground = NO;
-        _titleLabel.font = [NSFont monospacedSystemFontOfSize:9 weight:NSFontWeightMedium];
-        _titleLabel.stringValue = @"FILES";
-        [self addSubview:_titleLabel];
-
-        _allTab = [self newTabButton:@"All files" action:@selector(showAllFiles:)];
-        _changesTab = [self newTabButton:@"Changes" action:@selector(showChanges:)];
-        [self addSubview:_allTab];
-        [self addSubview:_changesTab];
+        // One view of the folder, so a heading rather than tabs, in the
+        // sidebar's sentence case.
+        _heading = [NSTextField labelWithString:@"All files"];
+        _heading.accessibilityRole = NSAccessibilityStaticTextRole;
+        [self addSubview:_heading];
 
         iTermWorkspaceFilesOutlineView *outline = [[iTermWorkspaceFilesOutlineView alloc] initWithFrame:NSZeroRect];
         outline.filesTree = self;
@@ -357,6 +380,10 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(chromeThemeDidChange:)
                                                      name:iTermWorkspaceChromeThemeDidChangeNotification
+                                                   object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(chromeThemeDidChange:)
+                                                     name:iTermWorkspaceTransparencyDidChangeNotification
                                                    object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(chromeZoomDidChange:)
@@ -435,24 +462,6 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     [self setNeedsLayout:YES];
 }
 
-- (NSButton *)newTabButton:(NSString *)title action:(SEL)action {
-    NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
-    button.bordered = NO;
-    button.target = self;
-    button.action = action;
-    button.title = title.uppercaseString;
-    return button;
-}
-
-- (void)styleTab:(NSButton *)button selected:(BOOL)selected {
-    NSDictionary *attrs = @{
-        NSFontAttributeName: [NSFont monospacedSystemFontOfSize:iTermWorkspaceChromeSize(9) weight:NSFontWeightMedium],
-        NSForegroundColorAttributeName: selected ? iTermFilesTreeInk(self) : iTermFilesTreeDim(self),
-        NSKernAttributeName: @0.8,
-    };
-    button.attributedTitle = [[NSAttributedString alloc] initWithString:button.title ?: @"" attributes:attrs];
-}
-
 - (void)setFrameSize:(NSSize)newSize {
     [super setFrameSize:newSize];
     // The panel paints its own background and edge in -drawRect:; a resize
@@ -465,16 +474,11 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 - (void)layout {
     [super layout];
     const CGFloat top = _contentTopInset + iTermWorkspaceChromeSize(8);
-    const CGFloat titleH = iTermWorkspaceChromeSize(12);
-    const CGFloat tabH = iTermWorkspaceChromeSize(16);
-    _titleLabel.frame = NSMakeRect(12, top, MAX(40, NSWidth(self.bounds) - 24), titleH);
-    _titleLabel.font = [NSFont monospacedSystemFontOfSize:iTermWorkspaceChromeSize(9) weight:NSFontWeightMedium];
-    _titleLabel.textColor = iTermFilesTreeDim(self);
-    _allTab.frame = NSMakeRect(12, top + titleH + 6, iTermWorkspaceChromeSize(72), tabH);
-    _changesTab.frame = NSMakeRect(12 + iTermWorkspaceChromeSize(76), top + titleH + 6, iTermWorkspaceChromeSize(72), tabH);
-    [self styleTab:_allTab selected:_model.tab == iTermWorkspaceFilesTreeTabAll];
-    [self styleTab:_changesTab selected:_model.tab == iTermWorkspaceFilesTreeTabChanges];
-    const CGFloat scrollY = top + titleH + 6 + tabH + 8;
+    const CGFloat headingH = iTermWorkspaceChromeSize(16);
+    _heading.font = [NSFont systemFontOfSize:iTermWorkspaceChromeSize(11) weight:NSFontWeightMedium];
+    _heading.textColor = iTermFilesTreeSecondaryInk(self);
+    _heading.frame = NSMakeRect(12, top, MAX(40, NSWidth(self.bounds) - 24), headingH);
+    const CGFloat scrollY = top + headingH + 8;
     _scrollView.frame = NSMakeRect(0, scrollY, NSWidth(self.bounds), MAX(0, NSHeight(self.bounds) - scrollY));
     const CGFloat clipW = MAX(60, NSWidth(_scrollView.contentView.bounds));
     NSRect outlineFrame = _outline.frame;
@@ -496,6 +500,9 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 - (void)drawRect:(NSRect)dirtyRect {
     [iTermFilesTreeBackground(self) setFill];
     NSRectFill(self.bounds);
+    if (!iTermWorkspaceChromeShowsHairlines()) {
+        return;
+    }
     [iTermFilesTreeHairline(self) setStroke];
     NSBezierPath *edge = [NSBezierPath bezierPath];
     [edge moveToPoint:NSMakePoint(NSWidth(self.bounds) - 0.5, 0)];
@@ -507,9 +514,6 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 - (void)setRootPath:(NSString *)rootPath {
     _model.watching = !self.isHiddenOrHasHiddenAncestor;
     [_model setRootPath:rootPath];
-    NSString *name = rootPath.lastPathComponent.length ? rootPath.lastPathComponent : @"Files";
-    _titleLabel.stringValue = name.uppercaseString;
-    _titleLabel.textColor = iTermFilesTreeDim(self);
 }
 
 // A hidden tree stops watching its folder: agents writing there must not keep
@@ -535,7 +539,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
         return;
     }
     _restoringOutline = YES;
-    if (_model.tab == iTermWorkspaceFilesTreeTabAll && _model.rootNode) {
+    if (_model.rootNode) {
         NSArray<NSString *> *paths = [_model.expandedPaths sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
             NSUInteger ac = a.pathComponents.count;
             NSUInteger bc = b.pathComponents.count;
@@ -689,28 +693,9 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     }
 }
 
-- (void)showAllFiles:(id)sender {
-    (void)sender;
-    _model.tab = iTermWorkspaceFilesTreeTabAll;
-    [_model persistUIState];
-    [self reload];
-    [self setNeedsLayout:YES];
-}
-
-- (void)showChanges:(id)sender {
-    (void)sender;
-    _model.tab = iTermWorkspaceFilesTreeTabChanges;
-    [_model persistUIState];
-    [self reload];
-    [self setNeedsLayout:YES];
-}
-
 #pragma mark - Outline
 
 - (NSArray<iTermWorkspaceFilesNode *> *)visibleRoots {
-    if (_model.tab == iTermWorkspaceFilesTreeTabChanges) {
-        return _model.changeNodes;
-    }
     return _model.rootNode ? @[ _model.rootNode ] : @[];
 }
 
@@ -720,9 +705,6 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
         return (NSInteger)[self visibleRoots].count;
     }
     iTermWorkspaceFilesNode *node = (iTermWorkspaceFilesNode *)item;
-    if (_model.tab == iTermWorkspaceFilesTreeTabChanges) {
-        return 0;
-    }
     if (node.directory && !node.childrenLoaded) {
         [_model loadChildrenOfNode:node];
     }
@@ -740,9 +722,6 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 
 - (BOOL)outlineView:(NSOutlineView *)outlineView isItemExpandable:(id)item {
     (void)outlineView;
-    if (_model.tab == iTermWorkspaceFilesTreeTabChanges) {
-        return NO;
-    }
     return ((iTermWorkspaceFilesNode *)item).directory;
 }
 

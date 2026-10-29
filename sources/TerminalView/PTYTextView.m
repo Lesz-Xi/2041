@@ -87,6 +87,7 @@
 #import "iTermUserDefaults.h"
 #import "iTermVirtualOffset.h"
 #import "iTermWarning.h"
+#import "iTermWorkspaceChromeMetrics.h"
 #import "iTermWebViewWrapperViewController.h"
 
 #import <CoreServices/CoreServices.h>
@@ -2595,11 +2596,13 @@ static NSString *iTermStringForEventPhase(NSEventPhase eventPhase) {
     _drawingHelper.minimumContrast = value;
 }
 
+// The window's transparency (iTermWorkspaceTransparencyPercentForWindow): none
+// in full screen, and none before the view is in a window.
 - (double)workspaceTransparency {
-    if (!self.window || (self.window.styleMask & NSWindowStyleMaskFullScreen)) {
+    if (!self.window) {
         return 0;
     }
-    return MIN(1.0, MAX(0.0, [NSUserDefaults.standardUserDefaults doubleForKey:@"NoSyncWorkspaceTransparency"] / 100.0));
+    return iTermWorkspaceTransparencyPercentForWindow(self.window) / 100.0;
 }
 
 - (BOOL)useTransparency {

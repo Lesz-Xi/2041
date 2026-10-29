@@ -200,6 +200,10 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 // Apply a tab or window backing color without masking the terminal's transparency.
 - (void)setWorkspaceBackingColor:(NSColor *)color;
 
+// Whether the terminal sits in Minimal's rounded well. The backing around it is
+// then the window's sheet, which -setWorkspaceBackingColor: keeps.
+- (BOOL)workspaceTerminalWellIsActive;
+
 // Perform a layout pass on the toolbelt, and hide/show it as needed.
 - (void)updateToolbeltFrameForWindow:(NSWindow *)thisWindow;
 - (void)updateToolbeltForWindow:(NSWindow *)thisWindow;
@@ -256,9 +260,9 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 - (void)returnTabBarControlView:(iTermTabBarControlView *)tabBarControl NS_AVAILABLE_MAC(10_14);
 - (CGFloat)maximumToolbeltWidthForViewWidth:(CGFloat)viewWidth;
 - (CGFloat)workspaceChromeReservedWidthForWindowSizing;
-// Height of the main header strip above the terminal column. Window sizing
-// must count it as decoration, or fitting the window to the terminal would
-// shrink it by the header on every pass.
+// The header strip above the terminal column, plus the well's top and bottom
+// insets. Window sizing must count them as decoration, or fitting the window
+// to the terminal would shrink it by them on every pass.
 - (CGFloat)workspaceChromeReservedHeightForWindowSizing;
 - (void)updateToolbeltProportionsIfNeeded;
 - (void)setToolbeltProportions:(NSDictionary *)proportions;
