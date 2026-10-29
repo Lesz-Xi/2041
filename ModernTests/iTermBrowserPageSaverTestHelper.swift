@@ -733,10 +733,35 @@ private class iTermTestHTTPServer {
         try! task.run()
         server = task
 
-        // Give the server a moment to start (longer for CI environments)
-        Thread.sleep(forTimeInterval: 1.0)
+        // Wait until the server accepts connections, not for a fixed time: on a
+        // busy CI runner python3's first launches can take longer than a second,
+        // and the first page load then finds nothing listening.
+        let deadline = Date(timeIntervalSinceNow: 10)
+        while task.isRunning && !isAcceptingConnections() && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
     }
-    
+
+    private func isAcceptingConnections() -> Bool {
+        let socket = socket(AF_INET, SOCK_STREAM, 0)
+        guard socket >= 0 else {
+            return false
+        }
+        defer { close(socket) }
+
+        var addr = sockaddr_in()
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        addr.sin_port = in_port_t(UInt16(port).bigEndian)
+
+        let result = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(socket, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        return result == 0
+    }
+
     func stop() {
         server?.terminate()
         server?.waitUntilExit()
