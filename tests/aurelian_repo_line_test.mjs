@@ -80,3 +80,22 @@ test("status glyphs: orange accent for changes and conflicts, green for ahead/be
   assert.match(root, /colorWithSRGBRed:0xF0 \/ 255\.0 green:0x88 \/ 255\.0 blue:0x3E \/ 255\.0/);
   assert.match(header, /append\(\[NSString stringWithFormat:@"%ld", \(long\)count\], digits, secondary\);/);
 });
+
+test("the line shows the host's mark and the status only; name and branch stay one hover away", () => {
+  const line = header.slice(header.indexOf("- (NSAttributedString *)attributedLine {"), header.indexOf("- (CGFloat)fittingWidth {"));
+  assert.match(line, /NSImage \*mark = iTermWorkspaceRepoMark\(iTermWorkspaceRepoHostName\(status\), secondary\);/);
+  assert.doesNotMatch(line, /append\(status\.branch/);
+  assert.match(header, /self\.toolTip = status \? \[NSString stringWithFormat:@"%@ \\u00B7 %@", status\.name,/);
+  // Phosphor duotone marks, attributed, with an SF Symbol fallback before macOS 13.
+  assert.match(header, /Phosphor Icons duotone, v2\.1\.1 \(MIT, Copyright \(c\) 2020 Phosphor Icons/);
+  for (const name of ["kRepoMarkGitHubSVG", "kRepoMarkGitLabSVG", "kRepoMarkGitSVG"]) {
+    assert.match(header, new RegExp(`static NSString \\*const ${name} = @"<svg `));
+  }
+  assert.match(header, /if \(!image\.isValid\) \{\s*image = \[NSImage imageWithSystemSymbolName:@"arrow\.triangle\.branch"/);
+});
+
+test("the Open-in split button is drawn thin: an outline, no plate", () => {
+  const draw = header.slice(header.indexOf("    // The split button is drawn thin"), header.indexOf("#pragma mark - Actions"));
+  assert.doesNotMatch(draw, /\[plate fill\]/);
+  assert.match(draw, /\[plate stroke\];/);
+});

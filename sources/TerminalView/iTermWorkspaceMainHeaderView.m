@@ -370,6 +370,51 @@ static const CGFloat kRepoLinePadding = 6;
 static const CGFloat kRepoLineMinimumWidth = 48;
 static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
 
+// The repository's mark: its host's logo, or a branch for anything else.
+// Phosphor Icons duotone, v2.1.1 (MIT, Copyright (c) 2020 Phosphor Icons,
+// phosphoricons.com): github-logo, gitlab-logo-simple, git-branch.
+static NSString *const kRepoMarkGitHubSVG = @"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M208,104v8a48,48,0,0,1-48,48H136a32,32,0,0,1,32,32v40H104V192a32,32,0,0,1,32-32H112a48,48,0,0,1-48-48v-8a49.28,49.28,0,0,1,8.51-27.3A51.92,51.92,0,0,1,76,32a52,52,0,0,1,43.83,24h32.34A52,52,0,0,1,196,32a51.92,51.92,0,0,1,3.49,44.7A49.28,49.28,0,0,1,208,104Z\" opacity=\"0.2\"/><path d=\"M208.3,75.68A59.74,59.74,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58,58,0,0,0,208.3,75.68ZM200,112a40,40,0,0,1-40,40H112a40,40,0,0,1-40-40v-8a41.74,41.74,0,0,1,6.9-22.48A8,8,0,0,0,80,73.83a43.81,43.81,0,0,1,.79-33.58,43.88,43.88,0,0,1,32.32,20.06A8,8,0,0,0,119.82,64h32.35a8,8,0,0,0,6.74-3.69,43.87,43.87,0,0,1,32.32-20.06A43.81,43.81,0,0,1,192,73.83a8.09,8.09,0,0,0,1,7.65A41.76,41.76,0,0,1,200,104Z\"/></svg>";
+static NSString *const kRepoMarkGitLabSVG = @"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M203.52,171.52l-73.26,51.76a3.91,3.91,0,0,1-4.52,0L52.48,171.52a49,49,0,0,1-18.87-52.4L53.5,43A3.93,3.93,0,0,1,61,42.62L80.65,96h94.7L195,42.62a3.93,3.93,0,0,1,7.53.38l19.89,76.12A49,49,0,0,1,203.52,171.52Z\" opacity=\"0.2\"/><path d=\"M230.15,117.1,210.25,41a11.94,11.94,0,0,0-22.79-1.11L169.78,88H86.22L68.54,39.87A11.94,11.94,0,0,0,45.75,41L25.85,117.1a57.19,57.19,0,0,0,22,61l73.27,51.76a11.91,11.91,0,0,0,13.74,0l73.27-51.76A57.19,57.19,0,0,0,230.15,117.1ZM198.91,165,128,215.09,57.09,165a41.1,41.1,0,0,1-15.75-43.84L58,57.5,73.13,98.76A8,8,0,0,0,80.64,104h94.72a8,8,0,0,0,7.51-5.24L198,57.5l16.63,63.65A41.1,41.1,0,0,1,198.91,165Z\"/></svg>";
+static NSString *const kRepoMarkGitSVG = @"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M224,64a24,24,0,1,1-24-24A24,24,0,0,1,224,64Z\" opacity=\"0.2\"/><path d=\"M232,64a32,32,0,1,0-40,31v17a8,8,0,0,1-8,8H96a23.84,23.84,0,0,0-8,1.38V95a32,32,0,1,0-16,0v66a32,32,0,1,0,16,0V144a8,8,0,0,1,8-8h88a24,24,0,0,0,24-24V95A32.06,32.06,0,0,0,232,64ZM64,64A16,16,0,1,1,80,80,16,16,0,0,1,64,64ZM96,192a16,16,0,1,1-16-16A16,16,0,0,1,96,192ZM200,80a16,16,0,1,1,16-16A16,16,0,0,1,200,80Z\"/></svg>";
+static const CGFloat kRepoMarkSize = 15;
+
+// Parsed once per mark. SVG images need macOS 13; before that, an SF Symbol.
+static NSImage *iTermWorkspaceRepoMarkSource(NSString *hostName) {
+    static NSMutableDictionary<NSString *, NSImage *> *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        cache = [NSMutableDictionary dictionary];
+    });
+    NSString *key = hostName ?: @"git";
+    NSImage *image = cache[key];
+    if (!image) {
+        NSString *svg = ([key isEqualToString:@"GitHub"] ? kRepoMarkGitHubSVG :
+                         [key isEqualToString:@"GitLab"] ? kRepoMarkGitLabSVG : kRepoMarkGitSVG);
+        image = [[NSImage alloc] initWithData:[svg dataUsingEncoding:NSUTF8StringEncoding]];
+        if (!image.isValid) {
+            image = [NSImage imageWithSystemSymbolName:@"arrow.triangle.branch" accessibilityDescription:nil];
+        }
+        if (image) {
+            cache[key] = image;
+        }
+    }
+    return image;
+}
+
+// The mark in one ink; the duotone's two layers keep their own opacities.
+static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
+    NSImage *source = iTermWorkspaceRepoMarkSource(hostName);
+    if (!source) {
+        return nil;
+    }
+    return [NSImage imageWithSize:NSMakeSize(kRepoMarkSize, kRepoMarkSize) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        [source drawInRect:rect];
+        [color set];
+        NSRectFillUsingOperation(rect, NSCompositingOperationSourceAtop);
+        return YES;
+    }];
+}
+
 // Where the shell is standing, in the header's leading space: the repository,
 // its branch, then only the facts that are not quiet (changed paths, commits
 // ahead or behind, conflicts). Clean and in sync shows just the name and
@@ -402,6 +447,8 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
 
 - (void)setStatus:(iTermWorkspaceRepoStatus *)status {
     _status = status;
+    self.toolTip = status ? [NSString stringWithFormat:@"%@ \u00B7 %@", status.name,
+                             status.branch ?: [@"@" stringByAppendingString:status.headShort ?: @"?"]] : nil;
     [self setNeedsDisplay:YES];
 }
 
@@ -411,7 +458,6 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
     if (!status) {
         return line;
     }
-    NSColor *ink = self.inkColor ?: NSColor.labelColor;
     NSColor *secondary = self.secondaryInkColor ?: NSColor.secondaryLabelColor;
     NSFont *font = [NSFont systemFontOfSize:12];
     NSFont *digits = [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightRegular];
@@ -420,20 +466,18 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
                                                                      attributes:@{ NSFontAttributeName: textFont,
                                                                                    NSForegroundColorAttributeName: color }]];
     };
-    append(status.name, font, secondary);
-    append(@"  ", font, secondary);
-    NSImageSymbolConfiguration *config = [[NSImageSymbolConfiguration configurationWithPointSize:10 weight:NSFontWeightLight]
-                                          configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithHierarchicalColor:secondary]];
-    NSImage *branchGlyph = [[NSImage imageWithSystemSymbolName:@"arrow.triangle.branch" accessibilityDescription:nil]
-                            imageWithSymbolConfiguration:config];
-    if (branchGlyph) {
+    // The host's mark stands for the repository; its name and branch are in
+    // the tooltip, the menu and the accessibility label, so the line keeps
+    // only what changes.
+    NSImage *mark = iTermWorkspaceRepoMark(iTermWorkspaceRepoHostName(status), secondary);
+    if (mark) {
         NSTextAttachment *attachment = [[NSTextAttachment alloc] init];
-        attachment.image = branchGlyph;
-        attachment.bounds = NSMakeRect(0, -1, branchGlyph.size.width, branchGlyph.size.height);
+        attachment.image = mark;
+        attachment.bounds = NSMakeRect(0, round((font.capHeight - kRepoMarkSize) / 2), kRepoMarkSize, kRepoMarkSize);
         [line appendAttributedString:[NSAttributedString attributedStringWithAttachment:attachment]];
-        append(@" ", font, secondary);
+    } else {
+        append(status.name, font, secondary);
     }
-    append(status.branch ?: [@"@" stringByAppendingString:status.headShort ?: @"?"], font, ink);
     // The glyph carries the colour and says which kind of change it is (the
     // accent for local changes and conflicts, green for commits to push or
     // pull); the number sits in the quiet secondary ink beside it, so the
@@ -441,7 +485,7 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
     NSColor *accent = self.accentColor ?: secondary;
     NSColor *sync = self.syncColor ?: secondary;
     void (^token)(NSString *, CGFloat, NSInteger, NSColor *) = ^(NSString *symbol, CGFloat pointSize, NSInteger count, NSColor *color) {
-        append(@"   ", digits, color);
+        append(@"  ", digits, color);
         NSImageSymbolConfiguration *tokenConfig = [[NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightRegular]
                                                    configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithHierarchicalColor:color]];
         NSImage *glyph = [[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] imageWithSymbolConfiguration:tokenConfig];
@@ -811,13 +855,11 @@ static const NSTimeInterval kRepoDirectoryPollInterval = 1.0;
     [[self.delegate workspaceMainHeaderHairlineColor] set];
     NSRectFillUsingOperation(NSMakeRect(0, 0, NSWidth(self.bounds), pixel), NSCompositingOperationSourceOver);
 
-    // The split button reads as a sunken plate: darker fill, faint edge and a
-    // divider between its two halves.
+    // The split button is drawn thin: a hairline outline on the bare chrome
+    // and a hairline between its two halves, no plate.
     const NSRect split = NSInsetRect([self splitButtonFrame], pixel / 2, pixel / 2);
     NSBezierPath *plate = [NSBezierPath bezierPathWithRoundedRect:split xRadius:6 yRadius:6];
-    [(dark ? [NSColor colorWithWhite:0 alpha:0.14] : [NSColor colorWithWhite:0 alpha:0.04]) setFill];
-    [plate fill];
-    NSColor *edge = dark ? [NSColor colorWithWhite:1 alpha:0.12] : [NSColor colorWithWhite:0 alpha:0.12];
+    NSColor *edge = dark ? [NSColor colorWithWhite:1 alpha:0.16] : [NSColor colorWithWhite:0 alpha:0.14];
     [edge setStroke];
     plate.lineWidth = pixel;
     [plate stroke];
