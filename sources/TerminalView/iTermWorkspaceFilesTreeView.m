@@ -359,6 +359,10 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
                                                      name:iTermWorkspaceChromeThemeDidChangeNotification
                                                    object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(chromeThemeDidChange:)
+                                                     name:iTermWorkspaceTransparencyDidChangeNotification
+                                                   object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(chromeZoomDidChange:)
                                                      name:iTermWorkspaceChromeZoomDidChangeNotification
                                                    object:nil];

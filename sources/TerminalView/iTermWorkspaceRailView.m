@@ -259,9 +259,7 @@ static double iTermWorkspaceTransparencyPercent(void) {
 }
 
 static void iTermWorkspaceSetTransparencyPercent(double value) {
-    [NSUserDefaults.standardUserDefaults setDouble:MIN(100.0, MAX(0.0, value))
-                                            forKey:iTermWorkspaceTransparencyPreferenceKey];
-    [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
+    iTermWorkspaceSetChromeTransparencyPercent(value);
 }
 
 static CGFloat iTermWorkspaceAlphaForBaseAlpha(CGFloat baseAlpha) {
@@ -1190,6 +1188,10 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
                                                    name:iTermWorkspaceChromeThemeDidChangeNotification
                                                  object:nil];
         [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(workspaceTransparencyDidChange:)
+                                                   name:iTermWorkspaceTransparencyDidChangeNotification
+                                                 object:nil];
+        [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(workspaceChromeZoomDidChange:)
                                                    name:iTermWorkspaceChromeZoomDidChangeNotification
                                                  object:nil];
@@ -1209,6 +1211,12 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 - (void)workspaceChromeThemeDidChange:(NSNotification *)notification {
     [self updateWorkspaceChromeTheme];
+}
+
+// Transparency only thins the sidebar's own fill: the web sidebar draws none,
+// so its state is not pushed again.
+- (void)workspaceTransparencyDidChange:(NSNotification *)notification {
+    [self setNeedsDisplay:YES];
 }
 
 - (void)workspaceChromeZoomDidChange:(NSNotification *)notification {

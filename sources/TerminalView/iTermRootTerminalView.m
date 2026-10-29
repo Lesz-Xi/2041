@@ -2520,6 +2520,10 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
                                                selector:@selector(workspaceChromeZoomDidChange:)
                                                    name:iTermWorkspaceChromeZoomDidChangeNotification
                                                  object:nil];
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(workspaceTransparencyDidChange:)
+                                                   name:iTermWorkspaceTransparencyDidChangeNotification
+                                                 object:nil];
         self.layer.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self))).CGColor;
 
         _titleLabel = [NSTextField newLabelStyledTextField];
@@ -2954,6 +2958,18 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     (void)notification;
     [self setNeedsLayout:YES];
     [self setNeedsDisplay:YES];
+}
+
+// Transparency thins the panel's fill and decides whether its window is
+// opaque; the rest of the theme pass (the Design Lab's theme, the controls)
+// does not depend on it.
+- (void)workspaceTransparencyDidChange:(NSNotification *)notification {
+    NSColor *backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(iTermWorkspaceChromeBaseAlphaForView(self)));
+    self.layer.backgroundColor = backgroundColor.CGColor;
+    if ([self.window isKindOfClass:NSClassFromString(@"iTermWorkspaceSidecarPanel")]) {
+        self.window.opaque = (iTermWorkspaceTransparencyPercent() <= 0.0);
+        self.window.backgroundColor = backgroundColor;
+    }
 }
 
 - (void)setWorkspaceTitleLaneHeight:(CGFloat)laneHeight
@@ -7640,6 +7656,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                                selector:@selector(workspaceChromeThemeDidChange:)
                                                    name:iTermWorkspaceChromeThemeDidChangeNotification
                                                  object:nil];
+        // Its fill is thinned by Transparency too.
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(workspaceChromeThemeDidChange:)
+                                                   name:iTermWorkspaceTransparencyDidChangeNotification
+                                                 object:nil];
         [self updateWorkspaceChromeTheme];
     }
     return self;
@@ -9962,6 +9983,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                                  selector:@selector(workspaceMainViewThemeDidChange:)
                                                      name:iTermWorkspaceChromeThemeDidChangeNotification
                                                    object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(workspaceTransparencyDidChange:)
+                                                     name:iTermWorkspaceTransparencyDidChangeNotification
+                                                   object:nil];
     }
     return self;
 }
@@ -10687,6 +10712,17 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     });
     [self updateWorkspaceMainViewTheme];
     [self updateBorderViews];
+}
+
+// Transparency thins the backing, the header and the icon strip, and decides
+// whether the well shows the desktop through. All of them read it when drawn,
+// so a slider tick repaints and re-lays nothing else.
+- (void)workspaceTransparencyDidChange:(NSNotification *)notification {
+    [self setWorkspaceBackingColor:iTermWorkspaceMainViewBackgroundColorForView(self, 1)];
+    [self layoutWorkspaceTerminalWell];
+    [_workspaceMainHeaderView setNeedsDisplay:YES];
+    [self.workspaceRailIconStrip setNeedsDisplay:YES];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)workspaceMainViewThemeDidChange:(NSNotification *)notification {

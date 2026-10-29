@@ -24,6 +24,18 @@ void iTermWorkspaceAdjustChromeZoomByPercent(CGFloat delta);
 double iTermWorkspaceChromeTransparencyPercent(void);
 CGFloat iTermWorkspaceChromeAlpha(CGFloat baseAlpha);
 
+// Transparency is an alpha that the terminal renderer and the chrome read when
+// they draw, not a theme. Changing it posts this, never the chrome theme
+// notification, whose listeners reload every session's colours and jiggle
+// every terminal (a SIGWINCH redraw in each). While a slider drags it is
+// posted at most once per run-loop turn. userInfo's
+// iTermWorkspaceTransparencyCrossedZeroKey is @YES when the value moved
+// between zero and non-zero since the last post, which turns window
+// transparency on or off.
+extern NSString *const iTermWorkspaceTransparencyDidChangeNotification;
+extern NSString *const iTermWorkspaceTransparencyCrossedZeroKey;
+void iTermWorkspaceSetChromeTransparencyPercent(double percent);
+
 // Hairlines. Minimal separates the sidebar, main view and sidecar by space and
 // tone; this switch (off by default) draws their structural lines back: region
 // edges and section rules, never control outlines. A line only appears or

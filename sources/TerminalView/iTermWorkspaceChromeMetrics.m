@@ -11,6 +11,8 @@ static NSString *const iTermWorkspaceChromeHairlinesKey = @"NoSyncWorkspaceHairl
 static NSString *const iTermWorkspaceChromeTerminalWellKey = @"NoSyncWorkspaceTerminalWell";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 NSString *const iTermWorkspaceChromeZoomDidChangeNotification = @"iTermWorkspaceChromeZoomDidChangeNotification";
+NSString *const iTermWorkspaceTransparencyDidChangeNotification = @"iTermWorkspaceTransparencyDidChangeNotification";
+NSString *const iTermWorkspaceTransparencyCrossedZeroKey = @"crossedZero";
 
 static const CGFloat kMinPercent = 80;
 static const CGFloat kMaxPercent = 140;
@@ -66,6 +68,32 @@ double iTermWorkspaceChromeTransparencyPercent(void) {
 
 CGFloat iTermWorkspaceChromeAlpha(CGFloat baseAlpha) {
     return MAX(0.0, MIN(1.0, baseAlpha * (1.0 - (CGFloat)iTermWorkspaceChromeTransparencyPercent() / 100.0)));
+}
+
+void iTermWorkspaceSetChromeTransparencyPercent(double percent) {
+    static BOOL postScheduled;
+    static BOOL crossedZero;
+    const double before = iTermWorkspaceChromeTransparencyPercent();
+    const double after = isfinite(percent) ? MIN(100.0, MAX(0.0, percent)) : before;
+    if (after == before) {
+        return;
+    }
+    [NSUserDefaults.standardUserDefaults setDouble:after forKey:iTermWorkspaceChromeTransparencyKey];
+    crossedZero = crossedZero || ((before > 0) != (after > 0));
+    if (postScheduled) {
+        return;
+    }
+    // One post per run-loop turn, however many ticks a drag delivers. The
+    // main queue drains in common modes, so this runs during menu tracking.
+    postScheduled = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSDictionary *userInfo = @{ iTermWorkspaceTransparencyCrossedZeroKey: @(crossedZero) };
+        postScheduled = NO;
+        crossedZero = NO;
+        [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceTransparencyDidChangeNotification
+                                                          object:nil
+                                                        userInfo:userInfo];
+    });
 }
 
 BOOL iTermWorkspaceChromeShowsHairlines(void) {
