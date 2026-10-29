@@ -9493,6 +9493,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
 @implementation iTermRootTerminalView {
     iTermWorkspaceMainHeaderView *_workspaceMainHeaderView;
+    NSUInteger _workspaceNeedsYouCount;
+    NSString *_workspaceNeedsYouKeyHint;
     iTermWorkspaceEdgeHairlineView *_workspaceLeftChromeEdgeView;
     BOOL _tabViewFrameReduced;
     BOOL _haveShownToolbelt;
@@ -11345,6 +11347,8 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     if (!_workspaceMainHeaderView) {
         _workspaceMainHeaderView = [[iTermWorkspaceMainHeaderView alloc] initWithFrame:NSZeroRect];
         _workspaceMainHeaderView.delegate = self;
+        _workspaceMainHeaderView.needsYouKeyHint = _workspaceNeedsYouKeyHint ?: @"";
+        _workspaceMainHeaderView.needsYouCount = _workspaceNeedsYouCount;
     }
     id delegate = self.delegate;
     _workspaceMainHeaderView.host = ([delegate conformsToProtocol:@protocol(iTermWorkspaceOpenTargetHost)]
@@ -11357,6 +11361,13 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
         [self addSubview:_workspaceMainHeaderView positioned:NSWindowAbove relativeTo:self.tabView];
     }
     [self updateWorkspaceMainHeaderLeadingInset];
+}
+
+- (void)setWorkspaceNeedsYouCount:(NSUInteger)count keyHint:(NSString *)keyHint {
+    _workspaceNeedsYouCount = count;
+    _workspaceNeedsYouKeyHint = [keyHint copy];
+    _workspaceMainHeaderView.needsYouKeyHint = keyHint ?: @"";
+    _workspaceMainHeaderView.needsYouCount = count;
 }
 
 - (NSRect)workspaceMainHeaderFrame {

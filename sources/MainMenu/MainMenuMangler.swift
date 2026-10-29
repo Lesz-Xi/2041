@@ -149,6 +149,7 @@ class MainMenuMangler: NSObject {
 
         // View menu
         "Show Tabs in Fullscreen": "macwindow",
+        "Jump to Session That Needs You": "seal",
         "Toggle Full Screen": "arrow.up.left.and.arrow.down.right",
         "Use Transparency": "cube.transparent",
         "Zoom In on Selection": "rectangle.expand.diagonal",

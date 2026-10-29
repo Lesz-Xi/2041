@@ -969,6 +969,12 @@ DQ
                                     <action selector="toggleWorkspaceSidecarVisibility:" target="-1" id="workspace-sidecar-toggle-action"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Jump to Session That Needs You" keyEquivalent="j" identifier="Jump to Session That Needs You" id="aur-attention-jump">
+                                <modifierMask key="keyEquivalentModifierMask" control="YES" command="YES"/>
+                                <connections>
+                                    <action selector="jumpToSessionNeedingYou:" target="-1" id="aur-attention-jump-action"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Toolbelt" identifier="Toolbelt" id="1295">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <menu key="submenu" title="Toolbelt" id="1296">

@@ -20,6 +20,12 @@
   --sb-field-ink: rgba(20, 20, 20, 0.86);
   --sb-avatar-bg: rgba(0, 0, 0, 0.08);
   --sb-attention: rgba(38, 96, 172, 0.98);
+  /* Who needs you: the repo line's orange, plus done and failed. */
+  --sb-waiting: #C2570C;
+  --sb-done: #2E8A44;
+  --sb-failed: #B4382F;
+  /* Working: monochrome, at its brightest the Lab's day ink. */
+  --sb-working: #111111;
   --sb-live: rgba(20, 20, 20, 0.72);
   --sb-accent-bar: rgba(20, 20, 20, 0.55);
 
@@ -66,6 +72,11 @@
   --sb-field-ink: rgba(231, 226, 216, 0.88);
   --sb-avatar-bg: rgba(255, 255, 255, 0.10);
   --sb-attention: rgba(120, 165, 220, 0.95);
+  --sb-waiting: #E0823A;
+  --sb-done: #57B36E;
+  --sb-failed: #E06A5E;
+  /* Working: monochrome, at its brightest snow white. */
+  --sb-working: #FFFFFF;
   --sb-live: rgba(231, 226, 216, 0.74);
   --sb-accent-bar: rgba(231, 226, 216, 0.55);
   --sb-ink-tertiary: rgba(231, 226, 216, 0.36);
@@ -75,6 +86,8 @@
    ground; these keep the dark plate's alphas and swap its warm ink for the
    theme's own ink and dim swatches, so rows read in the window's material. */
 [data-theme="graphite"] {
+  /* Working: monochrome, at its brightest snow white. */
+  --sb-working: #FFFFFF;
   --sb-ink: rgba(221, 220, 218, 0.94);
   --sb-ink-secondary: rgba(221, 220, 218, 0.56);
   --sb-ink-muted: rgba(144, 145, 145, 0.62);
@@ -94,6 +107,8 @@
    icon .71 -> #AAA7A3, selected .05 -> #2E2C29. Secondary text sits a step
    brighter (.60) than Conductor's so subtitles keep 4.5:1 on a selected row. */
 [data-theme="carbon"] {
+  /* Working: monochrome, at its brightest snow white. */
+  --sb-working: #FFFFFF;
   --sb-ink: rgba(225, 222, 218, 0.87);
   --sb-ink-secondary: rgba(225, 222, 218, 0.60);
   --sb-ink-muted: rgba(225, 222, 218, 0.58);
@@ -931,5 +946,154 @@ html.reordering [data-reorder].dragging {
 @media (prefers-reduced-motion: reduce) {
   html.reordering [data-reorder] {
     transition: none;
+  }
+}
+
+/* ── Who needs you ──────────────────────────────────────────────
+   One mark per session, from what its agent reports (Phosphor Light, 14px).
+   Only waiting, done and failed are coloured; working and resting stay quiet.
+   Each state moves once to say what it means: waiting asks (the question
+   mark tilts until answered), done stamps in, failed shakes once, working
+   thinks, resting steams. A mark only arrives when its state changes. */
+.attention-mark {
+  --sb-state: calc(14px * var(--sb-zoom));
+  flex: 0 0 var(--sb-state);
+  width: var(--sb-state);
+  height: var(--sb-state);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sb-ink-muted);
+}
+.attention-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  overflow: visible;
+}
+.attention-mark svg * {
+  transform-box: view-box;
+}
+.attention-mark.waiting { color: var(--sb-waiting); }
+.attention-mark.done { color: var(--sb-done); }
+.attention-mark.failed { color: var(--sb-failed); }
+.project-header .attention-mark {
+  margin-left: 6px;
+}
+
+.row .rsub.reason {
+  font-family: var(--sb-font);
+  font-size: var(--sb-size-xs);
+  color: var(--sb-ink-secondary);
+}
+
+@keyframes attention-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes attention-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* --arrive-shift (zero or negative) resumes an arrival that a re-render
+   interrupted, so it never restarts or snaps to its end. */
+.attention-mark.waiting.arrive {
+  animation: attention-pop 360ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  animation-delay: var(--arrive-shift, 0ms);
+}
+.attention-mark.waiting .mark {
+  transform-origin: 128px 150px;
+  animation: attention-ask 2400ms ease-in-out infinite;
+  animation-delay: var(--phase, 0ms);
+}
+@keyframes attention-ask {
+  0%, 62%, 100% { transform: rotate(0); }
+  70% { transform: rotate(-16deg); }
+  78% { transform: rotate(12deg); }
+  86% { transform: rotate(-5deg); }
+  92% { transform: rotate(0); }
+}
+.attention-mark.done.arrive {
+  animation: attention-stamp 460ms cubic-bezier(0.2, 1.5, 0.35, 1) both;
+  animation-delay: var(--arrive-shift, 0ms);
+}
+@keyframes attention-stamp {
+  from { opacity: 0; transform: scale(1.5) rotate(-24deg); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+.attention-mark.done.arrive .check {
+  transform-origin: 128px 132px;
+  animation: attention-pop 300ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation-delay: calc(220ms + var(--arrive-shift, 0ms));
+}
+.attention-mark.failed.arrive {
+  animation: attention-shake 420ms ease-in-out both;
+  animation-delay: calc(80ms + var(--arrive-shift, 0ms));
+}
+.attention-mark.failed.arrive .mark {
+  animation: attention-fade 200ms ease-out both;
+  animation-delay: var(--arrive-shift, 0ms);
+}
+@keyframes attention-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10%); }
+  45% { transform: translateX(10%); }
+  70% { transform: translateX(-6%); }
+  85% { transform: translateX(3%); }
+}
+/* Working is the Lab's Tell, thinking (sidebar.ts): a brightness runs round
+   the ring, and each dot swells and leans along it as it passes. It is
+   monochrome, in the theme's working ink (snow white on the dark themes),
+   never a colour that means "needs you". The curve is the Lab's pose for one
+   dot, eased 14% of the way each frame at 60 fps, sampled once a dot (every
+   twelfth of a turn). The easing keeps the Lab's brightest dot at about 73%,
+   so the brightness is stretched until the brightest dot is the full ink; the
+   floor stays the Lab's quarter. A turn is 909 ms (the Lab's 1.1 a second);
+   dot k runs k twelfths behind dot 0, so the wave goes clockwise. Without
+   motion each dot holds the still pose its markup carries. */
+.attention-mark.working { color: var(--sb-working); }
+.attention-mark.working .tell-dot {
+  transform-origin: 128px 128px;
+  opacity: var(--b);
+  transform: rotate(var(--lean)) translateY(-88px) scale(var(--s)) translateY(88px);
+  animation: attention-think 909ms linear infinite;
+  animation-delay: calc(var(--phase, 0ms) - 909ms * (12 - var(--k)) / 12);
+}
+@keyframes attention-think {
+  0%, 100% { opacity: 0.250; transform: rotate(0.03deg) translateY(-88px) scale(0.802) translateY(88px); }
+  8.33% { opacity: 0.811; transform: rotate(3.31deg) translateY(-88px) scale(1.041) translateY(88px); }
+  16.67% { opacity: 1.000; transform: rotate(4.42deg) translateY(-88px) scale(1.121) translateY(88px); }
+  25.00% { opacity: 0.955; transform: rotate(4.15deg) translateY(-88px) scale(1.102) translateY(88px); }
+  33.33% { opacity: 0.797; transform: rotate(3.23deg) translateY(-88px) scale(1.035) translateY(88px); }
+  41.67% { opacity: 0.620; transform: rotate(2.19deg) translateY(-88px) scale(0.959) translateY(88px); }
+  50.00% { opacity: 0.474; transform: rotate(1.34deg) translateY(-88px) scale(0.897) translateY(88px); }
+  58.33% { opacity: 0.375; transform: rotate(0.76deg) translateY(-88px) scale(0.855) translateY(88px); }
+  66.67% { opacity: 0.314; transform: rotate(0.41deg) translateY(-88px) scale(0.830) translateY(88px); }
+  75.00% { opacity: 0.281; transform: rotate(0.21deg) translateY(-88px) scale(0.815) translateY(88px); }
+  83.33% { opacity: 0.263; transform: rotate(0.11deg) translateY(-88px) scale(0.808) translateY(88px); }
+  91.67% { opacity: 0.254; transform: rotate(0.05deg) translateY(-88px) scale(0.804) translateY(88px); }
+}
+.attention-mark.resting.arrive {
+  animation: attention-fade 600ms ease both;
+  animation-delay: var(--arrive-shift, 0ms);
+}
+.attention-mark.resting .steam {
+  animation: attention-steam 2600ms ease-in-out infinite;
+  animation-delay: var(--phase, 0ms);
+}
+@keyframes attention-steam {
+  0% { opacity: 0; transform: translateY(18px); }
+  35% { opacity: 1; }
+  70% { opacity: 0.7; transform: translateY(-14px); }
+  100% { opacity: 0; transform: translateY(-26px); }
+}
+
+/* Reduced motion: every mark shows its end state at once. */
+@media (prefers-reduced-motion: reduce) {
+  .attention-mark,
+  .attention-mark * {
+    animation: none !important;
   }
 }

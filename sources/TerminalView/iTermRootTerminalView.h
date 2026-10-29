@@ -199,6 +199,9 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 
 // Apply a tab or window backing color without masking the terminal's transparency.
 - (void)setWorkspaceBackingColor:(NSColor *)color;
+// How many of this window's sessions are waiting for you, and the key that
+// jumps to the next; the main header shows both. Kept until the header exists.
+- (void)setWorkspaceNeedsYouCount:(NSUInteger)count keyHint:(NSString *)keyHint;
 
 // Perform a layout pass on the toolbelt, and hide/show it as needed.
 - (void)updateToolbeltFrameForWindow:(NSWindow *)thisWindow;
