@@ -619,6 +619,243 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
 
 @end
 
+// "▪ 2 need you ⌃⌘J": how many of this window's sessions need you, and the
+// key that jumps to the next one; pressing it jumps too. Monochrome, a frame
+// drawn by a hairline, the key in a key cap. Its 4 pt mark blinks like the
+// terminal's cursor, the sign for "waiting for your input": a hard on/off at
+// 530 ms for 8 s after the count rises, then steady, and steady from the start
+// under reduced motion (docs/plans/2026-10-29-attention-rest-memory.md).
+@interface iTermWorkspaceNeedsYouView : NSView
+@property(nonatomic) NSUInteger count;
+@property(nonatomic) BOOL dark;
+@property(nonatomic, copy) NSString *keyHint;
+@property(nonatomic, strong) NSColor *inkColor;
+@property(nonatomic, strong) NSColor *secondaryInkColor;
+@property(nonatomic, copy, nullable) void (^action)(void);
+- (CGFloat)fittingWidth;
+// The count rose: the mark blinks for a while.
+- (void)blink;
+@end
+
+// Between the count and the split button.
+static const CGFloat kNeedsYouSpacing = 8;
+static const CGFloat kNeedsYouLeading = 9;
+static const CGFloat kNeedsYouTrailing = 4;
+static const CGFloat kNeedsYouMarkSize = 4;
+static const CGFloat kNeedsYouGap = 7;
+static const CGFloat kNeedsYouKeyCapHeight = 16;
+static const CGFloat kNeedsYouKeyCapPadding = 5;
+static const NSTimeInterval kNeedsYouBlinkHalfPeriod = 0.53;
+// Sixteen halves: about 8.5 s, ending on.
+static const NSInteger kNeedsYouBlinkToggles = 16;
+
+@implementation iTermWorkspaceNeedsYouView {
+    NSTrackingArea *_trackingArea;
+    BOOL _hovered;
+    BOOL _markHidden;
+    NSTimer *_blinkTimer;
+    NSInteger _blinkTogglesLeft;
+}
+
+- (BOOL)isFlipped {
+    return NO;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event {
+    return YES;
+}
+
+- (NSColor *)ink {
+    return self.inkColor ?: NSColor.labelColor;
+}
+
+// The working mark's ink: snow white on dark, near-black on light.
+- (NSColor *)markColor {
+    return self.dark ? NSColor.whiteColor
+                     : [NSColor colorWithSRGBRed:0x11 / 255.0 green:0x11 / 255.0 blue:0x11 / 255.0 alpha:1];
+}
+
+- (NSString *)countText {
+    return [NSString stringWithFormat:@"%lu %@ you", (unsigned long)self.count, self.count == 1 ? @"needs" : @"need"];
+}
+
+- (NSAttributedString *)countLine {
+    return [[NSAttributedString alloc] initWithString:[self countText]
+                                           attributes:@{
+        NSFontAttributeName: [NSFont systemFontOfSize:11 weight:NSFontWeightMedium],
+        NSForegroundColorAttributeName: [self ink]
+    }];
+}
+
+- (nullable NSAttributedString *)keyLine {
+    if (!self.keyHint.length) {
+        return nil;
+    }
+    return [[NSAttributedString alloc] initWithString:self.keyHint
+                                           attributes:@{
+        NSFontAttributeName: [NSFont systemFontOfSize:10.5],
+        NSForegroundColorAttributeName: self.secondaryInkColor ?: NSColor.secondaryLabelColor
+    }];
+}
+
+- (CGFloat)fittingWidth {
+    CGFloat width = kNeedsYouLeading + kNeedsYouMarkSize + kNeedsYouGap + [self countLine].size.width;
+    NSAttributedString *key = [self keyLine];
+    width += key ? kNeedsYouGap + key.size.width + 2 * kNeedsYouKeyCapPadding + kNeedsYouTrailing : kNeedsYouLeading;
+    return ceil(width);
+}
+
+- (void)setCount:(NSUInteger)count {
+    _count = count;
+    if (count == 0) {
+        [self stopBlinking];
+    }
+    [self setNeedsDisplay:YES];
+}
+
+- (NSRect)markRect {
+    return NSMakeRect(kNeedsYouLeading,
+                      round(NSMidY(self.bounds) - kNeedsYouMarkSize / 2),
+                      kNeedsYouMarkSize,
+                      kNeedsYouMarkSize);
+}
+
+- (void)blink {
+    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+        return;
+    }
+    _blinkTogglesLeft = kNeedsYouBlinkToggles;
+    if (_blinkTimer) {
+        return;
+    }
+    __weak __typeof(self) weakSelf = self;
+    _blinkTimer = [NSTimer timerWithTimeInterval:kNeedsYouBlinkHalfPeriod repeats:YES block:^(NSTimer *timer) {
+        [weakSelf blinkStep];
+    }];
+    // Common modes, so it keeps time while a window is being dragged too.
+    [NSRunLoop.mainRunLoop addTimer:_blinkTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)blinkStep {
+    _markHidden = !_markHidden;
+    _blinkTogglesLeft -= 1;
+    if (_blinkTogglesLeft <= 0) {
+        [self stopBlinking];
+    }
+    [self setNeedsDisplayInRect:NSInsetRect([self markRect], -1, -1)];
+}
+
+- (void)stopBlinking {
+    [_blinkTimer invalidate];
+    _blinkTimer = nil;
+    _blinkTogglesLeft = 0;
+    _markHidden = NO;
+}
+
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    if (!self.window) {
+        [self stopBlinking];
+    }
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    const CGFloat pixel = 1.0 / MAX(1, self.window.backingScaleFactor);
+    NSColor *ink = [self ink];
+    NSBezierPath *frame = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, pixel / 2, pixel / 2)
+                                                          xRadius:4
+                                                          yRadius:4];
+    if (_hovered) {
+        [[ink colorWithAlphaComponent:0.06] setFill];
+        [frame fill];
+    }
+    [[ink colorWithAlphaComponent:0.18] setStroke];
+    frame.lineWidth = pixel;
+    [frame stroke];
+
+    if (!_markHidden) {
+        [[self markColor] setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:[self markRect] xRadius:0.5 yRadius:0.5] fill];
+    }
+
+    const CGFloat midY = NSMidY(self.bounds);
+    NSAttributedString *count = [self countLine];
+    CGFloat x = kNeedsYouLeading + kNeedsYouMarkSize + kNeedsYouGap;
+    [count drawAtPoint:NSMakePoint(x, round(midY - count.size.height / 2))];
+    NSAttributedString *key = [self keyLine];
+    if (key) {
+        x += count.size.width + kNeedsYouGap;
+        const NSRect cap = NSMakeRect(round(x),
+                                      round(midY - kNeedsYouKeyCapHeight / 2),
+                                      ceil(key.size.width + 2 * kNeedsYouKeyCapPadding),
+                                      kNeedsYouKeyCapHeight);
+        [[ink colorWithAlphaComponent:0.08] setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:cap xRadius:3 yRadius:3] fill];
+        [key drawAtPoint:NSMakePoint(NSMinX(cap) + kNeedsYouKeyCapPadding, round(midY - key.size.height / 2))];
+    }
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_trackingArea) {
+        [self removeTrackingArea:_trackingArea];
+    }
+    _trackingArea = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                 options:(NSTrackingMouseEnteredAndExited |
+                                                          NSTrackingActiveInKeyWindow |
+                                                          NSTrackingInVisibleRect)
+                                                   owner:self
+                                                userInfo:nil];
+    [self addTrackingArea:_trackingArea];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    _hovered = YES;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    _hovered = NO;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    // Taken here so the header's background does not start a window drag.
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    if (NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds) && self.action) {
+        self.action();
+    }
+}
+
+- (BOOL)isAccessibilityElement {
+    return YES;
+}
+
+- (NSAccessibilityRole)accessibilityRole {
+    return NSAccessibilityButtonRole;
+}
+
+- (NSString *)accessibilityLabel {
+    return [NSString stringWithFormat:@"%lu %@ you", (unsigned long)self.count,
+            self.count == 1 ? @"session needs" : @"sessions need"];
+}
+
+- (NSString *)accessibilityHelp {
+    return self.keyHint.length ? [NSString stringWithFormat:@"Jumps to the next one (%@)", self.keyHint]
+                               : @"Jumps to the next one";
+}
+
+- (BOOL)accessibilityPerformPress {
+    if (self.action) {
+        self.action();
+    }
+    return YES;
+}
+
+@end
+
 @interface iTermWorkspaceMainHeaderView ()<iTermWorkspaceOpenMenuViewDelegate>
 @end
 
@@ -630,6 +867,7 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
     id _menuEventMonitor;
     NSArray<id> *_menuObservers;
     iTermWorkspaceRepoLineView *_repoLine;
+    iTermWorkspaceNeedsYouView *_needsYou;
     iTermWorkspaceRepoMonitor *_repoMonitor;
     NSTimer *_directoryTimer;
 }
@@ -652,6 +890,13 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
             [weakSelf showRepositoryMenu];
         };
         [self addSubview:_repoLine];
+        _needsYou = [[iTermWorkspaceNeedsYouView alloc] initWithFrame:NSZeroRect];
+        _needsYou.hidden = YES;
+        _needsYou.action = ^{
+            // The window that shows the count is the one that jumps.
+            [NSApp sendAction:NSSelectorFromString(@"jumpToSessionNeedingYou:") to:nil from:weakSelf];
+        };
+        [self addSubview:_needsYou];
         _repoMonitor = [[iTermWorkspaceRepoMonitor alloc] init];
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(repositoryStatusDidChange:)
@@ -759,6 +1004,34 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
     [self refresh];
 }
 
+#pragma mark - Who needs you
+
+- (void)setNeedsYouKeyHint:(NSString *)needsYouKeyHint {
+    _needsYouKeyHint = [needsYouKeyHint copy] ?: @"";
+    _needsYou.keyHint = _needsYouKeyHint;
+    [self layoutContents];
+    [_needsYou setNeedsDisplay:YES];
+}
+
+- (void)setNeedsYouCount:(NSUInteger)needsYouCount {
+    if (_needsYouCount == needsYouCount) {
+        return;
+    }
+    const NSUInteger before = _needsYouCount;
+    _needsYouCount = needsYouCount;
+    _needsYou.count = needsYouCount;
+    if (needsYouCount > before) {
+        [_needsYou blink];
+    }
+    [self layoutContents];
+    if (before == 0 && needsYouCount > 0 && self.window.isKeyWindow) {
+        NSAccessibilityPostNotificationWithUserInfo(self.window,
+                                                    NSAccessibilityAnnouncementRequestedNotification,
+                                                    @{ NSAccessibilityAnnouncementKey: _needsYou.accessibilityLabel,
+                                                       NSAccessibilityPriorityKey: @(NSAccessibilityPriorityHigh) });
+    }
+}
+
 #pragma mark - Appearance
 
 - (BOOL)isDark {
@@ -791,6 +1064,10 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
     _repoLine.syncColor = [self.delegate workspaceMainHeaderSyncColor];
     _repoLine.dark = self.isDark;
     [_repoLine setNeedsDisplay:YES];
+    _needsYou.dark = self.isDark;
+    _needsYou.inkColor = [self.delegate workspaceMainHeaderMenuInkColor];
+    _needsYou.secondaryInkColor = [self.delegate workspaceMainHeaderMenuSecondaryInkColor];
+    [_needsYou setNeedsDisplay:YES];
     [self layoutContents];
     [self setNeedsDisplay:YES];
 }
@@ -819,10 +1096,21 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
     const NSRect split = [self splitButtonFrame];
     _openButton.frame = NSMakeRect(NSMinX(split), NSMinY(split), kSegmentWidth, NSHeight(split));
     _menuButton.frame = NSMakeRect(NSMinX(split) + kSegmentWidth, NSMinY(split), kSegmentWidth, NSHeight(split));
+    // The count of sessions that need you sits just before the split button.
+    CGFloat trailingEdge = NSMinX(split);
+    _needsYou.hidden = (_needsYouCount == 0);
+    if (!_needsYou.hidden) {
+        const CGFloat pillWidth = [_needsYou fittingWidth];
+        _needsYou.frame = NSMakeRect(floor(NSMinX(split) - kNeedsYouSpacing - pillWidth),
+                                     NSMinY(split),
+                                     pillWidth,
+                                     NSHeight(split));
+        trailingEdge = NSMinX(_needsYou.frame);
+    }
     // The repository line takes what is left between the leading inset and
-    // the split button, and gives way entirely rather than squeeze.
+    // the count or the split button, and gives way entirely rather than squeeze.
     const CGFloat x = MAX(kRepoLinePadding, self.leadingInset - kRepoLinePadding);
-    const CGFloat width = MIN([_repoLine fittingWidth], NSMinX(split) - 12 - x);
+    const CGFloat width = MIN([_repoLine fittingWidth], trailingEdge - 12 - x);
     _repoLine.hidden = (_repoLine.status == nil || width < kRepoLineMinimumWidth);
     _repoLine.frame = NSMakeRect(x,
                                  floor((NSHeight(self.bounds) - kRepoLineHeight) / 2),

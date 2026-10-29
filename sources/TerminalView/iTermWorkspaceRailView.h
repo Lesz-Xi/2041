@@ -165,7 +165,9 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 //              @"subtitle"? (path, or "owner/repo" when kind is github),
 //              @"items": [node-shaped rows], @"editing"? }
 //   node:    @{ @"id", @"title", @"subtitle"?, @"live"?, @"attention"?,
-//              @"active"?, @"color"? (hex, overrides the live/attention dot) }
+//              @"active"?, @"color"? (hex, overrides the live/attention dot),
+//              @"attentionState"? (@"waiting"|@"working"|@"done"|@"failed"),
+//              @"attentionReason"? (the agent's one line, while it needs you) }
 // sidebarUnfiledItems holds node-shaped rows for sessions with no Project
 // association, rendered as a fixed, undeletable trailing section.
 @property(nonatomic, copy) NSArray<NSDictionary *> *sidebarProjectItems;

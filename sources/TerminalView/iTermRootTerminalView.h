@@ -199,6 +199,9 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 
 // Apply a tab or window backing color without masking the terminal's transparency.
 - (void)setWorkspaceBackingColor:(NSColor *)color;
+// How many of this window's sessions are waiting for you, and the key that
+// jumps to the next; the main header shows both. Kept until the header exists.
+- (void)setWorkspaceNeedsYouCount:(NSUInteger)count keyHint:(NSString *)keyHint;
 
 // Whether the terminal sits in Minimal's rounded well. The backing around it is
 // then the window's sheet, which -setWorkspaceBackingColor: keeps.

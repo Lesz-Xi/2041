@@ -26,6 +26,105 @@ const GLYPHS = {
     engine: `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z"/></svg>`,
     plugins: `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M237.66,66.34a8,8,0,0,0-11.32,0L192,100.69,155.31,64l34.35-34.34a8,8,0,1,0-11.32-11.32L144,52.69,117.66,26.34a8,8,0,0,0-11.32,11.32L112.69,44l-53,53a40,40,0,0,0,0,56.57l15.71,15.71L26.34,218.34a8,8,0,0,0,11.32,11.32l49.09-49.09,15.71,15.71a40,40,0,0,0,56.57,0l53-53,6.34,6.35a8,8,0,0,0,11.32-11.32L203.31,112l34.35-34.34A8,8,0,0,0,237.66,66.34ZM147.72,185a24,24,0,0,1-33.95,0L71,142.23a24,24,0,0,1,0-33.95l53-53L200.69,132Z"/></svg>`,
 };
+// Phosphor Light (MIT, @phosphor-icons/core 2.1.1), 256 grid, filled outlines
+// in currentColor. The three states that need you share the seal; a part that
+// moves on its own (the question mark, the check, the steam) is its own path.
+const ATTENTION_SEAL = `<path d="M224.42,104.2c-3.9-4.07-7.93-8.27-9.55-12.18-1.5-3.63-1.58-9-1.67-14.68-.14-9.38-.3-20-7.42-27.12S188,42.94,178.66,42.8c-5.68-.09-11-.17-14.68-1.67-3.91-1.62-8.11-5.65-12.18-9.55C145.16,25.22,137.64,18,128,18s-17.16,7.22-23.8,13.58c-4.07,3.9-8.27,7.93-12.18,9.55-3.63,1.5-9,1.58-14.68,1.67-9.38.14-20,.3-27.12,7.42S42.94,68,42.8,77.34c-.09,5.68-.17,11-1.67,14.68-1.62,3.91-5.65,8.11-9.55,12.18C25.22,110.84,18,118.36,18,128s7.22,17.16,13.58,23.8c3.9,4.07,7.93,8.27,9.55,12.18,1.5,3.63,1.58,9,1.67,14.68.14,9.38.3,20,7.42,27.12S68,213.06,77.34,213.2c5.68.09,11,.17,14.68,1.67,3.91,1.62,8.11,5.65,12.18,9.55C110.84,230.78,118.36,238,128,238s17.16-7.22,23.8-13.58c4.07-3.9,8.27-7.93,12.18-9.55,3.63-1.5,9-1.58,14.68-1.67,9.38-.14,20-.3,27.12-7.42s7.28-17.74,7.42-27.12c.09-5.68.17-11,1.67-14.68,1.62-3.91,5.65-8.11,9.55-12.18C230.78,145.16,238,137.64,238,128S230.78,110.84,224.42,104.2Zm-8.66,39.3c-4.67,4.86-9.5,9.9-12,15.9-2.38,5.74-2.48,12.52-2.58,19.08-.11,7.44-.23,15.14-3.9,18.82s-11.38,3.79-18.82,3.9c-6.56.1-13.34.2-19.08,2.58-6,2.48-11,7.31-15.91,12-5.25,5-10.68,10.24-15.49,10.24s-10.24-5.21-15.5-10.24c-4.86-4.67-9.9-9.5-15.9-12-5.74-2.38-12.52-2.48-19.08-2.58-7.44-.11-15.14-.23-18.82-3.9s-3.79-11.38-3.9-18.82c-.1-6.56-.2-13.34-2.58-19.08-2.48-6-7.31-11-12-15.91C35.21,138.24,30,132.81,30,128s5.21-10.24,10.24-15.5c4.67-4.86,9.5-9.9,12-15.9,2.38-5.74,2.48-12.52,2.58-19.08.11-7.44.23-15.14,3.9-18.82s11.38-3.79,18.82-3.9c6.56-.1,13.34-.2,19.08-2.58,6-2.48,11-7.31,15.91-12C117.76,35.21,123.19,30,128,30s10.24,5.21,15.5,10.24c4.86,4.67,9.9,9.5,15.9,12,5.74,2.38,12.52,2.48,19.08,2.58,7.44.11,15.14.23,18.82,3.9s3.79,11.38,3.9,18.82c.1,6.56.2,13.34,2.58,19.08,2.48,6,7.31,11,12,15.91,5,5.25,10.24,10.68,10.24,15.49S220.79,138.24,215.76,143.5Z"/>`;
+// Working is the Design Lab's Tell, thinking: twelve dots on a ring, dot k at
+// k·30° from twelve o'clock, in the Lab's inline proportions (ring 7.5 and
+// dots 1.4 of 22px). A brightness runs round them and each dot swells and
+// leans along it as it passes (sidebar.css, attention-think). Each dot carries
+// the Lab's still pose, its wave at t = 0.8 s, which is what reduced motion
+// shows.
+const ATTENTION_TELL_DOTS = 12;
+function attentionTellStillPose(k) {
+    const ph = (0.8 * 1.1 - k / ATTENTION_TELL_DOTS) % 1;
+    const w = Math.exp(-Math.pow(((ph + 1) % 1) * 6, 2) * 0.35);
+    return { b: 0.25 + 0.75 * w, s: 0.8 + 0.5 * w, lean: 0.12 * w };
+}
+const ATTENTION_TELL = Array.from({ length: ATTENTION_TELL_DOTS }, (_, k) => {
+    const { b, s, lean } = attentionTellStillPose(k);
+    const pose = `--k: ${k}; --b: ${b.toFixed(3)}; --s: ${s.toFixed(3)}; --lean: ${(lean * 180 / Math.PI).toFixed(2)}deg`;
+    return `<g transform="rotate(${k * 30} 128 128)"><circle class="tell-dot" cx="128" cy="40" r="16" style="${pose}"/></g>`;
+}).join("");
+const ATTENTION_ICONS = {
+    waiting: `${ATTENTION_SEAL}<path class="mark" d="M138,180a10,10,0,1,1-10-10A10,10,0,0,1,138,180Zm28-72c0,16.92-13.89,31-32,33.58V144a6,6,0,0,1-12,0v-8a6,6,0,0,1,6-6c14.34,0,26-9.87,26-22s-11.66-22-26-22-26,9.87-26,22v4a6,6,0,0,1-12,0v-4c0-18.75,17-34,38-34S166,89.25,166,108Z"/>`,
+    done: `${ATTENTION_SEAL}<path class="check" d="M172.24,99.76a6,6,0,0,1,0,8.48l-56,56a6,6,0,0,1-8.48,0l-24-24a6,6,0,0,1,8.48-8.48L112,151.51l51.76-51.75A6,6,0,0,1,172.24,99.76Z"/>`,
+    failed: `${ATTENTION_SEAL}<path class="mark" d="M122,136V80a6,6,0,0,1,12,0v56a6,6,0,0,1-12,0Zm16,36a10,10,0,1,1-10-10A10,10,0,0,1,138,172Z"/>`,
+    working: ATTENTION_TELL,
+    resting: `<path class="steam" d="M82,56V24a6,6,0,0,1,12,0V56a6,6,0,0,1-12,0Zm38,6a6,6,0,0,0,6-6V24a6,6,0,0,0-12,0V56A6,6,0,0,0,120,62Zm32,0a6,6,0,0,0,6-6V24a6,6,0,0,0-12,0V56A6,6,0,0,0,152,62Z"/><path d="M246,120v8a38,38,0,0,1-36.94,38,94.55,94.55,0,0,1-31.13,44H208a6,6,0,0,1,0,12H32a6,6,0,0,1,0-12H62.07A94.34,94.34,0,0,1,26,136V88a6,6,0,0,1,6-6H208A38,38,0,0,1,246,120Zm-44,16V94H38v42a82.27,82.27,0,0,0,46.67,74h70.66A82.27,82.27,0,0,0,202,136Zm32-16a26,26,0,0,0-20-25.29V136a93.18,93.18,0,0,1-1.69,17.64A26,26,0,0,0,234,128Z"/>`,
+};
+const ATTENTION_LABELS = {
+    waiting: "Waiting for you",
+    working: "Working",
+    done: "Done",
+    failed: "Failed",
+    resting: "Resting",
+};
+// A collapsed project shows its most urgent session's mark.
+const ATTENTION_URGENCY = ["waiting", "failed", "done", "working", "resting"];
+// Looping marks share one clock per state, so two waiting rows move together
+// and a re-render does not restart them.
+const ATTENTION_PERIOD_MS = {
+    waiting: 2400,
+    working: 909,
+    resting: 2600,
+};
+// The mark each row showed at the last render: only a change plays its
+// arrival. Nothing plays until the first rows have been shown once.
+const shownAttention = new Map();
+let attentionPrimed = false;
+// Rows are rebuilt on every push, which would restart (or, without the
+// arrive class, cut short) a mark's arrival. For this long after a change a
+// re-render resumes the arrival where it was instead.
+const ATTENTION_ARRIVAL_MS = 900;
+const attentionArrivedAt = new Map();
+function attentionStateOf(value) {
+    return value === "waiting" || value === "working" || value === "done" ||
+        value === "failed" || value === "resting" ? value : null;
+}
+function attentionNeedsYou(state) {
+    return state === "waiting" || state === "done" || state === "failed";
+}
+function mostUrgentAttention(rows) {
+    const present = new Set(rows.map((row) => attentionStateOf(row.attentionState)));
+    return ATTENTION_URGENCY.find((state) => present.has(state)) ?? null;
+}
+// Sessions and projects that no longer exist drop out of the bookkeeping, so
+// it stays the size of the sidebar rather than of every session ever seen.
+function forgetAttentionOfGoneRows() {
+    const live = new Set(allNodes().map((row) => row.id));
+    for (const project of current.projects)
+        live.add(`project:${project.id}`);
+    for (const key of shownAttention.keys()) {
+        if (!live.has(key)) {
+            shownAttention.delete(key);
+            attentionArrivedAt.delete(key);
+        }
+    }
+}
+function makeAttentionMark(key, state, reason) {
+    const mark = el("span", `attention-mark ${state}`);
+    const now = Date.now();
+    if (attentionPrimed && shownAttention.get(key) !== state) {
+        attentionArrivedAt.set(key, now);
+    }
+    const arrivedAt = attentionArrivedAt.get(key);
+    if (arrivedAt !== undefined && now - arrivedAt < ATTENTION_ARRIVAL_MS) {
+        mark.classList.add("arrive");
+        mark.style.setProperty("--arrive-shift", `${arrivedAt - now}ms`);
+    }
+    shownAttention.set(key, state);
+    mark.innerHTML = `<svg viewBox="0 0 256 256" aria-hidden="true">${ATTENTION_ICONS[state]}</svg>`;
+    const period = ATTENTION_PERIOD_MS[state];
+    if (period)
+        mark.style.setProperty("--phase", `${-(now % period)}ms`);
+    const label = reason ? `${ATTENTION_LABELS[state]}: ${reason}` : ATTENTION_LABELS[state];
+    mark.setAttribute("role", "img");
+    mark.setAttribute("aria-label", label);
+    mark.title = label;
+    return mark;
+}
 const w = window;
 function post(msg) {
     try {
@@ -388,13 +487,29 @@ function makeTerminalNodeRow(row, nested = false) {
     if (row.title && row.title !== shown)
         title.title = row.title;
     text.appendChild(title);
-    if (row.subtitle) {
+    const attention = attentionStateOf(row.attentionState);
+    const reason = attentionNeedsYou(attention) && row.attentionReason ? row.attentionReason : "";
+    if (reason) {
+        // While the session needs you, its second line says why; the path returns
+        // when the mark clears.
+        const sub = el("div", "rsub reason");
+        sub.textContent = reason;
+        text.appendChild(sub);
+    }
+    else if (row.subtitle) {
         const sub = el("div", "rsub");
         fillSubtitle(sub, row.subtitle);
         subtitleObserver.observe(sub);
         text.appendChild(sub);
     }
     node.appendChild(text);
+    if (attention) {
+        node.appendChild(makeAttentionMark(row.id, attention, reason || undefined));
+    }
+    else {
+        shownAttention.set(row.id, "");
+        attentionArrivedAt.delete(row.id);
+    }
     const kebab = el("span", "kebab");
     kebab.innerHTML = GLYPHS.kebab;
     kebab.addEventListener("click", (e) => {
@@ -445,6 +560,15 @@ function makeProjectSection(project, reorderable = false) {
         if (project.subtitle)
             title.title = project.subtitle;
         header.appendChild(title);
+        // Collapsed, the project speaks for its sessions; open, each row does.
+        const urgent = project.collapsed ? mostUrgentAttention(project.items) : null;
+        if (urgent) {
+            header.appendChild(makeAttentionMark(`project:${project.id}`, urgent));
+        }
+        else {
+            shownAttention.set(`project:${project.id}`, "");
+            attentionArrivedAt.delete(`project:${project.id}`);
+        }
         if (project.items.length) {
             const count = el("span", "count");
             count.textContent = String(project.items.length);
@@ -1008,6 +1132,9 @@ function render() {
         document.documentElement.setAttribute("data-hairlines", current.hairlines ? "on" : "off");
         renderFacets();
         renderScroll();
+        if (allNodes().length)
+            attentionPrimed = true;
+        forgetAttentionOfGoneRows();
     }
     finally {
         rendering = false;

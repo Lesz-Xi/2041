@@ -39,6 +39,12 @@ NS_ASSUME_NONNULL_BEGIN
 // window buttons and the sidebar toggle sit over the header's leading end.
 @property(nonatomic) CGFloat leadingInset;
 
+// How many of this window's sessions are waiting for you. Zero hides the
+// count; going from none to some is announced to VoiceOver.
+@property(nonatomic) NSUInteger needsYouCount;
+// The key that jumps to the next one, as the menu shows it ("⌃⌘J").
+@property(nonatomic, copy) NSString *needsYouKeyHint;
+
 // Re-reads colors and the current open target.
 - (void)refresh;
 

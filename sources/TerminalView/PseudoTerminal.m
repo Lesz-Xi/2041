@@ -47,6 +47,7 @@
 #import "iTermAurelianProjectsModel.h"
 #import "iTermWorkspaceOpenTarget.h"
 #import "iTermWorkspaceRepoStatus.h"
+#import "iTermWorkspaceAttention.h"
 #import "iTermWorkspaceArtifact.h"
 #import "iTerm2SharedARC-Swift.h"
 #import "iTermUserDefaults.h"
@@ -5065,6 +5066,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     }
     [[iTermHotKeyController sharedInstance] autoHideHotKeyWindowsExcept:[[iTermHotKeyController sharedInstance] siblingWindowControllersOf:self]];
     [[iTermDockBadgeController sharedInstance] resetBellCount];
+    [self workspaceAttentionNoteCurrentSessionSeen];
 
     [[iTermController sharedInstance] setCurrentTerminal:self];
     iTermApplicationDelegate *itad = [iTermApplication.sharedApplication delegate];
@@ -10440,6 +10442,7 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
 }
 
 - (void)updateWorkspaceSidebarLists {
+    [self workspaceAttentionRefreshHeader];
     iTermWorkspaceRailView *rail = _contentView.workspaceRailView;
     if (!rail) {
         return;
@@ -10510,6 +10513,7 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
                 @"active": @([guid isEqualToString:currentGUID]),
                 @"pinned": @([self workspaceSidebarSessionIsPinned:guid]),
             } mutableCopy];
+            [self workspaceSidebarAddAttentionToRow:row guid:guid live:live];
             if (sessionTabColor) {
                 // sRGB #rrggbb only — raw hexString can be p3#… which CSS rejects.
                 NSString *hex = [sessionTabColor srgbHexString];
@@ -10555,6 +10559,146 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
                    unfiledItems:[self workspaceSidebarRowsInRecentsOrder:unfiled]
                     nodesFilter:filter
                     profileName:workspaceName];
+}
+
+// The key the View menu gives "Jump to Session That Needs You", read from the
+// menu itself so the header's hint follows any rebinding in System Settings.
+static NSMenuItem *iTermWorkspaceMenuItemWithAction(NSMenu *menu, SEL action) {
+    for (NSMenuItem *item in menu.itemArray) {
+        if (item.action == action) {
+            return item;
+        }
+        NSMenuItem *found = item.submenu ? iTermWorkspaceMenuItemWithAction(item.submenu, action) : nil;
+        if (found) {
+            return found;
+        }
+    }
+    return nil;
+}
+
+static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
+    NSMenuItem *item = iTermWorkspaceMenuItemWithAction(NSApp.mainMenu, NSSelectorFromString(@"jumpToSessionNeedingYou:"));
+    NSString *key = item.keyEquivalent;
+    if (!key.length) {
+        return @"";
+    }
+    const NSEventModifierFlags flags = item.keyEquivalentModifierMask;
+    // An uppercase key equivalent carries Shift without the flag.
+    const BOOL shifted = ![key isEqualToString:key.lowercaseString];
+    NSMutableString *hint = [NSMutableString string];
+    if (flags & NSEventModifierFlagControl) {
+        [hint appendString:@"⌃"];
+    }
+    if (flags & NSEventModifierFlagOption) {
+        [hint appendString:@"⌥"];
+    }
+    if ((flags & NSEventModifierFlagShift) || shifted) {
+        [hint appendString:@"⇧"];
+    }
+    if (flags & NSEventModifierFlagCommand) {
+        [hint appendString:@"⌘"];
+    }
+    [hint appendString:key.uppercaseString];
+    return hint;
+}
+
+// Who needs you (docs/plans/2026-10-29-attention-rest-memory.md, idea 1).
+// Each session's reported tab status becomes its sidebar mark; see
+// iTermWorkspaceAttention. You are looking at this window's current session
+// only while the window is key and the app is in front.
+- (BOOL)workspaceAttentionIsLooking {
+    return self.window.isKeyWindow && [NSApp isActive];
+}
+
+// Coming back to the window, or focusing another pane, is looking at the
+// current session: its done or failed mark clears. Rebuilds the rail only
+// when a mark changed.
+- (void)workspaceAttentionNoteCurrentSessionSeen {
+    if ([self workspaceAttentionIsLooking] &&
+        [[iTermWorkspaceAttention sharedInstance] noteSessionSeen:self.currentSession.guid ?: @""]) {
+        [self updateWorkspaceSidebarLists];
+    }
+}
+
+// Looking at a session is what clears its done or failed mark; the header
+// then counts this window's sessions that are waiting for you.
+- (void)workspaceAttentionRefreshHeader {
+    iTermWorkspaceAttention *attention = [iTermWorkspaceAttention sharedInstance];
+    if ([self workspaceAttentionIsLooking]) {
+        [attention noteSessionSeen:self.currentSession.guid ?: @""];
+    }
+    const NSUInteger count = [attention needsYouCountForSessionIDs:[self workspaceAttentionLiveSessionIDs]];
+    [_contentView setWorkspaceNeedsYouCount:count keyHint:count ? iTermWorkspaceAttentionJumpKeyHint() : @""];
+}
+
+// This window's live sessions: what its header counts and its jump visits.
+- (NSArray<NSString *> *)workspaceAttentionLiveSessionIDs {
+    NSMutableArray<NSString *> *sessionIDs = [NSMutableArray array];
+    for (PTYTab *tab in [self workspaceAllTabs]) {
+        for (PTYSession *session in tab.sessions) {
+            if (session.guid.length && !session.exited) {
+                [sessionIDs addObject:session.guid];
+            }
+        }
+    }
+    return sessionIDs;
+}
+
+// The session the jump goes to next, never the one you are already in.
+- (NSString *)workspaceAttentionJumpTarget {
+    NSString *current = self.currentSession.guid;
+    for (NSString *sessionID in [[iTermWorkspaceAttention sharedInstance] jumpOrderForSessionIDs:[self workspaceAttentionLiveSessionIDs]]) {
+        if (![sessionID isEqualToString:current]) {
+            return sessionID;
+        }
+    }
+    return nil;
+}
+
+- (IBAction)jumpToSessionNeedingYou:(id)sender {
+    NSString *target = [self workspaceAttentionJumpTarget];
+    if (!target) {
+        NSBeep();
+        return;
+    }
+    // The same path as clicking its sidebar row: through the workspace
+    // projection, so a detached tab is shown rather than a black view.
+    [self workspaceRailView:_contentView.workspaceRailView didClickSidebarRowInSection:@"node" identifier:target];
+}
+
+// Returns YES when a session's mark or reason changed.
+- (BOOL)workspaceAttentionAbsorbStatusOfTab:(PTYTab *)tab {
+    const BOOL looking = [self workspaceAttentionIsLooking];
+    BOOL changed = NO;
+    for (PTYSession *session in tab.sessions) {
+        if (!session.guid.length) {
+            continue;
+        }
+        iTermSessionTabStatus *status = session.tabStatus;
+        if ([[iTermWorkspaceAttention sharedInstance] updateSessionID:session.guid
+                                                           statusText:status.statusText
+                                                               detail:status.detailText
+                                                              focused:looking && session == self.currentSession]) {
+            changed = YES;
+        }
+    }
+    return changed;
+}
+
+- (void)workspaceSidebarAddAttentionToRow:(NSMutableDictionary *)row guid:(NSString *)guid live:(BOOL)live {
+    if (!live) {
+        return;
+    }
+    iTermWorkspaceAttention *attention = [iTermWorkspaceAttention sharedInstance];
+    NSString *state = iTermWorkspaceAttentionStateName([attention stateForSessionID:guid]);
+    if (!state) {
+        return;
+    }
+    row[@"attentionState"] = state;
+    NSString *reason = [attention reasonForSessionID:guid];
+    if (reason.length) {
+        row[@"attentionReason"] = reason;
+    }
 }
 
 // Attention = live session whose tab has unseen new output. The new-output bit
@@ -14824,6 +14968,8 @@ static CGFloat iTermDimmingAmount(PSMTabBarControl *tabView) {
     }
     [_contentView setCurrentSessionAlpha:self.currentSession.textview.transparencyAlpha];
     [self updateTabProgress];
+    // Focusing a split pane is looking at it too.
+    [self workspaceAttentionNoteCurrentSessionSeen];
 }
 
 - (NSRect)frameFittingWindowToTabs {
@@ -16958,6 +17104,9 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
 // Returns true if the given menu item is selectable.
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     BOOL result = YES;
+    if ([item action] == @selector(jumpToSessionNeedingYou:)) {
+        return [self workspaceAttentionJumpTarget] != nil;
+    }
     if ([item action] == @selector(detachTmux:) ||
         [item action] == @selector(newTmuxWindow:) ||
         [item action] == @selector(newTmuxTab:) ||
@@ -18239,6 +18388,7 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
 }
 
 - (void)sessionDidTerminate:(PTYSession *)session {
+    [[iTermWorkspaceAttention sharedInstance] forgetSessionID:session.guid ?: @""];
     if (pbHistoryView.delegate == session) {
         pbHistoryView.delegate = nil;
     }
@@ -18480,6 +18630,9 @@ typedef NS_ENUM(NSUInteger, iTermBroadcastCommand) {
 - (void)tabDidChangeTabStatus:(PTYTab *)tab {
     [_contentView.tabBarControl setNeedsDisplay:YES];
     [self updateWorkspaceBranches];
+    if ([self workspaceAttentionAbsorbStatusOfTab:tab]) {
+        [self updateWorkspaceSidebarLists];
+    }
 }
 
 - (void)tab:(PTYTab *)tab didSetMetalEnabled:(BOOL)useMetal {
