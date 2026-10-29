@@ -295,6 +295,7 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
     self = [super initWithFrame:frameRect];
     if (self) {
         self.wantsLayer = YES;
+        self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawDuringViewResize;
         _model = [[iTermWorkspaceFilesTreeModel alloc] init];
         _model.delegate = self;
 
@@ -450,6 +451,9 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 
 - (void)setFrameSize:(NSSize)newSize {
     [super setFrameSize:newSize];
+    // The panel paints its own background and edge in -drawRect:; a resize
+    // that did not repaint left the old width's pixels and a bare band.
+    [self setNeedsDisplay:YES];
     [self setNeedsLayout:YES];
     [self layoutSubtreeIfNeeded];
 }
