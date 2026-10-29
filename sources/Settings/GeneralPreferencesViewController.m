@@ -505,19 +505,10 @@ enum {
             relatedView:nil
                    type:kPreferenceInfoTypeCheckbox];
 
-    [self defineControl:_checkUpdate
-                    key:kPreferenceKeyCheckForUpdatesAutomatically
-            relatedView:nil
-                   type:kPreferenceInfoTypeCheckbox];
-    if ([NSBundle it_isNightlyBuild]) {
-        _checkTestRelease.enabled = NO;
-    } else {
-        _nightlyBuildNotice.hidden = YES;
-    }
-    [self defineControl:_checkTestRelease
-                    key:kPreferenceKeyCheckForTestReleases
-            relatedView:nil
-                   type:kPreferenceInfoTypeCheckbox];
+    // 2O41 has no software updates (it is rebuilt from source), so the
+    // Software Update tab is not offered, and its checkboxes are not defined,
+    // which also keeps them out of settings search.
+    [self removeTabContainingView:_checkUpdate];
 
     // ---------------------------------------------------------------------------------------------
     info = [self defineControl:_useCustomScriptsFolder
@@ -1914,6 +1905,15 @@ enum {
 
 - (NSTabView *)tabView {
     return _tabView;
+}
+
+- (void)removeTabContainingView:(NSView *)view {
+    for (NSTabViewItem *item in [_tabView.tabViewItems copy]) {
+        if (view && [view isDescendantOf:item.view]) {
+            [_tabView removeTabViewItem:item];
+            return;
+        }
+    }
 }
 
 - (CGFloat)minimumWidth {

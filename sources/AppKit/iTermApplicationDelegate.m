@@ -65,7 +65,7 @@
 #import "iTermAPIConnectionIdentifierController.h"
 #import "iTermGraphDatabase.h"
 #import "iTermAPIHelper.h"
-#import "iTermAboutWindowController.h"
+#import "iTermAurelianIdentity.h"
 #import "iTermAdvancedSettingsModel.h"
 #import "iTermAdvancedSettingsModel.h"
 #import "iTermAppHotKeyProvider.h"
@@ -122,7 +122,6 @@
 #import "iTermSessionLauncher.h"
 #import "iTermSubpixelModelBuilder.h"
 #import "iTermSystemVersion.h"
-#import "iTermTipController.h"
 #import "iTermTipWindowController.h"
 #import "iTermToolbeltView.h"
 #import "iTermURLStore.h"
@@ -204,8 +203,6 @@ static BOOL hasBecomeActive = NO;
     IBOutlet NSMenuItem *showFullScreenTabs;
     IBOutlet NSMenuItem *useTransparency;
     IBOutlet NSMenuItem *maximizePane;
-    IBOutlet SUUpdater * suUpdater;
-    IBOutlet NSMenuItem *_showTipOfTheDay;  // Here because we must remove it for older OS versions.
     BOOL quittingBecauseLastWindowClosed_;
 
     IBOutlet NSMenuItem *_splitHorizontallyWithCurrentProfile;
@@ -375,10 +372,6 @@ static NSModalResponse iTermCompareRenderingRunModal(id self, SEL _cmd) {
                                            initWithFrame:NSMakeRect(0, 0, tabColorViewSize.width, tabColorViewSize.height)] autorelease];
     [self addMenuItemView:labelTrackView toMenu:viewMenu title:@"Current Tab Color"];
 
-    if (![iTermTipController sharedInstance]) {
-        [_showTipOfTheDay.menu removeItem:_showTipOfTheDay];
-    }
-
     if ([iTermAdvancedSettingsModel showHintsInSplitPaneMenuItems]) {
         _splitHorizontally.title = [@"─⃞ " stringByAppendingString:_splitHorizontally.title];
         _splitHorizontallyWithCurrentProfile.title = [@"─⃞ " stringByAppendingString:_splitHorizontallyWithCurrentProfile.title];
@@ -482,8 +475,6 @@ static NSModalResponse iTermCompareRenderingRunModal(id self, SEL _cmd) {
             menuItem.state = ![iTermAdvancedSettingsModel noSyncDoNotWarnBeforePastingOneLineEndingInNewlineAtShellPrompt] ? NSControlStateValueOn : NSControlStateValueOff;
         }
         return YES;
-    } else if ([menuItem action] == @selector(showTipOfTheDay:)) {
-        return ![[iTermTipController sharedInstance] showingTip];
     } else if ([menuItem action] == @selector(toggleSecureInput:)) {
         iTermSecureKeyboardEntryController *controller = [iTermSecureKeyboardEntryController sharedInstance];
         if (controller.isEnabled) {
@@ -1639,13 +1630,14 @@ void TurnOnDebugLoggingAutomatically(void) {
     }
 #if DEBUG
     NSMenu *appMenu = [[[[NSApp mainMenu] itemArray] firstObject] submenu];
-    [appMenu addItem:[NSMenuItem separatorItem]];
+    NSMenu *diagnostics = [[appMenu itemWithTitle:@"Diagnostics"] submenu] ?: appMenu;
+    [diagnostics addItem:[NSMenuItem separatorItem]];
 
     NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle:@"Toggle Key Recording" action:@selector(toggleKeyRecording:) keyEquivalent:@""] autorelease];
-    [appMenu addItem:item];
+    [diagnostics addItem:item];
 
     item = [[[NSMenuItem alloc] initWithTitle:@"Replay Recorded Keys" action:@selector(replayRecordedKeys:) keyEquivalent:@""] autorelease];
-    [appMenu addItem:item];
+    [diagnostics addItem:item];
 #endif
 }
 
@@ -1707,11 +1699,6 @@ static iTermKeyEventReplayer *gReplayer;
     [menu addItem:item];
 
     [[iTermBuriedSessions sharedInstance] setMenus:[NSArray arrayWithObjects:_buriedSessions, _statusIconBuriedSessions, nil]];
-
-    item = [[[NSMenuItem alloc] initWithTitle:@"Check For Updates"
-                                       action:@selector(checkForUpdatesFromMenu:)
-                                keyEquivalent:@""] autorelease];
-    [menu addItem:item];
 
     NSMenuItem *mainMenuItem = [[[NSMenuItem alloc] initWithTitle:@"Main Menu" action:nil keyEquivalent:@""] autorelease];
     mainMenuItem.submenu = [[NSApp mainMenu] it_deepCopy];
@@ -2337,12 +2324,6 @@ static iTermKeyEventReplayer *gReplayer;
     [pboard setString:copyString forType:NSPasteboardTypeString];
 }
 
-- (IBAction)checkForUpdatesFromMenu:(id)sender {
-    // Aurelian: the Sparkle updater is disabled for this fork. The update feed
-    // pointed at iTerm2's servers, so checking would try to replace Aurelian
-    // with upstream iTerm2. This action is intentionally a no-op.
-}
-
 - (IBAction)installClaudeCodeIntegration:(id)sender {
     [[iTermClaudeCodeIntegrationMenuController shared] install:sender];
 }
@@ -2963,7 +2944,7 @@ static iTermKeyEventReplayer *gReplayer;
 }
 
 - (IBAction)showAbout:(id)sender {
-    [[iTermAboutWindowController sharedInstance] showWindow:self];
+    [[iTermAurelianAboutWindowController sharedInstance] showWindow:self];
 }
 
 - (void)clearAllDownloads:(id)sender {
@@ -3192,8 +3173,8 @@ static iTermKeyEventReplayer *gReplayer;
                                               forKey:kMarkAlertAction];
 }
 
-- (IBAction)showTipOfTheDay:(id)sender {
-    [[iTermTipController sharedInstance] showTip];
+- (IBAction)showFieldGuide:(id)sender {
+    [[iTermAurelianFieldGuideWindowController sharedInstance] showWindow:self];
 }
 
 - (IBAction)openDashboard:(id)sender {

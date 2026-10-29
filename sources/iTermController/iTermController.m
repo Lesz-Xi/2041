@@ -1335,21 +1335,11 @@ replaceInitialDirectoryForSessionWithGUID:(NSString *)guid
 }
 
 - (void)refreshSoftwareUpdateUserDefaults {
-    BOOL checkForTestReleases = [iTermPreferences boolForKey:kPreferenceKeyCheckForTestReleases];
-    NSString *appCast = checkForTestReleases ?
-        [[NSBundle mainBundle] objectForInfoDictionaryKey:@"SUFeedURLForTesting"] :
-        [[NSBundle mainBundle] objectForInfoDictionaryKey:@"SUFeedURLForFinal"];
-    NSURL *url = [NSURL URLWithString:appCast];
-    NSNumber *shard = @([iTermController shard]);
-    url = [url URLByAppendingQueryParameter:[NSString stringWithFormat:@"shard=%@", shard]];
-    [[iTermUserDefaults userDefaults] setObject:url.absoluteString forKey:@"SUFeedURL"];
-    // Allow Sparkle to update from a zip file containing an "iTerm" directory,
-    // even though our bundle name is now "iTerm2". I had to add this feature
-    // to my fork of Sparkle so I could change the app's name without breaking
-    // auto-update. https://github.com/gnachman/Sparkle, commit
-    // bd6a8df6e63b843f1f8aff79f40bd70907761a99.
-    [[iTermUserDefaults userDefaults] setObject:@"iTerm"
-                                              forKey:@"SUFeedAlternateAppNameKey"];
+    // 2O41 has no update feed: it updates by being rebuilt from source. iTerm2
+    // wrote its own appcast address and app name here on every launch; clear
+    // them so nothing can point an updater at iTerm2's servers.
+    [[iTermUserDefaults userDefaults] removeObjectForKey:@"SUFeedURL"];
+    [[iTermUserDefaults userDefaults] removeObjectForKey:@"SUFeedAlternateAppNameKey"];
 }
 
 - (BOOL)selectionRespectsSoftBoundaries {

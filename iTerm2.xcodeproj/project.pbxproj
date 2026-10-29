@@ -1495,6 +1495,7 @@
 		A62A77972F986BCC007CAA0B /* iTermCharacterWidth.h in Headers */ = {isa = PBXBuildFile; fileRef = A62A77942F986BCC007CAA0B /* iTermCharacterWidth.h */; };
 		A62A77B42F9879A1007CAA0B /* iTermAboutWindow.m in Sources */ = {isa = PBXBuildFile; fileRef = A62A77B12F9879A1007CAA0B /* iTermAboutWindow.m */; };
 		A62A77B52F9879A1007CAA0B /* iTermAboutWindowController.m in Sources */ = {isa = PBXBuildFile; fileRef = A62A77B32F9879A1007CAA0B /* iTermAboutWindowController.m */; };
+		A6F1LES00000000000000D2 /* iTermAurelianIdentity.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1LES00000000000000D1 /* iTermAurelianIdentity.m */; };
 		A62A77B62F9879A1007CAA0B /* iTermAboutWindowController.h in Headers */ = {isa = PBXBuildFile; fileRef = A62A77B22F9879A1007CAA0B /* iTermAboutWindowController.h */; };
 		A62A77B72F9879A1007CAA0B /* iTermAboutWindow.h in Headers */ = {isa = PBXBuildFile; fileRef = A62A77B02F9879A1007CAA0B /* iTermAboutWindow.h */; };
 		A62A77B92F9879B8007CAA0B /* AboutWindow.xib in Resources */ = {isa = PBXBuildFile; fileRef = A62A77B82F9879B8007CAA0B /* AboutWindow.xib */; };
@@ -6997,6 +6998,8 @@
 		A62A77B12F9879A1007CAA0B /* iTermAboutWindow.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermAboutWindow.m; sourceTree = "<group>"; };
 		A62A77B22F9879A1007CAA0B /* iTermAboutWindowController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermAboutWindowController.h; sourceTree = "<group>"; };
 		A62A77B32F9879A1007CAA0B /* iTermAboutWindowController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iTermAboutWindowController.m; sourceTree = "<group>"; };
+		A6F1LES00000000000000D0 /* iTermAurelianIdentity.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermAurelianIdentity.h; sourceTree = "<group>"; };
+		A6F1LES00000000000000D1 /* iTermAurelianIdentity.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermAurelianIdentity.m; sourceTree = "<group>"; };
 		A62A77B82F9879B8007CAA0B /* AboutWindow.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = AboutWindow.xib; sourceTree = "<group>"; };
 		A62A77BE2F987ABD007CAA0B /* SplitPanel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SplitPanel.h; sourceTree = "<group>"; };
 		A62A77BF2F987ABD007CAA0B /* SplitPanel.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SplitPanel.m; sourceTree = "<group>"; };
@@ -11597,6 +11600,8 @@
 				A62A77B12F9879A1007CAA0B /* iTermAboutWindow.m */,
 				A62A77B22F9879A1007CAA0B /* iTermAboutWindowController.h */,
 				A62A77B32F9879A1007CAA0B /* iTermAboutWindowController.m */,
+				A6F1LES00000000000000D0 /* iTermAurelianIdentity.h */,
+				A6F1LES00000000000000D1 /* iTermAurelianIdentity.m */,
 			);
 			path = AboutWindow;
 			sourceTree = "<group>";
@@ -21174,6 +21179,7 @@
 				A6069F2C2DF3AC2A00EE6CC7 /* LLMMetadata.swift in Sources */,
 				A62A77B42F9879A1007CAA0B /* iTermAboutWindow.m in Sources */,
 				A62A77B52F9879A1007CAA0B /* iTermAboutWindowController.m in Sources */,
+				A6F1LES00000000000000D2 /* iTermAurelianIdentity.m in Sources */,
 				535EA4F220D0CB7A00FC81E0 /* iTermSwiftyString.m in Sources */,
 				A6E2A6252B90148400EC6070 /* AtomicHelpers.m in Sources */,
 				A6631A152D6D59E8006C603B /* NotifyingArray.swift in Sources */,
