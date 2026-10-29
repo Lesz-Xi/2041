@@ -292,7 +292,17 @@ A deep audit of the Minimal and popup commits (`eeebeb6`, `debbd73`) and the att
    - Alpha, not hidden: hiding the terminal would move keyboard focus and relayout.
    - It matches opaque mode, where the panel already hid the terminal.
    - **Built (uncommitted; in the run checkout, awaiting a build):** rules 1 and 2.
-3. **One translucent layer per point.** Next step, with Phase 5's transparency pass. The root backing still paints under the rail, header and Files fills, so stacked fills are denser than the slider says (the audit's sheet-plate finding). The fix: the backing paints only where no other fill does.
+3. **One translucent layer per point.** Built (uncommitted; in the run checkout, awaiting a build).
+   - **Problem:** see-through, the backing painted the sheet under the rail, header, Files and the terminal. Stacked fills were denser than the slider said and the terminal was tinted (the audit's sheet-plate finding).
+   - **See-through now:** every point gets one fill:
+     - the backing paints nothing round the well;
+     - the rail, header and Files paint their own fills;
+     - a margin view paints the sheet round the well (the terminal's space minus the rounded well, an even-odd shape);
+     - the well paints only its ring round the terminal, in the terminal's colour at the terminal's alpha;
+     - the terminal paints itself;
+     - the sidecar panel's window no longer paints a second fill under its view.
+   - **Opaque:** rendering is unchanged, since stacking is invisible there. The shapes are rebuilt only while see-through, with actions disabled. The terminal is never masked.
+   - **Not yet measured:** live-resize cost while see-through. Opaque mode keeps the Phase 2 measurement.
 
 ## Phase 5: themes, transparency and acceptance
 

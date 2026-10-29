@@ -53,10 +53,11 @@ test("the well is a rounded underlay; the terminal itself is never masked", () =
   assert.match(root, /selector:@selector\(workspaceTabViewFrameDidChange:\)\s*name:NSViewFrameDidChangeNotification\s*object:_tabView\]/);
   const well = fn(root, "- (void)layoutWorkspaceTerminalWell {");
   assert.match(well, /addSubview:_workspaceTerminalWellView positioned:NSWindowBelow relativeTo:self\.tabView\]/);
-  assert.match(well, /layer\.cornerRadius = iTermWorkspaceTerminalWellRadius\(\);/);
+  assert.match(well, /const CGFloat radius = MIN\(iTermWorkspaceTerminalWellRadius\(\), MIN\(NSWidth\(wellFrame\), NSHeight\(wellFrame\)\) \/ 2\);/);
+  assert.match(well, /layer\.cornerRadius = radius;/);
   assert.match(well, /NSInsetRect\(self\.tabView\.frame, -padding, -padding\)/);
   // See-through terminals (desktop or a background image) draw themselves.
-  assert.match(well, /seeThrough \? NSColor\.clearColor\s*: iTermWorkspaceMainViewBackgroundColorForView\(self, 1\)/);
+  assert.match(well, /\(seeThrough \|\| !_backgroundImage\.hidden\) \? NSColor\.clearColor\s*: iTermWorkspaceMainViewBackgroundColorForView\(self, 1\)/);
   assert.match(well, /!_backgroundImage\.hidden/);
   // With hairlines on, the well's edge is the main view's only line.
   assert.match(well, /iTermWorkspaceChromeShowsHairlines\(\) \? 1\.0 \/ MAX\(1, self\.window\.backingScaleFactor\) : 0/);
@@ -94,7 +95,33 @@ test("a tab switch never repaints the well's margin", () => {
 test("around the well the window is one sheet with the sidebar and header", () => {
   const backing = fn(root, "- (void)setWorkspaceBackingColor:(NSColor *)color {");
   assert.ok(backing.indexOf("workspaceTerminalWellIsActive") < backing.indexOf("revealDesktop"));
-  assert.match(backing, /self\.color = iTermWorkspaceChromeBackgroundColorForView\(self, iTermWorkspaceAlphaForBaseAlpha\(self, iTermWorkspaceChromeBaseAlphaForView\(self\)\)\);/);
+  assert.match(backing, /self\.color = \(iTermWorkspaceTransparencyPercentForWindow\(self\.window\) > 0\s*\? NSColor\.clearColor\s*: iTermWorkspaceChromeBackgroundColorForView\(self, iTermWorkspaceAlphaForBaseAlpha\(self, iTermWorkspaceChromeBaseAlphaForView\(self\)\)\)\);/);
   assert.match(fn(root, "- (NSColor *)workspaceMainHeaderBackgroundColor {"), /iTermWorkspaceChromeBackgroundColorForView/);
   assert.match(fn(root, "- (void)updateWorkspaceMainViewTheme {"), /\[self layoutWorkspaceTerminalWell\];/);
+});
+
+test("see-through, every point of the window gets exactly one translucent fill", () => {
+  // The backing painted the sheet under the sidebar, header, Files and the
+  // terminal, so those were denser than the slider said and the terminal was
+  // tinted. See-through, the backing paints nothing round the well (above);
+  // the margin view paints the sheet round the well and the well its ring.
+  const well = fn(root, "- (void)layoutWorkspaceTerminalWell {");
+  assert.match(well, /const BOOL seeThrough = transparency > 0;/);
+  assert.match(well, /_workspaceTerminalWellRingLayer\.hidden = !seeThrough;\n {4}_workspaceTerminalMarginView\.hidden = !seeThrough;/);
+  // The ring: the rounded well minus the terminal, in the terminal's colour at its alpha.
+  assert.match(well, /CGPathAddRoundedRect\(ring, NULL, wellBounds, radius, radius\);\n {8}CGPathAddRect\(ring, NULL, NSInsetRect\(wellBounds, padding, padding\)\);/);
+  assert.match(well, /_workspaceTerminalWellRingLayer\.fillColor = iTermWorkspaceMainViewBackgroundColorForView\(self, 1\.0 - transparency \/ 100\.0\)\.CGColor;/);
+  // The margin: the terminal's space minus the well, in the sheet's colour.
+  assert.match(well, /CGPathAddRect\(margin, NULL, spaceBounds\);\n {8}CGPathAddRoundedRect\(margin, NULL, NSOffsetRect\(wellFrame, -NSMinX\(space\), -NSMinY\(space\)\), radius, radius\);/);
+  assert.match(root, /_shapeLayer\.fillRule = kCAFillRuleEvenOdd;/);
+  assert.match(well, /_workspaceTerminalWellRingLayer\.fillRule = kCAFillRuleEvenOdd;/);
+  // Decoration never takes a click, and a resize never animates the shapes.
+  const margin = root.slice(root.indexOf("@implementation iTermWorkspaceTerminalMarginView"));
+  assert.match(fn(margin, "- (NSView *)hitTest:(NSPoint)point {"), /return nil;/);
+  assert.match(well, /\[CATransaction setDisableActions:YES\];[\s\S]*\[CATransaction commit\];/);
+  // An expanded sidecar replaces the margin too.
+  assert.match(fn(root, "- (void)setWorkspaceColumnReplacedByExpandedSidecar:(BOOL)replaced {"), /_workspaceTerminalWellView, _workspaceTerminalMarginView \}/);
+  // The sidecar panel's view paints its fill; its see-through window does not as well.
+  assert.equal((root.match(/self\.window\.backgroundColor = self\.window\.opaque \? backgroundColor : NSColor\.clearColor;/g) || []).length, 2);
+  assert.doesNotMatch(root, /self\.window\.backgroundColor = backgroundColor;/);
 });

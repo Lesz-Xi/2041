@@ -577,6 +577,32 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 
 @end
 
+// The sheet round the terminal well while the window is see-through: a shape
+// filling the terminal's space minus the well (layoutWorkspaceTerminalWell).
+// It is decoration, so it never takes a click.
+@interface iTermWorkspaceTerminalMarginView : NSView
+@property(nonatomic, readonly) CAShapeLayer *shapeLayer;
+@end
+
+@implementation iTermWorkspaceTerminalMarginView
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.wantsLayer = YES;
+        _shapeLayer = [CAShapeLayer layer];
+        _shapeLayer.fillRule = kCAFillRuleEvenOdd;
+        [self.layer addSublayer:_shapeLayer];
+    }
+    return self;
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+    return nil;
+}
+
+@end
+
 // Compact left rail: Obsidian-style full-height icon strip. Destinations are
 // Aurelian's (Workspace / Operator / Create / Plugins), not a tool clone.
 @protocol iTermWorkspaceRailIconStripViewDelegate<NSObject>
@@ -2966,7 +2992,9 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     self.layer.backgroundColor = backgroundColor.CGColor;
     if ([self.window isKindOfClass:NSClassFromString(@"iTermWorkspaceSidecarPanel")]) {
         self.window.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
-        self.window.backgroundColor = backgroundColor;
+        // The panel's view paints the fill; a see-through window painting it
+        // too would double it.
+        self.window.backgroundColor = self.window.opaque ? backgroundColor : NSColor.clearColor;
     }
 }
 
@@ -2996,7 +3024,9 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     if ([self.window isKindOfClass:NSClassFromString(@"iTermWorkspaceSidecarPanel")]) {
         self.window.appearance = self.appearance;
         self.window.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
-        self.window.backgroundColor = backgroundColor;
+        // The panel's view paints the fill; a see-through window painting it
+        // too would double it.
+        self.window.backgroundColor = self.window.opaque ? backgroundColor : NSColor.clearColor;
     }
     _expandButton.appearance = self.appearance;
     _sourceOpenFolderButton.appearance = self.appearance;
@@ -9629,6 +9659,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     iTermWorkspaceEdgeHairlineView *_workspaceLeftChromeEdgeView;
     iTermLayerBackedSolidColorView *_workspaceTerminalWellView;
     BOOL _workspaceTerminalWellWasActive;
+    iTermWorkspaceTerminalMarginView *_workspaceTerminalMarginView;
+    CAShapeLayer *_workspaceTerminalWellRingLayer;
     BOOL _tabViewFrameReduced;
     BOOL _haveShownToolbelt;
     iTermStoplightHotbox *_stoplightHotbox;
@@ -10736,8 +10768,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 - (void)setWorkspaceBackingColor:(NSColor *)color {
     if ([self workspaceTerminalWellIsActive]) {
         // Around the well the window is one sheet with the sidebar and the
-        // header, whatever colour the terminal or its tab carries.
-        self.color = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
+        // header, whatever colour the terminal or its tab carries. See-through,
+        // the backing paints nothing: the sidebar, header and Files paint their
+        // own fills and the margin view the sheet round the well
+        // (layoutWorkspaceTerminalWell), so no point gets two translucent fills.
+        self.color = (iTermWorkspaceTransparencyPercentForWindow(self.window) > 0
+                      ? NSColor.clearColor
+                      : iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self))));
         if (_workspaceChromeLiveFill) {
             _workspaceChromeLiveFill.color = [self workspaceLiveFillColor];
         }
@@ -11568,26 +11605,71 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     }
     if (!active || CGRectIsEmpty(self.tabView.frame) || self.tabView.hidden) {
         _workspaceTerminalWellView.hidden = YES;
+        _workspaceTerminalMarginView.hidden = YES;
         return;
     }
     if (!_workspaceTerminalWellView) {
         _workspaceTerminalWellView = [[iTermLayerBackedSolidColorView alloc] initWithFrame:NSZeroRect
                                                                                      color:NSColor.clearColor];
-        _workspaceTerminalWellView.layer.cornerCurve = kCACornerCurveContinuous;
+        _workspaceTerminalWellRingLayer = [CAShapeLayer layer];
+        _workspaceTerminalWellRingLayer.fillRule = kCAFillRuleEvenOdd;
+        [_workspaceTerminalWellView.layer addSublayer:_workspaceTerminalWellRingLayer];
         [self addSubview:_workspaceTerminalWellView positioned:NSWindowBelow relativeTo:self.tabView];
+        _workspaceTerminalMarginView = [[iTermWorkspaceTerminalMarginView alloc] initWithFrame:NSZeroRect];
+        [self addSubview:_workspaceTerminalMarginView positioned:NSWindowBelow relativeTo:_workspaceTerminalWellView];
     }
-    const BOOL seeThrough = iTermWorkspaceTransparencyPercentForWindow(self.window) > 0 ||
-                            !_backgroundImage.hidden;
-    _workspaceTerminalWellView.color = seeThrough ? NSColor.clearColor
-                                                  : iTermWorkspaceMainViewBackgroundColorForView(self, 1);
-    _workspaceTerminalWellView.layer.cornerRadius = iTermWorkspaceTerminalWellRadius();
+    // Opaque, the well is the terminal's colour, rounded, over the sheet the
+    // backing paints. See-through (Transparency in this window), every point
+    // gets exactly one translucent fill: the backing paints nothing, the
+    // margin view paints the sheet round the well, the well only its ring
+    // round the terminal, and the terminal paints itself. Shapes, not masks:
+    // the terminal is never masked.
+    const double transparency = iTermWorkspaceTransparencyPercentForWindow(self.window);
+    const BOOL seeThrough = transparency > 0;
+    const CGFloat padding = iTermWorkspaceTerminalWellPadding();
+    const NSRect wellFrame = NSInsetRect(self.tabView.frame, -padding, -padding);
+    const CGFloat radius = MIN(iTermWorkspaceTerminalWellRadius(), MIN(NSWidth(wellFrame), NSHeight(wellFrame)) / 2);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _workspaceTerminalWellView.color = (seeThrough || !_backgroundImage.hidden) ? NSColor.clearColor
+                                                                              : iTermWorkspaceMainViewBackgroundColorForView(self, 1);
+    // Circular while see-through, so the layer's edge meets the shapes' edge.
+    _workspaceTerminalWellView.layer.cornerCurve = seeThrough ? kCACornerCurveCircular : kCACornerCurveContinuous;
+    _workspaceTerminalWellView.layer.cornerRadius = radius;
     // With hairlines on, the well's edge is the main view's only line.
     _workspaceTerminalWellView.layer.borderWidth =
         iTermWorkspaceChromeShowsHairlines() ? 1.0 / MAX(1, self.window.backingScaleFactor) : 0;
     _workspaceTerminalWellView.layer.borderColor = [self workspaceMainHeaderHairlineColor].CGColor;
-    const CGFloat padding = iTermWorkspaceTerminalWellPadding();
-    _workspaceTerminalWellView.frame = NSInsetRect(self.tabView.frame, -padding, -padding);
+    _workspaceTerminalWellView.frame = wellFrame;
     _workspaceTerminalWellView.hidden = NO;
+    _workspaceTerminalWellRingLayer.hidden = !seeThrough;
+    _workspaceTerminalMarginView.hidden = !seeThrough;
+    if (seeThrough) {
+        // The ring round the terminal, in the terminal's colour at the
+        // terminal's alpha, so the well reads as the terminal's own.
+        const NSRect wellBounds = (NSRect){ NSZeroPoint, wellFrame.size };
+        CGMutablePathRef ring = CGPathCreateMutable();
+        CGPathAddRoundedRect(ring, NULL, wellBounds, radius, radius);
+        CGPathAddRect(ring, NULL, NSInsetRect(wellBounds, padding, padding));
+        _workspaceTerminalWellRingLayer.frame = wellBounds;
+        _workspaceTerminalWellRingLayer.path = ring;
+        CGPathRelease(ring);
+        _workspaceTerminalWellRingLayer.fillColor = iTermWorkspaceMainViewBackgroundColorForView(self, 1.0 - transparency / 100.0).CGColor;
+
+        // The sheet round the well: the terminal's space minus the well.
+        const NSRect space = [self workspaceTerminalSpaceForTerminalFrame:self.tabView.frame];
+        const NSRect spaceBounds = (NSRect){ NSZeroPoint, space.size };
+        CGMutablePathRef margin = CGPathCreateMutable();
+        CGPathAddRect(margin, NULL, spaceBounds);
+        CGPathAddRoundedRect(margin, NULL, NSOffsetRect(wellFrame, -NSMinX(space), -NSMinY(space)), radius, radius);
+        _workspaceTerminalMarginView.frame = space;
+        _workspaceTerminalMarginView.shapeLayer.frame = spaceBounds;
+        _workspaceTerminalMarginView.shapeLayer.path = margin;
+        CGPathRelease(margin);
+        _workspaceTerminalMarginView.shapeLayer.fillColor =
+            iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self))).CGColor;
+    }
+    [CATransaction commit];
 }
 
 // A shared status bar at the top moves down under the header rather than
@@ -12151,7 +12233,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 // Alpha, not hidden: hiding the terminal would move keyboard focus and relayout.
 - (void)setWorkspaceColumnReplacedByExpandedSidecar:(BOOL)replaced {
     const CGFloat alpha = replaced ? 0 : 1;
-    NSView *replacedViews[] = { self.tabView, self.workspaceFilesTreeView, _workspaceLeftChromeEdgeView, _workspaceTerminalWellView };
+    NSView *replacedViews[] = { self.tabView, self.workspaceFilesTreeView, _workspaceLeftChromeEdgeView, _workspaceTerminalWellView, _workspaceTerminalMarginView };
     for (size_t i = 0; i < sizeof(replacedViews) / sizeof(*replacedViews); i++) {
         if (replacedViews[i].alphaValue != alpha) {
             replacedViews[i].alphaValue = alpha;
