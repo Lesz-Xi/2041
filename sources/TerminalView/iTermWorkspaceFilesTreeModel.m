@@ -28,7 +28,6 @@ static const NSUInteger kAurelianFilesTreeMaxExpandedPaths = 256;
 static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.";
 
 @interface iTermWorkspaceFilesTreeModel ()
-@property(nonatomic, strong) NSMutableArray<iTermWorkspaceFilesNode *> *mutableChangeNodes;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, iTermWorkspaceFilesNode *> *nodesByPath;
 @end
 
@@ -41,7 +40,6 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
 - (instancetype)init {
     self = [super init];
     if (self) {
-        _mutableChangeNodes = [NSMutableArray array];
         _nodesByPath = [NSMutableDictionary dictionary];
         _expandedPaths = [NSMutableOrderedSet orderedSet];
         _watching = YES;
@@ -69,10 +67,6 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
 
 - (void)dealloc {
     [self stopWatching];
-}
-
-- (NSArray<iTermWorkspaceFilesNode *> *)changeNodes {
-    return [_mutableChangeNodes copy];
 }
 
 - (NSArray<NSString *> *)expandedPaths {
@@ -104,7 +98,6 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
     NSDictionary *state = @{
         @"expanded": [_expandedPaths array] ?: @[],
         @"selected": _selectedPath ?: @"",
-        @"tab": @(_tab),
         @"scroll": @(_scrollOffset)
     };
     [NSUserDefaults.standardUserDefaults setObject:state forKey:key];
@@ -130,9 +123,8 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
         } else {
             _selectedPath = nil;
         }
-        if (state[@"tab"]) {
-            _tab = [state[@"tab"] integerValue];
-        }
+        // A saved "tab" (All files or Changes) from before is ignored: the
+        // panel shows all files, so no one is left in a view with no way out.
         _scrollOffset = [state[@"scroll"] doubleValue];
     }
     if (root.length) {
@@ -248,7 +240,6 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
     [self stopWatching];
     [self pruneMissingExpandedPaths];
     [_nodesByPath removeAllObjects];
-    [_mutableChangeNodes removeAllObjects];
     _rootNode = nil;
     if (!_rootPath.length) {
         [self.delegate filesTreeModelDidReload:self];
@@ -577,20 +568,13 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
 // Change markers from the shared git status cache: the main thread never runs
 // git. A refresh that lands later re-applies them (-gitStatusDidChange:).
 - (void)reloadGitChanges {
-    [_mutableChangeNodes removeAllObjects];
     if (!_rootPath.length) {
         return;
     }
     NSArray<NSDictionary<NSString *, id> *> *entries =
         [[iTermWorkspaceGitStatusCache sharedInstance] entriesUnderDirectory:_rootPath repoRoot:NULL];
     for (NSDictionary<NSString *, id> *entry in entries) {
-        NSString *absolute = entry[@"path"];
-        iTermWorkspaceFilesNode *node = [[iTermWorkspaceFilesNode alloc] initWithPath:absolute
-                                                                                 name:absolute.lastPathComponent
-                                                                            directory:[entry[@"directory"] boolValue]];
-        node.gitStatus = [self gitStatusFromXY:entry[@"xy"]];
-        [_mutableChangeNodes addObject:node];
-        _nodesByPath[absolute].gitStatus = node.gitStatus;
+        _nodesByPath[entry[@"path"]].gitStatus = [self gitStatusFromXY:entry[@"xy"]];
     }
 }
 
