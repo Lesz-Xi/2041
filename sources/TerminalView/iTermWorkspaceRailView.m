@@ -266,9 +266,9 @@ static void iTermWorkspaceSetScrollLines(NSInteger lines) {
                                              forKey:iTermWorkspaceScrollLinesPreferenceKey];
 }
 
+// The shared Transparency rule (iTermWorkspaceChromeMetrics).
 static double iTermWorkspaceTransparencyPercent(void) {
-    double value = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceTransparencyPreferenceKey];
-    return MIN(100.0, MAX(0.0, value));
+    return iTermWorkspaceChromeTransparencyPercent();
 }
 
 static void iTermWorkspaceSetTransparencyPercent(double value) {
@@ -278,7 +278,7 @@ static void iTermWorkspaceSetTransparencyPercent(double value) {
 }
 
 static CGFloat iTermWorkspaceAlphaForBaseAlpha(CGFloat baseAlpha) {
-    return MAX(0.0, MIN(1.0, baseAlpha * (1.0 - (CGFloat)iTermWorkspaceTransparencyPercent() / 100.0)));
+    return iTermWorkspaceChromeAlpha(baseAlpha);
 }
 
 static void iTermWorkspaceRegisterBundledTerminalFonts(void) {
