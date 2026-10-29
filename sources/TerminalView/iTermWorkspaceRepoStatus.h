@@ -69,4 +69,37 @@ extern NSString *const iTermWorkspaceRepoMonitorDidChangeNotification;
 - (void)stop;
 @end
 
+// Posted on the main thread when a repository's cached status changes;
+// userInfo[iTermWorkspaceGitStatusRootKey] is the repository root.
+extern NSString *const iTermWorkspaceGitStatusCacheDidChangeNotification;
+extern NSString *const iTermWorkspaceGitStatusRootKey;
+
+// git status for the Files rail and the Files tree, which read it on the main
+// thread. A read never runs git: it answers from the cache and, when the
+// answer is missing or stale, asks for a refresh on a background queue; a
+// refresh that changes the answer posts the notification above. One refresh
+// per repository at a time, spaced by at least ten times its last duration and
+// bounded by a timeout. None in a repository that configures its own filters or
+// on a network volume. Untracked directories are listed once, not file by file.
+@interface iTermWorkspaceGitStatusCache : NSObject
++ (instancetype)sharedInstance;
+// Main thread. Entries under `directory` from the last refresh of its
+// repository, each {"path": absolute path, "xy": porcelain v1 code,
+// "directory": YES for an untracked directory}, paths spelled under
+// `directory` as the caller spelled it; nil while not known yet or when
+// `directory` is not in a repository. `repoRoot` receives the root when known.
+- (nullable NSArray<NSDictionary<NSString *, id> *> *)entriesUnderDirectory:(NSString *)directory
+                                                                    repoRoot:(NSString * _Nullable * _Nullable)repoRoot;
+// Main thread. Files under `directory` changed: its repository's next read
+// refreshes it, still spaced as above.
+- (void)invalidateDirectory:(NSString *)directory;
+// Main thread. The root of the repository containing `directory`, once known.
+// A change notification's root is compared against this, not against the
+// directory's spelling, which can differ (/tmp and /private/tmp, symlinks).
+- (nullable NSString *)repositoryRootForDirectory:(NSString *)directory;
+@end
+
+// YES when `path` is `directory` or lies inside it.
+BOOL iTermWorkspacePathIsInside(NSString *path, NSString *directory);
+
 NS_ASSUME_NONNULL_END

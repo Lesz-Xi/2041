@@ -505,10 +505,23 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 }
 
 - (void)setRootPath:(NSString *)rootPath {
+    _model.watching = !self.isHiddenOrHasHiddenAncestor;
     [_model setRootPath:rootPath];
     NSString *name = rootPath.lastPathComponent.length ? rootPath.lastPathComponent : @"Files";
     _titleLabel.stringValue = name.uppercaseString;
     _titleLabel.textColor = iTermFilesTreeDim(self);
+}
+
+// A hidden tree stops watching its folder: agents writing there must not keep
+// reloading a tree nobody sees.
+- (void)viewDidHide {
+    [super viewDidHide];
+    _model.watching = NO;
+}
+
+- (void)viewDidUnhide {
+    [super viewDidUnhide];
+    _model.watching = YES;
 }
 
 - (void)reload {

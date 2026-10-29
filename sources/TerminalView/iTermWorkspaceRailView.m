@@ -169,14 +169,6 @@ static NSString *iTermSidebarCurrentDestination(void) {
     return @"index";
 }
 
-static BOOL iTermFilesRailSectionExpanded(NSString *defaultsKey) {
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    if ([defaults objectForKey:defaultsKey] == nil) {
-        return YES; // default expanded
-    }
-    return [defaults boolForKey:defaultsKey];
-}
-
 static void iTermFilesRailSetSectionExpanded(NSString *defaultsKey, BOOL expanded) {
     [NSUserDefaults.standardUserDefaults setBool:expanded forKey:defaultsKey];
 }
@@ -1146,6 +1138,10 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 @property(nonatomic, strong) WKWebView *filesWebView;
 @property(nonatomic) BOOL filesRailReady;
 @property(nonatomic) NSUInteger sidebarStateRevision;
+@property(nonatomic) BOOL sidebarPushScheduled;
+@property(nonatomic) CFTimeInterval lastSidebarPushTime;
+// What the page last received, without its revision; an equal state is not resent.
+@property(nonatomic, copy, nullable) NSDictionary *lastPushedSidebarContent;
 @property(nonatomic, copy) NSString *firecrawlConnectionState;
 @property(nonatomic, copy) NSArray<NSDictionary *> *mcpConnectionRows;
 @property(nonatomic, copy) NSString *mcpInventoryIssue;
@@ -1305,43 +1301,6 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         [out addObject:row];
     }
     return out;
-}
-
-- (void)pushFilesRailState {
-    if (!self.filesRailReady || !self.filesWebView) {
-        return;
-    }
-    NSDictionary *state = @{
-        @"theme": [self filesRailThemeToken],
-        @"selectedPath": self.selectedFilePath ?: @"",
-        @"openEditors": [self filesRailNormalizedRows:self.openEditorItems],
-        @"items": [self filesRailNormalizedRows:self.fileItems],
-        @"emptyDetail": self.emptyDetail ?: @"",
-        @"sections": @{
-            @"openEditorsExpanded": @(iTermFilesRailSectionExpanded(kFilesRailOpenEditorsExpandedKey)),
-            @"changesExpanded": @(iTermFilesRailSectionExpanded(kFilesRailChangesExpandedKey)),
-            @"projectExpanded": @(iTermFilesRailSectionExpanded(kFilesRailProjectExpandedKey)),
-        },
-    };
-    NSError *error = nil;
-    NSData *data = [NSJSONSerialization dataWithJSONObject:state options:0 error:&error];
-    if (!data || error) {
-        return;
-    }
-    NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-    if (!json.length) {
-        return;
-    }
-    // JSON is embedded as a JS expression via JSON.parse of a quoted string.
-    NSString *escaped = [[json stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"]
-                         stringByReplacingOccurrencesOfString:@"'" withString:@"\\'"];
-    // Prefer template-safe approach: base64
-    NSString *b64 = [data base64EncodedStringWithOptions:0];
-    NSString *js = [NSString stringWithFormat:
-                    @"try{var s=JSON.parse(atob('%@'));if(window.FilesRail){window.FilesRail.setState(s);}}catch(e){}",
-                    b64];
-    [self.filesWebView evaluateJavaScript:js completionHandler:nil];
-    (void)escaped;
 }
 
 #pragma mark - Sidebar surface (Projects + Unfiled)
@@ -1571,11 +1530,39 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     return [iTermSidebarCurrentDestination() isEqualToString:@"plugins"];
 }
 
+// Every tab event (a title, an icon, output starting or stopping) asks for a
+// push, and several callers ask per event. Pushes coalesce into one per
+// run-loop turn, at most ten a second, and an unchanged state is not resent:
+// each push serialises every row and wakes the web page.
+static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
+
 - (void)pushSidebarState {
+    if (self.sidebarPushScheduled) {
+        return;
+    }
+    self.sidebarPushScheduled = YES;
+    const CFTimeInterval since = CACurrentMediaTime() - self.lastSidebarPushTime;
+    const CFTimeInterval delay = MAX(0, kSidebarPushMinimumInterval - since);
+    __weak __typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [weakSelf flushSidebarState];
+    });
+}
+
+// Delivers a scheduled push now, for callers that act on the page right after.
+- (void)flushSidebarState {
+    if (!self.sidebarPushScheduled) {
+        return;
+    }
+    self.sidebarPushScheduled = NO;
+    self.lastSidebarPushTime = CACurrentMediaTime();
+    [self pushSidebarStateNow];
+}
+
+- (void)pushSidebarStateNow {
     if (!self.filesRailReady || !self.filesWebView) {
         return;
     }
-    const NSUInteger revision = ++self.sidebarStateRevision;
     NSMutableArray<NSDictionary *> *projects = [NSMutableArray array];
     for (NSDictionary *item in self.sidebarProjectItems) {
         if (![item isKindOfClass:NSDictionary.class]) {
@@ -1592,8 +1579,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     NSString *workspaceName = self.sidebarWorkspaceName.length ? self.sidebarWorkspaceName
         : (self.sidebarProfileName.length ? self.sidebarProfileName : @"Aurelian");
     NSArray<NSDictionary *> *mcpConnections = [self sidebarMcpConnections];
-    NSDictionary *state = @{
-        @"revision": @(revision),
+    NSDictionary *content = @{
         @"theme": [self filesRailThemeToken],
         @"workspaceName": workspaceName,
         @"profileName": workspaceName,
@@ -1610,6 +1596,13 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
         @"zoom": @(iTermWorkspaceChromeScale()),
     };
+    if ([content isEqualToDictionary:self.lastPushedSidebarContent]) {
+        return;
+    }
+    self.lastPushedSidebarContent = content;
+    const NSUInteger revision = ++self.sidebarStateRevision;
+    NSMutableDictionary *state = [content mutableCopy];
+    state[@"revision"] = @(revision);
     NSError *error = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:state options:0 error:&error];
     if (!data || error) {
@@ -1736,6 +1729,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
     if ([action isEqualToString:@"ready"]) {
         self.filesRailReady = YES;
+        self.lastPushedSidebarContent = nil;
         [self pushSidebarState];
         return;
     }
@@ -1921,6 +1915,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
     self.filesRailReady = YES;
+    self.lastPushedSidebarContent = nil;
     [self pushSidebarState];
 }
 
@@ -1942,22 +1937,18 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 - (void)setFileItems:(NSArray<NSDictionary *> *)fileItems {
     _fileItems = [fileItems copy] ?: @[];
-    [self pushFilesRailState];
 }
 
 - (void)setOpenEditorItems:(NSArray<NSDictionary *> *)openEditorItems {
     _openEditorItems = [openEditorItems copy] ?: @[];
-    [self pushFilesRailState];
 }
 
 - (void)setSelectedFilePath:(NSString *)selectedFilePath {
     _selectedFilePath = [selectedFilePath copy];
-    [self pushFilesRailState];
 }
 
 - (void)setEmptyDetail:(NSString *)emptyDetail {
     _emptyDetail = [emptyDetail copy];
-    [self pushFilesRailState];
 }
 
 - (void)setContentTopInset:(CGFloat)contentTopInset {
@@ -2043,7 +2034,9 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         return;
     }
     // Menu dismissal often leaves the terminal session as first responder.
-    // Push focus into the rail webview, then focus the inline rename input.
+    // Push focus into the rail webview, then focus the inline rename input,
+    // which the pending state push (editing: YES) has to render first.
+    [self flushSidebarState];
     NSWindow *window = self.window;
     if (window) {
         [window makeFirstResponder:self.filesWebView];
@@ -2117,8 +2110,8 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 }
 
 - (void)rebuildRows {
-    // Rendering lives in the TypeScript Files surface (WKWebView).
-    [self pushFilesRailState];
+    // Rendering lives in the TypeScript surface (WKWebView); the sidebar
+    // state push carries everything it shows.
 }
 
 - (void)fileRowDidClick:(iTermFilesRailRow *)sender {
