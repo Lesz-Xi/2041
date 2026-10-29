@@ -44,7 +44,8 @@ test("window sizing counts the header as decoration (otherwise every fit shrinks
   // Regression: without this, fitting the window to the terminal collapsed it
   // to a strip exactly one header tall.
   assert.match(terminal, /- \(NSSize\)windowDecorationSize \{[\s\S]*?decorationSize\.height \+= _contentView\.workspaceChromeReservedHeightForWindowSizing;[\s\S]*?frameRectForContentRect/);
-  assert.match(root, /- \(CGFloat\)workspaceChromeReservedHeightForWindowSizing \{\s*return \[self workspaceMainHeaderHeight\];/);
+  // The header, plus the well's insets (aurelian_terminal_well_test.mjs).
+  assert.match(root, /- \(CGFloat\)workspaceChromeReservedHeightForWindowSizing \{[\s\S]*?return \[self workspaceMainHeaderHeight\] \+ /);
 });
 
 test("the header never paints outside its strip", () => {

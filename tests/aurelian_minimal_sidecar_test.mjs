@@ -69,18 +69,26 @@ test("the drawer divider is space, shown as a line only while handled", () => {
 });
 
 test("cards and the empty script slot are tonal with hairlines off; running work keeps its edge", () => {
-  assert.match(member(context, "func applyChrome(light: Bool) {"),
-    /layer\?\.borderWidth = iTermWorkspaceChromeShowsHairlines\(\) \? 0\.5 : 0/);
-  assert.match(member(context, "private func activityCard("),
-    /if working \{[\s\S]*layer\?\.borderWidth = 0\.5[\s\S]*ContextWorkChrome\.brass/);
+  const cardView = fn(context, "private final class ContextWorkCardView", "\n}\n");
+  const cardChrome = member(cardView, "func applyChrome(light: Bool) {");
+  assert.match(cardChrome, /layer\?\.borderWidth = \(running \|\| iTermWorkspaceChromeShowsHairlines\(\)\) \? 0\.5 : 0/);
+  // The card carries its running state, so restyling it keeps the brass edge.
+  assert.match(cardChrome, /layer\?\.borderColor = running \? ContextWorkChrome\.brass\.withAlphaComponent\(0\.55\)\.cgColor : hair\.cgColor/);
+  assert.match(member(context, "private func activityCard("), /return card\(rows, running: working\)/);
+  assert.match(member(context, "private func card(_ views: [NSView], running: Bool = false) -> NSView {"), /box\.running = running/);
   const slot = fn(context, "private final class ContextScriptWellView", "\n}\n");
   assert.match(member(slot, "override func draw(_ dirtyRect: NSRect) {"), /guard iTermWorkspaceChromeShowsHairlines\(\) else \{ return \}/);
-  assert.match(member(slot, "func configure(title: String, purpose: String, light: Bool) {"),
-    /let outlined = iTermWorkspaceChromeShowsHairlines\(\)/);
+  assert.match(member(slot, "func applyChrome(light: Bool) {"), /if iTermWorkspaceChromeShowsHairlines\(\) \{/);
+  assert.match(member(slot, "func configure(title: String, purpose: String, light: Bool) {"), /applyChrome\(light: light\)/);
 });
 
-test("toggling hairlines reaches the Context view and moves nothing", () => {
-  assert.match(member(context, "@objc func refreshChrome() {"), /rebuild\(\)/);
+test("toggling hairlines restyles the Context view in place, keeping unsaved edits", () => {
+  const refresh = member(context, "@objc func refreshChrome() {");
+  // A rebuild reloads the stored script into the editor; the theme
+  // notification fires on every Transparency slider tick.
+  assert.doesNotMatch(refresh, /rebuild\(\)/);
+  assert.match(refresh, /if let card = view as\? ContextWorkCardView \{\n {16}card\.applyChrome\(light: light\)/);
+  assert.match(refresh, /wellView\.applyChrome\(light: light\)/);
   assert.match(fn(root, "- (void)workspaceChromeThemeDidChange:(NSNotification *)notification {"),
     /\[_contextWorkView refreshChrome\];/);
   // No layout pass reads the switch, so no frame depends on it.

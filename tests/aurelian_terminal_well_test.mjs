@@ -64,6 +64,20 @@ test("the well is a rounded underlay; the terminal itself is never masked", () =
   assert.doesNotMatch(well, /masksToBounds/);
 });
 
+test("window sizing counts the well, so fitting the window never shrinks it", () => {
+  // Fitting sizes the window as terminal + decoration. The terminal frame
+  // already gave up the well's insets; leaving them out of the decoration
+  // shrank the window 36x31pt on every fit (a theme change, closing a tab).
+  const width = fn(root, "- (CGFloat)workspaceChromeReservedWidthForWindowSizing {");
+  assert.match(width, /const NSEdgeInsets well = \[self workspaceTerminalWellInsets\];/);
+  assert.match(width, /well\.left \+ well\.right/);
+  const height = fn(root, "- (CGFloat)workspaceChromeReservedHeightForWindowSizing {");
+  assert.match(height, /\[self workspaceMainHeaderHeight\] \+ well\.top \+ well\.bottom/);
+  // The terminal frame takes exactly those insets.
+  assert.match(fn(root, "- (NSRect)frameByApplyingWorkspaceChromeToTerminalFrame:(NSRect)frame {"),
+    /const NSEdgeInsets well = \[self workspaceTerminalWellInsets\];/);
+});
+
 test("a tab switch never repaints the well's margin", () => {
   // Selecting a tab picked the backing by the sessions' brightness, which on a
   // light theme with the system in Dark mode painted the margin near-black.

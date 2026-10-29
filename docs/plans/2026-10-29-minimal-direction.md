@@ -245,6 +245,39 @@ Branch `feat/2041-attention-queue`.
   - **Fix:** that write is skipped while the well is active. `-setWorkspaceBackingColor:` keeps the sheet there, and the root header now exposes `workspaceTerminalWellIsActive`.
   - **Check:** `tests/aurelian_terminal_well_test.mjs` has a guard test that fails on the code before the fix.
 
+## Audit before Phase 5 (2026-10-29)
+
+A deep audit of the Minimal and popup commits (`eeebeb6`, `debbd73`) and the attention follow-up (`05aa77c`). It combined an independent read of the root view, the Context view and `PseudoTerminal`, then verified each finding against the code. No crash path or layout loop was found.
+
+**Fixed (uncommitted; in the run checkout, awaiting a build):**
+
+- **[High] The window shrank 36×31 pt on every fit:** a theme change, closing a tab or a preference refresh. Window sizing adds decoration to the terminal's size, but the decoration left out the well's insets. The insets now count in `workspaceChromeReservedWidth/HeightForWindowSizing`.
+  - Evidence: two screenshots taken across a theme switch differ by exactly 36×31 pt.
+- **[Medium] Context: a theme notification wiped an unsaved script.**
+  - Cause: `refreshChrome` rebuilt the view, which reloaded the stored script into the editor. That ran for Hairlines, the font and every Transparency slider tick.
+  - Fix: it now restyles the cards, the empty slot and the divider in place. Each card carries its running state, so a running card keeps its brass edge.
+- **[Low] Hairlines left the sidebar's edge line stale until the next resize.** The theme handler now lays the edge out.
+
+**Queued for Phase 5:**
+
+- **[Medium] Match Appearance on Auto does not follow a macOS light/dark flip.** Nothing re-resolves the theme or posts the notification when the system appearance changes.
+- **[Medium] Transparency with the well:** the backing stays a sheet plate at the slider's alpha behind the see-through terminal. The old rule cleared it.
+- **[Medium] Sign-in popups from tabs opened with "+" lose `window.opener`.** The adapter returns nil and opens a plain tab. `iTermBrowserManager` can build from WebKit's configuration.
+- **[Medium] Test infrastructure:**
+  - the well, theme-match and attention XCTests are not in the Xcode project, so CI never runs them;
+  - nothing tests fitting the window twice.
+- **[Low] Remaining items:**
+  - a shared background image's see-through state goes stale on a tab switch;
+  - the cached `normalBackgroundColor` can hold the sheet colour;
+  - App zoom does not re-lay out the well;
+  - a closed popup returns to the last tab, not its opener;
+  - the well widens an existing overlap with a very wide sidecar;
+  - the Hairlines switch is not keyboard-reachable in its menu;
+  - the pill's blink timer has no `dealloc` backstop.
+- **[Hypothesis] Unconfirmed:**
+  - the soft pill's click areas versus its drawn segments;
+  - a gap left by the hidden tab-style row in Settings.
+
 ## Phase 5: themes, transparency and acceptance
 
 - **Every theme:**

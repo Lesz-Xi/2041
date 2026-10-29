@@ -55,6 +55,10 @@ test("every native structural line draws only when the switch is on", () => {
   const strip = root.slice(root.indexOf("@implementation iTermWorkspaceRailIconStripView"));
   const stripDraw = fn(strip, "- (void)drawRect:(NSRect)dirtyRect {");
   assert.ok(stripDraw.indexOf(`if (${gate}) {`) >= 0 && stripDraw.indexOf(`if (${gate}) {`) < stripDraw.indexOf("[hairline stroke]"));
+  // Flipping the switch lays the left edge out at once; nothing else does
+  // until the next resize.
+  assert.match(fn(root, "- (void)workspaceMainViewThemeDidChange:(NSNotification *)notification {"),
+    /\[self layoutWorkspaceLeftChromeEdge\];/);
   const handle = root.slice(root.indexOf("@implementation iTermWorkspaceSidecarResizeHandleView"));
   // The switch gates the sidecar edge first; phase 4 also drops it for the well.
   assert.match(fn(handle, "- (void)drawRect:(NSRect)dirtyRect {"), /if \(!iTermWorkspaceChromeShowsHairlines\(\)( \|\| [^\n]*)?\) \{\n {8}return;\n {4}\}/);

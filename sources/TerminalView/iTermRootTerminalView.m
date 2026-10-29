@@ -10691,6 +10691,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
 - (void)workspaceMainViewThemeDidChange:(NSNotification *)notification {
     [self updateWorkspaceMainViewTheme];
+    // The Hairlines switch posts this too. The left chrome edge is shown or
+    // hidden only when it is laid out, and setNeedsLayout: alone never lays
+    // it out here (this view has no -layout of its own).
+    [self layoutWorkspaceLeftChromeEdge];
     [self setNeedsLayout:YES];
 }
 
@@ -11332,12 +11336,19 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     return [self workspaceSidecarLayoutReservedWidth];
 }
 
+// Window sizing adds these to the terminal's size, so they must count every
+// point the terminal frame gives up, the well's insets included: anything left
+// out shrinks the window by that much on every fit (a theme change, closing a
+// tab) until the well switches off.
 - (CGFloat)workspaceChromeReservedWidthForWindowSizing {
-    return [self retinaRound:[self workspaceRailWidth] + [self workspaceFilesTreeWidth] + [self workspaceSidecarReservedWidthForWindowSizing]];
+    const NSEdgeInsets well = [self workspaceTerminalWellInsets];
+    return [self retinaRound:([self workspaceRailWidth] + [self workspaceFilesTreeWidth] +
+                              [self workspaceSidecarReservedWidthForWindowSizing] + well.left + well.right)];
 }
 
 - (CGFloat)workspaceChromeReservedHeightForWindowSizing {
-    return [self workspaceMainHeaderHeight];
+    const NSEdgeInsets well = [self workspaceTerminalWellInsets];
+    return [self workspaceMainHeaderHeight] + well.top + well.bottom;
 }
 
 - (NSRect)frameByApplyingWorkspaceChromeToFrame:(NSRect)frame {

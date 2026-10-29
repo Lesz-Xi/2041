@@ -470,12 +470,21 @@ final class iTermContextWorkView: NSView {
         rebuild()
     }
 
-    /// Redraws the chrome that follows the Hairlines switch rather than the
-    /// appearance: the drawer divider, the cards and the empty script slot.
+    /// Restyles, in place, the chrome that follows the Hairlines switch rather
+    /// than the appearance: the drawer divider, the cards and the empty script
+    /// slot. Nothing is rebuilt, so an unsaved script edit survives, and the
+    /// theme notification (one per Transparency slider tick) stays cheap.
     @objc func refreshChrome() {
+        let light = usesLight
         dividerView.needsDisplay = true
-        wellView.needsDisplay = true
-        rebuild()
+        wellView.applyChrome(light: light)
+        var pending: [NSView] = [stack]
+        while let view = pending.popLast() {
+            if let card = view as? ContextWorkCardView {
+                card.applyChrome(light: light)
+            }
+            pending.append(contentsOf: view.subviews)
+        }
     }
 
     @objc func apply(_ objcSnapshot: iTermContextSnapshot) {
@@ -654,14 +663,7 @@ final class iTermContextWorkView: NSView {
         for item in lines.suffix(12) {
             rows.append(activityRow(item))
         }
-        let view = card(rows)
-        if working {
-            // A state, not a rule: running work keeps its brass edge with
-            // hairlines off.
-            view.layer?.borderWidth = 0.5
-            view.layer?.borderColor = ContextWorkChrome.brass.withAlphaComponent(0.55).cgColor
-        }
-        return view
+        return card(rows, running: working)
     }
 
     private func activityRow(_ item: ContextSnapshotActivityLine) -> NSView {
@@ -773,8 +775,9 @@ final class iTermContextWorkView: NSView {
         }
     }
 
-    private func card(_ views: [NSView]) -> NSView {
+    private func card(_ views: [NSView], running: Bool = false) -> NSView {
         let box = ContextWorkCardView()
+        box.running = running
         let inner = NSStackView()
         inner.orientation = .vertical
         inner.alignment = .leading
@@ -1432,17 +1435,20 @@ private final class ContextScriptWellView: NSView {
         titleField.textColor = .labelColor
         purposeField.textColor = .secondaryLabelColor
         layer?.cornerRadius = 12
-        // Hairlines off: the empty slot is a recessed tonal well instead of a
-        // dashed outline.
-        let outlined = iTermWorkspaceChromeShowsHairlines()
+        applyChrome(light: light)
+        needsLayout = true
+    }
+
+    /// Hairlines on: a dashed outline (drawn in draw(_:)). Off: a recessed
+    /// tonal well instead.
+    func applyChrome(light: Bool) {
         let fill: NSColor
-        if outlined {
+        if iTermWorkspaceChromeShowsHairlines() {
             fill = light ? NSColor.white.withAlphaComponent(0.03) : NSColor.white.withAlphaComponent(0.025)
         } else {
             fill = light ? NSColor.black.withAlphaComponent(0.035) : NSColor.white.withAlphaComponent(0.04)
         }
         layer?.backgroundColor = fill.cgColor
-        needsLayout = true
         needsDisplay = true
     }
 
@@ -1654,13 +1660,17 @@ private final class ContextScriptEditorView: NSView, NSTextViewDelegate {
 }
 
 private final class ContextWorkCardView: NSView {
+    /// Running work keeps a brass edge whatever the Hairlines switch says: it
+    /// is a state, not a rule.
+    var running = false
+
     override var isFlipped: Bool { true }
 
     func applyChrome(light: Bool) {
         wantsLayer = true
         layer?.cornerRadius = 10
         // Hairlines off: the card is its fill alone.
-        layer?.borderWidth = iTermWorkspaceChromeShowsHairlines() ? 0.5 : 0
+        layer?.borderWidth = (running || iTermWorkspaceChromeShowsHairlines()) ? 0.5 : 0
         let fill = light
             ? NSColor.white.withAlphaComponent(0.42)
             : NSColor.black.withAlphaComponent(0.18)
@@ -1668,7 +1678,7 @@ private final class ContextWorkCardView: NSView {
             ? NSColor.black.withAlphaComponent(0.09)
             : NSColor(calibratedRed: 231/255, green: 226/255, blue: 216/255, alpha: 0.10)
         layer?.backgroundColor = fill.cgColor
-        layer?.borderColor = hair.cgColor
+        layer?.borderColor = running ? ContextWorkChrome.brass.withAlphaComponent(0.55).cgColor : hair.cgColor
     }
 }
 
