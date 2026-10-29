@@ -26,18 +26,11 @@
 NS_ASSUME_NONNULL_BEGIN
 
 static NSString *const iTermWorkspaceChromeThemePreferenceKey = @"NoSyncWorkspaceChromeTheme";
-static NSString *const iTermWorkspaceMainViewThemePreferenceKey = @"NoSyncWorkspaceMainViewTheme";
 static NSString *const iTermWorkspaceChromeThemeAuto = @"auto";
 static NSString *const iTermWorkspaceChromeThemeLight = @"light";
 static NSString *const iTermWorkspaceChromeThemeDark = @"dark";
 static NSString *const iTermWorkspaceChromeThemeMaterialLight = @"material-light";
 static NSString *const iTermWorkspaceChromeThemeMaterialDark = @"material-dark";
-static NSString *const iTermWorkspaceMainViewThemeWhite = @"white";
-static NSString *const iTermWorkspaceMainViewThemePorcelain = @"porcelain";
-static NSString *const iTermWorkspaceMainViewThemeMercury = @"mercury";
-static NSString *const iTermWorkspaceMainViewThemeSilver = @"silver";
-static NSString *const iTermWorkspaceMainViewThemeTungsten = @"tungsten";
-static NSString *const iTermWorkspaceMainViewThemeBlack = @"black";
 static NSString *const iTermAurelianTerminalMainViewThemeEnvironmentKey = @"AURELIAN_TERMINAL_MAIN_VIEW_THEME";
 static NSString *const iTermAurelianWorkspaceChromeThemeEnvironmentKey = @"AURELIAN_WORKSPACE_CHROME_THEME";
 static NSString *const iTermWorkspaceCursorStylePreferenceKey = @"NoSyncWorkspaceCursorStyle";
@@ -57,33 +50,15 @@ static BOOL iTermWorkspaceChromeThemeIsValidForEnvironment(NSString *theme) {
            iTermWorkspaceThemeIsPaired(theme);
 }
 
-// Twin-Sparrow maps these names to its own themes (graphite → graphite, ...),
-// so a paired theme must reach child processes unchanged.
-static BOOL iTermWorkspaceMainViewThemeIsValidForEnvironment(NSString *theme) {
-    return [theme isEqualToString:iTermWorkspaceMainViewThemeWhite] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemePorcelain] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeMercury] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeSilver] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeTungsten] ||
-           [theme isEqualToString:iTermWorkspaceMainViewThemeBlack] ||
-           iTermWorkspaceThemeIsPaired(theme);
-}
-
 static NSString *iTermWorkspaceChromeThemeForEnvironment(void) {
     NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     return iTermWorkspaceChromeThemeIsValidForEnvironment(theme) ? theme : iTermWorkspaceChromeThemeLight;
 }
 
+// What the TUI is told the main view wears: the Appearance's own terminal
+// unless one was chosen (iTermWorkspacePairedTheme.h).
 static NSString *iTermWorkspaceMainViewThemeForEnvironment(void) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceMainViewThemePreferenceKey];
-    if (iTermWorkspaceMainViewThemeIsValidForEnvironment(theme)) {
-        return theme;
-    }
-    NSString *legacyTheme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
-    if (iTermWorkspaceMainViewThemeIsValidForEnvironment(legacyTheme)) {
-        return legacyTheme;
-    }
-    return iTermWorkspaceMainViewThemeMercury;
+    return iTermWorkspaceMainViewResolvedTheme();
 }
 
 static BOOL iTermWorkspaceCursorStyleIsValidForEnvironment(NSString *style) {

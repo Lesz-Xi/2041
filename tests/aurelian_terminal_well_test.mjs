@@ -1,0 +1,86 @@
+// Minimal's terminal well (phase 2, on by default; NoSyncWorkspaceTerminalWell
+// NO turns it off): the terminal sits inset in a rounded well of its own
+// colour, set into one sheet with the sidebar and header. The geometry is
+// covered by ModernTests/iTermWorkspaceTerminalWellTests.m; these are the
+// root view's wiring checks.
+// Run: node --test tests/aurelian_terminal_well_test.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const fn = (source, signature) => {
+  const start = source.indexOf(signature);
+  assert.notEqual(start, -1, `missing ${signature}`);
+  return source.slice(start, source.indexOf("\n}\n", start) + 2);
+};
+const metrics = read("sources/TerminalView/iTermWorkspaceChromeMetrics.m");
+const root = read("sources/TerminalView/iTermRootTerminalView.m");
+
+test("one home for the well's numbers, on by default", () => {
+  assert.match(metrics, /iTermWorkspaceChromeTerminalWellKey = @"NoSyncWorkspaceTerminalWell";/);
+  // Unset means on; only an explicit NO turns the well off.
+  assert.match(fn(metrics, "BOOL iTermWorkspaceChromeShowsTerminalWell(void) {"),
+    /objectForKey:iTermWorkspaceChromeTerminalWellKey\];\n {4}return \[value isKindOfClass:NSNumber\.class\] \? value\.boolValue : YES;/);
+  for (const [name, value] of [["Radius", 14], ["Margin", 10], ["Padding", 8]]) {
+    assert.match(metrics, new RegExp(`static const CGFloat kTerminalWell${name} = ${value};`));
+  }
+  // Nothing outside the metrics names a well size.
+  assert.doesNotMatch(root, /kTerminalWell(Radius|Margin|Padding)/);
+});
+
+test("the terminal is inset into the well, and the column keeps a usable terminal", () => {
+  const terminal = fn(root, "- (NSRect)frameByApplyingWorkspaceChromeToTerminalFrame:(NSRect)frame {");
+  assert.ok(terminal.indexOf("workspaceMainHeaderHeight") < terminal.indexOf("workspaceTerminalWellInsets"),
+    "the well insets after the header has taken its strip");
+  assert.match(terminal, /NSMinX\(result\) \+ well\.left,\s*NSMinY\(result\) \+ well\.bottom,/);
+  assert.match(fn(root, "- (NSRect)frameByApplyingWorkspaceChromeToFrame:(NSRect)frame {"),
+    /terminalWidthAfterLeft - kWorkspaceMinimumTerminalLayoutWidth - well\.left - well\.right/);
+  assert.match(fn(root, "- (NSEdgeInsets)workspaceTerminalWellInsets {"), /if \(!\[self workspaceMainHeaderVisible\]\) \{\n {8}return NSEdgeInsetsZero;/);
+});
+
+test("code that measures from the terminal's edges measures from its space", () => {
+  assert.match(fn(root, "- (NSRect)workspaceLiveTerminalReservationRect {"),
+    /NSRect tab = \[self workspaceTerminalSpaceForTerminalFrame:self\.tabView\.frame\];/);
+  assert.match(fn(root, "- (CGFloat)workspaceRailContentAlignedTopInset {"),
+    /NSMaxY\(space\)/);
+  const space = fn(root, "- (NSRect)workspaceTerminalSpaceForTerminalFrame:(NSRect)frame {");
+  assert.match(space, /NSMinX\(frame\) - well\.left,\s*NSMinY\(frame\) - well\.bottom,\s*NSWidth\(frame\) \+ well\.left \+ well\.right,\s*NSHeight\(frame\) \+ well\.top \+ well\.bottom/);
+});
+
+test("the well is a rounded underlay; the terminal itself is never masked", () => {
+  assert.match(root, /_tabView\.postsFrameChangedNotifications = YES;/);
+  assert.match(root, /selector:@selector\(workspaceTabViewFrameDidChange:\)\s*name:NSViewFrameDidChangeNotification\s*object:_tabView\]/);
+  const well = fn(root, "- (void)layoutWorkspaceTerminalWell {");
+  assert.match(well, /addSubview:_workspaceTerminalWellView positioned:NSWindowBelow relativeTo:self\.tabView\]/);
+  assert.match(well, /layer\.cornerRadius = iTermWorkspaceTerminalWellRadius\(\);/);
+  assert.match(well, /NSInsetRect\(self\.tabView\.frame, -padding, -padding\)/);
+  // See-through terminals (desktop or a background image) draw themselves.
+  assert.match(well, /seeThrough \? NSColor\.clearColor\s*: iTermWorkspaceMainViewBackgroundColorForView\(self, 1\)/);
+  assert.match(well, /!_backgroundImage\.hidden/);
+  // With hairlines on, the well's edge is the main view's only line.
+  assert.match(well, /iTermWorkspaceChromeShowsHairlines\(\) \? 1\.0 \/ MAX\(1, self\.window\.backingScaleFactor\) : 0/);
+  assert.doesNotMatch(root, /tabView\.layer\.(cornerRadius|masksToBounds|mask)\b/);
+  assert.doesNotMatch(well, /masksToBounds/);
+});
+
+test("a tab switch never repaints the well's margin", () => {
+  // Selecting a tab picked the backing by the sessions' brightness, which on a
+  // light theme with the system in Dark mode painted the margin near-black.
+  const terminal = read("sources/TerminalView/PseudoTerminal.m");
+  const guard = terminal.indexOf("if (![_contentView workspaceTerminalWellIsActive]) {");
+  assert.ok(guard > 0, "the tab-switch backing is skipped while the well is active");
+  for (const write of ["_contentView.color = [NSColor colorWithSRGBRed:170/255.0", "_contentView.color = [NSColor windowBackgroundColor];"]) {
+    const at = terminal.indexOf(write);
+    assert.ok(at > guard && at < terminal.indexOf("\n    }\n", guard), `${write} sits inside the guard`);
+  }
+  assert.match(read("sources/TerminalView/iTermRootTerminalView.h"), /- \(BOOL\)workspaceTerminalWellIsActive;/);
+});
+
+test("around the well the window is one sheet with the sidebar and header", () => {
+  const backing = fn(root, "- (void)setWorkspaceBackingColor:(NSColor *)color {");
+  assert.ok(backing.indexOf("workspaceTerminalWellIsActive") < backing.indexOf("revealDesktop"));
+  assert.match(backing, /self\.color = iTermWorkspaceChromeBackgroundColorForView\(self, iTermWorkspaceAlphaForBaseAlpha\(iTermWorkspaceChromeBaseAlphaForView\(self\)\)\);/);
+  assert.match(fn(root, "- (NSColor *)workspaceMainHeaderBackgroundColor {"), /iTermWorkspaceChromeBackgroundColorForView/);
+  assert.match(fn(root, "- (void)updateWorkspaceMainViewTheme {"), /\[self layoutWorkspaceTerminalWell\];/);
+});

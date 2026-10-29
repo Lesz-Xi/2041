@@ -200,6 +200,10 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 // Apply a tab or window backing color without masking the terminal's transparency.
 - (void)setWorkspaceBackingColor:(NSColor *)color;
 
+// Whether the terminal sits in Minimal's rounded well. The backing around it is
+// then the window's sheet, which -setWorkspaceBackingColor: keeps.
+- (BOOL)workspaceTerminalWellIsActive;
+
 // Perform a layout pass on the toolbelt, and hide/show it as needed.
 - (void)updateToolbeltFrameForWindow:(NSWindow *)thisWindow;
 - (void)updateToolbeltForWindow:(NSWindow *)thisWindow;

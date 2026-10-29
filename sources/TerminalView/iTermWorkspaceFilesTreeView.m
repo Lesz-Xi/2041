@@ -496,6 +496,9 @@ static BOOL iTermFilesTreeApplicationExists(NSString *bundleID, NSString *path) 
 - (void)drawRect:(NSRect)dirtyRect {
     [iTermFilesTreeBackground(self) setFill];
     NSRectFill(self.bounds);
+    if (!iTermWorkspaceChromeShowsHairlines()) {
+        return;
+    }
     [iTermFilesTreeHairline(self) setStroke];
     NSBezierPath *edge = [NSBezierPath bezierPath];
     [edge moveToPoint:NSMakePoint(NSWidth(self.bounds) - 0.5, 0)];

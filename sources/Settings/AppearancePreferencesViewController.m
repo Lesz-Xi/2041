@@ -18,7 +18,8 @@ NSString *const iTermProcessTypeDidChangeNotification = @"iTermProcessTypeDidCha
 @end
 
 @implementation AppearancePreferencesViewController {
-    // This is actually the tab style. See TAB_STYLE_XXX defines.
+    // The tab style. 2041 has one, Minimal, so the nib hides this row and
+    // nothing defines it as a control.
     IBOutlet NSPopUpButton *_tabStyle;
     IBOutlet NSTextField *_tabStyleLabel;
 
@@ -136,17 +137,6 @@ NSString *const iTermProcessTypeDidChangeNotification = @"iTermProcessTypeDidCha
                    relatedView:nil
                           type:kPreferenceInfoTypeCheckbox];
     info.onChange = ^{ [weakSelf postRefreshNotification]; };
-
-    info = [self defineControl:_tabStyle
-                           key:kPreferenceKeyTabStyle
-                   relatedView:_tabStyleLabel
-                          type:kPreferenceInfoTypePopup];
-    // updateAppearance and kRefreshTerminalNotification are handled by
-    // iTermApplicationDelegate's iTermPreferenceDidChangeNotification observer.
-    info.hasDefaultValue = ^BOOL{
-        return [weakSelf unsignedIntegerForKey:kPreferenceKeyTabStyle] == TAB_STYLE_AUTOMATIC;
-    };
-    [self updateNonDefaultIndicatorVisibleForInfo:info];
 
     info = [self defineControl:_sideMargins
                            key:kPreferenceKeySideMargins

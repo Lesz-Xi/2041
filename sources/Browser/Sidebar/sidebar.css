@@ -2,6 +2,16 @@
    Conductor-inspired type hierarchy and monograms; Hara surface (hairlines,
    monochrome selection, one status accent + optional per-session color). */
 
+/* Structural rules (between sections) draw in --sb-rule, clear unless the
+   workspace Hairlines switch is on. A rule keeps its own space either way, so
+   turning the switch moves nothing. Focus rings keep --sb-hairline. */
+html {
+  --sb-rule: transparent;
+}
+html[data-hairlines="on"] {
+  --sb-rule: var(--sb-hairline);
+}
+
 :root,
 [data-theme="light"] {
   --sb-bg: transparent;
@@ -336,11 +346,13 @@ body {
   box-shadow: inset 0 0 0 1px var(--sb-hairline);
 }
 
+/* Minimal separates sections by space; with the Hairlines switch on, the rule
+   draws inside the same gap, so turning it on moves nothing. */
 .rail-rule {
   flex: 0 0 auto;
   height: 1px;
-  margin: 2px 16px 6px;
-  background: var(--sb-hairline);
+  margin: 9px 16px 11px;
+  background: var(--sb-rule);
   transform: scaleY(0.5);
   transform-origin: top;
 }
@@ -464,9 +476,9 @@ body {
   padding: 0 6px;
 }
 .section.loose {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 0.5px solid var(--sb-hairline);
+  margin-top: 13px;
+  padding-top: 13px;
+  border-top: 0.5px solid var(--sb-rule);
 }
 
 /* Section label only ("Projects", "Unfiled") — not a project identity row */
@@ -510,7 +522,8 @@ body {
   color: var(--sb-ink-secondary);
 }
 
-/* ── Project identity header — square >_ tile, not a letter monogram ─ */
+/* ── Project identity header — a >_ glyph on the sheet (Minimal: no tile),
+   not a letter monogram ─ */
 .project-header {
   display: flex;
   align-items: center;
@@ -537,7 +550,7 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: 5px;
-  background: var(--sb-avatar-bg);
+  background: transparent;
   color: var(--sb-ink-secondary);
 }
 .project-header .chevron.custom {
@@ -881,9 +894,9 @@ body {
 }
 .integration-section,
 .script-section {
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 0.5px solid var(--sb-hairline);
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 0.5px solid var(--sb-rule);
 }
 
 /* Sidecar marks are 12×12 with a 0.7 stroke. Keep every rail SVG on that

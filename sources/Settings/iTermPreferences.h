@@ -26,6 +26,7 @@ typedef NS_ENUM(NSInteger, iTermOpenTmuxWindowsMode) {
 };
 
 // Values for kPreferenceKeyTabStyle. Do not alter values in this enumeration as they are saved in the preferences.
+// 2041 has one tab style, Minimal: +[iTermPreferences computedTabStyle] reads every stored value as Minimal.
 typedef NS_ENUM(int, iTermPreferencesTabStyle) {
     TAB_STYLE_LIGHT = 0,
     TAB_STYLE_DARK = 1,

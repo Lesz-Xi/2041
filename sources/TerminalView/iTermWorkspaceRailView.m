@@ -210,20 +210,15 @@ static BOOL iTermWorkspaceMainViewThemeIsValid(NSString *theme) {
            iTermWorkspaceThemeIsPaired(theme);
 }
 
+// The main view follows the Appearance unless a terminal theme was chosen
+// (iTermWorkspacePairedTheme.h).
 static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceMainViewThemePreferenceKey];
-    if (iTermWorkspaceMainViewThemeIsValid(theme)) {
-        return theme;
-    }
-    NSString *legacyTheme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
-    if (iTermWorkspaceMainViewThemeIsValid(legacyTheme)) {
-        return legacyTheme;
-    }
-    return iTermWorkspaceMainViewThemeMercury;
+    return iTermWorkspaceMainViewResolvedTheme();
 }
 
 static void iTermWorkspaceMainViewSetCurrentTheme(NSString *theme) {
-    NSString *validTheme = iTermWorkspaceMainViewThemeIsValid(theme) ? theme : iTermWorkspaceMainViewThemeMercury;
+    NSString *validTheme = ([theme isEqualToString:iTermWorkspaceMainViewThemeMatchAppearance] ||
+                            iTermWorkspaceMainViewThemeIsValid(theme)) ? theme : iTermWorkspaceMainViewThemeMatchAppearance;
     [NSUserDefaults.standardUserDefaults setObject:validTheme forKey:iTermWorkspaceMainViewThemePreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
@@ -345,7 +340,10 @@ static void iTermWorkspaceSetPairedTheme(NSString *theme) {
         return;
     }
     [NSUserDefaults.standardUserDefaults setObject:theme forKey:iTermWorkspaceChromeThemePreferenceKey];
-    [NSUserDefaults.standardUserDefaults setObject:theme forKey:iTermWorkspaceMainViewThemePreferenceKey];
+    // The main view follows the Appearance from now on, so a later sidebar
+    // theme brings its own terminal with it.
+    [NSUserDefaults.standardUserDefaults setObject:iTermWorkspaceMainViewThemeMatchAppearance
+                                            forKey:iTermWorkspaceMainViewThemePreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
 
@@ -353,18 +351,6 @@ static void iTermWorkspaceChromeSetCurrentTheme(NSString *theme) {
     NSString *validTheme = iTermWorkspaceChromeThemeIsValid(theme) ? theme : iTermWorkspaceChromeThemeLight;
     [NSUserDefaults.standardUserDefaults setObject:validTheme forKey:iTermWorkspaceChromeThemePreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
-}
-
-static iTermPreferencesTabStyle iTermWorkspaceCurrentTerminalTabStyle(void) {
-    iTermPreferencesTabStyle style = (iTermPreferencesTabStyle)[iTermPreferences intForKey:kPreferenceKeyTabStyle];
-    if (style == TAB_STYLE_MINIMAL || style == TAB_STYLE_COMPACT) {
-        return style;
-    }
-    return TAB_STYLE_AUTOMATIC;
-}
-
-static void iTermWorkspaceSetTerminalTabStyle(iTermPreferencesTabStyle style) {
-    [iTermPreferences setInt:style forKey:kPreferenceKeyTabStyle];
 }
 
 static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
@@ -1595,6 +1581,7 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
         @"nodesFilter": self.sidebarNodesFilter ?: @"all",
         @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
         @"zoom": @(iTermWorkspaceChromeScale()),
+        @"hairlines": @(iTermWorkspaceChromeShowsHairlines()),
     };
     if ([content isEqualToDictionary:self.lastPushedSidebarContent]) {
         return;
@@ -2299,19 +2286,21 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     [iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(lightTheme ? 0.98 : 1.0)) setFill];
     NSRectFill(self.bounds);
 
-    const CGFloat scale = MAX(1, self.window.backingScaleFactor);
-    const CGFloat hairlineWidth = 1.0 / scale;
-    NSColor *seamColor = lightTheme ? [NSColor colorWithCalibratedWhite:0 alpha:0.060]
-                                    : [NSColor colorWithCalibratedRed:54.0 / 255.0 green:52.0 / 255.0 blue:47.0 / 255.0 alpha:0.46];
-    [seamColor setFill];
-    NSRectFill(NSMakeRect(NSMaxX(self.bounds) - hairlineWidth, 0, hairlineWidth, NSHeight(self.bounds)));
+    if (iTermWorkspaceChromeShowsHairlines()) {
+        const CGFloat scale = MAX(1, self.window.backingScaleFactor);
+        const CGFloat hairlineWidth = 1.0 / scale;
+        NSColor *seamColor = lightTheme ? [NSColor colorWithCalibratedWhite:0 alpha:0.060]
+                                        : [NSColor colorWithCalibratedRed:54.0 / 255.0 green:52.0 / 255.0 blue:47.0 / 255.0 alpha:0.46];
+        [seamColor setFill];
+        NSRectFill(NSMakeRect(NSMaxX(self.bounds) - hairlineWidth, 0, hairlineWidth, NSHeight(self.bounds)));
 
-    // Settings is native, bottom-anchored chrome. Keeping it outside WebKit
-    // prevents an intrinsic-height sidebar document from pushing it below the
-    // visible rail during fullscreen and live-resize transitions.
-    const CGFloat separatorY = NSMinY([self settingsButtonFrame]) - 7;
-    [seamColor setFill];
-    NSRectFill(NSMakeRect(0, separatorY, NSWidth(self.bounds), hairlineWidth));
+        // The line above Settings, which is native, bottom-anchored chrome.
+        // Keeping it outside WebKit prevents an intrinsic-height sidebar
+        // document from pushing it below the visible rail during fullscreen
+        // and live-resize transitions.
+        const CGFloat separatorY = NSMinY([self settingsButtonFrame]) - 7;
+        NSRectFill(NSMakeRect(0, separatorY, NSWidth(self.bounds), hairlineWidth));
+    }
     [self drawSettingsButton];
 }
 
@@ -2566,7 +2555,9 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(workspaceMainViewThemeMenuItemDidClick:) keyEquivalent:@""];
     item.target = self;
     item.representedObject = theme;
-    item.state = [iTermWorkspaceMainViewCurrentTheme() isEqualToString:theme] ? NSControlStateValueOn : NSControlStateValueOff;
+    // The check shows the choice (Match Appearance, or one theme), not what
+    // Match Appearance resolves to.
+    item.state = [iTermWorkspaceMainViewThemeChoice() isEqualToString:theme] ? NSControlStateValueOn : NSControlStateValueOff;
     return item;
 }
 
@@ -2616,20 +2607,6 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     }
 }
 
-- (NSMenuItem *)workspaceTerminalTabStyleMenuItemWithTitle:(NSString *)title style:(iTermPreferencesTabStyle)style {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(workspaceTerminalTabStyleMenuItemDidClick:) keyEquivalent:@""];
-    item.target = self;
-    item.representedObject = @(style);
-    item.state = (iTermWorkspaceCurrentTerminalTabStyle() == style) ? NSControlStateValueOn : NSControlStateValueOff;
-    return item;
-}
-
-- (void)workspaceTerminalTabStyleMenuItemDidClick:(NSMenuItem *)sender {
-    if ([sender.representedObject isKindOfClass:NSNumber.class]) {
-        iTermWorkspaceSetTerminalTabStyle((iTermPreferencesTabStyle)[sender.representedObject intValue]);
-    }
-}
-
 - (NSMenuItem *)workspaceTransparencyMenuItem {
     NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 54)];
     NSTextField *label = [NSTextField newLabelStyledTextField];
@@ -2666,6 +2643,32 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
             break;
         }
     }
+}
+
+// One switch: Minimal draws no structural lines unless this is on.
+- (NSMenuItem *)workspaceHairlinesMenuItem {
+    NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 34)];
+    NSTextField *label = [NSTextField newLabelStyledTextField];
+    label.frame = NSMakeRect(14, 9, 154, 17);
+    label.stringValue = @"Hairlines";
+    label.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
+    [view addSubview:label];
+    NSSwitch *toggle = [[NSSwitch alloc] initWithFrame:NSZeroRect];
+    toggle.controlSize = NSControlSizeSmall;
+    [toggle sizeToFit];
+    toggle.frameOrigin = NSMakePoint(248 - NSWidth(toggle.frame), round((34 - NSHeight(toggle.frame)) / 2));
+    toggle.state = iTermWorkspaceChromeShowsHairlines() ? NSControlStateValueOn : NSControlStateValueOff;
+    toggle.target = self;
+    toggle.action = @selector(workspaceHairlinesSwitchDidChange:);
+    toggle.accessibilityLabel = @"Hairlines";
+    [view addSubview:toggle];
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Hairlines" action:nil keyEquivalent:@""];
+    item.view = view;
+    return item;
+}
+
+- (void)workspaceHairlinesSwitchDidChange:(NSSwitch *)sender {
+    iTermWorkspaceSetChromeShowsHairlines(sender.state == NSControlStateValueOn);
 }
 
 - (NSMenuItem *)workspaceChromeZoomMenuItem {
@@ -2773,6 +2776,7 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     [menu addItem:[self workspaceChromeZoomMenuItem]];
     [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal main view"]];
+    [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Match Appearance" theme:iTermWorkspaceMainViewThemeMatchAppearance]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"White" theme:iTermWorkspaceMainViewThemeWhite]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Porcelain" theme:iTermWorkspaceMainViewThemePorcelain]];
     [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Mercury" theme:iTermWorkspaceMainViewThemeMercury]];
@@ -2803,10 +2807,7 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Scroll speed"]];
     [menu addItem:[self workspaceScrollSpeedMenuItem]];
     [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal tab style"]];
-    [menu addItem:[self workspaceTerminalTabStyleMenuItemWithTitle:@"Minimal" style:TAB_STYLE_MINIMAL]];
-    [menu addItem:[self workspaceTerminalTabStyleMenuItemWithTitle:@"Regular" style:TAB_STYLE_AUTOMATIC]];
-    [menu addItem:[self workspaceTerminalTabStyleMenuItemWithTitle:@"Compact" style:TAB_STYLE_COMPACT]];
+    [menu addItem:[self workspaceHairlinesMenuItem]];
     return menu;
 }
 

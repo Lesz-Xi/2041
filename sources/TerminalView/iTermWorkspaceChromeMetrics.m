@@ -7,11 +7,20 @@
 
 static NSString *const iTermWorkspaceChromeZoomPercentKey = @"NoSyncWorkspaceChromeZoomPercent";
 static NSString *const iTermWorkspaceChromeTransparencyKey = @"NoSyncWorkspaceTransparency";
+static NSString *const iTermWorkspaceChromeHairlinesKey = @"NoSyncWorkspaceHairlines";
+static NSString *const iTermWorkspaceChromeTerminalWellKey = @"NoSyncWorkspaceTerminalWell";
+static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 NSString *const iTermWorkspaceChromeZoomDidChangeNotification = @"iTermWorkspaceChromeZoomDidChangeNotification";
 
 static const CGFloat kMinPercent = 80;
 static const CGFloat kMaxPercent = 140;
 static const CGFloat kDefaultPercent = 100;
+
+static const CGFloat kTerminalWellRadius = 14;
+static const CGFloat kTerminalWellMargin = 10;
+static const CGFloat kTerminalWellPadding = 8;
+static const CGFloat kTerminalWellMinimumWindowWidth = 640;
+static const CGFloat kTerminalWellMinimumWindowHeight = 360;
 
 static CGFloat iTermWorkspaceChromeClampedPercent(CGFloat percent) {
     if (!isfinite(percent)) {
@@ -57,4 +66,40 @@ double iTermWorkspaceChromeTransparencyPercent(void) {
 
 CGFloat iTermWorkspaceChromeAlpha(CGFloat baseAlpha) {
     return MAX(0.0, MIN(1.0, baseAlpha * (1.0 - (CGFloat)iTermWorkspaceChromeTransparencyPercent() / 100.0)));
+}
+
+BOOL iTermWorkspaceChromeShowsHairlines(void) {
+    return [NSUserDefaults.standardUserDefaults boolForKey:iTermWorkspaceChromeHairlinesKey];
+}
+
+void iTermWorkspaceSetChromeShowsHairlines(BOOL show) {
+    if (show == iTermWorkspaceChromeShowsHairlines()) {
+        return;
+    }
+    [NSUserDefaults.standardUserDefaults setBool:show forKey:iTermWorkspaceChromeHairlinesKey];
+    [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
+}
+
+BOOL iTermWorkspaceChromeShowsTerminalWell(void) {
+    NSNumber *value = [NSUserDefaults.standardUserDefaults objectForKey:iTermWorkspaceChromeTerminalWellKey];
+    return [value isKindOfClass:NSNumber.class] ? value.boolValue : YES;
+}
+
+CGFloat iTermWorkspaceTerminalWellRadius(void) {
+    return iTermWorkspaceChromeSize(kTerminalWellRadius);
+}
+
+CGFloat iTermWorkspaceTerminalWellPadding(void) {
+    return iTermWorkspaceChromeSize(kTerminalWellPadding);
+}
+
+NSEdgeInsets iTermWorkspaceTerminalWellInsets(NSSize windowSize) {
+    if (!iTermWorkspaceChromeShowsTerminalWell() ||
+        windowSize.width < kTerminalWellMinimumWindowWidth ||
+        windowSize.height < kTerminalWellMinimumWindowHeight) {
+        return NSEdgeInsetsZero;
+    }
+    const CGFloat margin = iTermWorkspaceChromeSize(kTerminalWellMargin);
+    const CGFloat padding = iTermWorkspaceTerminalWellPadding();
+    return NSEdgeInsetsMake(round(margin / 2) + padding, margin + padding, margin + padding, margin + padding);
 }

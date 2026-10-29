@@ -5,6 +5,7 @@
 
 #import "iTermWorkspaceMainHeaderView.h"
 
+#import "iTermWorkspaceChromeMetrics.h"
 #import "iTermWorkspaceRepoStatus.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -854,9 +855,11 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
     const BOOL dark = self.isDark;
     const CGFloat pixel = 1.0 / MAX(1, self.window.backingScaleFactor);
 
-    // The hairline that closes the strip off from the terminal below.
-    [[self.delegate workspaceMainHeaderHairlineColor] set];
-    NSRectFillUsingOperation(NSMakeRect(0, 0, NSWidth(self.bounds), pixel), NSCompositingOperationSourceOver);
+    // With hairlines on, a line closes the strip off from the terminal below.
+    if (iTermWorkspaceChromeShowsHairlines()) {
+        [[self.delegate workspaceMainHeaderHairlineColor] set];
+        NSRectFillUsingOperation(NSMakeRect(0, 0, NSWidth(self.bounds), pixel), NSCompositingOperationSourceOver);
+    }
 
     // The split button is drawn thin: a faint hairline outline on the bare
     // chrome, no plate, and one hairline wall between the halves that runs

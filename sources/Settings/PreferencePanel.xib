@@ -8641,7 +8641,7 @@ You can choose to define the characters considered part of a word with a regular
                                                     <action selector="settingChanged:" target="wvi-ET-SJJ" id="Saj-Ug-CMy"/>
                                                 </connections>
                                             </button>
-                                            <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="ThU-HR-f8F">
+                                            <textField hidden="YES" focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="ThU-HR-f8F">
                                                 <rect key="frame" x="90" y="166" width="50" height="16"/>
                                                 <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMinY="YES"/>
                                                 <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" alignment="right" title="Theme:" id="uhj-9S-l8R">
@@ -8689,23 +8689,15 @@ You can choose to define the characters considered part of a word with a regular
                                                     <outlet property="nextKeyView" destination="4462" id="5199"/>
                                                 </connections>
                                             </popUpButton>
-                                            <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="uFJ-bZ-kag">
+                                            <popUpButton hidden="YES" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="uFJ-bZ-kag">
                                                 <rect key="frame" x="144" y="159" width="191" height="26"/>
                                                 <autoresizingMask key="autoresizingMask" flexibleMinX="YES" flexibleMinY="YES"/>
-                                                <popUpButtonCell key="cell" type="push" title="Regular" bezelStyle="rounded" alignment="left" lineBreakMode="clipping" state="on" borderStyle="borderAndBezel" tag="4" inset="2" arrowPosition="arrowAtCenter" preferredEdge="maxY" selectedItem="ZNW-QH-Lff" id="dAw-Fo-tf4" userLabel="Tab Style">
+                                                <popUpButtonCell key="cell" type="push" title="Minimal" bezelStyle="rounded" alignment="left" lineBreakMode="clipping" state="on" borderStyle="borderAndBezel" tag="5" inset="2" arrowPosition="arrowAtCenter" preferredEdge="maxY" selectedItem="pzb-ff-PHK" id="dAw-Fo-tf4" userLabel="Tab Style">
                                                     <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
                                                     <font key="font" metaFont="message"/>
                                                     <menu key="menu" title="OtherViews" id="dVY-ir-1iD">
                                                         <items>
-                                                            <menuItem title="Regular" state="on" tag="4" id="ZNW-QH-Lff"/>
-                                                            <menuItem title="Minimal" tag="5" id="pzb-ff-PHK"/>
-                                                            <menuItem title="Compact" tag="6" id="PuI-6v-vjf"/>
-                                                            <menuItem isSeparatorItem="YES" tag="-1" id="Efu-Me-UrR"/>
-                                                            <menuItem title="Light" id="4kv-Gg-Pyp"/>
-                                                            <menuItem title="Dark" tag="1" id="jvn-mf-Qsy"/>
-                                                            <menuItem isSeparatorItem="YES" tag="-1" id="Nge-uR-XLf"/>
-                                                            <menuItem title="Light (High Contrast)" tag="2" id="O45-Gi-i9j"/>
-                                                            <menuItem title="Dark (High Contrast)" tag="3" id="fm1-QT-Lct"/>
+                                                            <menuItem title="Minimal" state="on" tag="5" id="pzb-ff-PHK"/>
                                                         </items>
                                                     </menu>
                                                 </popUpButtonCell>

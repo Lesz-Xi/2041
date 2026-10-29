@@ -24,4 +24,27 @@ void iTermWorkspaceAdjustChromeZoomByPercent(CGFloat delta);
 double iTermWorkspaceChromeTransparencyPercent(void);
 CGFloat iTermWorkspaceChromeAlpha(CGFloat baseAlpha);
 
+// Hairlines. Minimal separates the sidebar, main view and sidecar by space and
+// tone; this switch (off by default) draws their structural lines back: region
+// edges and section rules, never control outlines. A line only appears or
+// disappears; nothing moves. Changing it posts the chrome theme notification,
+// on which every workspace surface already redraws.
+BOOL iTermWorkspaceChromeShowsHairlines(void);
+void iTermWorkspaceSetChromeShowsHairlines(BOOL show);
+
+// The terminal well (Minimal, phase 2), on unless NoSyncWorkspaceTerminalWell
+// is set to NO. The terminal sits in a rounded well of its own
+// background colour, set into the window's sheet (the sidebar's colour). The
+// margin is sheet showing around the well; the padding is well showing around
+// the terminal, at least 0.3 x the radius so the square terminal never shows
+// past the rounded corners. Sizes follow App zoom.
+BOOL iTermWorkspaceChromeShowsTerminalWell(void);
+CGFloat iTermWorkspaceTerminalWellRadius(void);
+CGFloat iTermWorkspaceTerminalWellPadding(void);
+// How far the terminal sits in from the space reserved for it (between the
+// sidebar and the sidecar, under the header): margin plus padding on each
+// side, half a margin on top, where the header already separates. Zero when
+// the well is off or the window is too small to give the space up.
+NSEdgeInsets iTermWorkspaceTerminalWellInsets(NSSize windowSize);
+
 NS_ASSUME_NONNULL_END

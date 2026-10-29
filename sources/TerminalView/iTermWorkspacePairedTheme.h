@@ -37,4 +37,24 @@ NSColor *iTermWorkspacePairedThemeSecondaryInkColor(NSString *theme);
 // The accent both themes share: a warm orange.
 NSColor *iTermWorkspacePairedThemeAccentColor(NSString *theme);
 
+#pragma mark - The main view matches the Appearance
+
+// Unless a terminal theme is chosen explicitly, the terminal main view takes
+// the Appearance's own: the stored value Match Appearance, also what an unset
+// or unknown NoSyncWorkspaceMainViewTheme means. Every reader of the main
+// view's theme resolves it here.
+extern NSString *const iTermWorkspaceMainViewThemeMatchAppearance;
+
+// The Appearance's own terminal sits one tonal step from its sheet: brighter
+// on a light Appearance, deeper on a dark one. Material Light and Light take
+// White, Material Dark and Dark take Black, a paired theme takes itself, and
+// Auto (or anything unknown) follows the system's look.
+NSString *iTermWorkspaceMainViewThemeForAppearance(NSString * _Nullable appearance, BOOL systemIsDark);
+
+// The stored choice: an explicit terminal theme, or Match Appearance.
+NSString *iTermWorkspaceMainViewThemeChoice(void);
+
+// The theme the main view paints: the choice, with Match Appearance resolved.
+NSString *iTermWorkspaceMainViewResolvedTheme(void);
+
 NS_ASSUME_NONNULL_END
