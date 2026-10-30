@@ -3917,6 +3917,7 @@
 		A6F1L1B00000000000000014 /* tokens.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1L1B00000000000000004 /* tokens.css */; };
 		A6F1L1B00000000000000015 /* iTermSessionLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1L1B00000000000000005 /* iTermSessionLibraryView.swift */; };
 		A6F1L1B00000000000000016 /* iTermSessionLibraryIndexSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1L1B00000000000000006 /* iTermSessionLibraryIndexSource.swift */; };
+		A6F1L1B00000000000000017 /* iTermSessionLibraryActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1L1B00000000000000007 /* iTermSessionLibraryActions.swift */; };
 		A6F1LES0000000000000017 /* circular.png in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000007 /* circular.png */; };
 		A6CBB9042E0A823D00B2CCCB /* enter-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */; };
 		A6CBB9052E0A823D00B2CCCB /* exit-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9032E0A823D00B2CCCB /* exit-distraction-removal.js */; };
@@ -5733,6 +5734,7 @@
 		A6F1L1B00000000000000004 /* tokens.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Shared/tokens.css"; sourceTree = SOURCE_ROOT; };
 		A6F1L1B00000000000000005 /* iTermSessionLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Library/iTermSessionLibraryView.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1L1B00000000000000006 /* iTermSessionLibraryIndexSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Library/iTermSessionLibraryIndexSource.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1L1B00000000000000007 /* iTermSessionLibraryActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Library/iTermSessionLibraryActions.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000007 /* circular.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "sources/Browser/Sidebar/circular.png"; sourceTree = SOURCE_ROOT; };
 		0071478CE7978AC6B38C5DF7 /* iTermWorkgroupSessionMode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iTermWorkgroupSessionMode.swift; sourceTree = "<group>"; };
 		00885D5646181ED6CFE9A2DE /* SetTabStatusTrigger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SetTabStatusTrigger.swift; sourceTree = "<group>"; };
@@ -15642,6 +15644,7 @@
 				A6F1L1B00000000000000004 /* tokens.css */,
 				A6F1L1B00000000000000005 /* iTermSessionLibraryView.swift */,
 				A6F1L1B00000000000000006 /* iTermSessionLibraryIndexSource.swift */,
+				A6F1L1B00000000000000007 /* iTermSessionLibraryActions.swift */,
 			);
 			name = Library;
 			sourceTree = "<group>";
@@ -20546,6 +20549,7 @@
 				AA1001AD2F00000100AA1001 /* iTermSidecarBrowserAdapter.swift in Sources */,
 				A6F1L1B00000000000000015 /* iTermSessionLibraryView.swift in Sources */,
 				A6F1L1B00000000000000016 /* iTermSessionLibraryIndexSource.swift in Sources */,
+				A6F1L1B00000000000000017 /* iTermSessionLibraryActions.swift in Sources */,
 				A6A3CE172E3844CC00710B09 /* TerminalWindowSizeHelper.swift in Sources */,
 				A6A4867220B67AB800493302 /* PointerPreferencesViewController.m in Sources */,
 				A67C44E8211E24F6004EDB1C /* PSMMinimalTabStyle.m in Sources */,

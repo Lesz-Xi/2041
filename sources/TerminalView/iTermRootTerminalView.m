@@ -12261,15 +12261,19 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     return _workspaceLibraryVisible;
 }
 
-- (void)toggleWorkspaceLibraryInDirectory:(NSString *)directory activeArc:(NSString *)activeArc {
+- (void)toggleWorkspaceLibraryInDirectory:(NSString *)directory
+                                activeArc:(NSString *)activeArc
+                                 liveArcs:(NSArray<NSString *> *)liveArcs {
     if (_workspaceLibraryVisible) {
         [self hideWorkspaceLibrary];
     } else {
-        [self showWorkspaceLibraryInDirectory:directory activeArc:activeArc];
+        [self showWorkspaceLibraryInDirectory:directory activeArc:activeArc liveArcs:liveArcs];
     }
 }
 
-- (void)showWorkspaceLibraryInDirectory:(NSString *)directory activeArc:(NSString *)activeArc {
+- (void)showWorkspaceLibraryInDirectory:(NSString *)directory
+                              activeArc:(NSString *)activeArc
+                               liveArcs:(NSArray<NSString *> *)liveArcs {
     if (_workspaceLibraryVisible || !self.window) {
         return;
     }
@@ -12279,6 +12283,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     [self updateWorkspaceLibraryAppearance];
     // Each open starts where you are: the active tab's folder (plan §5.1a).
     [_workspaceLibraryView setScopeDirectory:directory home:NSHomeDirectory() activeArc:activeArc];
+    [_workspaceLibraryView setLiveArcs:liveArcs ?: @[]];
     [_workspaceLibraryView startObservingIndex];
     [self layoutWorkspaceSidecar];
     [_workspaceLibraryWindow makeKeyWindow];
@@ -12377,6 +12382,11 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 
 - (void)sessionLibraryViewDidRequestClose:(iTermSessionLibraryView *)view {
     [self hideWorkspaceLibrary];
+}
+
+- (void)sessionLibraryView:(iTermSessionLibraryView *)view didRequestResumeOfArcAtPath:(NSString *)path {
+    [self hideWorkspaceLibrary];
+    [self.delegate rootTerminalView:self didRequestResumeArcAtPath:path];
 }
 
 // An expanded sidecar replaces everything right of the rail; it does not cover

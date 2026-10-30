@@ -14,13 +14,17 @@
     <main id="library" class="library" aria-label="Library">
       <section id="list" class="library-list" aria-label="Arcs">
         <header class="library-head">
-          <div class="library-heading">
-            <h1 id="title" class="library-title">Library</h1>
-            <span id="path" class="library-path"></span>
-          </div>
+          <input id="query" class="library-query" type="search" placeholder="Search arcs"
+                 autocomplete="off" spellcheck="false" role="combobox"
+                 aria-controls="groups" aria-expanded="true" aria-label="Search arcs" />
           <span id="count" class="library-count"></span>
         </header>
-        <p id="hint" class="library-hint"></p>
+        <div class="library-scope">
+          <h1 id="title" class="library-title">Library</h1>
+          <span id="path" class="library-path"></span>
+          <span id="hint" class="library-hint"></span>
+        </div>
+        <p id="notice" class="library-notice" role="status" hidden></p>
         <p id="status" class="library-status" role="status" hidden></p>
         <div id="groups" class="groups" role="listbox" tabindex="0" aria-label="Arcs by day, newest first"></div>
         <div id="elsewhere" class="elsewhere"></div>

@@ -162,16 +162,21 @@ test("days group the way you would say them, and quiet arcs fold apart", () => {
 function page() {
   const messages = [];
   const listeners = new Map();
+  // Timers run only when a test says so (flush), so a notice's life is checkable.
+  let timers = [];
+  let timerId = 0;
   const element = (tag) => {
     const node = {
       tagName: tag, id: "", textContent: "", hidden: false, className: "", type: "", dateTime: "", scrollTop: 0, tabIndex: 0,
+      value: "", placeholder: "", maxLength: -1, disabled: false, title: "",
       children: [], attributes: {}, handlers: {}, dataset: {}, revealed: null,
       append(...nodes) { this.children.push(...nodes); },
       replaceChildren(...nodes) { this.children = nodes.flatMap((n) => (n.tagName === "fragment" ? n.children : [n])); },
       setAttribute(name, value) { this.attributes[name] = String(value); },
       addEventListener(type, handler) { (this.handlers[type] ??= []).push(handler); },
-      click() { for (const handler of this.handlers.click ?? []) handler({}); },
-      focus() { this.focused = true; },
+      dispatch(type, event = {}) { for (const handler of this.handlers[type] ?? []) handler(event); },
+      click() { this.dispatch("click", {}); },
+      focus() { document.activeElement = this; },
       scrollIntoView(options) { this.revealed = options.block; },
     };
     node.classList = {
@@ -181,10 +186,14 @@ function page() {
     };
     return node;
   };
-  const ids = ["library", "list", "title", "path", "count", "hint", "status", "groups", "elsewhere", "reading"];
-  const elements = new Map(ids.map((id) => [id, element("div")]));
+  const ids = ["library", "list", "title", "path", "count", "hint", "notice", "status", "groups", "elsewhere", "reading"];
+  const elements = new Map([...ids.map((id) => [id, element("div")]), ["query", element("input")]]);
   const style = new Map();
   const document = {
+    activeElement: null,
+    // Whether the window has focus: blur from switching apps is not leaving an editor.
+    windowFocused: true,
+    hasFocus() { return this.windowFocused; },
     documentElement: { dataset: {}, style: { setProperty: (key, value) => style.set(key, value) } },
     getElementById: (id) => elements.get(id) ?? null,
     createDocumentFragment: () => element("fragment"),
@@ -194,6 +203,8 @@ function page() {
   const context = vm.createContext({
     document,
     webkit: { messageHandlers: { library: { postMessage: (message) => messages.push(message) } } },
+    setTimeout: (fn, ms) => { timers.push({ id: ++timerId, fn, ms }); return timerId; },
+    clearTimeout: (id) => { timers = timers.filter((t) => t.id !== id); },
   });
   context.window = context;
   vm.runInContext(libraryJs, context, { filename: "library.js" });
@@ -204,7 +215,39 @@ function page() {
     }
     return prevented;
   };
+  /** Runs the timers due by now: all of them, as if that much time passed. */
+  const flush = () => {
+    const due = timers;
+    timers = [];
+    for (const timer of due) timer.fn();
+  };
+  /** Types into the search box as a person would: the value, then its input event. */
+  const type = (value) => {
+    const query = elements.get("query");
+    query.value = value;
+    query.dispatch("input", {});
+  };
+  /** A key pressed in an element of its own (an editor), which keeps it from the page. */
+  const keyIn = (node, keyName, extra = {}) => {
+    let stopped = false;
+    let prevented = false;
+    node.dispatch("keydown", { key: keyName, isComposing: false, metaKey: false, preventDefault() { prevented = true; }, stopPropagation() { stopped = true; }, ...extra });
+    return { stopped, prevented };
+  };
   const text = (id) => elements.get(id).textContent;
+  /** The notice: its words, whether it is an error, and its Undo button when it has one. */
+  const notice = () => {
+    const node = elements.get("notice");
+    return { hidden: node.hidden, text: node.children[0]?.textContent ?? "", error: node.className.includes("--error"), undo: node.children[1] };
+  };
+  /** The reading pane's actions (the last child), by label. */
+  const actions = () => {
+    const foot = elements.get("reading").children.at(-1);
+    return foot?.className === "reading-actions" ? foot.children : [];
+  };
+  const action = (label) => actions().find((button) => button.textContent.startsWith(label));
+  /** The editor open in the pane, when one is. */
+  const openEditor = () => elements.get("reading").children.flatMap((n) => [n, ...n.children]).find((n) => n.tagName === "input");
   /** The rendered day groups: label, row titles, the quiet line and its rows. */
   const days = () => elements.get("groups").children.map((section) => {
     const [label, ...rest] = section.children;
@@ -227,7 +270,7 @@ function page() {
   /** The reading pane as text: each child's text, sections flattened. */
   const pane = () => elements.get("reading").children.map((n) =>
     n.children.length ? n.children.map((c) => (c.children.length ? c.children.map((x) => x.textContent).join(" ") : c.textContent)).join(" | ") : n.textContent);
-  return { api: context.AurelianLibrary, document, elements, messages, style, key, text, days, lines, selectedLine, pane };
+  return { api: context.AurelianLibrary, document, elements, messages, style, key, keyIn, type, flush, text, notice, actions, action, openEditor, days, lines, selectedLine, pane };
 }
 
 test("the page says it is ready, and Esc asks native to close it", () => {
@@ -442,6 +485,257 @@ test("it opens on the tab's own arc, and the selection outlives refreshes and Ta
   assert.equal(pane()[0], "~/Developer/Twin-Sparrow");
 });
 
+test("a search is words or quoted phrases, and an arc must mention every one", () => {
+  const m = model();
+  assert.deepEqual(plain(m.queryTerms('Fix  "plan card" TUI ""')), ["fix", "plan card", "tui"]);
+  assert.deepEqual(plain(m.queryTerms("   ")), []);
+  const a = arc("a", { name: "Plan Card", note: "the wet ink", project: "twin", searchText: "scroll wheel", recall: { goal: "g", lastAsk: "ask", lastReply: "reply", files: ["src/tui.ts"] } });
+  for (const word of ["plan card", "wet ink", "twin", "wheel", "ask", "reply", "tui.ts"]) {
+    assert.equal(m.matchesTerms(a, [word]), true, word);
+  }
+  assert.equal(m.matchesTerms(a, ["plan", "ink"]), true, "every term, in any field");
+  assert.equal(m.matchesTerms(a, ["plan", "nowhere"]), false);
+  assert.equal(m.matchesTerms(a, ["card the"]), false, "a phrase never spans two fields");
+  assert.equal(m.matchesTerms(a, []), true);
+  assert.equal(m.noMatchText(" zzz ", true), "No arc mentions “zzz”; Tab searches every project.");
+  assert.equal(m.noMatchText("zzz", false), "No arc mentions “zzz”.");
+});
+
+test("typing searches the scope; Esc clears the search, then closes", () => {
+  const { api, key, type, text, lines, selectedLine, messages, elements, document } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  assert.equal(key({ key: "w" }), false, "a printable key is typed, not swallowed");
+  assert.equal(document.activeElement, elements.get("query"), "and lands in the search box");
+  type("where");
+  assert.deepEqual(plain(lines().map((n) => n.children[0].textContent)), ["Second"]);
+  assert.equal(text("count"), "1 arc");
+  assert.equal(selectedLine()[0].children[0].textContent, "Second", "the first match is selected");
+  type("elsewhere");
+  assert.equal(lines().length, 0);
+  assert.equal(text("status"), "No arc mentions “elsewhere”; Tab searches every project.");
+  key({ key: "Tab" });
+  assert.deepEqual(plain(lines().map((n) => n.children[0].textContent)), ["Elsewhere"], "Tab keeps the search");
+  assert.equal(key({ key: "Escape" }), true);
+  assert.equal(elements.get("query").value, "");
+  assert.equal(lines().length > 1, true, "the list is back");
+  assert.deepEqual(plain(messages), [{ action: "ready" }], "the first Esc only clears");
+  key({ key: "Escape" });
+  assert.deepEqual(plain(messages.at(-1)), { action: "close" });
+  api.setScope(HERE, HOME, "");
+  type("first");
+  api.setScope(HERE, HOME, "");
+  assert.equal(elements.get("query").value, "", "each open starts without a search");
+});
+
+test("Enter or a double click resumes the selected arc; on a quiet line Enter opens it", () => {
+  const { api, key, lines, messages } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  key({ key: "Enter" });
+  assert.deepEqual(plain(messages.at(-1)), { action: "resume", path: "/s/one.jsonl" });
+  lines()[1].dispatch("dblclick", {});
+  assert.deepEqual(plain(messages.at(-1)), { action: "resume", path: "/s/two.jsonl" });
+  key({ key: "ArrowDown" });
+  key({ key: "ArrowDown" });
+  const before = messages.length;
+  key({ key: "Enter" });
+  assert.equal(messages.length, before, "the quiet line opens; nothing is resumed");
+});
+
+test("Remove goes to native once, and Undo (its button or ⌘Z) restores it to the same line", () => {
+  const { api, key, type, notice, messages, selectedLine, flush } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  key({ key: "ArrowDown" });
+  type("s");
+  assert.equal(key({ key: "Backspace", metaKey: true }), false, "⌘⌫ edits a search, never removes");
+  type("");
+  assert.equal(key({ key: "Backspace", metaKey: true }), true);
+  assert.deepEqual(plain(messages.at(-1)), { action: "remove", path: "/s/two.jsonl", request: 1 });
+  assert.equal(notice().text, "Removing “Second”…");
+  key({ key: "Backspace", metaKey: true });
+  assert.equal(messages.filter((m) => m.action === "remove").length, 1, "once is enough");
+  api.setIndex(ARCS());
+  assert.equal(selectedLine()[0].children[0].textContent, "Second", "a refresh before it is done keeps the line");
+  api.actionResult(1, true, "", "/h/two.jsonl");
+  assert.equal(notice().text, "Removed “Second”");
+  assert.equal(notice().undo.textContent, "Undo");
+  // The index catches up without it; the selection lands next door.
+  api.setIndex(index(JSON.parse(ARCS()).entries.filter((e) => e.id !== "two")));
+  assert.equal(selectedLine()[0].children[0].textContent, "First");
+  assert.equal(key({ key: "z", metaKey: true }), true);
+  assert.deepEqual(plain(messages.at(-1)), { action: "restore", path: "/h/two.jsonl", request: 2 });
+  assert.equal(notice().text, "Restoring “Second”…");
+  api.actionResult(2, true, "");
+  assert.equal(notice().text, "Restored “Second”.");
+  api.setIndex(ARCS());
+  assert.equal(selectedLine()[0].children[0].textContent, "Second", "back on the line it left");
+  assert.equal(key({ key: "z", metaKey: true }), false, "one undo per removal");
+  // The button undoes too, and an undo expires with its notice.
+  key({ key: "Backspace", metaKey: true });
+  api.actionResult(3, true, "", "/h/two.jsonl");
+  notice().undo.click();
+  assert.deepEqual(plain(messages.at(-1)), { action: "restore", path: "/h/two.jsonl", request: 4 });
+  api.actionResult(4, true, "");
+  key({ key: "Backspace", metaKey: true });
+  api.actionResult(5, true, "", "/h/two.jsonl");
+  flush();
+  assert.equal(notice().hidden, true);
+  assert.equal(key({ key: "z", metaKey: true }), false, "too late to undo");
+  // A removal without a held path cannot be undone, and says nothing it cannot do.
+  api.setIndex(ARCS());
+  key({ key: "Backspace", metaKey: true });
+  api.actionResult(6, true, "", "");
+  assert.equal(notice().undo, undefined);
+});
+
+test("native's failure is said plainly and stays; an answer to nothing is ignored", () => {
+  const { api, key, notice, flush, selectedLine } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  key({ key: "Backspace", metaKey: true });
+  api.actionResult(1, false, "Could not remove it: open in a running TUI (pid 42).");
+  assert.deepEqual(plain(notice()), { hidden: false, text: "Could not remove it: open in a running TUI (pid 42).", error: true });
+  flush();
+  assert.equal(notice().hidden, false, "an error waits to be read");
+  // A failed restore does not pull the selection back later.
+  key({ key: "ArrowDown" });
+  key({ key: "Backspace", metaKey: true });
+  api.actionResult(2, true, "", "/h/two.jsonl");
+  key({ key: "ArrowUp" });
+  key({ key: "z", metaKey: true });
+  api.actionResult(3, false, "Could not restore it: a file is already there.");
+  api.setIndex(ARCS());
+  assert.equal(selectedLine()[0].children[0].textContent, "First");
+  api.actionResult(99, true, "");
+  api.actionResult(1, true, "");
+  api.actionResult(3, true, "");
+  assert.equal(notice().text, "Could not restore it: a file is already there.", "unknown and repeated answers change nothing");
+});
+
+test("an arc open in a tab is marked, Resume goes to its tab, and Remove waits for it", () => {
+  const { api, key, lines, action, notice, messages, pane } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  api.setLive(["/s/two.jsonl", 7, "relative.jsonl"]);
+  const two = lines()[1];
+  assert.equal(two.classList.contains("arc--live"), true);
+  assert.equal(lines()[0].classList.contains("arc--live"), false);
+  assert.match(two.children[2].textContent, /^Open in a tab · /);
+  key({ key: "ArrowDown" });
+  assert.equal(action("Go to its tab").textContent, "Go to its tab ↵");
+  assert.equal(action("Remove").disabled, true);
+  assert.match(pane().at(-1), /Go to its tab ↵/);
+  const before = messages.length;
+  key({ key: "Backspace", metaKey: true });
+  assert.equal(messages.length, before, "nothing is sent");
+  assert.equal(notice().error, true);
+  assert.match(notice().text, /open in a tab/);
+  api.setLive([]);
+  assert.equal(lines()[1].classList.contains("arc--live"), false);
+  assert.equal(action("Remove").disabled, false);
+});
+
+test("Rename and Note edit in place: Enter saves, Esc cancels, an unchanged one sends nothing", () => {
+  const { api, key, keyIn, action, openEditor, messages, notice, selectedLine, document, elements } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  action("Rename").click();
+  let input = openEditor();
+  assert.equal(input.className, "reading-title-edit");
+  assert.equal(input.maxLength, 200);
+  assert.equal(input.placeholder, "First", "an unnamed arc shows its goal as the hint");
+  assert.equal(document.activeElement, input);
+  assert.equal(key({ key: "ArrowDown" }), false, "the list's keys wait while you type");
+  assert.equal(selectedLine()[0].children[0].textContent, "First");
+  input.value = "Better name";
+  assert.equal(keyIn(input, "Enter").stopped, true, "the editor keeps its keys");
+  assert.deepEqual(plain(messages.at(-1)), { action: "rename", path: "/s/one.jsonl", request: 1, name: "Better name" });
+  assert.equal(openEditor(), undefined);
+  assert.equal(document.activeElement, elements.get("query"));
+  assert.equal(notice().text, "Saving…");
+  api.actionResult(1, true, "");
+  assert.equal(notice().text, "Renamed.");
+
+  action("Add a note").click();
+  input = openEditor();
+  assert.equal(input.className, "reading-note-edit");
+  assert.equal(input.maxLength, 2000);
+  input.value = "Remember the wet ink";
+  keyIn(input, "Escape");
+  assert.equal(openEditor(), undefined, "Esc cancels");
+  assert.equal(messages.filter((m) => m.action === "note").length, 0);
+
+  // A refresh while typing keeps the editor and what is in it.
+  action("Add a note").click();
+  openEditor().value = "half a thought";
+  api.setIndex(ARCS());
+  assert.equal(openEditor()?.className, "reading-note-edit");
+  keyIn(openEditor(), "Enter");
+  assert.deepEqual(plain(messages.at(-1)), { action: "note", path: "/s/one.jsonl", request: 2, text: "half a thought" });
+
+  // The same name again, or only spaces more, is not a change.
+  const named = JSON.parse(ARCS());
+  named.entries[0].name = "Kept";
+  api.setIndex(JSON.stringify(named));
+  action("Rename").click();
+  openEditor().value = " Kept ";
+  const before = messages.length;
+  keyIn(openEditor(), "Enter");
+  assert.equal(messages.length, before);
+  // Clearing a name is a change: native clears it.
+  action("Rename").click();
+  openEditor().value = "";
+  keyIn(openEditor(), "Enter");
+  assert.deepEqual(plain(messages.at(-1)), { action: "rename", path: "/s/one.jsonl", request: 3, name: "" });
+});
+
+test("⌘R renames, and is always taken: in the menu it resets the terminal behind", () => {
+  const { api, key, keyIn, openEditor, messages, action } = page();
+  assert.equal(key({ key: "r", metaKey: true }), true, "taken with nothing to rename");
+  assert.equal(openEditor(), undefined);
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  assert.equal(action("Rename").textContent, "Rename ⌘R");
+  assert.equal(key({ key: "r", metaKey: true }), true);
+  assert.equal(openEditor().className, "reading-title-edit");
+  assert.deepEqual(plain(keyIn(openEditor(), "r", { metaKey: true })), { stopped: true, prevented: true }, "and taken inside the editor");
+  assert.equal(key({ key: "R", metaKey: true, shiftKey: true }), false, "⌘⇧R is not ⌘R");
+  assert.equal(messages.filter((m) => m.action === "rename").length, 0);
+});
+
+test("leaving an editor saves it; the window losing focus does not", () => {
+  const { api, action, openEditor, messages, document } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  action("Add a note").click();
+  openEditor().value = "Saved by leaving";
+  document.windowFocused = false;
+  openEditor().dispatch("blur", {});
+  assert.equal(openEditor()?.className, "reading-note-edit", "switching apps keeps the editor open");
+  assert.equal(messages.filter((m) => m.action === "note").length, 0);
+  document.windowFocused = true;
+  openEditor().dispatch("blur", {});
+  assert.deepEqual(plain(messages.at(-1)), { action: "note", path: "/s/one.jsonl", request: 1, text: "Saved by leaving" });
+  assert.equal(openEditor(), undefined);
+  // Esc, then the blur its closing may bring, sends nothing more.
+  action("Rename").click();
+  const input = openEditor();
+  input.value = "Not this";
+  input.dispatch("keydown", { key: "Escape", isComposing: false, preventDefault() {}, stopPropagation() {} });
+  input.dispatch("blur", {});
+  assert.equal(messages.filter((m) => m.action === "rename").length, 0);
+});
+
+test("Reveal asks native to show the session file", () => {
+  const { api, action, messages } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  action("Reveal").click();
+  assert.deepEqual(plain(messages.at(-1)), { action: "reveal", path: "/s/one.jsonl" });
+});
+
 test("the page takes the sidebar's four themes and nothing else", () => {
   const { api, document, style } = page();
   api.setAppearance({ theme: "carbon", zoom: 1.1, hairlines: true, lane: 52 });
@@ -455,16 +749,24 @@ test("the page takes the sidebar's four themes and nothing else", () => {
   assert.equal(style.get("--lib-lane"), "0px");
 });
 
+const SHOW = "- (void)showWorkspaceLibraryInDirectory:(NSString *)directory\n                              activeArc:(NSString *)activeArc\n                               liveArcs:(NSArray<NSString *> *)liveArcs {";
+
 test("the history icon opens the Library on the active tab's folder; Open Quickly keeps ⌘⇧O", () => {
   const terminal = read("sources/TerminalView/PseudoTerminal.m");
   const search = method(terminal, "- (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView {");
-  assert.match(search, /\[_contentView toggleWorkspaceLibraryInDirectory:self\.currentSession\.currentLocalWorkingDirectory\s+activeArc:\[announced isKindOfClass:NSString\.class\] \? announced : nil\];/);
-  assert.match(search, /valueForVariableName:@"user\.twinSparrowSession"/);
-  // Each open tells the page where it is, before the index arrives.
+  assert.match(search, /\[_contentView toggleWorkspaceLibraryInDirectory:self\.currentSession\.currentLocalWorkingDirectory\s+activeArc:\[PseudoTerminal workspaceLibraryArcOfSession:self\.currentSession\]\s+liveArcs:\[self workspaceLibraryLiveArcs\]\];/);
+  // A tab's arc is what its TUI announces, and only an absolute path.
+  const arcOf = method(terminal, "+ (NSString *)workspaceLibraryArcOfSession:(PTYSession *)session {");
+  assert.match(arcOf, /valueForVariableName:@"user\.twinSparrowSession"/);
+  assert.match(arcOf, /\[announced isKindOfClass:NSString\.class\] && \[announced hasPrefix:@"\/"\]/);
+  // The live arcs are every window's, detached tabs included (allSessions).
+  assert.match(method(terminal, "- (NSArray<NSString *> *)workspaceLibraryLiveArcs {"), /for \(PseudoTerminal \*term in \[\[iTermController sharedInstance\] terminals\]\) \{\n\s*for \(PTYSession \*session in term\.allSessions\)/);
+  // Each open tells the page where it is and what is open, before the index arrives.
   const root = read("sources/TerminalView/iTermRootTerminalView.m");
-  const show = method(root, "- (void)showWorkspaceLibraryInDirectory:(NSString *)directory activeArc:(NSString *)activeArc {");
+  const show = method(root, SHOW);
   assert.ok(show.indexOf("setScopeDirectory:directory home:NSHomeDirectory() activeArc:activeArc") > 0);
-  assert.ok(show.indexOf("setScopeDirectory:directory home:NSHomeDirectory() activeArc:activeArc") < show.indexOf("startObservingIndex"));
+  assert.ok(show.indexOf("setLiveArcs:liveArcs ?: @[]") > show.indexOf("setScopeDirectory:"));
+  assert.ok(show.indexOf("setLiveArcs:liveArcs ?: @[]") < show.indexOf("startObservingIndex"));
   // The sidebar draws a clock turning back, not a magnifier, and calls it the Library.
   const sidebar = read("sources/Browser/Sidebar/sidebar.ts");
   assert.match(sidebar, /searchTrigger\.innerHTML = GLYPHS\.history;/);
@@ -492,13 +794,13 @@ test("the Library takes the expanded sidecar's place in its own child window, an
   // Its own panel, of the sidecar's class, so menu shortcuts still reach the terminal window.
   assert.match(method(root, "- (NSWindow *)workspaceLibraryWindow {"), /\[iTermWorkspaceSidecarPanel alloc\]/);
   // Showing and hiding never touch the sidecar's mode, width or expansion.
-  for (const signature of ["- (void)showWorkspaceLibraryInDirectory:(NSString *)directory activeArc:(NSString *)activeArc {", "- (void)hideWorkspaceLibrary {"]) {
+  for (const signature of [SHOW, "- (void)hideWorkspaceLibrary {"]) {
     assert.doesNotMatch(method(root, signature), /workspaceSidecarExpanded|selectedModeIndex|workspaceSidecarPreferredWidth/);
   }
   // Closing returns keyboard focus to what had it.
   assert.match(method(root, "- (void)hideWorkspaceLibrary {"), /makeFirstResponder:previous/);
   // The index is read only while the Library shows, and a closed window lets go.
-  assert.match(method(root, "- (void)showWorkspaceLibraryInDirectory:(NSString *)directory activeArc:(NSString *)activeArc {"), /startObservingIndex/);
+  assert.match(method(root, SHOW), /startObservingIndex/);
   assert.match(method(root, "- (void)hideWorkspaceLibrary {"), /stopObservingIndex/);
   assert.match(method(root, "- (void)shutdown {"), /stopObservingIndex\];\n\s*\[self detachWorkspaceLibraryWindow\];/);
   // Theme and Transparency follow the sidebar's.
@@ -508,7 +810,7 @@ test("the Library takes the expanded sidecar's place in its own child window, an
   assert.match(method(root, "- (void)updateWorkspaceLibraryAppearance {"), /opaque = \(iTermWorkspaceTransparencyPercentForWindow\(self\.window\) <= 0\.0\)/);
 });
 
-test("native reads the index off the main thread and trusts nothing the page sends", () => {
+test("native reads the index off the main thread and checks everything the page sends", () => {
   const source = read("sources/Browser/Library/iTermSessionLibraryIndexSource.swift");
   assert.match(source, /private func readNow\(\) \{\n\s*dispatchPrecondition\(condition: \.onQueue\(queue\)\)/);
   assert.match(source, /qos: \.utility/);
@@ -516,16 +818,61 @@ test("native reads the index off the main thread and trusts nothing the page sen
   assert.match(source, /open\(folder, O_EVTONLY\)/);
   assert.match(source, /maximumBytes = 64 \* 1024 \* 1024/);
   const view = read("sources/Browser/Library/iTermSessionLibraryView.swift");
-  // Two messages only: ready and close. Nothing the page sends acts on a session.
-  const receive = view.slice(view.indexOf("fileprivate func receive"), view.indexOf("private func apply"));
-  assert.deepEqual([...receive.matchAll(/case "([a-z]+)":/g)].map((m) => m[1]), ["ready", "close"]);
+  // These messages and no others; each path is checked before anything acts on it.
+  const receive = view.slice(view.indexOf("fileprivate func receive"), view.indexOf("private func perform"));
+  assert.deepEqual([...receive.matchAll(/case "([a-z]+)"/g)].map((m) => m[1]), ["ready", "close", "resume", "reveal", "rename"]);
+  assert.match(receive, /case "reveal":\n\s*guard let path = iTermSessionLibraryActions\.validatedArcPath\(body\["path"\], held: false\) else \{[\s\S]*?activateFileViewerSelecting\(\[URL\(fileURLWithPath: path\)\]\)/);
+  assert.match(receive, /case "rename", "note", "remove", "restore":\n\s*perform\(action, body\)/);
   assert.match(receive, /message\.frameInfo\.isMainFrame/);
+  // Resume takes only a live session file; restore only a held one.
+  assert.match(receive, /case "resume":\n\s*guard let path = iTermSessionLibraryActions\.validatedArcPath\(body\["path"\], held: false\) else \{/);
+  const perform = view.slice(view.indexOf("private func perform"), view.indexOf("private func answer"));
+  assert.match(perform, /validatedArcPath\(body\["path"\], held: verb == "restore"\)/);
+  assert.match(perform, /guard let request = body\["request"\] as\? Int, request > 0 else/);
+  assert.match(perform, /limit: isName \? iTermSessionLibraryActions\.nameLimit : iTermSessionLibraryActions\.noteLimit/);
+  // Answers are arguments too.
+  assert.match(view, /actionResult\(request, ok, message, held\)",\n\s*arguments: \["request": request, "ok": ok, "message": message, "held": held\]/);
   // The page never navigates the panel anywhere else.
   assert.match(view, /decisionHandler\(isPage \? \.allow : \.cancel\)/);
   // The index text is an argument, never spliced into script source.
   assert.match(view, /setIndex\(text\)", arguments: \["text": text\]/);
   // The view is not its own message handler, so a closed window frees it.
   assert.match(view, /weak var view: iTermSessionLibraryView\?/);
+});
+
+test("Resume goes to the arc's open tab in any window, else resumes it in its own folder", () => {
+  const terminal = read("sources/TerminalView/PseudoTerminal.m");
+  const resume = method(terminal, "- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestResumeArcAtPath:(NSString *)path {");
+  // An open tab first, matched by the path its TUI announces, through that window's own projection.
+  assert.ok(resume.indexOf("[term workspaceLibraryRevealSession:session];\n                return;") > 0);
+  assert.ok(resume.indexOf("workspaceLibraryRevealSession") < resume.indexOf("readFolderOfSessionAtPath"));
+  assert.match(method(terminal, "- (void)workspaceLibraryRevealSession:(PTYSession *)session {"),
+    /makeKeyAndOrderFront:nil\];\n\s*\[self workspaceRailView:_contentView\.workspaceRailView didClickSidebarRowInSection:@"node" identifier:session\.guid\];/);
+  // Else the agent command with the session file, quoted for the shell, in the header's folder or home.
+  assert.match(resume, /\[NSString stringWithFormat:@"%@ --session %@", agent, \[strongSelf workspaceRailShellQuoted:path\]\]/);
+  assert.match(resume, /workspaceRailCommandForAgentIdentifier:@"tws"\] \?: @"tws"/);
+  assert.match(resume, /workspaceRailLaunchInDirectory:folder \?: NSHomeDirectory\(\) command:command\]/);
+  // The Library steps aside first, and only the root view's delegate is asked.
+  const root = read("sources/TerminalView/iTermRootTerminalView.m");
+  assert.match(method(root, "- (void)sessionLibraryView:(iTermSessionLibraryView *)view didRequestResumeOfArcAtPath:(NSString *)path {"),
+    /\[self hideWorkspaceLibrary\];\n\s*\[self\.delegate rootTerminalView:self didRequestResumeArcAtPath:path\];/);
+});
+
+test("actions run Twin-Sparrow's CLI by argv, off the main thread, and never through a shell", () => {
+  const actions = read("sources/Browser/Library/iTermSessionLibraryActions.swift");
+  assert.match(actions, /\["library", verb, "--json", "--"\] \+ arguments/);
+  assert.match(actions, /private func run\(verb: String, arguments: \[String\]\) -> \(ok: Bool, message: String, held: String\) \{\n\s*dispatchPrecondition\(condition: \.onQueue\(queue\)\)/);
+  // Only the one-time PATH probe uses a shell, and it is handed no page data.
+  assert.equal(actions.split('URL(fileURLWithPath: "/bin/zsh")').length - 1, 1);
+  assert.match(actions, /\["-i", "-l", "-c", "print -r -- \\"aurelian-cli=\$\(whence -p twin-sparrow\)\\"; print -r -- \\"aurelian-path=\$PATH\\""\]/);
+  // Bounded: a stuck CLI is stopped, then killed.
+  assert.match(actions, /actionTimeout: TimeInterval = 30/);
+  assert.match(actions, /process\.terminate\(\)[\s\S]*kill\(process\.processIdentifier, SIGKILL\)/);
+  // The native harness (tests/aurelian_library_actions_native.swift) covers the behaviour; it must keep covering it.
+  const harness = read("tests/aurelian_library_actions_native.swift");
+  for (const check of ["a session file comes back exactly as sent", "a folder linked outside is refused", "a name is an argument, never shell text", "output that is not a report is not a success"]) {
+    assert.ok(harness.includes(check), check);
+  }
 });
 
 test("one token source for the sidebar and the Library, loaded first", () => {
@@ -549,7 +896,7 @@ test("the bundle carries the Library wherever it carries the sidebar", () => {
     assert.equal(count(`/* ${name} in Resources */,`), sidebarPhases, name);
   }
   // The Swift sources build where the sidecar's own Swift does.
-  for (const name of ["iTermSessionLibraryView.swift", "iTermSessionLibraryIndexSource.swift"]) {
+  for (const name of ["iTermSessionLibraryView.swift", "iTermSessionLibraryIndexSource.swift", "iTermSessionLibraryActions.swift"]) {
     assert.match(project, new RegExp(`iTermSidecarBrowserAdapter\\.swift in Sources \\*/,\\n(?:\\t+\\w+ /\\* \\w+\\.swift in Sources \\*/,\\n)*\\t+\\w+ /\\* ${name.replace(".", "\\.")} in Sources \\*/,`), name);
   }
 });

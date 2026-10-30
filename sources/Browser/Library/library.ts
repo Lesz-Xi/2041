@@ -407,6 +407,32 @@ function arcDetails(arc: LibraryArc, now: Date, home: string): ArcDetails {
   };
 }
 
+/** Search terms: words, or "a phrase" in quotes; matched without case. */
+function queryTerms(query: string): string[] {
+  const terms: string[] = [];
+  const pattern = /"([^"]*)"|(\S+)/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(query)) !== null) {
+    const term = (match[1] ?? match[2] ?? "").trim().toLowerCase();
+    if (term) terms.push(term);
+  }
+  return terms;
+}
+
+/** Every term in what you would recall an arc by: name, goal, prompts, last exchange, note, files, project. */
+function matchesTerms(arc: LibraryArc, terms: readonly string[]): boolean {
+  if (terms.length === 0) return true;
+  const said = [arc.name, arc.recall.goal, arc.searchText, arc.recall.lastAsk, arc.recall.lastReply, arc.note, arc.project, ...arc.recall.files]
+    .filter(isString)
+    .join("\n")
+    .toLowerCase();
+  return terms.every((term) => said.includes(term));
+}
+
+function noMatchText(query: string, scoped: boolean): string {
+  return `No arc mentions “${query.trim()}”${scoped ? "; Tab searches every project." : "."}`;
+}
+
 // Exposed for node tests, which load this file without a DOM.
 (globalThis as Record<string, unknown>).AurelianLibraryModel = {
   parseLibraryIndex,
@@ -427,10 +453,22 @@ function arcDetails(arc: LibraryArc, now: Date, home: string): ArcDetails {
   moveIndex,
   pickSelection,
   arcDetails,
+  queryTerms,
+  matchesTerms,
+  noMatchText,
 };
 
+/**
+ * What the page asks of native. Native checks every path against the
+ * library's folders and every text against its limits before acting.
+ */
 interface LibraryMessage {
-  action: "ready" | "close";
+  action: "ready" | "close" | "resume" | "reveal" | "rename" | "note" | "remove" | "restore";
+  path?: string;
+  name?: string;
+  text?: string;
+  /** Matches the answer (actionResult) to the request. */
+  request?: number;
 }
 
 function postToNative(message: LibraryMessage): void {
@@ -440,9 +478,9 @@ function postToNative(message: LibraryMessage): void {
   handlers?.library?.postMessage(message);
 }
 
-function arcRow(arc: LibraryArc, now: Date, key: string): HTMLElement {
+function arcRow(arc: LibraryArc, now: Date, key: string, live: boolean): HTMLElement {
   const row = document.createElement("li");
-  row.className = arc.kind === "arc" ? "arc" : "arc arc--quiet";
+  row.className = (arc.kind === "arc" ? "arc" : "arc arc--quiet") + (live ? " arc--live" : "");
   row.setAttribute("role", "option");
   row.setAttribute("aria-selected", "false");
   row.dataset.key = key;
@@ -451,13 +489,20 @@ function arcRow(arc: LibraryArc, now: Date, key: string): HTMLElement {
   title.textContent = arcTitle(arc);
   const recall = document.createElement("span");
   recall.className = "arc-recall";
-  recall.textContent = arcRecallLine(arc);
+  recall.textContent = live ? `Open in a tab · ${arcRecallLine(arc)}` : arcRecallLine(arc);
   const age = document.createElement("time");
   age.className = "arc-age";
   age.dateTime = arc.modified;
   age.textContent = arcAge(arc.modified, now);
   row.append(title, age, recall);
   return row;
+}
+
+function paneText(className: string, text: string): HTMLElement {
+  const p = document.createElement("p");
+  p.className = className;
+  p.textContent = text;
+  return p;
 }
 
 /** One section of the reading pane: a label, an optional provenance word, its content. */
@@ -471,44 +516,14 @@ function paneSection(label: string, provenance: string | undefined, body: HTMLEl
   return section;
 }
 
-function paneText(className: string, text: string): HTMLElement {
-  const p = document.createElement("p");
-  p.className = className;
-  p.textContent = text;
-  return p;
-}
-
-/** The reading pane for one arc, from the index alone. */
-function renderPane(pane: HTMLElement, details: ArcDetails | null, quietCount: number | null): void {
-  pane.replaceChildren();
-  if (quietCount !== null) {
-    pane.append(paneText("reading-quiet", `${quietText(quietCount)}: greetings and commands with no prompt after them. Enter opens them.`));
-    return;
-  }
-  if (!details) return;
-  pane.append(paneText("reading-folder", details.folder));
-  const title = document.createElement("h2");
-  title.className = "reading-title";
-  title.textContent = details.title;
-  pane.append(title, paneText("reading-facts", details.facts));
-  if (details.goal) pane.append(paneSection("Goal", details.goalSource, [paneText("reading-goal", details.goal)]));
-  if (details.leftOff.length > 0) {
-    pane.append(paneSection("Left off", undefined, details.leftOff.map(({ who, text }) => {
-      const line = document.createElement("p");
-      line.className = "reading-line";
-      const speaker = document.createElement("span");
-      speaker.className = "reading-who";
-      speaker.textContent = who;
-      const said = document.createElement("span");
-      said.textContent = text;
-      line.append(speaker, said);
-      return line;
-    })));
-  }
-  if (details.files.length > 0) {
-    pane.append(paneSection("Files", undefined, details.files.map((file) => paneText("reading-file", file))));
-  }
-  if (details.note) pane.append(paneSection("Note", undefined, [paneText("reading-note", details.note)]));
+function textButton(className: string, label: string, onClick: () => void): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.tabIndex = -1;
+  button.className = className;
+  button.textContent = label;
+  button.addEventListener("click", onClick);
+  return button;
 }
 
 /** The page's view of where it is: one folder (scope), or every project. */
@@ -517,19 +532,31 @@ interface LibraryScope {
   home: string;
 }
 
+/** A native request awaiting its answer. */
+type PendingAction = { kind: "rename" | "note" | "remove" | "restore"; path: string; title: string };
+
+const UNDO_MS = 6000;
+const NOTICE_MS = 2500;
+// Native's limits (iTermSessionLibraryActions), shown as the editors' own.
+const NAME_LIMIT = 200;
+const NOTE_LIMIT = 2000;
+
 function boot(): void {
   const root = document.documentElement;
-  const library = document.getElementById("library");
-  const list = document.getElementById("list");
-  const title = document.getElementById("title");
-  const path = document.getElementById("path");
-  const count = document.getElementById("count");
-  const hint = document.getElementById("hint");
-  const status = document.getElementById("status");
-  const groupsBox = document.getElementById("groups");
-  const elsewhere = document.getElementById("elsewhere");
-  const pane = document.getElementById("reading");
-  if (!library || !list || !title || !path || !count || !hint || !status || !groupsBox || !elsewhere || !pane) return;
+  const byId = (id: string): HTMLElement | null => document.getElementById(id);
+  const library = byId("library");
+  const list = byId("list");
+  const queryBox = byId("query") as HTMLInputElement | null;
+  const title = byId("title");
+  const path = byId("path");
+  const count = byId("count");
+  const hint = byId("hint");
+  const status = byId("status");
+  const notice = byId("notice");
+  const groupsBox = byId("groups");
+  const elsewhere = byId("elsewhere");
+  const pane = byId("reading");
+  if (!library || !list || !queryBox || !title || !path || !count || !hint || !status || !notice || !groupsBox || !elsewhere || !pane) return;
 
   let index: IndexState = { kind: "waiting" };
   let scope: LibraryScope | null = null;
@@ -542,19 +569,209 @@ function boot(): void {
   let activeArc: string | null = null;
   // For ~ in paths, whatever the scope.
   let home = "";
+  // Arcs open in a tab (announced by their TUI): Resume goes there; Remove waits.
+  let live = new Set<string>();
+  let terms: string[] = [];
   // From the last render: what the keys walk, and where each item is drawn.
   let items: NavItem[] = [];
   const drawn = new Map<string, HTMLElement>();
   const arcsByPath = new Map<string, LibraryArc>();
   const quietCounts = new Map<string, number>();
+  // Inline editing in the pane, and native requests awaiting an answer.
+  let editing: "name" | "note" | null = null;
+  const requests = new Map<number, PendingAction>();
+  let nextRequest = 1;
+  // The last removal, undoable for a few seconds.
+  let undo: { held: string; original: string; title: string } | null = null;
+  let undoTimer: ReturnType<typeof setTimeout> | null = null;
+  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  // Where the selection goes once a removed line leaves the index, and the
+  // line it returns to once an undone one is back. Each waits for the index.
+  let landing: { from: string; to: string | null } | null = null;
+  let returning: string | null = null;
 
   const setStatus = (text: string): void => {
     status.textContent = text;
     status.hidden = text === "";
   };
 
-  /** Marks the selected line and fills the pane; touches two lines, not the list. */
-  const select = (key: string | null, reveal: "nearest" | "center" | null): void => {
+  const showNotice = (text: string, options: { error?: boolean; undoable?: boolean } = {}): void => {
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = null;
+    notice.replaceChildren();
+    notice.hidden = text === "";
+    notice.className = options.error ? "library-notice library-notice--error" : "library-notice";
+    if (!text) return;
+    const words = document.createElement("span");
+    words.textContent = text;
+    notice.append(words);
+    if (options.undoable) notice.append(textButton("notice-undo", "Undo", () => undoRemoval()));
+    if (!options.error) {
+      noticeTimer = setTimeout(() => showNotice(""), options.undoable ? UNDO_MS : NOTICE_MS);
+    }
+  };
+
+  const currentItem = (): NavItem | undefined => items.find((candidate) => candidate.key === selected);
+  const currentArc = (): LibraryArc | undefined => {
+    const item = currentItem();
+    return item?.kind === "arc" ? arcsByPath.get(item.path) : undefined;
+  };
+
+  const send = (kind: PendingAction["kind"], arcPath: string, arcTitleText: string, extra: Partial<LibraryMessage> = {}): void => {
+    const request = nextRequest++;
+    requests.set(request, { kind, path: arcPath, title: arcTitleText });
+    postToNative({ action: kind, path: arcPath, request, ...extra });
+  };
+
+  const resume = (arc: LibraryArc): void => {
+    // Native goes to its tab when it is open, or resumes it in a new one, and closes the Library.
+    postToNative({ action: "resume", path: arc.path });
+  };
+
+  const remove = (arc: LibraryArc): void => {
+    // Once is enough: the line stays until the index catches up.
+    if ([...requests.values()].some((asked) => asked.path === arc.path)) return;
+    if (live.has(arc.path)) {
+      showNotice("It is open in a tab; close it there to remove it.", { error: true });
+      return;
+    }
+    const arcItems = items.filter((item) => item.kind === "arc");
+    const from = `arc:${arc.path}`;
+    const at = arcItems.findIndex((item) => item.key === from);
+    landing = { from, to: (arcItems[at + 1] ?? arcItems[at - 1])?.key ?? null };
+    send("remove", arc.path, arcTitle(arc));
+    showNotice(`Removing “${arcTitle(arc)}”…`);
+  };
+
+  function undoRemoval(): void {
+    if (!undo) return;
+    const { held, original, title: undoneTitle } = undo;
+    undo = null;
+    if (undoTimer) clearTimeout(undoTimer);
+    returning = `arc:${original}`;
+    send("restore", held, undoneTitle);
+    showNotice(`Restoring “${undoneTitle}”…`);
+  }
+
+  const finishEdit = (value: string | null): void => {
+    const arc = currentArc();
+    const kind = editing;
+    editing = null;
+    const before = (kind === "name" ? arc?.name : arc?.note) ?? "";
+    if (arc && kind && value !== null && value.trim() !== before.trim()) {
+      if (kind === "name") send("rename", arc.path, arcTitle(arc), { name: value });
+      else send("note", arc.path, arcTitle(arc), { text: value });
+      showNotice("Saving…");
+    }
+    drawPane();
+    queryBox.focus();
+  };
+
+  const startEditing = (kind: "name" | "note"): void => {
+    if (!currentArc()) return;
+    editing = kind;
+    drawPane();
+  };
+
+  /**
+   * An inline editor: Enter or leaving it saves, Esc cancels; keys stay with
+   * it meanwhile. The window losing focus is not leaving it: the editor waits.
+   */
+  const editor = (className: string, value: string, placeholder: string, limit: number): HTMLInputElement => {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = className;
+    input.value = value;
+    input.placeholder = placeholder;
+    input.maxLength = limit;
+    input.spellcheck = false;
+    input.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
+      event.stopPropagation();
+      if (event.key === "Enter") {
+        event.preventDefault();
+        finishEdit(input.value);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        finishEdit(null);
+      } else if (event.metaKey && event.key.toLowerCase() === "r") {
+        // ⌘R is the menu's Reset for the terminal behind; here it is nothing.
+        event.preventDefault();
+      }
+    });
+    input.addEventListener("blur", () => {
+      if (editing !== null && document.hasFocus()) finishEdit(input.value);
+    });
+    return input;
+  };
+
+  /** The reading pane for the selection: what the index holds, then what you can do. */
+  const drawPane = (): void => {
+    pane.replaceChildren();
+    const item = currentItem();
+    if (item?.kind === "quiet") {
+      pane.append(paneText("reading-quiet", `${quietText(quietCounts.get(item.day) ?? 0)}: greetings and commands with no prompt after them. Enter opens them.`));
+      return;
+    }
+    const arc = currentArc();
+    if (!arc) return;
+    const details = arcDetails(arc, new Date(), home);
+    const isLive = live.has(arc.path);
+    pane.append(paneText("reading-folder", details.folder));
+    let focusTarget: HTMLInputElement | null = null;
+    if (editing === "name") {
+      focusTarget = editor("reading-title-edit", arc.name ?? "", details.title, NAME_LIMIT);
+      pane.append(focusTarget);
+    } else {
+      const heading = document.createElement("h2");
+      heading.className = "reading-title";
+      heading.textContent = details.title;
+      pane.append(heading);
+    }
+    pane.append(paneText("reading-facts", details.facts));
+    if (details.goal) pane.append(paneSection("Goal", details.goalSource, [paneText("reading-goal", details.goal)]));
+    if (details.leftOff.length > 0) {
+      pane.append(paneSection("Left off", undefined, details.leftOff.map(({ who, text }) => {
+        const line = document.createElement("p");
+        line.className = "reading-line";
+        const speaker = document.createElement("span");
+        speaker.className = "reading-who";
+        speaker.textContent = who;
+        const said = document.createElement("span");
+        said.textContent = text;
+        line.append(speaker, said);
+        return line;
+      })));
+    }
+    if (details.files.length > 0) {
+      pane.append(paneSection("Files", undefined, details.files.map((file) => paneText("reading-file", file))));
+    }
+    if (editing === "note") {
+      focusTarget = editor("reading-note-edit", arc.note ?? "", "A line to remember it by", NOTE_LIMIT);
+      pane.append(paneSection("Note", undefined, [focusTarget]));
+    } else if (details.note) {
+      pane.append(paneSection("Note", undefined, [paneText("reading-note", details.note)]));
+    }
+    const actions = document.createElement("div");
+    actions.className = "reading-actions";
+    actions.append(
+      textButton("reading-action reading-action--primary", isLive ? "Go to its tab ↵" : "Resume ↵", () => resume(arc)),
+      textButton("reading-action", "Rename ⌘R", () => startEditing("name")),
+      textButton("reading-action", arc.note ? "Edit note" : "Add a note", () => startEditing("note")),
+      textButton("reading-action", "Reveal", () => postToNative({ action: "reveal", path: arc.path })),
+    );
+    const removeButton = textButton("reading-action", "Remove ⌘⌫", () => remove(arc));
+    if (isLive) {
+      removeButton.disabled = true;
+      removeButton.title = "Open in a tab; close it there to remove it.";
+    }
+    actions.append(removeButton);
+    pane.append(actions);
+    focusTarget?.focus();
+  };
+
+  /** Marks the selected line; touches two lines, not the list. */
+  const mark = (key: string | null, reveal: "nearest" | "center" | null): void => {
     const before = selected ? drawn.get(selected) : undefined;
     if (before) {
       before.classList.remove("is-selected");
@@ -565,16 +782,16 @@ function boot(): void {
     if (after) {
       after.classList.add("is-selected");
       after.setAttribute("aria-selected", "true");
-      if (after.id) groupsBox.setAttribute("aria-activedescendant", after.id);
+      if (after.id) queryBox.setAttribute("aria-activedescendant", after.id);
       if (reveal) after.scrollIntoView({ block: reveal });
     }
-    const item = items.find((candidate) => candidate.key === key);
-    if (item?.kind === "quiet") {
-      renderPane(pane, null, quietCounts.get(item.day) ?? 0);
-    } else {
-      const arc = item ? arcsByPath.get(item.path) : undefined;
-      renderPane(pane, arc ? arcDetails(arc, new Date(), home) : null, null);
-    }
+  };
+
+  /** Moves the selection and fills the pane for it; an editor closes when the arc changes. */
+  const select = (key: string | null, reveal: "nearest" | "center" | null): void => {
+    if (key !== selected) editing = null;
+    mark(key, reveal);
+    drawPane();
   };
 
   const render = (preferred: readonly (string | null)[], reveal: "nearest" | "center" | null): void => {
@@ -598,19 +815,20 @@ function boot(): void {
     const here = scope;
     let scoped = here !== null && !showAll;
     let arcs = scoped && here ? all.filter((arc) => inFolder(arc, here.root)) : all;
-    let notice = "";
+    let scopeNotice = "";
     if (scoped && here && arcs.length === 0) {
-      notice = `No arcs in ${displayPath(here.root, here.home)} yet; showing all projects.`;
+      scopeNotice = `No arcs in ${displayPath(here.root, here.home)} yet; showing all projects.`;
       scoped = false;
       arcs = all;
     }
+    const found = arcs.filter((arc) => matchesTerms(arc, terms));
     title.textContent = scoped && here ? folderName(here.root) : "All projects";
     path.textContent = scoped && here ? displayPath(here.root, here.home) : "";
-    count.textContent = countText(arcs.length);
+    count.textContent = countText(found.length);
     hint.textContent = here ? (scoped ? "Tab · all projects" : "Tab · this folder") : "";
-    setStatus(notice || statusText(index));
+    setStatus(scopeNotice || (terms.length > 0 && found.length === 0 ? noMatchText(queryBox.value, scoped) : statusText(index)));
 
-    const groups = dayGroups(arcs, now);
+    const groups = dayGroups(found, now);
     items = navItems(groups, openQuiet);
     let rowId = 0;
     const draw = (element: HTMLElement, key: string): HTMLElement => {
@@ -631,7 +849,10 @@ function boot(): void {
         ol.className = className;
         for (const arc of members) {
           arcsByPath.set(arc.path, arc);
-          ol.append(draw(arcRow(arc, now, `arc:${arc.path}`), `arc:${arc.path}`));
+          const key = `arc:${arc.path}`;
+          const row = draw(arcRow(arc, now, key, live.has(arc.path)), key);
+          row.addEventListener("dblclick", () => resume(arc));
+          ol.append(row);
         }
         return ol;
       };
@@ -639,28 +860,19 @@ function boot(): void {
       if (group.quiet.length > 0) {
         quietCounts.set(group.key, group.quiet.length);
         const open = openQuiet.has(group.key);
-        const toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.tabIndex = -1;
-        toggle.className = "quiet-toggle";
-        toggle.textContent = quietText(group.quiet.length);
-        toggle.setAttribute("aria-expanded", String(open));
         const key = `quiet:${group.key}`;
-        toggle.addEventListener("click", () => toggleQuiet(group.key, key));
+        const toggle = textButton("quiet-toggle", quietText(group.quiet.length), () => toggleQuiet(group.key, key));
+        toggle.setAttribute("aria-expanded", String(open));
         section.append(draw(toggle, key));
         if (open) section.append(listOf(group.quiet, "arcs arcs--quiet"));
       }
       groupsBox.append(section);
     }
 
-    if (scoped && here) {
+    if (scoped && here && terms.length === 0) {
       const current = here;
       for (const { folder, count: n } of sameNameFolders(all, current.root)) {
-        const more = document.createElement("button");
-        more.type = "button";
-        more.className = "elsewhere-link";
-        more.textContent = `${n.toLocaleString("en-US")} more in ${displayPath(folder, current.home)}`;
-        more.addEventListener("click", () => {
+        const more = textButton("elsewhere-link", `${n.toLocaleString("en-US")} more in ${displayPath(folder, current.home)}`, () => {
           scope = { root: folder, home: current.home };
           openQuiet.clear();
           render([], null);
@@ -669,8 +881,17 @@ function boot(): void {
         elsewhere.append(more);
       }
     }
+    const editingKey = editing ? selected : null;
+    // The old lines are gone; nothing is marked yet.
     selected = null;
-    select(pickSelection(items, preferred), reveal);
+    const next = pickSelection(items, preferred);
+    if (editingKey !== null && next === editingKey) {
+      // Typing goes on: the pane, and what is in its editor, are left as they are.
+      mark(next, reveal);
+    } else {
+      editing = null;
+      select(next, reveal);
+    }
   };
 
   function toggleQuiet(day: string, key: string): void {
@@ -678,6 +899,12 @@ function boot(): void {
     else openQuiet.add(day);
     render([key], "nearest");
   }
+
+  queryBox.addEventListener("input", () => {
+    terms = queryTerms(queryBox.value);
+    list.scrollTop = 0;
+    render([selected], "nearest");
+  });
 
   (window as unknown as Record<string, unknown>).AurelianLibrary = {
     setAppearance(appearance: LibraryAppearance): void {
@@ -691,6 +918,7 @@ function boot(): void {
     /**
      * Where the Library opens: the active tab's folder ("" for every project)
      * and, when that tab is a Twin-Sparrow session, its arc, selected first.
+     * Each open starts afresh: no query, no editor.
      */
     setScope(folder: string, homeFolder: string, arc?: string): void {
       home = isString(homeFolder) ? homeFolder : "";
@@ -698,13 +926,28 @@ function boot(): void {
       activeArc = isString(arc) && arc.startsWith("/") ? `arc:${arc}` : null;
       showAll = false;
       openQuiet.clear();
+      editing = null;
+      queryBox.value = "";
+      terms = [];
       list.scrollTop = 0;
       render([activeArc], "center");
+    },
+    /** Arcs open in a tab right now (their session files). */
+    setLive(paths: unknown): void {
+      live = new Set(Array.isArray(paths) ? paths.filter((p): p is string => isString(p) && p.startsWith("/")) : []);
+      render([selected], null);
     },
     setIndex(raw: string): void {
       index = isString(raw) ? parseLibraryIndex(raw) : { kind: "corrupt" };
       // A refresh keeps the line you are on; the first read lands on the tab's arc.
-      render([selected, activeArc], selected ? null : "center");
+      const was = selected;
+      render([returning, was, landing?.to ?? null, activeArc], was ? null : "center");
+      if (returning !== null && selected === returning) returning = null;
+      // The removed line has left: its landing is used, or was not needed.
+      const removed = landing?.from;
+      if (removed !== undefined && !items.some((item) => item.key === removed)) landing = null;
+      // A selection moved by an undo or a removal is brought into view; one left alone is not.
+      if (was !== null && selected !== was && selected !== null) drawn.get(selected)?.scrollIntoView({ block: "nearest" });
     },
     setIndexState(kind: string, reason?: string): void {
       if (kind === "missing") index = { kind: "missing" };
@@ -713,8 +956,30 @@ function boot(): void {
       else index = { kind: "unreadable", reason: isString(reason) && reason ? reason : "unknown error" };
       render([], null);
     },
+    /** Native's answer to a request: what happened, said plainly. */
+    actionResult(request: number, ok: boolean, message: string, held?: string): void {
+      const asked = requests.get(request);
+      if (!asked) return;
+      requests.delete(request);
+      if (!ok) {
+        landing = null;
+        returning = null;
+        showNotice(isString(message) && message ? message : "That did not work.", { error: true });
+        return;
+      }
+      if (asked.kind === "remove") {
+        undo = isString(held) && held.startsWith("/") ? { held, original: asked.path, title: asked.title } : null;
+        if (undoTimer) clearTimeout(undoTimer);
+        undoTimer = setTimeout(() => { undo = null; }, UNDO_MS);
+        showNotice(`Removed “${asked.title}”`, { undoable: undo !== null });
+      } else if (asked.kind === "restore") {
+        showNotice(`Restored “${asked.title}”.`);
+      } else {
+        showNotice(asked.kind === "rename" ? "Renamed." : "Noted.");
+      }
+    },
     focus(): void {
-      groupsBox.focus();
+      queryBox.focus();
     },
   };
 
@@ -725,11 +990,18 @@ function boot(): void {
   };
 
   document.addEventListener("keydown", (event) => {
-    if (event.isComposing) return;
+    if (event.isComposing || editing) return;
     const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
     if (event.key === "Escape") {
       event.preventDefault();
-      postToNative({ action: "close" });
+      // First the query, then the Library.
+      if (queryBox.value) {
+        queryBox.value = "";
+        terms = [];
+        render([selected], "nearest");
+      } else {
+        postToNative({ action: "close" });
+      }
     } else if (event.key === "Tab" && plain && scope) {
       // As in /resume: Tab switches between this folder and every project.
       event.preventDefault();
@@ -746,12 +1018,28 @@ function boot(): void {
       event.preventDefault();
       step(event.key === "End" ? items.length : -items.length);
     } else if (plain && event.key === "Enter") {
-      const item = items.find((candidate) => candidate.key === selected);
-      // Enter opens a quiet line; resuming an arc comes with the actions.
-      if (item?.kind === "quiet") {
-        event.preventDefault();
-        toggleQuiet(item.day, item.key);
+      event.preventDefault();
+      const item = currentItem();
+      if (item?.kind === "quiet") toggleQuiet(item.day, item.key);
+      else {
+        const arc = currentArc();
+        if (arc) resume(arc);
       }
+    } else if (event.metaKey && event.key === "Backspace" && !queryBox.value) {
+      // ⌘⌫ removes, but never while it would edit the query.
+      event.preventDefault();
+      const arc = currentArc();
+      if (arc) remove(arc);
+    } else if (event.metaKey && !event.shiftKey && event.key.toLowerCase() === "r") {
+      // Rename. Always taken: in the menu ⌘R resets the terminal behind the Library.
+      event.preventDefault();
+      startEditing("name");
+    } else if (event.metaKey && !event.shiftKey && event.key.toLowerCase() === "z" && undo) {
+      event.preventDefault();
+      undoRemoval();
+    } else if (plain && event.key.length === 1 && document.activeElement !== queryBox) {
+      // Typing anywhere searches.
+      queryBox.focus();
     }
   });
   render([], null);

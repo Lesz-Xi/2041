@@ -10772,11 +10772,70 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
 // Quickly keeps its own menu item and key (⌘⇧O).
 - (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView {
     (void)railView;
-    // A Twin-Sparrow tab announces its session file (OSC 1337 SetUserVar);
-    // the Library opens on that arc. Only matched against the index's paths.
-    id announced = [self.currentSession.variablesScope valueForVariableName:@"user.twinSparrowSession"];
+    // The Library opens on this tab's arc, when it is a Twin-Sparrow session.
+    // Only matched against the index's paths.
     [_contentView toggleWorkspaceLibraryInDirectory:self.currentSession.currentLocalWorkingDirectory
-                                         activeArc:[announced isKindOfClass:NSString.class] ? announced : nil];
+                                         activeArc:[PseudoTerminal workspaceLibraryArcOfSession:self.currentSession]
+                                          liveArcs:[self workspaceLibraryLiveArcs]];
+}
+
+// The session file a Twin-Sparrow tab announces (OSC 1337 SetUserVar), or nil.
++ (NSString *)workspaceLibraryArcOfSession:(PTYSession *)session {
+    id announced = [session.variablesScope valueForVariableName:@"user.twinSparrowSession"];
+    return ([announced isKindOfClass:NSString.class] && [announced hasPrefix:@"/"]) ? announced : nil;
+}
+
+// The arcs open in a tab, in every window: the Library marks them, and its
+// Remove waits for them to close.
+- (NSArray<NSString *> *)workspaceLibraryLiveArcs {
+    NSMutableArray<NSString *> *arcs = [NSMutableArray array];
+    for (PseudoTerminal *term in [[iTermController sharedInstance] terminals]) {
+        for (PTYSession *session in term.allSessions) {
+            NSString *arc = [PseudoTerminal workspaceLibraryArcOfSession:session];
+            if (arc) {
+                [arcs addObject:arc];
+            }
+        }
+    }
+    return arcs;
+}
+
+// The Library's Resume. An arc open in a tab is gone to there, in whichever
+// window holds it. Otherwise a new tab here runs Twin-Sparrow on the session,
+// in the folder it was started in (home when that folder is gone).
+- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestResumeArcAtPath:(NSString *)path {
+    (void)sender;
+    if (!path.length) {
+        return;
+    }
+    for (PseudoTerminal *term in [[iTermController sharedInstance] terminals]) {
+        for (PTYSession *session in term.allSessions) {
+            if ([[PseudoTerminal workspaceLibraryArcOfSession:session] isEqualToString:path]) {
+                [term workspaceLibraryRevealSession:session];
+                return;
+            }
+        }
+    }
+    __weak __typeof(self) weakSelf = self;
+    [[iTermSessionLibraryActions shared] readFolderOfSessionAtPath:path completion:^(NSString *folder) {
+        __strong __typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) {
+            return;
+        }
+        NSString *agent = [strongSelf workspaceRailCommandForAgentIdentifier:@"tws"] ?: @"tws";
+        NSString *command = [NSString stringWithFormat:@"%@ --session %@", agent, [strongSelf workspaceRailShellQuoted:path]];
+        [strongSelf workspaceRailLaunchInDirectory:folder ?: NSHomeDirectory() command:command];
+    }];
+}
+
+// Shows one of this window's sessions the way its sidebar row does: through
+// the workspace projection, so a detached tab is shown rather than a black view.
+- (void)workspaceLibraryRevealSession:(PTYSession *)session {
+    if (self.window.isMiniaturized) {
+        [self.window deminiaturize:nil];
+    }
+    [self.window makeKeyAndOrderFront:nil];
+    [self workspaceRailView:_contentView.workspaceRailView didClickSidebarRowInSection:@"node" identifier:session.guid];
 }
 
 - (void)workspaceRailViewDidRequestToggleFiles:(iTermWorkspaceRailView *)railView {

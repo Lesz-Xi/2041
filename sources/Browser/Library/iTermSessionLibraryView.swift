@@ -4,8 +4,12 @@
 //
 //  The Library's content: a web view showing library.html, fed the session
 //  index by iTermSessionLibraryIndexSource and the window's appearance by its
-//  host (iTermRootTerminalView). The page asks for exactly two things: that
-//  it is ready, and that it close. Nothing it sends acts on a session.
+//  host (iTermRootTerminalView). The page asks to close, to resume an arc
+//  (its host does that), to reveal one in Finder, and to rename, note,
+//  remove or restore one (iTermSessionLibraryActions does, through
+//  Twin-Sparrow's CLI). Every path it sends is checked against the
+//  library's folders, and every text against its limit, before anything
+//  acts on it.
 //
 
 import AppKit
@@ -14,6 +18,10 @@ import WebKit
 @objc(iTermSessionLibraryViewDelegate)
 protocol iTermSessionLibraryViewDelegate: AnyObject {
     func sessionLibraryViewDidRequestClose(_ view: iTermSessionLibraryView)
+    /// Go to the arc's tab when it is open, else resume it in a new one. The
+    /// path is a checked session file in the sessions folder.
+    @objc(sessionLibraryView:didRequestResumeOfArcAtPath:)
+    func sessionLibraryView(_ view: iTermSessionLibraryView, didRequestResumeOfArcAtPath path: String)
 }
 
 /// WKUserContentController keeps its handlers alive; this keeps the view from
@@ -35,6 +43,7 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
 
     private let webView: WKWebView
     private let source: iTermSessionLibraryIndexSource
+    private let actions: iTermSessionLibraryActions
     private let pageURL: URL?
     private var pageReady = false
     /// What the page is told about the window's look (not NSView.appearance).
@@ -43,13 +52,16 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
     private var observation: NSUUID?
     /// Where the page opens: a folder ("" for every project) and the tab's own arc ("" for none).
     private var scope: [String: String] = ["folder": "", "home": NSHomeDirectory(), "arc": ""]
+    /// Arcs open in a tab when the Library opened (their session files).
+    private var liveArcs: [String] = []
 
     @objc override convenience init(frame frameRect: NSRect) {
-        self.init(frame: frameRect, source: .shared)
+        self.init(frame: frameRect, source: .shared, actions: .shared)
     }
 
-    init(frame frameRect: NSRect, source: iTermSessionLibraryIndexSource) {
+    init(frame frameRect: NSRect, source: iTermSessionLibraryIndexSource, actions: iTermSessionLibraryActions) {
         self.source = source
+        self.actions = actions
         pageURL = Bundle.main.url(forResource: "library", withExtension: "html")
         let proxy = iTermSessionLibraryMessageProxy()
         let content = WKUserContentController()
@@ -106,6 +118,14 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
         pushScope()
     }
 
+    /// The arcs open in a tab: the page marks them, and Remove waits for them
+    /// to close. (Twin-Sparrow refuses to remove a live one in any case.)
+    @objc(setLiveArcs:)
+    func setLiveArcs(_ paths: [String]) {
+        liveArcs = paths
+        pushLive()
+    }
+
     /// Starts following the index (a fresh read now, then each change).
     @objc func startObservingIndex() {
         guard observation == nil else { return }
@@ -121,7 +141,7 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
         self.observation = nil
     }
 
-    /// Gives the page keyboard focus, so Esc (and, later, typing) reach it.
+    /// Gives the page keyboard focus: its search box.
     @objc func focusPage() {
         window?.makeFirstResponder(webView)
         call("window.AurelianLibrary && window.AurelianLibrary.focus()", arguments: [:])
@@ -150,12 +170,62 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
             pageReady = true
             pushAppearance()
             pushScope()
+            pushLive()
             pushSnapshot()
         case "close":
             delegate?.sessionLibraryViewDidRequestClose(self)
+        case "resume":
+            guard let path = iTermSessionLibraryActions.validatedArcPath(body["path"], held: false) else {
+                DLog("Library: ignoring resume of a path outside the sessions folder")
+                return
+            }
+            delegate?.sessionLibraryView(self, didRequestResumeOfArcAtPath: path)
+        case "reveal":
+            guard let path = iTermSessionLibraryActions.validatedArcPath(body["path"], held: false) else {
+                DLog("Library: ignoring reveal of a path outside the sessions folder")
+                return
+            }
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        case "rename", "note", "remove", "restore":
+            perform(action, body)
         default:
             DLog("Library: ignoring page message \(action)")
         }
+    }
+
+    /// Checks a request, runs it, and answers the page by its request number.
+    private func perform(_ verb: String, _ body: [String: Any]) {
+        guard let request = body["request"] as? Int, request > 0 else {
+            DLog("Library: ignoring \(verb) without a request number")
+            return
+        }
+        guard let path = iTermSessionLibraryActions.validatedArcPath(body["path"], held: verb == "restore") else {
+            answer(request, ok: false, message: "That arc is no longer in the library's folder.", held: "")
+            return
+        }
+        var arguments = [path]
+        switch verb {
+        case "rename", "note":
+            let isName = verb == "rename"
+            guard let text = iTermSessionLibraryActions.cleanedText(body[isName ? "name" : "text"],
+                                                                    limit: isName ? iTermSessionLibraryActions.nameLimit : iTermSessionLibraryActions.noteLimit) else {
+                answer(request, ok: false, message: isName ? "No name was given." : "No note was given.", held: "")
+                return
+            }
+            // An empty one clears it.
+            arguments.append(text)
+        default:
+            break
+        }
+        actions.perform(verb: verb, arguments: arguments) { [weak self] ok, message, held in
+            self?.answer(request, ok: ok, message: message, held: held)
+        }
+    }
+
+    private func answer(_ request: Int, ok: Bool, message: String, held: String) {
+        guard pageReady else { return }
+        call("window.AurelianLibrary && window.AurelianLibrary.actionResult(request, ok, message, held)",
+             arguments: ["request": request, "ok": ok, "message": message, "held": held])
     }
 
     private func apply(_ snapshot: iTermSessionLibrarySnapshot) {
@@ -173,6 +243,11 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
         guard pageReady else { return }
         call("window.AurelianLibrary && window.AurelianLibrary.setScope(folder, home, arc)",
              arguments: ["folder": scope["folder"] ?? "", "home": scope["home"] ?? "", "arc": scope["arc"] ?? ""])
+    }
+
+    private func pushLive() {
+        guard pageReady else { return }
+        call("window.AurelianLibrary && window.AurelianLibrary.setLive(paths)", arguments: ["paths": liveArcs])
     }
 
     private func pushSnapshot() {

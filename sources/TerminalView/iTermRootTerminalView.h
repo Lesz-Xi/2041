@@ -85,6 +85,9 @@
 - (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestAttachFilesPath:(NSString *)path;
 - (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenFilesPath:(NSString *)path inTarget:(NSString *)target;
 - (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestSaveFilesPath:(NSString *)path contents:(NSString *)contents;
+// The Library's Resume: go to the arc's tab when one has it open, else resume
+// it in a new tab. `path` is a checked session file in the sessions folder.
+- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestResumeArcAtPath:(NSString *)path;
 - (NSString *)rootTerminalViewCurrentTabSubtitle;
 - (id<PSMPUAFontProvider>)rootTerminalViewPUAFontProvider;
 @optional
@@ -158,11 +161,13 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 // The Library (the sidebar's history icon): Twin-Sparrow's arcs, shown right
 // of the rail in its own child window. It opens on `directory` (the active
 // tab's folder; nil for every project) with `activeArc` (that tab's session
-// file, when it is a Twin-Sparrow session) selected. Esc, the icon again, or
+// file, when it is a Twin-Sparrow session) selected; `liveArcs` are the
+// arcs open in a tab, in any window. Esc, the icon again, Resume, or
 // selecting a terminal tab closes it.
 @property(nonatomic, readonly) BOOL workspaceLibraryVisible;
 - (void)toggleWorkspaceLibraryInDirectory:(nullable NSString *)directory
-                                activeArc:(nullable NSString *)activeArc;
+                                activeArc:(nullable NSString *)activeArc
+                                 liveArcs:(NSArray<NSString *> *)liveArcs;
 - (void)hideWorkspaceLibrary;
 
 // Expand the sidecar (if collapsed), switch it to Web mode, and spawn a new
