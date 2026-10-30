@@ -2881,7 +2881,11 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         // the authoritative chrome theme was silently dead until this line existed.
         _designLabSidecarWebView.navigationDelegate = self;
         _designLabSidecarWebView.hidden = YES;
-        _designLabSidecarWebView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        // No autoresizing: -layout sets this frame whenever it shows. Sizable,
+        // its zero frame froze its margins at the sidecar's width when built
+        // (286pt), and with Auto Layout active in the panel that held the panel
+        // at least that wide: dragged narrower, it hung past the window's edge.
+        _designLabSidecarWebView.autoresizingMask = NSViewNotSizable;
         _designLabSidecarWebView.customUserAgent = [self browserCustomUserAgent];
         if (@available(macOS 13.3, *)) {
             // Safari Web Inspector for the Design Lab panel (dev-tool surface).
@@ -3628,7 +3632,9 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     WKWebView *webView = (configuration
                           ? [self newBrowserWebViewWithConfiguration:configuration]
                           : ([_browserAdapter createTabWebView] ?: [self newBrowserWebView]));
-    webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    // No autoresizing, as for the Design Lab view: -layout sets the frame, and
+    // a sizable zero frame would hold the panel at its width when the tab opened.
+    webView.autoresizingMask = NSViewNotSizable;
     webView.hidden = YES;
     [self addSubview:webView];
     [_browserWebViews addObject:webView];
