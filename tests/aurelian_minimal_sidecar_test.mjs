@@ -102,3 +102,21 @@ test("toggling hairlines restyles the Context view in place, keeping unsaved edi
     }
   }
 });
+
+test("the sidecar's web views never hold its panel wider than asked", () => {
+  // Measured live: a sizable web view made with a zero frame while the sidecar
+  // was 286pt froze its margins there, and with Auto Layout active in the
+  // panel that held the panel at 286pt. Dragged to its 240pt minimum, the panel
+  // hung 46pt past the window's edge, its toggle and right side cut off.
+  const designLab = root.slice(root.indexOf("_designLabSidecarWebView = [[WKWebView alloc]"),
+                               root.indexOf("[self addSubview:_designLabSidecarWebView];"));
+  assert.match(designLab, /_designLabSidecarWebView\.autoresizingMask = NSViewNotSizable;/);
+  assert.doesNotMatch(designLab, /NSViewWidthSizable|NSViewHeightSizable/);
+  const browserTab = root.slice(root.indexOf("? [self newBrowserWebViewWithConfiguration:configuration]"),
+                                root.indexOf("[_browserWebViews addObject:webView];"));
+  assert.match(browserTab, /webView\.autoresizingMask = NSViewNotSizable;/);
+  assert.doesNotMatch(browserTab, /NSViewWidthSizable|NSViewHeightSizable/);
+  // Their frames come from -layout whenever they show.
+  assert.match(sidecarLayout, /_designLabSidecarWebView\.frame = NSMakeRect\(kWorkspaceSidecarInset,/);
+  assert.match(sidecarLayout, /for \(WKWebView \*webView in _browserWebViews\) \{\n\s*webView\.frame = webFrame;/);
+});
