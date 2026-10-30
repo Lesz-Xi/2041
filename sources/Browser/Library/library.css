@@ -1,6 +1,6 @@
 /* 2041 Library. Ink, type and fills come from tokens.css; the native panel
-   paints the ground, so the page draws none. One column for now: the list,
-   at the width the full surface gives it beside its reading pane. */
+   paints the ground, so the page draws none. Two panes on one ground: the
+   list, and the reading pane for the selected arc (plan §5.2). */
 
 html,
 body {
@@ -21,21 +21,26 @@ body {
 }
 
 .library {
+  display: grid;
+  grid-template-columns: clamp(360px, 32vw, 440px) minmax(0, 1fr);
+  column-gap: 48px;
   height: 100%;
+  padding: calc(var(--lib-lane, 0px) + 16px) 48px 0;
+  overflow: hidden;
+}
+
+/* Each pane scrolls on its own, so the selected arc stays in view. */
+.library-list,
+.reading {
+  min-width: 0;
   overflow-y: auto;
-  padding: calc(var(--lib-lane, 0px) + 16px) 48px 48px;
-  outline: none;
+  padding-bottom: 48px;
   scrollbar-width: thin;
   scrollbar-color: var(--sb-scrollbar) transparent;
 }
 
-/* Every block of the column shares the list's width. */
-.library-head,
-.library-hint,
-.library-status,
-.groups,
-.elsewhere {
-  width: clamp(360px, 32vw, 440px);
+.groups {
+  outline: none;
 }
 
 .library-head {
@@ -99,8 +104,10 @@ body {
   list-style: none;
 }
 
-/* Two lines in 52px: title and age, then the recall line. */
+/* Two lines in 52px: title and age, then the recall line. The selection is
+   the sidebar's band. */
 .arc {
+  border-radius: 8px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
@@ -188,4 +195,104 @@ body {
 
 .elsewhere {
   margin-top: 24px;
+}
+
+.arc:hover,
+.quiet-toggle:hover {
+  background: var(--sb-hover);
+}
+
+.arc.is-selected,
+.quiet-toggle.is-selected {
+  background: var(--sb-selected);
+}
+
+.arc.is-selected .arc-title {
+  font-weight: var(--sb-strong-weight);
+}
+
+.groups:focus-visible .is-selected {
+  outline: 1px solid var(--sb-hairline);
+  outline-offset: -1px;
+}
+
+/* The reading pane: folder, title, facts, then sections 24px apart. Its text
+   can be selected and copied. */
+.reading {
+  max-width: 640px;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: auto;
+}
+
+.reading-folder {
+  margin: 0 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--sb-ink-muted);
+  font-family: var(--sb-mono);
+  font-size: calc(11.5px * var(--sb-zoom));
+}
+
+.reading-title {
+  margin: 0;
+  font-size: calc(20px * var(--sb-zoom));
+  line-height: calc(26px * var(--sb-zoom));
+  font-weight: var(--sb-strong-weight);
+}
+
+.reading-facts {
+  margin: 6px 0 0;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-section {
+  margin-top: 24px;
+}
+
+.reading-label {
+  margin: 0 0 6px;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+  font-weight: var(--sb-row-weight);
+}
+
+.reading-goal {
+  margin: 0;
+  font-size: calc(14px * var(--sb-zoom));
+  line-height: calc(21px * var(--sb-zoom));
+}
+
+.reading-line {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 4px;
+  line-height: calc(20px * var(--sb-zoom));
+}
+
+.reading-who {
+  flex: 0 0 calc(34px * var(--sb-zoom));
+  color: var(--sb-ink-secondary);
+}
+
+.reading-file {
+  margin: 0 0 2px;
+  color: var(--sb-ink-secondary);
+  font-family: var(--sb-mono);
+  font-size: var(--sb-size-sm);
+}
+
+.reading-note {
+  margin: 0;
+  line-height: calc(20px * var(--sb-zoom));
+}
+
+.reading-quiet {
+  margin: 0;
+  color: var(--sb-ink-muted);
+  font-size: var(--sb-size-sm);
 }

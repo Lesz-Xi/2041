@@ -12261,15 +12261,15 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     return _workspaceLibraryVisible;
 }
 
-- (void)toggleWorkspaceLibraryInDirectory:(NSString *)directory {
+- (void)toggleWorkspaceLibraryInDirectory:(NSString *)directory activeArc:(NSString *)activeArc {
     if (_workspaceLibraryVisible) {
         [self hideWorkspaceLibrary];
     } else {
-        [self showWorkspaceLibraryInDirectory:directory];
+        [self showWorkspaceLibraryInDirectory:directory activeArc:activeArc];
     }
 }
 
-- (void)showWorkspaceLibraryInDirectory:(NSString *)directory {
+- (void)showWorkspaceLibraryInDirectory:(NSString *)directory activeArc:(NSString *)activeArc {
     if (_workspaceLibraryVisible || !self.window) {
         return;
     }
@@ -12278,7 +12278,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     [self workspaceLibraryWindow];
     [self updateWorkspaceLibraryAppearance];
     // Each open starts where you are: the active tab's folder (plan §5.1a).
-    [_workspaceLibraryView setScopeDirectory:directory home:NSHomeDirectory()];
+    [_workspaceLibraryView setScopeDirectory:directory home:NSHomeDirectory() activeArc:activeArc];
     [_workspaceLibraryView startObservingIndex];
     [self layoutWorkspaceSidecar];
     [_workspaceLibraryWindow makeKeyWindow];

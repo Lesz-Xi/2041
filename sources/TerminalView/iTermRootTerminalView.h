@@ -157,10 +157,12 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 
 // The Library (the sidebar's history icon): Twin-Sparrow's arcs, shown right
 // of the rail in its own child window. It opens on `directory` (the active
-// tab's folder; nil for every project). Esc, the icon again, or selecting a
-// terminal tab closes it.
+// tab's folder; nil for every project) with `activeArc` (that tab's session
+// file, when it is a Twin-Sparrow session) selected. Esc, the icon again, or
+// selecting a terminal tab closes it.
 @property(nonatomic, readonly) BOOL workspaceLibraryVisible;
-- (void)toggleWorkspaceLibraryInDirectory:(nullable NSString *)directory;
+- (void)toggleWorkspaceLibraryInDirectory:(nullable NSString *)directory
+                                activeArc:(nullable NSString *)activeArc;
 - (void)hideWorkspaceLibrary;
 
 // Expand the sidecar (if collapsed), switch it to Web mode, and spawn a new

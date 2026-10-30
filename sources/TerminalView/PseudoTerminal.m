@@ -10772,7 +10772,11 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
 // Quickly keeps its own menu item and key (⌘⇧O).
 - (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView {
     (void)railView;
-    [_contentView toggleWorkspaceLibraryInDirectory:self.currentSession.currentLocalWorkingDirectory];
+    // A Twin-Sparrow tab announces its session file (OSC 1337 SetUserVar);
+    // the Library opens on that arc. Only matched against the index's paths.
+    id announced = [self.currentSession.variablesScope valueForVariableName:@"user.twinSparrowSession"];
+    [_contentView toggleWorkspaceLibraryInDirectory:self.currentSession.currentLocalWorkingDirectory
+                                         activeArc:[announced isKindOfClass:NSString.class] ? announced : nil];
 }
 
 - (void)workspaceRailViewDidRequestToggleFiles:(iTermWorkspaceRailView *)railView {

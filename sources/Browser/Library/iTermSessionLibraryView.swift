@@ -41,8 +41,8 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
     private var pageAppearance: [String: Any] = ["theme": "dark", "zoom": 1, "hairlines": false, "lane": 0]
     private var snapshot: iTermSessionLibrarySnapshot?
     private var observation: NSUUID?
-    /// Where the page opens: a folder, or "" for every project.
-    private var scope: [String: String] = ["folder": "", "home": NSHomeDirectory()]
+    /// Where the page opens: a folder ("" for every project) and the tab's own arc ("" for none).
+    private var scope: [String: String] = ["folder": "", "home": NSHomeDirectory(), "arc": ""]
 
     @objc override convenience init(frame frameRect: NSRect) {
         self.init(frame: frameRect, source: .shared)
@@ -96,11 +96,13 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
     }
 
     /// Opens the page on `directory` (the active tab's folder; nil or empty
-    /// for every project). Sent on every open, so each starts from there.
-    @objc(setScopeDirectory:home:)
-    func setScope(directory: String?, home: String) {
+    /// for every project), with `activeArc` (that tab's announced session
+    /// file) selected when it is listed. Sent on every open, so each starts
+    /// from there. The arc is only ever compared with the index's paths.
+    @objc(setScopeDirectory:home:activeArc:)
+    func setScope(directory: String?, home: String, activeArc: String?) {
         let folder = directory.map { ($0 as NSString).standardizingPath } ?? ""
-        scope = ["folder": folder, "home": home]
+        scope = ["folder": folder, "home": home, "arc": activeArc ?? ""]
         pushScope()
     }
 
@@ -169,8 +171,8 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
 
     private func pushScope() {
         guard pageReady else { return }
-        call("window.AurelianLibrary && window.AurelianLibrary.setScope(folder, home)",
-             arguments: ["folder": scope["folder"] ?? "", "home": scope["home"] ?? ""])
+        call("window.AurelianLibrary && window.AurelianLibrary.setScope(folder, home, arc)",
+             arguments: ["folder": scope["folder"] ?? "", "home": scope["home"] ?? "", "arc": scope["arc"] ?? ""])
     }
 
     private func pushSnapshot() {

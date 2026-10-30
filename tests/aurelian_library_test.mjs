@@ -162,17 +162,26 @@ test("days group the way you would say them, and quiet arcs fold apart", () => {
 function page() {
   const messages = [];
   const listeners = new Map();
-  const element = (tag) => ({
-    tagName: tag, textContent: "", hidden: false, className: "", type: "", dateTime: "", scrollTop: 0,
-    children: [], attributes: {}, handlers: {},
-    append(...nodes) { this.children.push(...nodes); },
-    replaceChildren(...nodes) { this.children = nodes.flatMap((n) => (n.tagName === "fragment" ? n.children : [n])); },
-    setAttribute(name, value) { this.attributes[name] = String(value); },
-    addEventListener(type, handler) { (this.handlers[type] ??= []).push(handler); },
-    click() { for (const handler of this.handlers.click ?? []) handler({}); },
-    focus() { this.focused = true; },
-  });
-  const ids = ["library", "title", "path", "count", "hint", "status", "groups", "elsewhere"];
+  const element = (tag) => {
+    const node = {
+      tagName: tag, id: "", textContent: "", hidden: false, className: "", type: "", dateTime: "", scrollTop: 0, tabIndex: 0,
+      children: [], attributes: {}, handlers: {}, dataset: {}, revealed: null,
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = nodes.flatMap((n) => (n.tagName === "fragment" ? n.children : [n])); },
+      setAttribute(name, value) { this.attributes[name] = String(value); },
+      addEventListener(type, handler) { (this.handlers[type] ??= []).push(handler); },
+      click() { for (const handler of this.handlers.click ?? []) handler({}); },
+      focus() { this.focused = true; },
+      scrollIntoView(options) { this.revealed = options.block; },
+    };
+    node.classList = {
+      add: (c) => { if (!node.className.split(" ").includes(c)) node.className = `${node.className} ${c}`.trim(); },
+      remove: (c) => { node.className = node.className.split(" ").filter((x) => x !== c).join(" "); },
+      contains: (c) => node.className.split(" ").includes(c),
+    };
+    return node;
+  };
+  const ids = ["library", "list", "title", "path", "count", "hint", "status", "groups", "elsewhere", "reading"];
   const elements = new Map(ids.map((id) => [id, element("div")]));
   const style = new Map();
   const document = {
@@ -201,7 +210,7 @@ function page() {
     const [label, ...rest] = section.children;
     const lists = rest.filter((n) => n.tagName === "ol");
     const toggle = rest.find((n) => n.tagName === "button");
-    const titles = (list) => list.children.map((row) => row.children[0].textContent);
+    const titles = (list) => list.children.map((row) => row.children[0].textContent.trim());
     return {
       label: label.textContent,
       arcs: lists[0] && lists[0].className === "arcs" ? titles(lists[0]) : [],
@@ -211,7 +220,14 @@ function page() {
       toggle,
     };
   });
-  return { api: context.AurelianLibrary, document, elements, messages, style, key, text, days };
+  /** Every drawn line in screen order: arc rows and quiet lines. */
+  const lines = () => elements.get("groups").children.flatMap((section) =>
+    section.children.slice(1).flatMap((n) => (n.tagName === "ol" ? n.children : [n])));
+  const selectedLine = () => lines().filter((n) => n.attributes["aria-selected"] === "true");
+  /** The reading pane as text: each child's text, sections flattened. */
+  const pane = () => elements.get("reading").children.map((n) =>
+    n.children.length ? n.children.map((c) => (c.children.length ? c.children.map((x) => x.textContent).join(" ") : c.textContent)).join(" | ") : n.textContent);
+  return { api: context.AurelianLibrary, document, elements, messages, style, key, text, days, lines, selectedLine, pane };
 }
 
 test("the page says it is ready, and Esc asks native to close it", () => {
@@ -313,6 +329,119 @@ test("a folder with no arcs opens on every project, and says so", () => {
   assert.equal(text("status"), "No arcs in /tmp/new-project yet; showing all projects.");
 });
 
+test("the keys walk the screen: each day's arcs, its quiet line, then its quiet arcs when open", () => {
+  const { navItems, moveIndex, pickSelection, dayGroups } = model();
+  const now = new Date(2026, 9, 30, 12);
+  const at = (id, d, kind = "arc") => arc(id, { path: `/s/${id}.jsonl`, kind, modified: new Date(2026, 9, d, 9).toISOString() });
+  const groups = dayGroups([at("a", 30), at("hey", 30, "greeting"), at("b", 29)], now);
+  const keys = (open) => plain(navItems(groups, new Set(open)).map((item) => item.key));
+  assert.deepEqual(keys([]), ["arc:/s/a.jsonl", "quiet:today", "arc:/s/b.jsonl"]);
+  assert.deepEqual(keys(["today"]), ["arc:/s/a.jsonl", "quiet:today", "arc:/s/hey.jsonl", "arc:/s/b.jsonl"]);
+  assert.equal(moveIndex(3, 0, -1), 0);
+  assert.equal(moveIndex(3, 2, 10), 2);
+  assert.equal(moveIndex(3, -1, 1), 0);
+  assert.equal(moveIndex(3, -1, -1), 2);
+  assert.equal(moveIndex(0, -1, 1), -1);
+  const items = navItems(groups, new Set());
+  assert.equal(pickSelection(items, [null, "arc:/s/b.jsonl"]), "arc:/s/b.jsonl");
+  assert.equal(pickSelection(items, ["arc:/gone.jsonl"]), "arc:/s/a.jsonl", "a vanished arc falls back to the first");
+  assert.equal(pickSelection(navItems(dayGroups([at("hey", 30, "greeting")], now), new Set()), []), "quiet:today");
+  assert.equal(pickSelection([], ["arc:/s/a.jsonl"]), null);
+});
+
+test("the reading pane says only what the index holds", () => {
+  const { arcDetails, isLibraryArc } = model();
+  const now = new Date(2026, 9, 30, 15);
+  const local = (d, h, m) => new Date(2026, 9, d, h, m).toISOString();
+  const details = plain(arcDetails(arc("a", {
+    cwd: "/Users/lesz/Developer/Twin-Sparrow",
+    created: local(30, 13, 48), modified: local(30, 14, 12), prompts: 9, sizeBytes: 1.2 * 1024 * 1024,
+    recall: { goal: "Plan the Library", goalSource: "first-prompt", lastAsk: "Proceed", lastReply: "Done: slice 1.", files: ["a.ts", "b.ts", "c.ts"] },
+    note: "Ship slice 2 next",
+    name: "Library plan",
+  }), now, "/Users/lesz"));
+  assert.deepEqual(details, {
+    folder: "~/Developer/Twin-Sparrow",
+    title: "Library plan",
+    facts: "Today 13:48 → 14:12 · 9 prompts · 1.2 MB",
+    goal: "Plan the Library",
+    goalSource: "first prompt",
+    leftOff: [{ who: "You", text: "Proceed" }, { who: "Twin", text: "Done: slice 1." }],
+    files: ["a.ts", "b.ts", "c.ts"],
+    note: "Ship slice 2 next",
+  });
+  const across = plain(arcDetails(arc("b", { created: local(28, 9, 5), modified: local(29, 23, 40), prompts: 1, sizeBytes: 900, recall: { files: [] } }), now, "/Users/lesz"));
+  assert.equal(across.facts, "Oct 28 09:05 → Yesterday 23:40 · 1 prompt · 900 B");
+  assert.equal(across.goal, undefined);
+  assert.deepEqual(across.leftOff, []);
+  assert.equal(plain(arcDetails(arc("c", { name: "Named", sizeBytes: 340 * 1024, recall: { goal: "Hey", goalSource: "compaction", files: [] } }), now, "")).goalSource, "compaction");
+  // Unnamed, the title is the goal: no section repeats it.
+  const unnamed = plain(arcDetails(arc("e", { recall: { goal: "Plan the Library", goalSource: "first-prompt", files: [] } }), now, ""));
+  assert.equal(unnamed.title, "Plan the Library");
+  assert.equal(unnamed.goal, undefined);
+  assert.equal(unnamed.goalSource, undefined);
+  // Shapes the pane reads are checked at the boundary.
+  assert.equal(isLibraryArc(arc("d", { sizeBytes: "big" })), false);
+  assert.equal(isLibraryArc(arc("d", { recall: { goalSource: 7, files: [] } })), false);
+});
+
+const ARCS = () => index([
+  arc("one", { path: "/s/one.jsonl", cwd: HERE, modified: "2026-10-30T09:00:00.000Z", recall: { goal: "First", files: [] } }),
+  arc("two", { path: "/s/two.jsonl", cwd: HERE, modified: "2026-10-30T08:00:00.000Z", recall: { goal: "Second", lastAsk: "Where were we?", files: ["x.ts"] } }),
+  arc("hey", { path: "/s/hey.jsonl", cwd: HERE, modified: "2026-10-30T07:00:00.000Z", kind: "greeting", recall: { goal: "Hey", files: [] } }),
+  arc("far", { path: "/s/far.jsonl", cwd: "/Users/lesz/Developer/rhine-waves", modified: "2026-10-30T06:00:00.000Z", recall: { goal: "Elsewhere", files: [] } }),
+]);
+
+test("the arrow keys move the selection and the reading pane follows it", () => {
+  const { api, key, selectedLine, pane, lines } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  assert.deepEqual(plain(selectedLine().map((n) => n.children[0].textContent)), ["First"]);
+  assert.equal(pane()[1], "First");
+  assert.equal(key({ key: "ArrowDown" }), true);
+  assert.deepEqual(plain(selectedLine().map((n) => n.children[0].textContent)), ["Second"]);
+  assert.match(pane().join(" | "), /Left off \| You Where were we\?/);
+  assert.match(pane().join(" | "), /Files \| x\.ts/);
+  key({ key: "ArrowDown" });
+  assert.equal(selectedLine()[0].textContent, "1 quiet", "the quiet line is a stop of its own");
+  assert.match(pane()[0], /^1 quiet: greetings and commands/);
+  key({ key: "Enter" });
+  assert.equal(selectedLine()[0].textContent, "1 quiet", "opening it keeps the selection on it");
+  key({ key: "ArrowDown" });
+  assert.equal(selectedLine()[0].children[0].textContent, "Hey");
+  key({ key: "Home" });
+  assert.equal(selectedLine()[0].children[0].textContent, "First");
+  key({ key: "End" });
+  assert.equal(selectedLine()[0].children[0].textContent, "Hey");
+  assert.equal(selectedLine()[0].revealed, "nearest");
+  lines()[0].click();
+  assert.equal(selectedLine()[0].children[0].textContent, "First", "a click selects too");
+  assert.equal(selectedLine().length, 1, "one selection at a time");
+  assert.equal(lines().filter((n) => n.classList.contains("is-selected")).length, 1, "and one band on screen");
+});
+
+test("it opens on the tab's own arc, and the selection outlives refreshes and Tab", () => {
+  const { api, key, selectedLine, pane, lines } = page();
+  api.setScope(HERE, HOME, "/s/two.jsonl");
+  api.setIndex(ARCS());
+  assert.equal(selectedLine()[0].children[0].textContent, "Second", "you are here");
+  assert.equal(selectedLine()[0].revealed, "center");
+  api.setIndex(ARCS());
+  assert.equal(selectedLine()[0].children[0].textContent, "Second", "a refresh keeps it");
+  key({ key: "ArrowUp" });
+  api.setIndex(ARCS());
+  assert.equal(selectedLine()[0].children[0].textContent, "First", "a refresh keeps the line you moved to, not the tab's arc");
+  key({ key: "ArrowDown" });
+  key({ key: "Tab" });
+  assert.equal(selectedLine()[0].children[0].textContent, "Second", "still listed under every project");
+  lines().find((n) => n.children[0]?.textContent === "Elsewhere").click();
+  key({ key: "Tab" });
+  assert.equal(selectedLine()[0].children[0].textContent, "First", "an arc from another project is off the list: the first arc");
+  api.setScope(HERE, HOME, "/not/listed.jsonl");
+  assert.equal(selectedLine()[0].children[0].textContent, "First", "an arc the index lacks is ignored");
+  assert.equal(pane()[0], "~/Developer/Twin-Sparrow");
+});
+
 test("the page takes the sidebar's four themes and nothing else", () => {
   const { api, document, style } = page();
   api.setAppearance({ theme: "carbon", zoom: 1.1, hairlines: true, lane: 52 });
@@ -329,11 +458,13 @@ test("the page takes the sidebar's four themes and nothing else", () => {
 test("the history icon opens the Library on the active tab's folder; Open Quickly keeps ⌘⇧O", () => {
   const terminal = read("sources/TerminalView/PseudoTerminal.m");
   const search = method(terminal, "- (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView {");
-  assert.match(search, /\[_contentView toggleWorkspaceLibraryInDirectory:self\.currentSession\.currentLocalWorkingDirectory\];/);
+  assert.match(search, /\[_contentView toggleWorkspaceLibraryInDirectory:self\.currentSession\.currentLocalWorkingDirectory\s+activeArc:\[announced isKindOfClass:NSString\.class\] \? announced : nil\];/);
+  assert.match(search, /valueForVariableName:@"user\.twinSparrowSession"/);
   // Each open tells the page where it is, before the index arrives.
   const root = read("sources/TerminalView/iTermRootTerminalView.m");
-  const show = method(root, "- (void)showWorkspaceLibraryInDirectory:(NSString *)directory {");
-  assert.ok(show.indexOf("setScopeDirectory:directory home:NSHomeDirectory()") < show.indexOf("startObservingIndex"));
+  const show = method(root, "- (void)showWorkspaceLibraryInDirectory:(NSString *)directory activeArc:(NSString *)activeArc {");
+  assert.ok(show.indexOf("setScopeDirectory:directory home:NSHomeDirectory() activeArc:activeArc") > 0);
+  assert.ok(show.indexOf("setScopeDirectory:directory home:NSHomeDirectory() activeArc:activeArc") < show.indexOf("startObservingIndex"));
   // The sidebar draws a clock turning back, not a magnifier, and calls it the Library.
   const sidebar = read("sources/Browser/Sidebar/sidebar.ts");
   assert.match(sidebar, /searchTrigger\.innerHTML = GLYPHS\.history;/);
@@ -361,13 +492,13 @@ test("the Library takes the expanded sidecar's place in its own child window, an
   // Its own panel, of the sidecar's class, so menu shortcuts still reach the terminal window.
   assert.match(method(root, "- (NSWindow *)workspaceLibraryWindow {"), /\[iTermWorkspaceSidecarPanel alloc\]/);
   // Showing and hiding never touch the sidecar's mode, width or expansion.
-  for (const signature of ["- (void)showWorkspaceLibraryInDirectory:(NSString *)directory {", "- (void)hideWorkspaceLibrary {"]) {
+  for (const signature of ["- (void)showWorkspaceLibraryInDirectory:(NSString *)directory activeArc:(NSString *)activeArc {", "- (void)hideWorkspaceLibrary {"]) {
     assert.doesNotMatch(method(root, signature), /workspaceSidecarExpanded|selectedModeIndex|workspaceSidecarPreferredWidth/);
   }
   // Closing returns keyboard focus to what had it.
   assert.match(method(root, "- (void)hideWorkspaceLibrary {"), /makeFirstResponder:previous/);
   // The index is read only while the Library shows, and a closed window lets go.
-  assert.match(method(root, "- (void)showWorkspaceLibraryInDirectory:(NSString *)directory {"), /startObservingIndex/);
+  assert.match(method(root, "- (void)showWorkspaceLibraryInDirectory:(NSString *)directory activeArc:(NSString *)activeArc {"), /startObservingIndex/);
   assert.match(method(root, "- (void)hideWorkspaceLibrary {"), /stopObservingIndex/);
   assert.match(method(root, "- (void)shutdown {"), /stopObservingIndex\];\n\s*\[self detachWorkspaceLibraryWindow\];/);
   // Theme and Transparency follow the sidebar's.
