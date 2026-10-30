@@ -41,6 +41,8 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
     private var pageAppearance: [String: Any] = ["theme": "dark", "zoom": 1, "hairlines": false, "lane": 0]
     private var snapshot: iTermSessionLibrarySnapshot?
     private var observation: NSUUID?
+    /// Where the page opens: a folder, or "" for every project.
+    private var scope: [String: String] = ["folder": "", "home": NSHomeDirectory()]
 
     @objc override convenience init(frame frameRect: NSRect) {
         self.init(frame: frameRect, source: .shared)
@@ -93,6 +95,15 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
         pushAppearance()
     }
 
+    /// Opens the page on `directory` (the active tab's folder; nil or empty
+    /// for every project). Sent on every open, so each starts from there.
+    @objc(setScopeDirectory:home:)
+    func setScope(directory: String?, home: String) {
+        let folder = directory.map { ($0 as NSString).standardizingPath } ?? ""
+        scope = ["folder": folder, "home": home]
+        pushScope()
+    }
+
     /// Starts following the index (a fresh read now, then each change).
     @objc func startObservingIndex() {
         guard observation == nil else { return }
@@ -136,6 +147,7 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
         case "ready":
             pageReady = true
             pushAppearance()
+            pushScope()
             pushSnapshot()
         case "close":
             delegate?.sessionLibraryViewDidRequestClose(self)
@@ -153,6 +165,12 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
         guard pageReady else { return }
         call("window.AurelianLibrary && window.AurelianLibrary.setAppearance(appearance)",
              arguments: ["appearance": pageAppearance])
+    }
+
+    private func pushScope() {
+        guard pageReady else { return }
+        call("window.AurelianLibrary && window.AurelianLibrary.setScope(folder, home)",
+             arguments: ["folder": scope["folder"] ?? "", "home": scope["home"] ?? ""])
     }
 
     private func pushSnapshot() {

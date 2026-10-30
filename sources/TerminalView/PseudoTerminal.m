@@ -10767,11 +10767,12 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
     [self updateWorkspaceSidebarLists];
 }
 
-// The search icon opens the Library: every Twin-Sparrow arc. Open Quickly
-// keeps its own menu item and key (⌘⇧O).
+// The sidebar's history icon opens the Library on the active tab's folder.
+// (The rail still calls it "search", from its Open Quickly days.) Open
+// Quickly keeps its own menu item and key (⌘⇧O).
 - (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView {
     (void)railView;
-    [_contentView toggleWorkspaceLibrary];
+    [_contentView toggleWorkspaceLibraryInDirectory:self.currentSession.currentLocalWorkingDirectory];
 }
 
 - (void)workspaceRailViewDidRequestToggleFiles:(iTermWorkspaceRailView *)railView {

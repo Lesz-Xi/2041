@@ -1,11 +1,12 @@
 /* 2041 Library: the arcs Twin-Sparrow keeps in its session index
    (~/.twin-sparrow/agent/session-library.json, version 1).
 
-   Native reads the index off the main thread and hands it here as text;
-   this page validates it (an index is data another program wrote), lists
-   the arcs newest first, and asks native to close on Esc. Native paints
-   the ground; ink comes from tokens.css. Search, the reading pane and the
-   arc actions arrive with the full surface (plan P5). */
+   It opens where you are: native passes the active tab's folder, and the
+   page shows that folder's arcs (by path, not name), grouped by day, with
+   quiet arcs (greetings, bare commands) folded to a count. Tab switches to
+   all projects. Native reads the index off the main thread and hands it
+   here as text; the page validates it, since another program wrote it.
+   Native paints the ground; ink comes from tokens.css. Plan §5.1a. */
 
 type ArcKind = "arc" | "greeting" | "command-only" | "empty";
 
@@ -168,15 +169,127 @@ function statusText(state: IndexState): string {
   }
 }
 
-function countText(state: IndexState): string {
-  if (state.kind !== "ready") return "";
-  const n = state.arcs.length;
-  return `${n.toLocaleString("en-US")} arc${n === 1 ? "" : "s"}`;
+function countText(count: number): string {
+  return `${count.toLocaleString("en-US")} arc${count === 1 ? "" : "s"}`;
 }
 
 /** Only the four themes the tokens define; anything else reads as dark. */
 function themeToken(theme: unknown): string {
   return isString(theme) && THEMES.includes(theme) ? theme : "dark";
+}
+
+function trimSlashes(path: string): string {
+  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+}
+
+/** A folder holds the arcs started in it or anywhere below it: by path, never by name. */
+function inFolder(arc: LibraryArc, root: string): boolean {
+  const folder = trimSlashes(root);
+  return arc.cwd === folder || arc.cwd.startsWith(`${folder}/`);
+}
+
+function folderName(path: string): string {
+  const parts = trimSlashes(path).split("/");
+  return parts[parts.length - 1] || path;
+}
+
+/** The home folder as ~, the way the sidebar writes paths. */
+function displayPath(path: string, home: string): string {
+  const folder = trimSlashes(path);
+  const base = trimSlashes(home);
+  if (base && base !== "/" && (folder === base || folder.startsWith(`${base}/`))) {
+    return `~${folder.slice(base.length)}`;
+  }
+  return folder;
+}
+
+/**
+ * Other folders that carry the scope's name (a project that moved, or a
+ * copy), largest first. Each count is what choosing that folder shows: its
+ * arcs and its subfolders' (the scope's own rule). A same-name folder
+ * inside another one is part of it, not a second entry.
+ */
+function sameNameFolders(
+  arcs: readonly LibraryArc[],
+  root: string,
+): { folder: string; count: number }[] {
+  const name = folderName(root);
+  const candidates = [
+    ...new Set(
+      arcs
+        .filter((arc) => !inFolder(arc, root) && folderName(arc.cwd) === name)
+        .map((arc) => trimSlashes(arc.cwd)),
+    ),
+  ];
+  const outermost = candidates.filter(
+    (folder) => !candidates.some((other) => other !== folder && folder.startsWith(`${other}/`)),
+  );
+  return outermost
+    .map((folder) => ({ folder, count: arcs.filter((arc) => inFolder(arc, folder)).length }))
+    .sort((a, b) => b.count - a.count || a.folder.localeCompare(b.folder));
+}
+
+interface DayGroup {
+  key: string;
+  label: string;
+  /** Arcs worth coming back to, newest first. */
+  arcs: LibraryArc[];
+  /** Greetings, bare commands and empty arcs: folded to a count. */
+  quiet: LibraryArc[];
+}
+
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const DAY_MS = 86_400_000;
+
+function startOfDay(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+/**
+ * Today, Yesterday, This week, then one group per month (with the year once
+ * it is not this year), in local time. Expects arcs newest first and keeps
+ * that order inside each group.
+ */
+function dayGroups(arcs: readonly LibraryArc[], now: Date): DayGroup[] {
+  const today = startOfDay(now);
+  const groups: DayGroup[] = [];
+  const byKey = new Map<string, DayGroup>();
+  for (const arc of arcs) {
+    const when = new Date(arc.modified);
+    if (Number.isNaN(when.getTime())) continue;
+    // Rounded: a daylight-saving day is 23 or 25 hours long.
+    const daysAgo = Math.round((today - startOfDay(when)) / DAY_MS);
+    let key: string;
+    let label: string;
+    if (daysAgo <= 0) {
+      key = "today";
+      label = "Today";
+    } else if (daysAgo === 1) {
+      key = "yesterday";
+      label = "Yesterday";
+    } else if (daysAgo < 7) {
+      key = "week";
+      label = "This week";
+    } else {
+      key = `${when.getFullYear()}-${when.getMonth()}`;
+      label = MONTHS[when.getMonth()] + (when.getFullYear() === now.getFullYear() ? "" : ` ${when.getFullYear()}`);
+    }
+    let group = byKey.get(key);
+    if (!group) {
+      group = { key, label, arcs: [], quiet: [] };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+    (arc.kind === "arc" ? group.arcs : group.quiet).push(arc);
+  }
+  return groups;
+}
+
+function quietText(count: number): string {
+  return `${count} quiet`;
 }
 
 // Exposed for node tests, which load this file without a DOM.
@@ -189,6 +302,12 @@ function themeToken(theme: unknown): string {
   statusText,
   countText,
   themeToken,
+  inFolder,
+  folderName,
+  displayPath,
+  sameNameFolders,
+  dayGroups,
+  quietText,
 };
 
 interface LibraryMessage {
@@ -202,41 +321,129 @@ function postToNative(message: LibraryMessage): void {
   handlers?.library?.postMessage(message);
 }
 
-function renderArcs(list: HTMLElement, arcs: readonly LibraryArc[], now: Date): void {
-  const fragment = document.createDocumentFragment();
-  for (const arc of arcs) {
-    const row = document.createElement("li");
-    row.className = arc.kind === "arc" ? "arc" : "arc arc--quiet";
-    const title = document.createElement("span");
-    title.className = "arc-title";
-    title.textContent = arcTitle(arc);
-    const recall = document.createElement("span");
-    recall.className = "arc-recall";
-    recall.textContent = arcRecallLine(arc);
-    const age = document.createElement("time");
-    age.className = "arc-age";
-    age.dateTime = arc.modified;
-    age.textContent = arcAge(arc.modified, now);
-    row.append(title, age, recall);
-    fragment.append(row);
-  }
-  list.replaceChildren(fragment);
+function arcRow(arc: LibraryArc, now: Date): HTMLElement {
+  const row = document.createElement("li");
+  row.className = arc.kind === "arc" ? "arc" : "arc arc--quiet";
+  const title = document.createElement("span");
+  title.className = "arc-title";
+  title.textContent = arcTitle(arc);
+  const recall = document.createElement("span");
+  recall.className = "arc-recall";
+  recall.textContent = arcRecallLine(arc);
+  const age = document.createElement("time");
+  age.className = "arc-age";
+  age.dateTime = arc.modified;
+  age.textContent = arcAge(arc.modified, now);
+  row.append(title, age, recall);
+  return row;
+}
+
+function arcList(arcs: readonly LibraryArc[], now: Date, className: string): HTMLElement {
+  const list = document.createElement("ol");
+  list.className = className;
+  for (const arc of arcs) list.append(arcRow(arc, now));
+  return list;
+}
+
+/** The page's view of where it is: one folder (scope), or every project. */
+interface LibraryScope {
+  root: string;
+  home: string;
 }
 
 function boot(): void {
   const root = document.documentElement;
+  const library = document.getElementById("library");
+  const title = document.getElementById("title");
+  const path = document.getElementById("path");
   const count = document.getElementById("count");
+  const hint = document.getElementById("hint");
   const status = document.getElementById("status");
-  const list = document.getElementById("arcs");
-  if (!count || !status || !list) return;
+  const groupsBox = document.getElementById("groups");
+  const elsewhere = document.getElementById("elsewhere");
+  if (!library || !title || !path || !count || !hint || !status || !groupsBox || !elsewhere) return;
 
-  let state: IndexState = { kind: "waiting" };
-  const show = (next: IndexState): void => {
-    state = next;
-    count.textContent = countText(state);
-    status.textContent = statusText(state);
-    status.hidden = status.textContent === "";
-    renderArcs(list, state.kind === "ready" ? state.arcs : [], new Date());
+  let index: IndexState = { kind: "waiting" };
+  let scope: LibraryScope | null = null;
+  // Tab's switch to every project; each open (setScope) starts from the folder again.
+  let showAll = false;
+  const openQuiet = new Set<string>();
+
+  const setStatus = (text: string): void => {
+    status.textContent = text;
+    status.hidden = text === "";
+  };
+
+  const render = (): void => {
+    const now = new Date();
+    groupsBox.replaceChildren();
+    elsewhere.replaceChildren();
+    if (index.kind !== "ready") {
+      title.textContent = "Library";
+      path.textContent = "";
+      count.textContent = "";
+      hint.textContent = "";
+      setStatus(statusText(index));
+      return;
+    }
+    const all = index.arcs;
+    const here = scope;
+    let scoped = here !== null && !showAll;
+    let arcs = scoped && here ? all.filter((arc) => inFolder(arc, here.root)) : all;
+    let notice = "";
+    if (scoped && here && arcs.length === 0) {
+      notice = `No arcs in ${displayPath(here.root, here.home)} yet; showing all projects.`;
+      scoped = false;
+      arcs = all;
+    }
+    title.textContent = scoped && here ? folderName(here.root) : "All projects";
+    path.textContent = scoped && here ? displayPath(here.root, here.home) : "";
+    count.textContent = countText(arcs.length);
+    hint.textContent = here ? (scoped ? "Tab · all projects" : "Tab · this folder") : "";
+    setStatus(notice || statusText(index));
+
+    for (const group of dayGroups(arcs, now)) {
+      const section = document.createElement("section");
+      section.className = "day";
+      const label = document.createElement("h2");
+      label.className = "day-label";
+      label.textContent = group.label;
+      section.append(label);
+      if (group.arcs.length > 0) section.append(arcList(group.arcs, now, "arcs"));
+      if (group.quiet.length > 0) {
+        const open = openQuiet.has(group.key);
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "quiet-toggle";
+        toggle.textContent = quietText(group.quiet.length);
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.addEventListener("click", () => {
+          if (openQuiet.has(group.key)) openQuiet.delete(group.key);
+          else openQuiet.add(group.key);
+          render();
+        });
+        section.append(toggle);
+        if (open) section.append(arcList(group.quiet, now, "arcs arcs--quiet"));
+      }
+      groupsBox.append(section);
+    }
+
+    if (scoped && here) {
+      const current = here;
+      for (const { folder, count: n } of sameNameFolders(all, current.root)) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "elsewhere-link";
+        more.textContent = `${n.toLocaleString("en-US")} more in ${displayPath(folder, current.home)}`;
+        more.addEventListener("click", () => {
+          scope = { root: folder, home: current.home };
+          openQuiet.clear();
+          render();
+          library.scrollTop = 0;
+        });
+        elsewhere.append(more);
+      }
+    }
   };
 
   (window as unknown as Record<string, unknown>).AurelianLibrary = {
@@ -248,27 +455,46 @@ function boot(): void {
       const lane = isFiniteNumber(appearance.lane) && appearance.lane > 0 ? appearance.lane : 0;
       root.style.setProperty("--lib-lane", `${lane}px`);
     },
+    /** Where the Library opens: the active tab's folder, or "" for every project. */
+    setScope(folder: string, home: string): void {
+      scope = isString(folder) && folder.startsWith("/")
+        ? { root: trimSlashes(folder), home: isString(home) ? home : "" }
+        : null;
+      showAll = false;
+      openQuiet.clear();
+      render();
+      library.scrollTop = 0;
+    },
     setIndex(raw: string): void {
-      show(isString(raw) ? parseLibraryIndex(raw) : { kind: "corrupt" });
+      index = isString(raw) ? parseLibraryIndex(raw) : { kind: "corrupt" };
+      render();
     },
     setIndexState(kind: string, reason?: string): void {
-      if (kind === "missing") show({ kind: "missing" });
-      else if (kind === "newer") show({ kind: "newer" });
-      else if (kind === "corrupt") show({ kind: "corrupt" });
-      else show({ kind: "unreadable", reason: isString(reason) && reason ? reason : "unknown error" });
+      if (kind === "missing") index = { kind: "missing" };
+      else if (kind === "newer") index = { kind: "newer" };
+      else if (kind === "corrupt") index = { kind: "corrupt" };
+      else index = { kind: "unreadable", reason: isString(reason) && reason ? reason : "unknown error" };
+      render();
     },
     focus(): void {
-      document.getElementById("library")?.focus();
+      library.focus();
     },
   };
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !event.isComposing) {
+    if (event.isComposing) return;
+    if (event.key === "Escape") {
       event.preventDefault();
       postToNative({ action: "close" });
+    } else if (event.key === "Tab" && !event.metaKey && !event.ctrlKey && !event.altKey && scope) {
+      // As in /resume: Tab switches between this folder and every project.
+      event.preventDefault();
+      showAll = !showAll;
+      render();
+      library.scrollTop = 0;
     }
   });
-  show(state);
+  render();
   postToNative({ action: "ready" });
 }
 

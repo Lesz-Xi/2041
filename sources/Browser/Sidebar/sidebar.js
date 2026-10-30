@@ -12,7 +12,8 @@
 const MARK = `viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round"`;
 const GLYPHS = {
     sidebar: `<svg ${MARK}><rect x="1.3125" y="2.0625" width="9.375" height="7.875" rx="0.6"/><line x1="8.0625" y1="2.0625" x2="8.0625" y2="9.9375"/></svg>`,
-    search: `<svg ${MARK}><circle cx="5.15" cy="5.15" r="3.35"/><line x1="7.55" y1="7.55" x2="10.4" y2="10.4"/></svg>`,
+    // The Library: a clock turning back, "earlier work", not a search.
+    history: `<svg ${MARK}><path d="M2.35 4.35 A4.1 4.1 0 1 1 1.95 6.75"/><path d="M1.55 2.75 L2.35 4.35 L4.05 3.85"/><path d="M6 3.75 V6 L7.55 7.05"/></svg>`,
     plus: `<svg ${MARK}><circle cx="6" cy="6" r="4.35"/><line x1="6" y1="3.75" x2="6" y2="8.25"/><line x1="3.75" y1="6" x2="8.25" y2="6"/></svg>`,
     folderPlus: `<svg ${MARK}><path d="M1.55 3.55 h2.7 l0.85 1.15 H10.45 V9.85 H1.55 Z"/><line x1="8.35" y1="6.15" x2="8.35" y2="8.85"/><line x1="7" y1="7.5" x2="9.7" y2="7.5"/></svg>`,
     files: `<svg ${MARK}><rect x="1.55" y="2.35" width="5.1" height="7.4" rx="0.6"/><rect x="7.35" y="4.15" width="3.1" height="5.6" rx="0.5"/><line x1="2.55" y1="4.35" x2="5.15" y2="4.35"/><line x1="2.55" y1="5.85" x2="5.15" y2="5.85"/></svg>`,
@@ -1148,7 +1149,8 @@ function wireChrome() {
     }
     const searchTrigger = document.getElementById("searchTrigger");
     if (searchTrigger) {
-        searchTrigger.innerHTML = GLYPHS.search;
+        // Opens the Library; the id and action keep "search" from Open Quickly days.
+        searchTrigger.innerHTML = GLYPHS.history;
         searchTrigger.addEventListener("click", () => post({ action: "openSearch" }));
     }
     const filesTrigger = document.getElementById("filesTrigger");

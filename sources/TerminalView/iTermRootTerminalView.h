@@ -155,11 +155,12 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 @property(nonatomic, readonly) iTermWorkspaceSidecarView *workspaceSidecarView;
 @property(nonatomic) BOOL shouldShowWorkspaceSidecar;
 
-// The Library (the sidebar's search icon): every Twin-Sparrow arc, shown right
-// of the rail in its own child window. Esc, the search icon again, or
-// selecting a terminal tab closes it.
+// The Library (the sidebar's history icon): Twin-Sparrow's arcs, shown right
+// of the rail in its own child window. It opens on `directory` (the active
+// tab's folder; nil for every project). Esc, the icon again, or selecting a
+// terminal tab closes it.
 @property(nonatomic, readonly) BOOL workspaceLibraryVisible;
-- (void)toggleWorkspaceLibrary;
+- (void)toggleWorkspaceLibraryInDirectory:(nullable NSString *)directory;
 - (void)hideWorkspaceLibrary;
 
 // Expand the sidecar (if collapsed), switch it to Web mode, and spawn a new

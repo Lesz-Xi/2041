@@ -13,11 +13,16 @@
   <body>
     <main id="library" class="library" tabindex="-1" aria-label="Library">
       <header class="library-head">
-        <h1 class="library-title">Library</h1>
+        <div class="library-heading">
+          <h1 id="title" class="library-title">Library</h1>
+          <span id="path" class="library-path"></span>
+        </div>
         <span id="count" class="library-count"></span>
       </header>
+      <p id="hint" class="library-hint"></p>
       <p id="status" class="library-status" role="status" hidden></p>
-      <ol id="arcs" class="arcs" aria-label="Arcs, newest first"></ol>
+      <div id="groups" class="groups" aria-label="Arcs by day, newest first"></div>
+      <div id="elsewhere" class="elsewhere"></div>
     </main>
     <script src="library.js"></script>
   </body>

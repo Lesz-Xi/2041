@@ -101,28 +101,85 @@ test("each state says what it is, and none pretends", () => {
   assert.equal(statusText({ kind: "ready", arcs: [], dropped: 0 }), "No arcs yet.");
   assert.equal(statusText({ kind: "ready", arcs: [arc("a")], dropped: 0 }), "");
   assert.equal(statusText({ kind: "waiting" }), "");
-  assert.equal(countText({ kind: "ready", arcs: [arc("a")], dropped: 0 }), "1 arc");
-  assert.equal(countText({ kind: "ready", arcs: Array.from({ length: 1705 }, (_, i) => arc(`a${i}`)), dropped: 0 }), "1,705 arcs");
-  assert.equal(countText({ kind: "missing" }), "");
+  assert.equal(countText(1), "1 arc");
+  assert.equal(countText(1705), "1,705 arcs");
+});
+
+test("a scope is a folder by path, never a name", () => {
+  const { inFolder, folderName, displayPath } = model();
+  const at = (cwd) => arc("a", { cwd });
+  const root = "/Users/lesz/Developer/Twin-Sparrow";
+  assert.equal(inFolder(at(root), root), true);
+  assert.equal(inFolder(at(`${root}/packages/tui`), root), true);
+  assert.equal(inFolder(at(root), `${root}/`), true);
+  assert.equal(inFolder(at("/Users/lesz/Developer/Twin-Sparrow-old"), root), false);
+  assert.equal(inFolder(at("/Users/lesz/Documents/Twin-Sparrow"), root), false);
+  assert.equal(folderName(`${root}/`), "Twin-Sparrow");
+  assert.equal(displayPath(root, "/Users/lesz"), "~/Developer/Twin-Sparrow");
+  assert.equal(displayPath("/Users/lesz", "/Users/lesz/"), "~");
+  assert.equal(displayPath("/tmp/x", "/Users/lesz"), "/tmp/x");
+  assert.equal(displayPath("/tmp/x", "/"), "/tmp/x");
+});
+
+test("other folders with the scope's name are offered, largest first, counting what a click shows", () => {
+  const { sameNameFolders } = model();
+  const at = (cwd, n) => Array.from({ length: n }, (_, i) => arc(`${cwd}-${i}`, { cwd }));
+  const arcs = [
+    ...at("/Users/lesz/Developer/Twin-Sparrow", 3),
+    ...at("/Users/lesz/Documents/Twin-Sparrow", 4),
+    ...at("/Volumes/old/Twin-Sparrow", 1),
+    // Inside the moved folder: counted with it, as choosing it would show.
+    ...at("/Users/lesz/Documents/Twin-Sparrow/packages", 2),
+    ...at("/Users/lesz/Documents/Twin-Sparrow/vendor/Twin-Sparrow", 1),
+    ...at("/Users/lesz/Developer/other", 5),
+  ];
+  assert.deepEqual(plain(sameNameFolders(arcs, "/Users/lesz/Developer/Twin-Sparrow")), [
+    { folder: "/Users/lesz/Documents/Twin-Sparrow", count: 7 },
+    { folder: "/Volumes/old/Twin-Sparrow", count: 1 },
+  ]);
+});
+
+test("days group the way you would say them, and quiet arcs fold apart", () => {
+  const { dayGroups } = model();
+  const now = new Date(2026, 9, 30, 12, 0);
+  const on = (id, y, m, d, extra = {}) => arc(id, { modified: new Date(y, m, d, 9, 30).toISOString(), ...extra });
+  const groups = dayGroups([
+    on("today", 2026, 9, 30),
+    on("hey", 2026, 9, 30, { kind: "greeting" }),
+    on("wake", 2026, 9, 30, { kind: "command-only", prompts: 0 }),
+    on("yesterday", 2026, 9, 29),
+    on("tuesday", 2026, 9, 27),
+    on("october", 2026, 9, 2),
+    on("september", 2026, 8, 15),
+    on("last-year", 2025, 11, 1),
+  ], now);
+  assert.deepEqual(plain(groups.map((g) => g.label)), ["Today", "Yesterday", "This week", "October", "September", "December 2025"]);
+  assert.deepEqual(plain(groups[0].arcs.map((a) => a.id)), ["today"]);
+  assert.deepEqual(plain(groups[0].quiet.map((a) => a.id)), ["hey", "wake"]);
 });
 
 /** library.js against a small stand-in DOM: what native would see and send. */
 function page() {
   const messages = [];
   const listeners = new Map();
-  const element = (id) => ({
-    id, textContent: "", hidden: false, className: "", children: [],
+  const element = (tag) => ({
+    tagName: tag, textContent: "", hidden: false, className: "", type: "", dateTime: "", scrollTop: 0,
+    children: [], attributes: {}, handlers: {},
     append(...nodes) { this.children.push(...nodes); },
-    replaceChildren(fragment) { this.children = fragment ? [...fragment.children] : []; },
+    replaceChildren(...nodes) { this.children = nodes.flatMap((n) => (n.tagName === "fragment" ? n.children : [n])); },
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    addEventListener(type, handler) { (this.handlers[type] ??= []).push(handler); },
+    click() { for (const handler of this.handlers.click ?? []) handler({}); },
     focus() { this.focused = true; },
   });
-  const elements = new Map(["library", "count", "status", "arcs"].map((id) => [id, element(id)]));
+  const ids = ["library", "title", "path", "count", "hint", "status", "groups", "elsewhere"];
+  const elements = new Map(ids.map((id) => [id, element("div")]));
   const style = new Map();
   const document = {
     documentElement: { dataset: {}, style: { setProperty: (key, value) => style.set(key, value) } },
     getElementById: (id) => elements.get(id) ?? null,
     createDocumentFragment: () => element("fragment"),
-    createElement: (tag) => ({ ...element(tag), tagName: tag }),
+    createElement: (tag) => element(tag),
     addEventListener: (type, listener) => listeners.set(type, [...(listeners.get(type) ?? []), listener]),
   };
   const context = vm.createContext({
@@ -134,11 +191,27 @@ function page() {
   const key = (event) => {
     let prevented = false;
     for (const listener of listeners.get("keydown") ?? []) {
-      listener({ isComposing: false, preventDefault: () => { prevented = true; }, ...event });
+      listener({ isComposing: false, metaKey: false, ctrlKey: false, altKey: false, preventDefault: () => { prevented = true; }, ...event });
     }
     return prevented;
   };
-  return { api: context.AurelianLibrary, document, elements, messages, style, key };
+  const text = (id) => elements.get(id).textContent;
+  /** The rendered day groups: label, row titles, the quiet line and its rows. */
+  const days = () => elements.get("groups").children.map((section) => {
+    const [label, ...rest] = section.children;
+    const lists = rest.filter((n) => n.tagName === "ol");
+    const toggle = rest.find((n) => n.tagName === "button");
+    const titles = (list) => list.children.map((row) => row.children[0].textContent);
+    return {
+      label: label.textContent,
+      arcs: lists[0] && lists[0].className === "arcs" ? titles(lists[0]) : [],
+      quiet: toggle ? toggle.textContent : "",
+      expanded: toggle ? toggle.attributes["aria-expanded"] : "",
+      quietArcs: lists.find((l) => l.className === "arcs arcs--quiet") ? titles(lists.find((l) => l.className === "arcs arcs--quiet")) : [],
+      toggle,
+    };
+  });
+  return { api: context.AurelianLibrary, document, elements, messages, style, key, text, days };
 }
 
 test("the page says it is ready, and Esc asks native to close it", () => {
@@ -151,24 +224,93 @@ test("the page says it is ready, and Esc asks native to close it", () => {
 });
 
 test("the page lists what the index holds and says what it cannot show", () => {
-  const { api, elements } = page();
-  api.setIndex(index([arc("a"), arc("hi", { kind: "greeting", modified: "2026-10-29T06:00:00.000Z" })]));
-  const rows = elements.get("arcs").children;
-  assert.equal(rows.length, 2);
-  assert.equal(rows[0].className, "arc");
-  assert.equal(rows[1].className, "arc arc--quiet");
-  assert.equal(rows[0].children[0].textContent, "The goal of a");
-  assert.equal(elements.get("count").textContent, "2 arcs");
+  const { api, elements, text, days } = page();
+  api.setIndex(index([arc("a"), arc("b", { modified: "2026-10-30T05:00:00.000Z" })]));
+  assert.deepEqual(plain(days().map((d) => d.arcs)), [["The goal of a", "The goal of b"]]);
+  assert.equal(text("title"), "All projects");
+  assert.equal(text("count"), "2 arcs");
+  assert.equal(text("hint"), "", "no folder, nothing to switch");
   assert.equal(elements.get("status").hidden, true);
 
   api.setIndexState("missing");
-  assert.equal(elements.get("arcs").children.length, 0);
+  assert.equal(days().length, 0);
   assert.equal(elements.get("status").hidden, false);
-  assert.match(elements.get("status").textContent, /twin-sparrow library index/);
+  assert.match(text("status"), /twin-sparrow library index/);
   api.setIndexState("unreadable", "it is not UTF-8 text");
-  assert.match(elements.get("status").textContent, /it is not UTF-8 text$/);
+  assert.match(text("status"), /it is not UTF-8 text$/);
   api.setIndex("{ torn");
-  assert.match(elements.get("status").textContent, /damaged/);
+  assert.match(text("status"), /damaged/);
+});
+
+const HOME = "/Users/lesz";
+const HERE = "/Users/lesz/Developer/Twin-Sparrow";
+const projects = () => index([
+  arc("here", { cwd: HERE }),
+  arc("below", { cwd: `${HERE}/packages/tui`, modified: "2026-10-30T05:00:00.000Z" }),
+  arc("moved", { cwd: "/Users/lesz/Documents/Twin-Sparrow", modified: "2026-10-30T04:00:00.000Z" }),
+  arc("other", { cwd: "/Users/lesz/Developer/rhine-waves", modified: "2026-10-30T03:00:00.000Z" }),
+]);
+
+test("it opens where you are; Tab shows every project, and each open starts here again", () => {
+  const { api, key, text, days, elements } = page();
+  api.setScope(HERE, HOME);
+  api.setIndex(projects());
+  assert.equal(text("title"), "Twin-Sparrow");
+  assert.equal(text("path"), "~/Developer/Twin-Sparrow");
+  assert.equal(text("count"), "2 arcs");
+  assert.equal(text("hint"), "Tab · all projects");
+  assert.deepEqual(plain(days().flatMap((d) => d.arcs)), ["The goal of here", "The goal of below"]);
+  assert.equal(elements.get("elsewhere").children[0].textContent, "1 more in ~/Documents/Twin-Sparrow");
+
+  assert.equal(key({ key: "Tab" }), true);
+  assert.equal(text("title"), "All projects");
+  assert.equal(text("path"), "");
+  assert.equal(text("count"), "4 arcs");
+  assert.equal(text("hint"), "Tab · this folder");
+  assert.equal(elements.get("elsewhere").children.length, 0);
+  assert.equal(key({ key: "Tab", metaKey: true }), false, "⌘Tab is the system's");
+
+  api.setScope(HERE, HOME);
+  assert.equal(text("title"), "Twin-Sparrow", "a new open starts from the folder");
+});
+
+test("the same-name line moves the scope to that folder", () => {
+  const { api, text, elements } = page();
+  api.setScope(HERE, HOME);
+  api.setIndex(projects());
+  elements.get("elsewhere").children[0].click();
+  assert.equal(text("title"), "Twin-Sparrow");
+  assert.equal(text("path"), "~/Documents/Twin-Sparrow");
+  assert.equal(text("count"), "1 arc");
+  assert.equal(elements.get("elsewhere").children[0].textContent, "2 more in ~/Developer/Twin-Sparrow");
+});
+
+test("a day's quiet arcs fold to a count and open on click", () => {
+  const { api, days } = page();
+  api.setScope(HERE, HOME);
+  api.setIndex(index([
+    arc("work", { cwd: HERE }),
+    arc("hey", { cwd: HERE, kind: "greeting", recall: { goal: "Hey, Chief", files: [] } }),
+    arc("wake", { cwd: HERE, kind: "command-only", prompts: 0, recall: { goal: "/wake-up", files: [] } }),
+  ]));
+  let [day] = days();
+  assert.deepEqual(plain(day.arcs), ["The goal of work"]);
+  assert.equal(day.quiet, "2 quiet");
+  assert.equal(day.expanded, "false");
+  assert.deepEqual(plain(day.quietArcs), []);
+  day.toggle.click();
+  [day] = days();
+  assert.equal(day.expanded, "true");
+  assert.deepEqual(plain(day.quietArcs), ["Hey, Chief", "/wake-up"]);
+});
+
+test("a folder with no arcs opens on every project, and says so", () => {
+  const { api, text } = page();
+  api.setScope("/tmp/new-project", HOME);
+  api.setIndex(projects());
+  assert.equal(text("title"), "All projects");
+  assert.equal(text("count"), "4 arcs");
+  assert.equal(text("status"), "No arcs in /tmp/new-project yet; showing all projects.");
 });
 
 test("the page takes the sidebar's four themes and nothing else", () => {
@@ -184,10 +326,20 @@ test("the page takes the sidebar's four themes and nothing else", () => {
   assert.equal(style.get("--lib-lane"), "0px");
 });
 
-test("the search icon opens the Library; Open Quickly keeps ⌘⇧O", () => {
+test("the history icon opens the Library on the active tab's folder; Open Quickly keeps ⌘⇧O", () => {
   const terminal = read("sources/TerminalView/PseudoTerminal.m");
   const search = method(terminal, "- (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView {");
-  assert.match(search, /\[_contentView toggleWorkspaceLibrary\];/);
+  assert.match(search, /\[_contentView toggleWorkspaceLibraryInDirectory:self\.currentSession\.currentLocalWorkingDirectory\];/);
+  // Each open tells the page where it is, before the index arrives.
+  const root = read("sources/TerminalView/iTermRootTerminalView.m");
+  const show = method(root, "- (void)showWorkspaceLibraryInDirectory:(NSString *)directory {");
+  assert.ok(show.indexOf("setScopeDirectory:directory home:NSHomeDirectory()") < show.indexOf("startObservingIndex"));
+  // The sidebar draws a clock turning back, not a magnifier, and calls it the Library.
+  const sidebar = read("sources/Browser/Sidebar/sidebar.ts");
+  assert.match(sidebar, /searchTrigger\.innerHTML = GLYPHS\.history;/);
+  assert.doesNotMatch(sidebar, /\bsearch: `<svg/);
+  assert.match(read("sources/Browser/Sidebar/sidebar.js"), /history: `<svg \$\{MARK\}><path d="M2\.35 4\.35 A4\.1 4\.1/);
+  assert.match(read("sources/Browser/Sidebar/sidebar.html"), /<div id="searchTrigger" class="iconbtn" title="Library"><\/div>/);
   assert.doesNotMatch(search, /OpenQuickly/);
   const menu = read("sources/MainMenu/MainMenu.xib");
   assert.match(menu, /<menuItem title="Open Quickly" keyEquivalent="O"[^>]*>\s*<connections>\s*<action selector="openQuickly:"/);
@@ -209,13 +361,13 @@ test("the Library takes the expanded sidecar's place in its own child window, an
   // Its own panel, of the sidecar's class, so menu shortcuts still reach the terminal window.
   assert.match(method(root, "- (NSWindow *)workspaceLibraryWindow {"), /\[iTermWorkspaceSidecarPanel alloc\]/);
   // Showing and hiding never touch the sidecar's mode, width or expansion.
-  for (const signature of ["- (void)showWorkspaceLibrary {", "- (void)hideWorkspaceLibrary {"]) {
+  for (const signature of ["- (void)showWorkspaceLibraryInDirectory:(NSString *)directory {", "- (void)hideWorkspaceLibrary {"]) {
     assert.doesNotMatch(method(root, signature), /workspaceSidecarExpanded|selectedModeIndex|workspaceSidecarPreferredWidth/);
   }
   // Closing returns keyboard focus to what had it.
   assert.match(method(root, "- (void)hideWorkspaceLibrary {"), /makeFirstResponder:previous/);
   // The index is read only while the Library shows, and a closed window lets go.
-  assert.match(method(root, "- (void)showWorkspaceLibrary {"), /startObservingIndex/);
+  assert.match(method(root, "- (void)showWorkspaceLibraryInDirectory:(NSString *)directory {"), /startObservingIndex/);
   assert.match(method(root, "- (void)hideWorkspaceLibrary {"), /stopObservingIndex/);
   assert.match(method(root, "- (void)shutdown {"), /stopObservingIndex\];\n\s*\[self detachWorkspaceLibraryWindow\];/);
   // Theme and Transparency follow the sidebar's.
