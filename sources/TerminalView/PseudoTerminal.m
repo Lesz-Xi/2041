@@ -7459,6 +7459,8 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         [_workspaceController noteTabSelected:tab];
         [self updateWorkspaceRail];
         [_contentView restoreWorkspaceSidecarFromExpandedModeForTerminalTabSelection];
+        // Choosing a terminal tab means looking at it: the Library steps aside.
+        [_contentView hideWorkspaceLibrary];
         [self focusCurrentSessionAfterWorkspaceChromeToggle];
     }
     [tab didSelectTab];
@@ -10765,8 +10767,11 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
     [self updateWorkspaceSidebarLists];
 }
 
+// The search icon opens the Library: every Twin-Sparrow arc. Open Quickly
+// keeps its own menu item and key (⌘⇧O).
 - (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView {
-    [[iTermOpenQuicklyWindowController sharedInstance] presentWindow];
+    (void)railView;
+    [_contentView toggleWorkspaceLibrary];
 }
 
 - (void)workspaceRailViewDidRequestToggleFiles:(iTermWorkspaceRailView *)railView {

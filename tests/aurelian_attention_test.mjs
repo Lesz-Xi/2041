@@ -196,7 +196,7 @@ test("a collapsed project shows its most urgent session; an open one leaves it t
 
 test("the marks are Phosphor Light, and reduced motion stills every one", () => {
   const ts = read("../sources/Browser/Sidebar/sidebar.ts");
-  const css = read("../sources/Browser/Sidebar/sidebar.css");
+  const css = read("../sources/Browser/Shared/tokens.css") + read("../sources/Browser/Sidebar/sidebar.css");
   for (const part of ['class="mark"', 'class="check"', 'class="steam"']) {
     assert.ok(ts.includes(part), `icon part ${part}`);
   }
@@ -255,7 +255,7 @@ test("working is the Lab's Tell, thinking: twelve dots and a monochrome brightne
     assert.ok(Math.abs(Number(lean) - pose.lean * 180 / Math.PI) < 0.01, `dot ${k} lean`);
   }
 
-  const css = read("../sources/Browser/Sidebar/sidebar.css");
+  const css = read("../sources/Browser/Shared/tokens.css") + read("../sources/Browser/Sidebar/sidebar.css");
   const ts = read("../sources/Browser/Sidebar/sidebar.ts");
   // The wave is the Lab's eased pose, one stop a dot, its brightness stretched
   // so the brightest dot is the full ink and the floor stays the Lab's

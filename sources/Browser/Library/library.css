@@ -1,0 +1,110 @@
+/* 2041 Library. Ink, type and fills come from tokens.css; the native panel
+   paints the ground, so the page draws none. One column for now: the list,
+   at the width the full surface gives it beside its reading pane. */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  color: var(--sb-ink);
+  font-family: var(--sb-font);
+  font-size: var(--sb-size);
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.library {
+  height: 100%;
+  overflow-y: auto;
+  padding: calc(var(--lib-lane, 0px) + 16px) 48px 48px;
+  outline: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sb-scrollbar) transparent;
+}
+
+.library-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: clamp(360px, 32vw, 440px);
+  margin: 0 0 16px;
+}
+
+.library-title {
+  margin: 0;
+  font-size: calc(15px * var(--sb-zoom));
+  line-height: calc(20px * var(--sb-zoom));
+  font-weight: var(--sb-strong-weight);
+}
+
+.library-count {
+  color: var(--sb-ink-muted);
+  font-size: var(--sb-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.library-status {
+  width: clamp(360px, 32vw, 440px);
+  margin: 0 0 16px;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+}
+
+.arcs {
+  width: clamp(360px, 32vw, 440px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Two lines in 52px: title and age, then the recall line. */
+.arc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-content: center;
+  min-height: calc(52px * var(--sb-zoom));
+  padding: 0 8px;
+}
+
+.arc-title,
+.arc-recall {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arc-title {
+  font-size: var(--sb-size);
+  line-height: calc(18px * var(--sb-zoom));
+  font-weight: var(--sb-row-weight);
+}
+
+.arc-age {
+  color: var(--sb-ink-muted);
+  font-size: var(--sb-size-sm);
+  line-height: calc(18px * var(--sb-zoom));
+  font-variant-numeric: tabular-nums;
+}
+
+.arc-recall {
+  grid-column: 1 / -1;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+}
+
+/* Greetings, bare commands and empty arcs hold nothing to come back to. */
+.arc--quiet .arc-title,
+.arc--quiet .arc-recall {
+  color: var(--sb-ink-muted);
+}

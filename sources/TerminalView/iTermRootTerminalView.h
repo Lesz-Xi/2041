@@ -155,6 +155,13 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 @property(nonatomic, readonly) iTermWorkspaceSidecarView *workspaceSidecarView;
 @property(nonatomic) BOOL shouldShowWorkspaceSidecar;
 
+// The Library (the sidebar's search icon): every Twin-Sparrow arc, shown right
+// of the rail in its own child window. Esc, the search icon again, or
+// selecting a terminal tab closes it.
+@property(nonatomic, readonly) BOOL workspaceLibraryVisible;
+- (void)toggleWorkspaceLibrary;
+- (void)hideWorkspaceLibrary;
+
 // Expand the sidecar (if collapsed), switch it to Web mode, and spawn a new
 // blank browser tab inside it. Called by the workspace rail's "+ Browser"
 // action so browsing lives in the Aurelian sidecar, not a main-view tab.

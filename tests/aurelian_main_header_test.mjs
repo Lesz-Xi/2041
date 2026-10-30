@@ -15,7 +15,7 @@ const helper = read("sources/SemanticHistory/iTermURLActionHelper.m");
 const terminal = read("sources/TerminalView/PseudoTerminal.m");
 const project = read("iTerm2.xcodeproj/project.pbxproj");
 const sidebarHtml = read("sources/Browser/Sidebar/sidebar.html");
-const sidebarCss = read("sources/Browser/Sidebar/sidebar.css");
+const sidebarCss = read("sources/Browser/Shared/tokens.css") + read("sources/Browser/Sidebar/sidebar.css");
 
 test("every terminal frame is placed under the header", () => {
   assert.doesNotMatch(root, /tabView(?: setFrame:|\.frame = )\[self frameByApplyingWorkspaceChromeToFrame:outputs\.tabViewFrame\]/);

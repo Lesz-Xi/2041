@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-hairlines="off">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <title>Library</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="library.css" />
+  </head>
+  <body>
+    <main id="library" class="library" tabindex="-1" aria-label="Library">
+      <header class="library-head">
+        <h1 class="library-title">Library</h1>
+        <span id="count" class="library-count"></span>
+      </header>
+      <p id="status" class="library-status" role="status" hidden></p>
+      <ol id="arcs" class="arcs" aria-label="Arcs, newest first"></ol>
+    </main>
+    <script src="library.js"></script>
+  </body>
+</html>

@@ -10,7 +10,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const view = read("sources/TerminalView/iTermWorkspaceFilesTreeView.m");
 const model = read("sources/TerminalView/iTermWorkspaceFilesTreeModel.m");
 const modelHeader = read("sources/TerminalView/iTermWorkspaceFilesTreeModel.h");
-const css = read("sources/Browser/Sidebar/sidebar.css");
+const css = read("sources/Browser/Shared/tokens.css") + read("sources/Browser/Sidebar/sidebar.css");
 
 // --sb-ink and --sb-ink-secondary in the block opened by this selector. The
 // last match: '[data-theme="carbon"] {' also closes the shared dark selector list.
