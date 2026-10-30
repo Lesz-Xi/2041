@@ -1064,6 +1064,43 @@ test("2041's sidebar and Library scrollbars are micro: 3px, and nothing that ove
   assert.match(css, /\.arc\.is-chosen:has\(\+ \.arc\.is-chosen\) \{\n\s*border-bottom-left-radius: 0;/);
 });
 
+test("the Library speaks the sidebar's type grammar, role for role", () => {
+  const css = read("sources/Browser/Library/library.css");
+  const sidebar = read("sources/Browser/Sidebar/sidebar.css");
+  const rule = (source, selector) => {
+    const start = source.indexOf(`${selector} {`);
+    assert.notEqual(start, -1, `missing ${selector}`);
+    return source.slice(start, source.indexOf("}", start));
+  };
+  // Every size is a sidebar token, but for the one role the sidebar has none
+  // for: the title of the arc being read (and its editor).
+  const literal = [...css.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1]).filter((v) => !/^var\(--sb-(size|size-sm|size-xs|eyebrow-size)\)$|^inherit$/.test(v));
+  assert.deepEqual(literal, ["calc(17px * var(--sb-zoom))", "calc(17px * var(--sb-zoom))"]);
+  // Section labels are the sidebar's eyebrow, declaration for declaration.
+  const eyebrow = rule(sidebar, ".eyebrow");
+  const labels = rule(css, ".day-label,\n.reading-label");
+  for (const declaration of ["font-family: var(--sb-mono);", "font-size: var(--sb-eyebrow-size);", "font-weight: 500;", "letter-spacing: 0.16em;", "text-transform: uppercase;", "color: var(--sb-ink-muted);"]) {
+    assert.ok(eyebrow.includes(declaration), `sidebar eyebrow: ${declaration}`);
+    assert.ok(labels.includes(declaration), `Library labels: ${declaration}`);
+  }
+  // Counts: the arc count, ages and Tab's hint, as the sidebar's project counts.
+  for (const selector of [".library-count", ".arc-age", ".library-hint"]) {
+    assert.match(rule(css, selector), /font-size: var\(--sb-size-xs\);\n\s*font-weight: 500;/, selector);
+  }
+  assert.match(rule(sidebar, ".project-header .count"), /font-size: var\(--sb-size-xs\);[\s\S]*font-weight: 500;/);
+  // Paths: mono at the sidebar's path size.
+  for (const selector of [".library-path", ".reading-folder", ".reading-file"]) {
+    assert.match(rule(css, selector), /font-family: var\(--sb-mono\);\n\s*font-size: var\(--sb-size-xs\);/, selector);
+  }
+  // Line one is the sidebar's search field; row titles are its row titles.
+  assert.match(rule(css, ".library-head"), /height: calc\(34px \* var\(--sb-zoom\)\);[\s\S]*padding: 0 10px;\n\s*border-radius: 8px;\n\s*background: var\(--sb-field-bg\);/);
+  assert.match(rule(css, ".library-glyph"), /width: var\(--sb-mark\);\n\s*height: var\(--sb-mark\);/);
+  assert.match(rule(css, ".library-query"), /font-size: var\(--sb-size-sm\);/);
+  assert.match(rule(css, ".arc-title"), /font-size: var\(--sb-size\);\n\s*line-height: 1\.3;\n\s*font-weight: var\(--sb-row-weight\);/);
+  // Kept apart on purpose: the recall line is prose, so not mono.
+  assert.doesNotMatch(rule(css, ".arc-recall"), /--sb-mono/);
+});
+
 test("one token source for the sidebar and the Library, loaded first", () => {
   const tokens = read("sources/Browser/Shared/tokens.css");
   for (const theme of ["light", "dark", "graphite", "carbon"]) {

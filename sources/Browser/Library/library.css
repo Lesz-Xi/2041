@@ -61,15 +61,27 @@ body {
   outline: none;
 }
 
+/* Line one is the sidebar's search field (.search): a tonal field, its 12px
+   glyph, 12px text, and the count in the sidebar's count style. Every text
+   role here takes the sidebar's token for that role. */
 .library-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
+  height: calc(34px * var(--sb-zoom));
   margin: 0;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--sb-field-bg);
 }
 
-/* Line one: the search, no box, with the count on the right. */
+.library-glyph {
+  flex: 0 0 var(--sb-mark);
+  width: var(--sb-mark);
+  height: var(--sb-mark);
+  color: var(--sb-ink-muted);
+}
+
 .library-query {
   flex: 1;
   min-width: 0;
@@ -78,11 +90,10 @@ body {
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--sb-ink);
+  color: var(--sb-field-ink);
   caret-color: var(--sb-ink);
   font: inherit;
-  font-size: calc(15px * var(--sb-zoom));
-  line-height: calc(20px * var(--sb-zoom));
+  font-size: var(--sb-size-sm);
 }
 
 .library-query::placeholder {
@@ -93,19 +104,29 @@ body {
   display: none;
 }
 
-/* In Tidy, line one is its action: what it removes, in ink, as a text button. */
+/* In Tidy, line one is its action: what it removes, in ink, as a text
+   button; the field steps back, since nothing is typed. */
+.library-head:has(> .library-tidy-action:not([hidden])) {
+  padding: 0 8px 0 0;
+  background: none;
+}
+
+.library-head:has(> .library-tidy-action:not([hidden])) .library-glyph {
+  display: none;
+}
+
 .library-tidy-action {
   flex: 1;
   min-width: 0;
-  margin: -2px 0 -2px -8px;
-  padding: 2px 8px;
+  height: 100%;
+  margin: 0;
+  padding: 0 8px;
   border: 0;
   border-radius: 8px;
   background: none;
   color: var(--sb-ink);
   font: inherit;
-  font-size: calc(15px * var(--sb-zoom));
-  line-height: calc(20px * var(--sb-zoom));
+  font-size: var(--sb-size);
   font-weight: var(--sb-strong-weight);
   text-align: left;
   cursor: default;
@@ -121,29 +142,32 @@ body {
 }
 
 /* Line two: where you are, and Tab's other place. */
+/* Line two reads as a sidebar project header: its name, its path in the
+   sidebar's path style, and Tab's other place in the count style. */
 .library-scope {
   display: flex;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  margin: 6px 0 0;
+  margin: 10px 0 0;
+  padding: 0 8px;
 }
 
 .library-path {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--sb-ink-muted);
+  color: var(--sb-ink-tertiary);
   font-family: var(--sb-mono);
-  font-size: calc(11.5px * var(--sb-zoom));
+  font-size: var(--sb-size-xs);
 }
 
 .library-hint {
   margin-left: auto;
   flex-shrink: 0;
   color: var(--sb-ink-muted);
-  font-size: var(--sb-size-sm);
-  line-height: calc(16px * var(--sb-zoom));
+  font-size: var(--sb-size-xs);
+  font-weight: 500;
 }
 
 .library-hint:empty {
@@ -153,19 +177,22 @@ body {
 .library-title {
   flex-shrink: 0;
   margin: 0;
-  font-size: var(--sb-size-sm);
-  line-height: calc(16px * var(--sb-zoom));
-  font-weight: var(--sb-strong-weight);
+  color: var(--sb-ink);
+  font-size: var(--sb-size);
+  font-weight: var(--sb-title-weight);
 }
 
 .library-count {
+  flex-shrink: 0;
   color: var(--sb-ink-muted);
-  font-size: var(--sb-size-sm);
+  font-size: var(--sb-size-xs);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .library-status {
   margin: 8px 0 0;
+  padding: 0 8px;
   color: var(--sb-ink-secondary);
   font-size: var(--sb-size-sm);
   line-height: calc(16px * var(--sb-zoom));
@@ -177,8 +204,9 @@ body {
   list-style: none;
 }
 
-/* Two lines in 52px: title and age, then the recall line, after a 14px slot
-   for the live mark. The selection is the sidebar's band. */
+/* A sidebar row with two lines: title and age, then the recall line, 1px
+   apart, after a 14px slot for the live mark. The selection is the
+   sidebar's band. */
 .arc {
   position: relative;
   border-radius: 8px;
@@ -186,9 +214,10 @@ body {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   column-gap: 12px;
+  row-gap: 1px;
   align-content: center;
-  min-height: calc(52px * var(--sb-zoom));
-  padding: 0 8px 0 calc(8px + 14px * var(--sb-zoom));
+  min-height: calc(42px * var(--sb-zoom));
+  padding: 4px 6px 4px calc(8px + 14px * var(--sb-zoom));
 }
 
 .arc-title,
@@ -200,14 +229,16 @@ body {
 
 .arc-title {
   font-size: var(--sb-size);
-  line-height: calc(18px * var(--sb-zoom));
+  line-height: 1.3;
   font-weight: var(--sb-row-weight);
 }
 
+/* The age is a count, as the sidebar sets its counts. */
 .arc-age {
+  align-self: center;
   color: var(--sb-ink-muted);
-  font-size: var(--sb-size-sm);
-  line-height: calc(18px * var(--sb-zoom));
+  font-size: var(--sb-size-xs);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -226,16 +257,27 @@ body {
 
 /* Day groups: Today, Yesterday, This week, then months. */
 .day {
-  margin-top: 16px;
+  margin-top: 12px;
+}
+
+/* Section labels are the sidebar's eyebrow (PROJECTS, RECENTS): the days,
+   and the reading pane's sections. */
+.day-label,
+.reading-label {
+  color: var(--sb-ink-muted);
+  font-family: var(--sb-mono);
+  font-size: var(--sb-eyebrow-size);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .day-label {
+  display: flex;
+  align-items: center;
+  height: 22px;
   margin: 0 0 2px;
   padding: 0 8px;
-  color: var(--sb-ink-muted);
-  font-size: var(--sb-size-sm);
-  line-height: calc(16px * var(--sb-zoom));
-  font-weight: var(--sb-row-weight);
 }
 
 /* A day's quiet arcs fold to one line; it opens on click. */
@@ -328,15 +370,16 @@ body {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--sb-ink-muted);
+  color: var(--sb-ink-tertiary);
   font-family: var(--sb-mono);
-  font-size: calc(11.5px * var(--sb-zoom));
+  font-size: var(--sb-size-xs);
 }
 
+/* The one size the sidebar has no role for: the arc you are reading. */
 .reading-title {
   margin: 0;
-  font-size: calc(20px * var(--sb-zoom));
-  line-height: calc(26px * var(--sb-zoom));
+  font-size: calc(17px * var(--sb-zoom));
+  line-height: calc(22px * var(--sb-zoom));
   font-weight: var(--sb-strong-weight);
 }
 
@@ -348,21 +391,18 @@ body {
 }
 
 .reading-section {
-  margin-top: 24px;
+  margin-top: 20px;
 }
 
 .reading-label {
-  margin: 0 0 6px;
-  color: var(--sb-ink-secondary);
-  font-size: var(--sb-size-sm);
-  line-height: calc(16px * var(--sb-zoom));
-  font-weight: var(--sb-row-weight);
+  margin: 0 0 8px;
+  line-height: calc(14px * var(--sb-zoom));
 }
 
 .reading-goal {
   margin: 0;
-  font-size: calc(14px * var(--sb-zoom));
-  line-height: calc(21px * var(--sb-zoom));
+  font-size: var(--sb-size);
+  line-height: 1.5;
 }
 
 .reading-line {
@@ -381,7 +421,7 @@ body {
   margin: 0 0 2px;
   color: var(--sb-ink-secondary);
   font-family: var(--sb-mono);
-  font-size: var(--sb-size-sm);
+  font-size: var(--sb-size-xs);
 }
 
 .reading-note {
@@ -409,6 +449,7 @@ body {
   align-items: baseline;
   gap: 6px;
   margin: 8px 0 0;
+  padding: 0 8px;
   color: var(--sb-ink-secondary);
   font-size: var(--sb-size-sm);
   line-height: calc(16px * var(--sb-zoom));
@@ -501,8 +542,8 @@ body {
 }
 
 .reading-title-edit {
-  font-size: calc(20px * var(--sb-zoom));
-  line-height: calc(26px * var(--sb-zoom));
+  font-size: calc(17px * var(--sb-zoom));
+  line-height: calc(22px * var(--sb-zoom));
   font-weight: var(--sb-strong-weight);
 }
 
