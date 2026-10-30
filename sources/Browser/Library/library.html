@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-hairlines="off">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <title>Library</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="library.css" />
+  </head>
+  <body>
+    <main id="library" class="library" aria-label="Library">
+      <section id="list" class="library-list" aria-label="Arcs">
+        <header class="library-head">
+          <input id="query" class="library-query" type="search" placeholder="Search arcs"
+                 autocomplete="off" spellcheck="false" role="combobox"
+                 aria-controls="groups" aria-expanded="true" aria-label="Search arcs" />
+          <button id="tidyAction" class="library-tidy-action" type="button" tabindex="-1" hidden></button>
+          <span id="count" class="library-count"></span>
+        </header>
+        <div class="library-scope">
+          <h1 id="title" class="library-title">Library</h1>
+          <span id="path" class="library-path"></span>
+          <span id="hint" class="library-hint"></span>
+        </div>
+        <p id="notice" class="library-notice" role="status" hidden></p>
+        <p id="status" class="library-status" role="status" hidden></p>
+        <div id="groups" class="groups" role="listbox" tabindex="0" aria-label="Arcs by day, newest first"></div>
+        <div id="elsewhere" class="elsewhere"></div>
+      </section>
+      <article id="reading" class="reading" aria-live="polite" aria-label="The selected arc"></article>
+    </main>
+    <script src="library.js"></script>
+  </body>
+</html>

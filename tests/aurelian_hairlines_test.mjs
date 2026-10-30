@@ -75,7 +75,7 @@ test("every native structural line draws only when the switch is on", () => {
 test("the sidebar's section rules are clear unless the switch is on, and keep their space", () => {
   const rail = read("sources/TerminalView/iTermWorkspaceRailView.m");
   assert.match(rail, /@"hairlines": @\(iTermWorkspaceChromeShowsHairlines\(\)\),/);
-  const css = read("sources/Browser/Sidebar/sidebar.css");
+  const css = read("sources/Browser/Shared/tokens.css") + read("sources/Browser/Sidebar/sidebar.css");
   assert.match(css, /html \{\n {2}--sb-rule: transparent;\n\}/);
   assert.match(css, /html\[data-hairlines="on"\] \{\n {2}--sb-rule: var\(--sb-hairline\);\n\}/);
   const rule = (selector) => css.slice(css.indexOf(`${selector} {`), css.indexOf("}", css.indexOf(`${selector} {`)));

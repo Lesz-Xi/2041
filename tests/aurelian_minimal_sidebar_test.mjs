@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const css = read("sources/Browser/Sidebar/sidebar.css");
+const css = read("sources/Browser/Shared/tokens.css") + read("sources/Browser/Sidebar/sidebar.css");
 const rule = (selector) => {
   const start = css.indexOf(`\n${selector} {`);
   assert.notEqual(start, -1, `missing ${selector}`);

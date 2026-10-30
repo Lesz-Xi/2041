@@ -1,0 +1,141 @@
+/* 2041 web tokens: the one source of ink, fills, type and spacing for the
+   sidebar and the Library, so the two read as one surface in every theme.
+   Native code sets data-theme (light, dark, graphite, carbon) and
+   data-hairlines on <html>; the native rail and panels paint the ground. */
+
+/* Structural rules (between sections) draw in --sb-rule, clear unless the
+   workspace Hairlines switch is on. A rule keeps its own space either way, so
+   turning the switch moves nothing. Focus rings keep --sb-hairline. */
+html {
+  --sb-rule: transparent;
+}
+html[data-hairlines="on"] {
+  --sb-rule: var(--sb-hairline);
+}
+
+:root,
+[data-theme="light"] {
+  --sb-bg: transparent;
+  --sb-ink: rgba(20, 20, 20, 0.92);
+  --sb-ink-secondary: rgba(20, 20, 20, 0.58);
+  --sb-ink-muted: rgba(20, 20, 20, 0.42);
+  --sb-hover: rgba(0, 0, 0, 0.055);
+  --sb-active: rgba(0, 0, 0, 0.09);
+  --sb-pressed: rgba(0, 0, 0, 0.12);
+  --sb-selected: rgba(0, 0, 0, 0.075);
+  --sb-eyebrow: rgba(20, 20, 20, 0.48);
+  --sb-icon: rgba(20, 20, 20, 0.58);
+  --sb-hairline: rgba(0, 0, 0, 0.09);
+  --sb-scrollbar: rgba(0, 0, 0, 0.18);
+  --sb-field-bg: rgba(0, 0, 0, 0.045);
+  --sb-field-ink: rgba(20, 20, 20, 0.86);
+  --sb-avatar-bg: rgba(0, 0, 0, 0.08);
+  --sb-attention: rgba(38, 96, 172, 0.98);
+  /* Who needs you: the repo line's orange, plus done and failed. */
+  --sb-waiting: #C2570C;
+  --sb-done: #2E8A44;
+  --sb-failed: #B4382F;
+  /* Working: monochrome, at its brightest the Lab's day ink. */
+  --sb-working: #111111;
+  --sb-live: rgba(20, 20, 20, 0.72);
+  --sb-accent-bar: rgba(20, 20, 20, 0.55);
+
+  --sb-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    system-ui, sans-serif;
+  --sb-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* Design Lab chrome: 13 regular titles, 12 dim descriptions, 9px tracked
+     mono eyebrows, 10px mono paths. Weight 400 at rest; 500 when selected.
+     --sb-zoom is App zoom (native chrome scale). */
+  --sb-zoom: 1;
+  --sb-size: calc(13px * var(--sb-zoom));
+  --sb-size-sm: calc(12px * var(--sb-zoom));
+  --sb-size-xs: calc(10px * var(--sb-zoom));
+  --sb-eyebrow-size: calc(9px * var(--sb-zoom));
+  --sb-title-weight: 400;
+  --sb-row-weight: 400;
+  --sb-strong-weight: 500;
+  --sb-mark: calc(12px * var(--sb-zoom));
+  --sb-hit-w: calc(28px * var(--sb-zoom));
+  --sb-hit-h: calc(24px * var(--sb-zoom));
+  --sb-row: calc(32px * var(--sb-zoom));
+  --sb-row-lg: calc(36px * var(--sb-zoom));
+  --sb-avatar: calc(22px * var(--sb-zoom));
+  --sb-ink-tertiary: rgba(20, 20, 20, 0.30);
+  --sb-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-theme="dark"],
+[data-theme="graphite"],
+[data-theme="carbon"] {
+  --sb-bg: transparent;
+  --sb-ink: rgba(231, 226, 216, 0.94);
+  --sb-ink-secondary: rgba(231, 226, 216, 0.56);
+  --sb-ink-muted: rgba(143, 138, 130, 0.62);
+  --sb-hover: rgba(255, 255, 255, 0.055);
+  --sb-active: rgba(255, 255, 255, 0.10);
+  --sb-pressed: rgba(255, 255, 255, 0.14);
+  --sb-selected: rgba(255, 255, 255, 0.08);
+  --sb-eyebrow: rgba(231, 226, 216, 0.46);
+  --sb-icon: rgba(231, 226, 216, 0.56);
+  --sb-hairline: rgba(231, 226, 216, 0.10);
+  --sb-scrollbar: rgba(255, 255, 255, 0.18);
+  --sb-field-bg: rgba(255, 255, 255, 0.055);
+  --sb-field-ink: rgba(231, 226, 216, 0.88);
+  --sb-avatar-bg: rgba(255, 255, 255, 0.10);
+  --sb-attention: rgba(120, 165, 220, 0.95);
+  --sb-waiting: #E0823A;
+  --sb-done: #57B36E;
+  --sb-failed: #E06A5E;
+  /* Working: monochrome, at its brightest snow white. */
+  --sb-working: #FFFFFF;
+  --sb-live: rgba(231, 226, 216, 0.74);
+  --sb-accent-bar: rgba(231, 226, 216, 0.55);
+  --sb-ink-tertiary: rgba(231, 226, 216, 0.36);
+}
+
+/* 2041 paired themes (Paper "2041 Theme"). The native rail paints the
+   ground; these keep the dark plate's alphas and swap its warm ink for the
+   theme's own ink and dim swatches, so rows read in the window's material. */
+[data-theme="graphite"] {
+  /* Working: monochrome, at its brightest snow white. */
+  --sb-working: #FFFFFF;
+  --sb-ink: rgba(221, 220, 218, 0.94);
+  --sb-ink-secondary: rgba(221, 220, 218, 0.56);
+  --sb-ink-muted: rgba(144, 145, 145, 0.62);
+  --sb-eyebrow: rgba(221, 220, 218, 0.46);
+  --sb-icon: rgba(221, 220, 218, 0.56);
+  --sb-hairline: rgba(221, 220, 218, 0.10);
+  --sb-field-ink: rgba(221, 220, 218, 0.88);
+  --sb-live: rgba(221, 220, 218, 0.74);
+  --sb-accent-bar: rgba(221, 220, 218, 0.55);
+  --sb-ink-tertiary: rgba(221, 220, 218, 0.36);
+}
+
+/* Carbon's sidebar follows Conductor's (measured from its window): a warm
+   #23211E ground painted natively, quiet warm-gray rows, #8C8B8A labels and
+   plates that land on its #2E2B28 card tone. Alphas are solved against that
+   ground: ink .87 -> #C8C5C2, eyebrow .55 -> #8C8985 (Conductor's label tone),
+   icon .71 -> #AAA7A3, selected .05 -> #2E2C29. Secondary text sits a step
+   brighter (.60) than Conductor's so subtitles keep 4.5:1 on a selected row. */
+[data-theme="carbon"] {
+  /* Working: monochrome, at its brightest snow white. */
+  --sb-working: #FFFFFF;
+  --sb-ink: rgba(225, 222, 218, 0.87);
+  --sb-ink-secondary: rgba(225, 222, 218, 0.60);
+  --sb-ink-muted: rgba(225, 222, 218, 0.58);
+  --sb-hover: rgba(255, 250, 244, 0.035);
+  --sb-active: rgba(255, 250, 244, 0.07);
+  --sb-pressed: rgba(255, 250, 244, 0.10);
+  --sb-selected: rgba(255, 250, 244, 0.05);
+  --sb-eyebrow: rgba(225, 222, 218, 0.55);
+  --sb-icon: rgba(225, 222, 218, 0.71);
+  --sb-hairline: rgba(255, 250, 244, 0.09);
+  --sb-scrollbar: rgba(255, 250, 244, 0.16);
+  --sb-field-bg: rgba(255, 250, 244, 0.045);
+  --sb-field-ink: rgba(225, 222, 218, 0.85);
+  --sb-avatar-bg: rgba(255, 250, 244, 0.08);
+  --sb-attention: rgba(118, 173, 255, 0.95);
+  --sb-live: rgba(225, 222, 218, 0.74);
+  --sb-accent-bar: rgba(225, 222, 218, 0.55);
+  --sb-ink-tertiary: rgba(225, 222, 218, 0.38);
+}

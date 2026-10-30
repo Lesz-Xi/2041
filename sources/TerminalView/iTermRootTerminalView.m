@@ -382,6 +382,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
     iTermStoplightHotboxDelegate,
     iTermTitlebarOverlayViewDelegate,
     iTermWorkspaceSidecarViewDelegate,
+    iTermSessionLibraryViewDelegate,
     iTermWorkspaceMarkdownPreviewViewDelegate,
     iTermWorkspaceRailIconStripViewDelegate,
     iTermWorkspaceFilesTreeViewDelegate,
@@ -9718,6 +9719,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     NSInteger _workspaceSidecarLastNonDesignModeIndex;
     NSPoint _workspaceMarkdownPreviewManualScreenOrigin;
     NSRect _workspaceMarkdownPreviewNormalScreenFrameBeforeFullscreen;
+    NSPanel *_workspaceLibraryWindow;
+    iTermSessionLibraryView *_workspaceLibraryView;
+    BOOL _workspaceLibraryVisible;
+    __weak NSResponder *_workspaceLibraryPreviousFirstResponder;
 }
 
 - (NSColor *)workspaceFloatingSidecarToggleGlyphColor {
@@ -10752,6 +10757,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 // so a slider tick repaints and re-lays nothing else.
 - (void)workspaceTransparencyDidChange:(NSNotification *)notification {
     [self setWorkspaceBackingColor:iTermWorkspaceMainViewBackgroundColorForView(self, 1)];
+    [self updateWorkspaceLibraryAppearance];
     [self layoutWorkspaceTerminalWell];
     [_workspaceMainHeaderView setNeedsDisplay:YES];
     [self.workspaceRailIconStrip setNeedsDisplay:YES];
@@ -10760,6 +10766,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
 - (void)workspaceMainViewThemeDidChange:(NSNotification *)notification {
     [self updateWorkspaceMainViewTheme];
+    [self updateWorkspaceLibraryAppearance];
     // The Hairlines switch posts this too. The left chrome edge is shown or
     // hidden only when it is laid out, and setNeedsLayout: alone never lays
     // it out here (this view has no -layout of its own).
@@ -11066,6 +11073,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)shutdown {
+    [_workspaceLibraryView stopObservingIndex];
+    [self detachWorkspaceLibraryWindow];
     [self detachWorkspaceSidecarWindow];
     [self detachWorkspaceMarkdownPreviewWindow];
     [_toolbelt shutdown];
@@ -12238,6 +12247,148 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     }
 }
 
+#pragma mark - Library
+
+// The Library (the sidebar's search icon) lists every Twin-Sparrow arc. It
+// takes the place an expanded sidecar takes, right of the rail, in a child
+// window of its own: the same compositing rule as the sidecar, while the
+// sidecar's mode, width and expansion are never touched, so closing the
+// Library restores them by construction. The column it replaces draws nothing
+// meanwhile (setWorkspaceColumnReplacedByExpandedSidecar:), and keyboard focus
+// returns where it was.
+
+- (BOOL)workspaceLibraryVisible {
+    return _workspaceLibraryVisible;
+}
+
+- (void)toggleWorkspaceLibraryInDirectory:(NSString *)directory
+                                activeArc:(NSString *)activeArc
+                                 liveArcs:(NSArray<NSString *> *)liveArcs {
+    if (_workspaceLibraryVisible) {
+        [self hideWorkspaceLibrary];
+    } else {
+        [self showWorkspaceLibraryInDirectory:directory activeArc:activeArc liveArcs:liveArcs];
+    }
+}
+
+- (void)showWorkspaceLibraryInDirectory:(NSString *)directory
+                              activeArc:(NSString *)activeArc
+                               liveArcs:(NSArray<NSString *> *)liveArcs {
+    if (_workspaceLibraryVisible || !self.window) {
+        return;
+    }
+    _workspaceLibraryVisible = YES;
+    _workspaceLibraryPreviousFirstResponder = self.window.firstResponder;
+    [self workspaceLibraryWindow];
+    [self updateWorkspaceLibraryAppearance];
+    // Each open starts where you are: the active tab's folder (plan §5.1a).
+    [_workspaceLibraryView setScopeDirectory:directory home:NSHomeDirectory() activeArc:activeArc];
+    [_workspaceLibraryView setLiveArcs:liveArcs ?: @[]];
+    [_workspaceLibraryView startObservingIndex];
+    [self layoutWorkspaceSidecar];
+    [_workspaceLibraryWindow makeKeyWindow];
+    [_workspaceLibraryView focusPage];
+}
+
+- (void)hideWorkspaceLibrary {
+    if (!_workspaceLibraryVisible) {
+        return;
+    }
+    _workspaceLibraryVisible = NO;
+    [_workspaceLibraryView stopObservingIndex];
+    [self layoutWorkspaceSidecar];
+    NSResponder *previous = _workspaceLibraryPreviousFirstResponder;
+    _workspaceLibraryPreviousFirstResponder = nil;
+    if (self.window.isVisible) {
+        [self.window makeKeyWindow];
+        if ([previous isKindOfClass:NSView.class] && ((NSView *)previous).window == self.window) {
+            [self.window makeFirstResponder:previous];
+        }
+    }
+}
+
+- (NSWindow *)workspaceLibraryWindow {
+    if (_workspaceLibraryWindow) {
+        return _workspaceLibraryWindow;
+    }
+    _workspaceLibraryView = [[iTermSessionLibraryView alloc] initWithFrame:NSMakeRect(0, 0, 640, 480)];
+    _workspaceLibraryView.delegate = self;
+    // The sidecar's panel class: borderless, and menu shortcuts still reach
+    // the terminal window while the Library is key.
+    NSPanel *panel = [[iTermWorkspaceSidecarPanel alloc] initWithContentRect:NSMakeRect(0, 0, 640, 480)
+                                                                   styleMask:NSWindowStyleMaskBorderless
+                                                                     backing:NSBackingStoreBuffered
+                                                                       defer:YES];
+    panel.releasedWhenClosed = NO;
+    panel.hidesOnDeactivate = NO;
+    panel.floatingPanel = NO;
+    panel.becomesKeyOnlyIfNeeded = YES;
+    panel.hasShadow = NO;
+    panel.contentView = _workspaceLibraryView;
+    _workspaceLibraryView.frame = ((NSView *)panel.contentView).bounds;
+    _workspaceLibraryView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    _workspaceLibraryWindow = panel;
+    return panel;
+}
+
+// The sidebar's ground and theme: the panel paints the ground (the page draws
+// none), and the page takes the sidebar's theme token, so the two read as one.
+- (void)updateWorkspaceLibraryAppearance {
+    if (!_workspaceLibraryWindow) {
+        return;
+    }
+    // As the sidecar's panel: opaque unless Transparency is on. See-through,
+    // the window paints the one fill; the page paints none, so it never doubles.
+    _workspaceLibraryWindow.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
+    _workspaceLibraryWindow.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
+    NSString *chromeTheme = iTermWorkspaceChromeCurrentTheme();
+    NSString *theme = iTermWorkspaceThemeIsPaired(chromeTheme) ? chromeTheme
+        : (iTermWorkspaceChromeUsesLightThemeForView(self) ? @"light" : @"dark");
+    [_workspaceLibraryView setPageTheme:theme
+                                   zoom:iTermWorkspaceChromeScale()
+                              hairlines:iTermWorkspaceChromeShowsHairlines()
+                             laneHeight:[self workspaceMainHeaderHeight]];
+}
+
+- (void)layoutWorkspaceLibrary {
+    NSWindow *parentWindow = self.window;
+    if (!_workspaceLibraryVisible || !parentWindow) {
+        [self detachWorkspaceLibraryWindow];
+        return;
+    }
+    NSWindow *panel = [self workspaceLibraryWindow];
+    // The expanded sidecar's frame: right of the rail, full height, over the
+    // tab strip, with the same one-pixel seam cover.
+    const CGFloat seamCoverWidth = 1.0 / MAX(1, parentWindow.backingScaleFactor);
+    const NSRect localRect = NSMakeRect([self workspaceRailWidth],
+                                        0,
+                                        [self workspaceSidecarExpandedWidth] + seamCoverWidth,
+                                        NSHeight(self.bounds));
+    const NSRect screenRect = [parentWindow convertRectToScreen:[self convertRect:localRect toView:nil]];
+    [panel setFrame:screenRect display:YES];
+    if (panel.parentWindow != parentWindow) {
+        [self detachWorkspaceLibraryWindow];
+        [parentWindow addChildWindow:panel ordered:NSWindowAbove];
+    }
+    [panel orderFront:nil];
+}
+
+- (void)detachWorkspaceLibraryWindow {
+    if (_workspaceLibraryWindow.parentWindow) {
+        [_workspaceLibraryWindow.parentWindow removeChildWindow:_workspaceLibraryWindow];
+    }
+    [_workspaceLibraryWindow orderOut:nil];
+}
+
+- (void)sessionLibraryViewDidRequestClose:(iTermSessionLibraryView *)view {
+    [self hideWorkspaceLibrary];
+}
+
+- (void)sessionLibraryView:(iTermSessionLibraryView *)view didRequestResumeOfArcAtPath:(NSString *)path {
+    [self hideWorkspaceLibrary];
+    [self.delegate rootTerminalView:self didRequestResumeArcAtPath:path];
+}
+
 // An expanded sidecar replaces everything right of the rail; it does not cover
 // it. With Transparency its panel is see-through, so what it replaces must not
 // draw at all, or the terminal's text and the Files panel show through it.
@@ -12255,11 +12406,15 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 - (void)layoutWorkspaceSidecar {
     const CGFloat sidecarWidth = [self workspaceSidecarWidth];
     NSWindow *parentWindow = self.window;
-    [self setWorkspaceColumnReplacedByExpandedSidecar:(self.workspaceSidecarExpanded &&
-                                                       sidecarWidth > 0 &&
-                                                       !_workspaceDesignLabBackFaceActive &&
-                                                       parentWindow != nil)];
-    if (_workspaceDesignLabBackFaceActive || sidecarWidth <= 0 || !parentWindow) {
+    // The Library takes the expanded sidecar's place; the sidecar steps out
+    // untouched while it shows and returns as it was.
+    const BOOL libraryShowing = _workspaceLibraryVisible && parentWindow != nil;
+    [self setWorkspaceColumnReplacedByExpandedSidecar:((self.workspaceSidecarExpanded &&
+                                                        sidecarWidth > 0 &&
+                                                        !_workspaceDesignLabBackFaceActive &&
+                                                        parentWindow != nil) ||
+                                                       libraryShowing)];
+    if (libraryShowing || _workspaceDesignLabBackFaceActive || sidecarWidth <= 0 || !parentWindow) {
         [self detachWorkspaceSidecarWindow];
     } else {
         // Position the child window over the right edge of the terminal content,
@@ -12308,6 +12463,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
         }
         [panel orderFront:nil];
     }
+    [self layoutWorkspaceLibrary];
 
     // The tab-bar height getter never returns 0, so gate the chrome offset on
     // actual visibility — with the top tab cards retired, an unguarded offset

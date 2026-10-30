@@ -1,0 +1,511 @@
+/* 2041 Library. Ink, type and fills come from tokens.css; the native panel
+   paints the ground, so the page draws none. Two panes on one ground: the
+   list, and the reading pane for the selected arc (plan §5.2). */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  color: var(--sb-ink);
+  font-family: var(--sb-font);
+  font-size: var(--sb-size);
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.library {
+  display: grid;
+  grid-template-columns: clamp(360px, 32vw, 440px) minmax(0, 1fr);
+  column-gap: 48px;
+  height: 100%;
+  padding: calc(var(--lib-lane, 0px) + 16px) 48px 0;
+  overflow: hidden;
+}
+
+/* Each pane scrolls on its own, so the selected arc stays in view. */
+.library-list,
+.reading {
+  min-width: 0;
+  overflow-y: auto;
+  padding-bottom: 48px;
+}
+
+/* A micro scrollbar: a 3px thumb in --sb-scrollbar, no track. Only these
+   rules: where scrollbar-width is also set, WebKit takes it instead and
+   draws its 13px thin bar (measured: 17px plain, 13px thin, 3px here, 13px
+   with both). With "Show scroll bars: Always" it stays drawn, at 3px. */
+.library-list::-webkit-scrollbar,
+.reading::-webkit-scrollbar {
+  width: 3px;
+}
+
+.library-list::-webkit-scrollbar-track,
+.reading::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.library-list::-webkit-scrollbar-thumb,
+.reading::-webkit-scrollbar-thumb {
+  background: var(--sb-scrollbar);
+  border-radius: 2px;
+}
+
+.groups {
+  outline: none;
+}
+
+.library-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+/* Line one: the search, no box, with the count on the right. */
+.library-query {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--sb-ink);
+  caret-color: var(--sb-ink);
+  font: inherit;
+  font-size: calc(15px * var(--sb-zoom));
+  line-height: calc(20px * var(--sb-zoom));
+}
+
+.library-query::placeholder {
+  color: var(--sb-ink-muted);
+}
+
+.library-query::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* In Tidy, line one is its action: what it removes, in ink, as a text button. */
+.library-tidy-action {
+  flex: 1;
+  min-width: 0;
+  margin: -2px 0 -2px -8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--sb-ink);
+  font: inherit;
+  font-size: calc(15px * var(--sb-zoom));
+  line-height: calc(20px * var(--sb-zoom));
+  font-weight: var(--sb-strong-weight);
+  text-align: left;
+  cursor: default;
+}
+
+.library-tidy-action:hover:not(:disabled) {
+  background: var(--sb-hover);
+}
+
+.library-tidy-action:disabled {
+  color: var(--sb-ink-muted);
+  font-weight: inherit;
+}
+
+/* Line two: where you are, and Tab's other place. */
+.library-scope {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 6px 0 0;
+}
+
+.library-path {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--sb-ink-muted);
+  font-family: var(--sb-mono);
+  font-size: calc(11.5px * var(--sb-zoom));
+}
+
+.library-hint {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--sb-ink-muted);
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+}
+
+.library-hint:empty {
+  display: none;
+}
+
+.library-title {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+  font-weight: var(--sb-strong-weight);
+}
+
+.library-count {
+  color: var(--sb-ink-muted);
+  font-size: var(--sb-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.library-status {
+  margin: 8px 0 0;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+}
+
+.arcs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Two lines in 52px: title and age, then the recall line, after a 14px slot
+   for the live mark. The selection is the sidebar's band. */
+.arc {
+  position: relative;
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-content: center;
+  min-height: calc(52px * var(--sb-zoom));
+  padding: 0 8px 0 calc(8px + 14px * var(--sb-zoom));
+}
+
+.arc-title,
+.arc-recall {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arc-title {
+  font-size: var(--sb-size);
+  line-height: calc(18px * var(--sb-zoom));
+  font-weight: var(--sb-row-weight);
+}
+
+.arc-age {
+  color: var(--sb-ink-muted);
+  font-size: var(--sb-size-sm);
+  line-height: calc(18px * var(--sb-zoom));
+  font-variant-numeric: tabular-nums;
+}
+
+.arc-recall {
+  grid-column: 1 / -1;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+}
+
+/* Greetings, bare commands and empty arcs hold nothing to come back to. */
+.arc--quiet .arc-title,
+.arc--quiet .arc-recall {
+  color: var(--sb-ink-muted);
+}
+
+/* Day groups: Today, Yesterday, This week, then months. */
+.day {
+  margin-top: 16px;
+}
+
+.day-label {
+  margin: 0 0 2px;
+  padding: 0 8px;
+  color: var(--sb-ink-muted);
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+  font-weight: var(--sb-row-weight);
+}
+
+/* A day's quiet arcs fold to one line; it opens on click. */
+.quiet-toggle,
+.elsewhere-link {
+  display: block;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--sb-ink-muted);
+  font: inherit;
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+  text-align: left;
+  cursor: default;
+}
+
+.quiet-toggle:hover,
+.elsewhere-link:hover {
+  background: var(--sb-hover);
+  color: var(--sb-ink-secondary);
+}
+
+.quiet-toggle:focus-visible,
+.elsewhere-link:focus-visible {
+  outline: 1px solid var(--sb-hairline);
+  outline-offset: -1px;
+}
+
+.elsewhere {
+  margin-top: 24px;
+}
+
+.arc:hover,
+.quiet-toggle:hover {
+  background: var(--sb-hover);
+}
+
+.arc.is-selected,
+.quiet-toggle.is-selected {
+  background: var(--sb-selected);
+}
+
+.arc.is-selected .arc-title {
+  font-weight: var(--sb-strong-weight);
+}
+
+.groups:focus-visible .is-selected {
+  outline: 1px solid var(--sb-hairline);
+  outline-offset: -1px;
+}
+
+/* Tidy: the band is what is chosen; the line you are on is a 1px line in
+   muted ink, strong enough to steer by (a hairline is not). */
+.arc.is-chosen {
+  background: var(--sb-selected);
+}
+
+/* Chosen rows that touch are one band, rounded only where the run starts and
+   ends, as a macOS multi-selection is: a run of 300 reads as one shape, not
+   300 pills. */
+.arc.is-chosen + .arc.is-chosen {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.arc.is-chosen:has(+ .arc.is-chosen) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.arc.is-cursor {
+  outline: 1px solid var(--sb-ink-muted);
+  outline-offset: -1px;
+}
+
+/* The reading pane: folder, title, facts, then sections 24px apart. Its text
+   can be selected and copied. */
+.reading {
+  max-width: 640px;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: auto;
+}
+
+.reading-folder {
+  margin: 0 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--sb-ink-muted);
+  font-family: var(--sb-mono);
+  font-size: calc(11.5px * var(--sb-zoom));
+}
+
+.reading-title {
+  margin: 0;
+  font-size: calc(20px * var(--sb-zoom));
+  line-height: calc(26px * var(--sb-zoom));
+  font-weight: var(--sb-strong-weight);
+}
+
+.reading-facts {
+  margin: 6px 0 0;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-section {
+  margin-top: 24px;
+}
+
+.reading-label {
+  margin: 0 0 6px;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+  font-weight: var(--sb-row-weight);
+}
+
+.reading-goal {
+  margin: 0;
+  font-size: calc(14px * var(--sb-zoom));
+  line-height: calc(21px * var(--sb-zoom));
+}
+
+.reading-line {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 4px;
+  line-height: calc(20px * var(--sb-zoom));
+}
+
+.reading-who {
+  flex: 0 0 calc(34px * var(--sb-zoom));
+  color: var(--sb-ink-secondary);
+}
+
+.reading-file {
+  margin: 0 0 2px;
+  color: var(--sb-ink-secondary);
+  font-family: var(--sb-mono);
+  font-size: var(--sb-size-sm);
+}
+
+.reading-note {
+  margin: 0;
+  line-height: calc(20px * var(--sb-zoom));
+}
+
+.reading-quiet {
+  margin: 0;
+  color: var(--sb-ink-muted);
+  font-size: var(--sb-size-sm);
+}
+
+/* Tidy's pane foot: whether this arc is in the removal. */
+.reading-tidy {
+  margin: 32px 0 0;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+}
+
+/* What an action did, and Undo for a removal. */
+.library-notice {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+  line-height: calc(16px * var(--sb-zoom));
+}
+
+.library-notice--error {
+  color: var(--sb-failed);
+}
+
+.notice-undo {
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--sb-ink);
+  font: inherit;
+  font-weight: var(--sb-strong-weight);
+  cursor: default;
+}
+
+.notice-undo:hover {
+  background: var(--sb-hover);
+}
+
+/* An arc open in a tab wears the sidebar's live mark, in the row's 14px slot. */
+.arc--live::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: calc(50% - 11px * var(--sb-zoom));
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sb-live);
+}
+
+/* The pane's foot: Resume first, in ink; the rest as quiet words. */
+.reading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 2px;
+  margin-top: 32px;
+}
+
+.reading-action {
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--sb-ink-secondary);
+  font: inherit;
+  font-size: var(--sb-size);
+  line-height: calc(18px * var(--sb-zoom));
+  cursor: default;
+}
+
+.reading-action:first-child {
+  margin-left: -8px;
+}
+
+.reading-action--primary {
+  color: var(--sb-ink);
+  font-weight: var(--sb-strong-weight);
+}
+
+.reading-action:hover:not(:disabled) {
+  background: var(--sb-hover);
+}
+
+.reading-action:disabled {
+  color: var(--sb-ink-tertiary);
+}
+
+/* Inline editors: the text itself becomes editable, underlined by a hairline. */
+.reading-title-edit,
+.reading-note-edit {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--sb-hairline);
+  outline: none;
+  background: transparent;
+  color: var(--sb-ink);
+  caret-color: var(--sb-ink);
+  font: inherit;
+}
+
+.reading-title-edit {
+  font-size: calc(20px * var(--sb-zoom));
+  line-height: calc(26px * var(--sb-zoom));
+  font-weight: var(--sb-strong-weight);
+}
+
+.reading-note-edit {
+  line-height: calc(20px * var(--sb-zoom));
+}

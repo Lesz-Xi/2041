@@ -67,7 +67,12 @@ test("an expanded sidecar replaces what it covers, so 2041 never shows through i
   assert.match(replace, /alphaValue = alpha/);
   assert.doesNotMatch(replace, /\.hidden =/);
   const layout = fn(root, "- (void)layoutWorkspaceSidecar {");
-  assert.match(layout, /^- \(void\)layoutWorkspaceSidecar \{\n {4}const CGFloat sidecarWidth = \[self workspaceSidecarWidth\];\n {4}NSWindow \*parentWindow = self\.window;\n {4}\[self setWorkspaceColumnReplacedByExpandedSidecar:\(self\.workspaceSidecarExpanded &&/);
+  // The replacement is decided first, before either panel is placed.
+  const decided = layout.slice(0, layout.indexOf("if (libraryShowing ||"));
+  assert.match(decided, /^- \(void\)layoutWorkspaceSidecar \{\n {4}const CGFloat sidecarWidth = \[self workspaceSidecarWidth\];\n {4}NSWindow \*parentWindow = self\.window;\n/);
+  assert.match(decided, /\[self setWorkspaceColumnReplacedByExpandedSidecar:\(\(self\.workspaceSidecarExpanded &&/);
+  // The Library takes the expanded sidecar's place, so it replaces the same column.
+  assert.match(decided, /\|\|\s+libraryShowing\)\];/);
 });
 
 test("the Files panel is thinned like the sidebar", () => {

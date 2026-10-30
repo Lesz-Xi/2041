@@ -242,7 +242,8 @@ test("paired themes reach the page and keep the dark contrast floor", () => {
     assert.equal(context.markerColorForTheme(color, "graphite"), context.markerColorForTheme(color, "dark"));
     assert.equal(context.markerColorForTheme(color, "carbon"), context.markerColorForTheme(color, "dark"));
   }
-  const css = readFileSync(new URL("../sources/Browser/Sidebar/sidebar.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../sources/Browser/Shared/tokens.css", import.meta.url), "utf8") +
+    readFileSync(new URL("../sources/Browser/Sidebar/sidebar.css", import.meta.url), "utf8");
   assert.match(css, /\[data-theme="graphite"\]\s*\{[^}]*--sb-ink: rgba\(221, 220, 218/);
   // Carbon follows Conductor's sidebar: warm quiet ink and a #2E2B28-tone plate.
   assert.match(css, /\[data-theme="carbon"\]\s*\{[^}]*--sb-ink: rgba\(225, 222, 218, 0\.87\)/);
