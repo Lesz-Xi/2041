@@ -19,6 +19,7 @@ final class iTermSessionLibraryIndexSource {
 }
 
 func DLog(_ messageBlock: @autoclosure () -> String, file: String = #file, line: Int = #line, function: String = #function) {}
+func XLog(_ messageBlock: @autoclosure () -> String, file: String = #file, line: Int = #line, function: String = #function) {}
 
 @main
 struct LibraryActionsTest {
@@ -69,6 +70,11 @@ struct LibraryActionsTest {
         { printf 'argv='; printf '%s|' "$@"; printf '\\n'; printf 'agentdir='; env | sed -n 's/^TWIN-SPARROW_CODING_AGENT_DIR=//p'; echo "home=$HOME"; echo "path=$PATH"; } > '\(root)/calls'
         case "$(cat '\(root)/mode')" in
           remove-ok) echo '{"ok":[{"ref":"r","id":"a","from":"f","to":"/held/a.jsonl"}],"failed":[],"indexWritten":true}' ;;
+          remove-batch) echo '{"ok":[{"ref":"r","id":"a","from":"f","to":"/held/a.jsonl"},{"ref":"s","id":"b","from":"g","to":"/held/b.jsonl"}],"failed":[],"indexWritten":true}' ;;
+          remove-partial) echo '{"ok":[{"ref":"r","id":"a","from":"f","to":"/held/a.jsonl"}],"failed":[{"ref":"s","reason":"open in a running TUI (pid 42)"}],"indexWritten":true}'; exit 1 ;;
+          refused-many) echo '{"ok":[],"failed":[{"ref":"r","reason":"no such file"},{"ref":"s","reason":"no such file"}],"indexWritten":true}'; exit 1 ;;
+          purge-empty) echo '{"ok":[],"failed":[],"indexWritten":true}' ;;
+          no-lists) echo '{"done":true}' ;;
           rename-ok) echo '{"ok":[{"ref":"r","id":"a","path":"p"}],"failed":[],"indexWritten":true}' ;;
           refused) echo '{"ok":[],"failed":[{"ref":"r","reason":"open in a running TUI (pid 42)"}],"indexWritten":true}'; exit 1 ;;
           usage) echo 'library note needs an id and text' >&2; echo 'Usage: ...' >&2; exit 2 ;;
@@ -113,22 +119,22 @@ struct LibraryActionsTest {
         waitMain { done in A.shared.readFolder(ofSessionAtPath: "\(agent)/sessions/--p--/noheader.jsonl") { check($0 == nil, "no session header, no folder"); done() } }
 
         // The CLI: argv, never a shell; its report read back plainly.
-        func run(_ mode: String, _ verb: String, _ arguments: [String]) -> (ok: Bool, message: String, held: String) {
+        func run(_ mode: String, _ verb: String, _ arguments: [String]) -> (ok: Bool, message: String, held: [String]) {
             write(mode, "\(root)/mode")
-            var result = (ok: false, message: "", held: "")
+            var result = (ok: false, message: "", held: [String]())
             waitMain { done in A.shared.perform(verb: verb, arguments: arguments) { result = ($0, $1, $2); done() } }
             return result
         }
         func calls() -> String { (try? String(contentsOfFile: "\(root)/calls", encoding: .utf8)) ?? "" }
         let removed = run("remove-ok", "remove", [live])
-        check(removed.ok && removed.held == "/held/a.jsonl" && removed.message == "", "a removal reports where it is held")
+        check(removed.ok && removed.held == ["/held/a.jsonl"] && removed.message == "", "a removal reports where it is held")
         check(calls().contains("argv=library|remove|--json|--|\(live)|\n"), "argv is library remove --json -- <path>")
         check(calls().contains("agentdir=\(agent)\n"), "the CLI is told the Library's agent folder")
         check(calls().contains("home=\(NSHomeDirectory())\n"), "and HOME")
         check(!calls().contains("path=\n"), "and a PATH")
         let hostile = "it's $(touch \(root)/pwned); `id` \"x\""
         let named = run("rename-ok", "rename", [live, hostile])
-        check(named.ok && named.held == "", "a rename reports no held path")
+        check(named.ok && named.held.isEmpty, "a rename reports no held path")
         check(!fm.fileExists(atPath: "\(root)/pwned"), "a name is an argument, never shell text")
         check(calls().contains("|\(hostile)|"), "and arrives exactly as given")
         let cleared = run("rename-ok", "rename", [live, ""])
@@ -141,6 +147,28 @@ struct LibraryActionsTest {
         check(!garbled.ok && garbled.message == "twin-sparrow library restore exited with status 0.", "output that is not a report is not a success")
         let silent = run("silent-fail", "remove", [live])
         check(!silent.ok && silent.message == "twin-sparrow library remove exited with status 3.", "a silent failure names its status")
+
+        // Tidy's batch: every path in one argv, every held path back.
+        let batch = run("remove-batch", "remove", [live, "\(agent)/sessions/--p--/gone.jsonl"])
+        check(batch.ok && batch.held == ["/held/a.jsonl", "/held/b.jsonl"], "a batch reports every held path")
+        check(calls().contains("argv=library|remove|--json|--|\(live)|\(agent)/sessions/--p--/gone.jsonl|\n"), "one argv for the whole batch")
+        let partial = run("remove-partial", "remove", [live, held])
+        check(!partial.ok && partial.held == ["/held/a.jsonl"] && partial.message == "Removed 1; 1 could not be: open in a running TUI (pid 42).",
+              "part of a batch: what moved can come back, and what did not is said")
+        let none = run("refused-many", "remove", [live, held])
+        check(!none.ok && none.held.isEmpty && none.message == "Could not remove 2 arcs: no such file.", "a batch that moved nothing says so")
+        let empty = run("no-lists", "remove", [live])
+        check(!empty.ok && empty.message == "twin-sparrow library remove exited with status 0.", "a report without its lists is not one")
+
+        // The purge: nothing to move is done, and it runs at most once a day.
+        let purged = run("purge-empty", "purge", [])
+        check(purged.ok && purged.message == "", "a purge with nothing to move succeeds")
+        check(calls().contains("argv=library|purge|--json|--|\n"), "argv is library purge --json --")
+        let now = Date()
+        check(A.purgeIsDue(last: nil, now: now), "due when it never ran")
+        check(!A.purgeIsDue(last: now.addingTimeInterval(-3600), now: now), "not again within the day")
+        check(A.purgeIsDue(last: now.addingTimeInterval(-25 * 3600), now: now), "due a day later")
+        check(A.purgeIsDue(last: now.addingTimeInterval(3600), now: now), "due when the clock went back")
 
         try? fm.removeItem(atPath: root)
         print(failures == 0 ? "all passed" : "\(failures) failed")

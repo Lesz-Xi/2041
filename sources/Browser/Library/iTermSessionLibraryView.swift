@@ -126,9 +126,11 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
         pushLive()
     }
 
-    /// Starts following the index (a fresh read now, then each change).
+    /// Starts following the index (a fresh read now, then each change), and
+    /// lets the holding folder's daily purge run.
     @objc func startObservingIndex() {
         guard observation == nil else { return }
+        actions.purgeIfDue()
         observation = source.addObserver { [weak self] snapshot in
             self?.apply(snapshot)
         }
@@ -199,30 +201,48 @@ final class iTermSessionLibraryView: NSView, WKNavigationDelegate {
             DLog("Library: ignoring \(verb) without a request number")
             return
         }
-        guard let path = iTermSessionLibraryActions.validatedArcPath(body["path"], held: verb == "restore") else {
-            answer(request, ok: false, message: "That arc is no longer in the library's folder.", held: "")
-            return
-        }
-        var arguments = [path]
+        var arguments: [String]
         switch verb {
+        case "remove", "restore":
+            // One arc, or Tidy's batch. Every path is checked; one that fails refuses the batch.
+            guard let raw = body["paths"] as? [Any], (1...iTermSessionLibraryActions.batchLimit).contains(raw.count) else {
+                answer(request, ok: false, message: "No arcs were named.", held: [])
+                return
+            }
+            let checked = raw.compactMap { iTermSessionLibraryActions.validatedArcPath($0, held: verb == "restore") }
+            guard checked.count == raw.count else {
+                let refused = raw.count - checked.count
+                answer(request,
+                       ok: false,
+                       message: raw.count == 1 ? "That arc is no longer in the library's folder."
+                           : "Nothing was \(verb == "remove" ? "removed" : "restored"): \(refused) of these arcs \(refused == 1 ? "is" : "are") no longer in the library's folder.",
+                       held: [])
+                return
+            }
+            var seen = Set<String>()
+            arguments = checked.filter { seen.insert($0).inserted }
         case "rename", "note":
+            guard let path = iTermSessionLibraryActions.validatedArcPath(body["path"], held: false) else {
+                answer(request, ok: false, message: "That arc is no longer in the library's folder.", held: [])
+                return
+            }
             let isName = verb == "rename"
             guard let text = iTermSessionLibraryActions.cleanedText(body[isName ? "name" : "text"],
                                                                     limit: isName ? iTermSessionLibraryActions.nameLimit : iTermSessionLibraryActions.noteLimit) else {
-                answer(request, ok: false, message: isName ? "No name was given." : "No note was given.", held: "")
+                answer(request, ok: false, message: isName ? "No name was given." : "No note was given.", held: [])
                 return
             }
             // An empty one clears it.
-            arguments.append(text)
+            arguments = [path, text]
         default:
-            break
+            return
         }
         actions.perform(verb: verb, arguments: arguments) { [weak self] ok, message, held in
             self?.answer(request, ok: ok, message: message, held: held)
         }
     }
 
-    private func answer(_ request: Int, ok: Bool, message: String, held: String) {
+    private func answer(_ request: Int, ok: Bool, message: String, held: [String]) {
         guard pageReady else { return }
         call("window.AurelianLibrary && window.AurelianLibrary.actionResult(request, ok, message, held)",
              arguments: ["request": request, "ok": ok, "message": message, "held": held])

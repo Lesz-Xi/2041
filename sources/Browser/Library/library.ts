@@ -301,7 +301,10 @@ function quietText(count: number): string {
  * line, then (when that line is open) its quiet arcs. Keys are stable across
  * renders: an arc by its path, a quiet line by its day.
  */
-type NavItem = { kind: "arc"; key: string; path: string } | { kind: "quiet"; key: string; day: string };
+type NavItem =
+  | { kind: "arc"; key: string; path: string }
+  | { kind: "quiet"; key: string; day: string }
+  | { kind: "tidy"; key: string };
 
 function navItems(groups: readonly DayGroup[], openQuiet: ReadonlySet<string>): NavItem[] {
   const items: NavItem[] = [];
@@ -433,6 +436,44 @@ function noMatchText(query: string, scoped: boolean): string {
   return `No arc mentions “${query.trim()}”${scoped ? "; Tab searches every project." : "."}`;
 }
 
+/** Tidy's thresholds (plan §5.5): heavy is over 20 MB; idle is untouched for 30 days. */
+const HEAVY_BYTES = 20 * 1024 * 1024;
+const IDLE_DAYS = 30;
+const TIDY_NOTE = "Kept 30 days, then moved to the Trash.";
+
+interface TidyGroups {
+  /** Greetings, bare commands and empty arcs, newest first: chosen to start with. */
+  nothing: LibraryArc[];
+  /** Real arcs over 20 MB and idle 30 days or more, largest first: left for you to choose. */
+  heavy: LibraryArc[];
+}
+
+/** What Tidy offers, from what the index records. An arc open in a tab is never offered. */
+function tidyGroups(arcs: readonly LibraryArc[], now: Date, live: ReadonlySet<string>): TidyGroups {
+  const idleBefore = now.getTime() - IDLE_DAYS * DAY_MS;
+  const closed = arcs.filter((arc) => !live.has(arc.path));
+  return {
+    nothing: closed.filter((arc) => arc.kind !== "arc"),
+    heavy: closed
+      .filter((arc) => arc.kind === "arc" && (arc.sizeBytes ?? 0) > HEAVY_BYTES && new Date(arc.modified).getTime() <= idleBefore)
+      .sort((a, b) => (b.sizeBytes ?? 0) - (a.sizeBytes ?? 0)),
+  };
+}
+
+/** The list's last line when there is something to tidy, else "". */
+function tidyLineText(groups: TidyGroups): string {
+  const nothing = groups.nothing.length;
+  if (nothing > 0) return `${nothing.toLocaleString("en-US")} ${nothing === 1 ? "arc holds" : "arcs hold"} nothing · Tidy`;
+  const heavy = groups.heavy.length;
+  return heavy > 0 ? `${heavy.toLocaleString("en-US")} heavy, idle ${heavy === 1 ? "arc" : "arcs"} · Tidy` : "";
+}
+
+/** Tidy's action: exactly what it removes. */
+function removeText(arcs: readonly LibraryArc[]): string {
+  if (arcs.length === 0) return "Nothing chosen";
+  return `Remove ${countText(arcs.length)} · ${sizeText(arcs.reduce((sum, arc) => sum + (arc.sizeBytes ?? 0), 0))}`;
+}
+
 // Exposed for node tests, which load this file without a DOM.
 (globalThis as Record<string, unknown>).AurelianLibraryModel = {
   parseLibraryIndex,
@@ -456,6 +497,9 @@ function noMatchText(query: string, scoped: boolean): string {
   queryTerms,
   matchesTerms,
   noMatchText,
+  tidyGroups,
+  tidyLineText,
+  removeText,
 };
 
 /**
@@ -465,6 +509,8 @@ function noMatchText(query: string, scoped: boolean): string {
 interface LibraryMessage {
   action: "ready" | "close" | "resume" | "reveal" | "rename" | "note" | "remove" | "restore";
   path?: string;
+  /** Remove and restore: one arc, or Tidy's batch. */
+  paths?: string[];
   name?: string;
   text?: string;
   /** Matches the answer (actionResult) to the request. */
@@ -478,7 +524,8 @@ function postToNative(message: LibraryMessage): void {
   handlers?.library?.postMessage(message);
 }
 
-function arcRow(arc: LibraryArc, now: Date, key: string, live: boolean): HTMLElement {
+/** A row: title, recall line, and on the right its age (or, in Tidy's heavy group, its size). */
+function arcRow(arc: LibraryArc, now: Date, key: string, live: boolean, aside?: string): HTMLElement {
   const row = document.createElement("li");
   row.className = (arc.kind === "arc" ? "arc" : "arc arc--quiet") + (live ? " arc--live" : "");
   row.setAttribute("role", "option");
@@ -493,7 +540,7 @@ function arcRow(arc: LibraryArc, now: Date, key: string, live: boolean): HTMLEle
   const age = document.createElement("time");
   age.className = "arc-age";
   age.dateTime = arc.modified;
-  age.textContent = arcAge(arc.modified, now);
+  age.textContent = aside ?? arcAge(arc.modified, now);
   row.append(title, age, recall);
   return row;
 }
@@ -532,8 +579,8 @@ interface LibraryScope {
   home: string;
 }
 
-/** A native request awaiting its answer. */
-type PendingAction = { kind: "rename" | "note" | "remove" | "restore"; path: string; title: string };
+/** A native request awaiting its answer; `label` is how notices name it (“Title”, or "311 arcs"). */
+type PendingAction = { kind: "rename" | "note" | "remove" | "restore"; paths: string[]; label: string };
 
 const UNDO_MS = 6000;
 const NOTICE_MS = 2500;
@@ -556,7 +603,8 @@ function boot(): void {
   const groupsBox = byId("groups");
   const elsewhere = byId("elsewhere");
   const pane = byId("reading");
-  if (!library || !list || !queryBox || !title || !path || !count || !hint || !status || !notice || !groupsBox || !elsewhere || !pane) return;
+  const tidyAction = byId("tidyAction") as HTMLButtonElement | null;
+  if (!library || !list || !queryBox || !title || !path || !count || !hint || !status || !notice || !groupsBox || !elsewhere || !pane || !tidyAction) return;
 
   let index: IndexState = { kind: "waiting" };
   let scope: LibraryScope | null = null;
@@ -581,8 +629,13 @@ function boot(): void {
   let editing: "name" | "note" | null = null;
   const requests = new Map<number, PendingAction>();
   let nextRequest = 1;
-  // The last removal, undoable for a few seconds.
-  let undo: { held: string; original: string; title: string } | null = null;
+  // Where focus goes back to when an editor closes: the search box or the list.
+  let editReturn: HTMLElement = queryBox;
+  // Tidy (§5.5): the scope's candidates and which are chosen, by path. Fresh
+  // means the choice is the default one (everything that holds nothing).
+  let tidy: { chosen: Set<string>; fresh: boolean; returnTo: string | null } | null = null;
+  // The last removal (one arc or a batch), undoable for a few seconds.
+  let undo: { held: string[]; originals: string[]; label: string } | null = null;
   let undoTimer: ReturnType<typeof setTimeout> | null = null;
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
   // Where the selection goes once a removed line leaves the index, and the
@@ -595,7 +648,9 @@ function boot(): void {
     status.hidden = text === "";
   };
 
+  let noticeShown = { text: "", error: false, undoable: false };
   const showNotice = (text: string, options: { error?: boolean; undoable?: boolean } = {}): void => {
+    noticeShown = { text, error: options.error === true, undoable: options.undoable === true };
     if (noticeTimer) clearTimeout(noticeTimer);
     noticeTimer = null;
     notice.replaceChildren();
@@ -617,11 +672,13 @@ function boot(): void {
     return item?.kind === "arc" ? arcsByPath.get(item.path) : undefined;
   };
 
-  const send = (kind: PendingAction["kind"], arcPath: string, arcTitleText: string, extra: Partial<LibraryMessage> = {}): void => {
+  const send = (kind: PendingAction["kind"], paths: string[], label: string, extra: Partial<LibraryMessage> = {}): void => {
     const request = nextRequest++;
-    requests.set(request, { kind, path: arcPath, title: arcTitleText });
-    postToNative({ action: kind, path: arcPath, request, ...extra });
+    requests.set(request, { kind, paths, label });
+    const target = kind === "remove" || kind === "restore" ? { paths } : { path: paths[0] };
+    postToNative({ action: kind, ...target, request, ...extra });
   };
+  const pending = (arcPath: string): boolean => [...requests.values()].some((asked) => asked.paths.includes(arcPath));
 
   const resume = (arc: LibraryArc): void => {
     // Native goes to its tab when it is open, or resumes it in a new one, and closes the Library.
@@ -630,7 +687,7 @@ function boot(): void {
 
   const remove = (arc: LibraryArc): void => {
     // Once is enough: the line stays until the index catches up.
-    if ([...requests.values()].some((asked) => asked.path === arc.path)) return;
+    if (pending(arc.path)) return;
     if (live.has(arc.path)) {
       showNotice("It is open in a tab; close it there to remove it.", { error: true });
       return;
@@ -639,18 +696,19 @@ function boot(): void {
     const from = `arc:${arc.path}`;
     const at = arcItems.findIndex((item) => item.key === from);
     landing = { from, to: (arcItems[at + 1] ?? arcItems[at - 1])?.key ?? null };
-    send("remove", arc.path, arcTitle(arc));
-    showNotice(`Removing “${arcTitle(arc)}”…`);
+    const label = `“${arcTitle(arc)}”`;
+    send("remove", [arc.path], label);
+    showNotice(`Removing ${label}…`);
   };
 
   function undoRemoval(): void {
     if (!undo) return;
-    const { held, original, title: undoneTitle } = undo;
+    const { held, originals, label } = undo;
     undo = null;
     if (undoTimer) clearTimeout(undoTimer);
-    returning = `arc:${original}`;
-    send("restore", held, undoneTitle);
-    showNotice(`Restoring “${undoneTitle}”…`);
+    returning = `arc:${originals[0]}`;
+    send("restore", held, label);
+    showNotice(`Restoring ${label}…`);
   }
 
   const finishEdit = (value: string | null): void => {
@@ -659,16 +717,17 @@ function boot(): void {
     editing = null;
     const before = (kind === "name" ? arc?.name : arc?.note) ?? "";
     if (arc && kind && value !== null && value.trim() !== before.trim()) {
-      if (kind === "name") send("rename", arc.path, arcTitle(arc), { name: value });
-      else send("note", arc.path, arcTitle(arc), { text: value });
+      if (kind === "name") send("rename", [arc.path], `“${arcTitle(arc)}”`, { name: value });
+      else send("note", [arc.path], `“${arcTitle(arc)}”`, { text: value });
       showNotice("Saving…");
     }
     drawPane();
-    queryBox.focus();
+    editReturn.focus();
   };
 
   const startEditing = (kind: "name" | "note"): void => {
-    if (!currentArc()) return;
+    if (tidy || !currentArc()) return;
+    editReturn = document.activeElement === queryBox ? queryBox : groupsBox;
     editing = kind;
     drawPane();
   };
@@ -713,6 +772,10 @@ function boot(): void {
       pane.append(paneText("reading-quiet", `${quietText(quietCounts.get(item.day) ?? 0)}: greetings and commands with no prompt after them. Enter opens them.`));
       return;
     }
+    if (item?.kind === "tidy") {
+      pane.append(paneText("reading-quiet", "Tidy shows what to remove before anything moves: the arcs that hold nothing, and heavy ones left idle a month. Enter opens it."));
+      return;
+    }
     const arc = currentArc();
     if (!arc) return;
     const details = arcDetails(arc, new Date(), home);
@@ -752,12 +815,17 @@ function boot(): void {
     } else if (details.note) {
       pane.append(paneSection("Note", undefined, [paneText("reading-note", details.note)]));
     }
+    if (tidy) {
+      // In Tidy the pane is for review; the choice is made in the list.
+      pane.append(paneText("reading-tidy", tidy.chosen.has(arc.path) ? "In the removal. Space leaves it out." : "Not in the removal. Space adds it."));
+      return;
+    }
     const actions = document.createElement("div");
     actions.className = "reading-actions";
     actions.append(
       textButton("reading-action reading-action--primary", isLive ? "Go to its tab ↵" : "Resume ↵", () => resume(arc)),
       textButton("reading-action", "Rename ⌘R", () => startEditing("name")),
-      textButton("reading-action", arc.note ? "Edit note" : "Add a note", () => startEditing("note")),
+      textButton("reading-action", arc.note ? "Edit note N" : "Add a note N", () => startEditing("note")),
       textButton("reading-action", "Reveal", () => postToNative({ action: "reveal", path: arc.path })),
     );
     const removeButton = textButton("reading-action", "Remove ⌘⌫", () => remove(arc));
@@ -770,19 +838,26 @@ function boot(): void {
     focusTarget?.focus();
   };
 
-  /** Marks the selected line; touches two lines, not the list. */
+  /**
+   * Marks the selected line; touches two lines, not the list. In Tidy the
+   * line you are on is a hairline cursor, since the band means chosen.
+   */
   const mark = (key: string | null, reveal: "nearest" | "center" | null): void => {
+    const cursorClass = tidy ? "is-cursor" : "is-selected";
     const before = selected ? drawn.get(selected) : undefined;
     if (before) {
-      before.classList.remove("is-selected");
-      before.setAttribute("aria-selected", "false");
+      before.classList.remove(cursorClass);
+      if (!tidy) before.setAttribute("aria-selected", "false");
     }
     selected = key;
     const after = key ? drawn.get(key) : undefined;
     if (after) {
-      after.classList.add("is-selected");
-      after.setAttribute("aria-selected", "true");
-      if (after.id) queryBox.setAttribute("aria-activedescendant", after.id);
+      after.classList.add(cursorClass);
+      if (!tidy) after.setAttribute("aria-selected", "true");
+      if (after.id) {
+        queryBox.setAttribute("aria-activedescendant", after.id);
+        groupsBox.setAttribute("aria-activedescendant", after.id);
+      }
       if (reveal) after.scrollIntoView({ block: reveal });
     }
   };
@@ -803,6 +878,9 @@ function boot(): void {
     quietCounts.clear();
     items = [];
     if (index.kind !== "ready") {
+      tidy = null;
+      queryBox.hidden = false;
+      tidyAction.hidden = true;
       title.textContent = "Library";
       path.textContent = "";
       count.textContent = "";
@@ -821,64 +899,124 @@ function boot(): void {
       scoped = false;
       arcs = all;
     }
-    const found = arcs.filter((arc) => matchesTerms(arc, terms));
     title.textContent = scoped && here ? folderName(here.root) : "All projects";
     path.textContent = scoped && here ? displayPath(here.root, here.home) : "";
-    count.textContent = countText(found.length);
     hint.textContent = here ? (scoped ? "Tab · all projects" : "Tab · this folder") : "";
-    setStatus(scopeNotice || (terms.length > 0 && found.length === 0 ? noMatchText(queryBox.value, scoped) : statusText(index)));
-
-    const groups = dayGroups(found, now);
-    items = navItems(groups, openQuiet);
+    queryBox.hidden = tidy !== null;
+    tidyAction.hidden = tidy === null;
+    groupsBox.setAttribute("aria-multiselectable", String(tidy !== null));
     let rowId = 0;
-    const draw = (element: HTMLElement, key: string): HTMLElement => {
+    const draw = (element: HTMLElement, key: string, selectOnClick = true): HTMLElement => {
       element.id = `item-${rowId++}`;
       drawn.set(key, element);
-      element.addEventListener("click", () => select(key, null));
+      if (selectOnClick) {
+        element.addEventListener("click", () => {
+          focusList();
+          if (tidy) toggleChosen(key);
+          else select(key, null);
+        });
+      }
       return element;
     };
-    for (const group of groups) {
-      const section = document.createElement("section");
-      section.className = "day";
-      const label = document.createElement("h2");
-      label.className = "day-label";
-      label.textContent = group.label;
-      section.append(label);
-      const listOf = (members: readonly LibraryArc[], className: string): HTMLElement => {
+
+    if (tidy) {
+      // Tidy: the scope's candidates in two groups; the band marks what is chosen.
+      const current = tidy;
+      const groups = tidyGroups(arcs, now, live);
+      const offered = [...groups.nothing, ...groups.heavy];
+      if (current.fresh) {
+        current.chosen = new Set(groups.nothing.map((arc) => arc.path));
+        current.fresh = false;
+      }
+      // Only what is still offered stays chosen: an arc removed or opened meanwhile drops out.
+      for (const chosenPath of [...current.chosen]) {
+        if (!offered.some((arc) => arc.path === chosenPath)) current.chosen.delete(chosenPath);
+      }
+      const chosenArcs = offered.filter((arc) => current.chosen.has(arc.path));
+      tidyAction.textContent = chosenArcs.length > 0 ? `${removeText(chosenArcs)} ⌘⌫` : removeText(chosenArcs);
+      tidyAction.disabled = chosenArcs.length === 0;
+      count.textContent = "Esc · back";
+      setStatus(scopeNotice || (offered.length === 0 ? "Nothing to tidy here." : TIDY_NOTE));
+      const groupOf = (label: string, members: readonly LibraryArc[], aside: (arc: LibraryArc) => string | undefined): void => {
+        if (members.length === 0) return;
+        const section = document.createElement("section");
+        section.className = "day";
+        const heading = document.createElement("h2");
+        heading.className = "day-label";
+        heading.textContent = `${label} · ${members.length.toLocaleString("en-US")}`;
         const ol = document.createElement("ol");
-        ol.className = className;
+        ol.className = "arcs";
         for (const arc of members) {
           arcsByPath.set(arc.path, arc);
           const key = `arc:${arc.path}`;
-          const row = draw(arcRow(arc, now, key, live.has(arc.path)), key);
-          row.addEventListener("dblclick", () => resume(arc));
+          const row = draw(arcRow(arc, now, key, false, aside(arc)), key);
+          const chosen = current.chosen.has(arc.path);
+          if (chosen) row.classList.add("is-chosen");
+          row.setAttribute("aria-selected", String(chosen));
           ol.append(row);
         }
-        return ol;
+        section.append(heading, ol);
+        groupsBox.append(section);
       };
-      if (group.arcs.length > 0) section.append(listOf(group.arcs, "arcs"));
-      if (group.quiet.length > 0) {
-        quietCounts.set(group.key, group.quiet.length);
-        const open = openQuiet.has(group.key);
-        const key = `quiet:${group.key}`;
-        const toggle = textButton("quiet-toggle", quietText(group.quiet.length), () => toggleQuiet(group.key, key));
-        toggle.setAttribute("aria-expanded", String(open));
-        section.append(draw(toggle, key));
-        if (open) section.append(listOf(group.quiet, "arcs arcs--quiet"));
-      }
-      groupsBox.append(section);
-    }
+      groupOf("Nothing to come back to", groups.nothing, () => undefined);
+      groupOf("Heavy and idle", groups.heavy, (arc) => sizeText(arc.sizeBytes ?? 0));
+      items = offered.map((arc): NavItem => ({ kind: "arc", key: `arc:${arc.path}`, path: arc.path }));
+    } else {
+      const found = arcs.filter((arc) => matchesTerms(arc, terms));
+      count.textContent = countText(found.length);
+      setStatus(scopeNotice || (terms.length > 0 && found.length === 0 ? noMatchText(queryBox.value, scoped) : statusText(index)));
 
-    if (scoped && here && terms.length === 0) {
-      const current = here;
-      for (const { folder, count: n } of sameNameFolders(all, current.root)) {
-        const more = textButton("elsewhere-link", `${n.toLocaleString("en-US")} more in ${displayPath(folder, current.home)}`, () => {
-          scope = { root: folder, home: current.home };
-          openQuiet.clear();
-          render([], null);
-          list.scrollTop = 0;
-        });
-        elsewhere.append(more);
+      const groups = dayGroups(found, now);
+      items = navItems(groups, openQuiet);
+      for (const group of groups) {
+        const section = document.createElement("section");
+        section.className = "day";
+        const label = document.createElement("h2");
+        label.className = "day-label";
+        label.textContent = group.label;
+        section.append(label);
+        const listOf = (members: readonly LibraryArc[], className: string): HTMLElement => {
+          const ol = document.createElement("ol");
+          ol.className = className;
+          for (const arc of members) {
+            arcsByPath.set(arc.path, arc);
+            const key = `arc:${arc.path}`;
+            const row = draw(arcRow(arc, now, key, live.has(arc.path)), key);
+            row.addEventListener("dblclick", () => resume(arc));
+            ol.append(row);
+          }
+          return ol;
+        };
+        if (group.arcs.length > 0) section.append(listOf(group.arcs, "arcs"));
+        if (group.quiet.length > 0) {
+          quietCounts.set(group.key, group.quiet.length);
+          const open = openQuiet.has(group.key);
+          const key = `quiet:${group.key}`;
+          const toggle = textButton("quiet-toggle", quietText(group.quiet.length), () => toggleQuiet(group.key, key));
+          toggle.setAttribute("aria-expanded", String(open));
+          section.append(draw(toggle, key));
+          if (open) section.append(listOf(group.quiet, "arcs arcs--quiet"));
+        }
+        groupsBox.append(section);
+      }
+
+      // After the last group, when there is something to tidy: one quiet line, a stop of its own.
+      const tidyLine = terms.length === 0 ? tidyLineText(tidyGroups(arcs, now, live)) : "";
+      if (tidyLine) {
+        elsewhere.append(draw(textButton("elsewhere-link tidy-link", tidyLine, () => enterTidy()), "tidy", false));
+        items.push({ kind: "tidy", key: "tidy" });
+      }
+      if (scoped && here && terms.length === 0) {
+        const current = here;
+        for (const { folder, count: n } of sameNameFolders(all, current.root)) {
+          const more = textButton("elsewhere-link", `${n.toLocaleString("en-US")} more in ${displayPath(folder, current.home)}`, () => {
+            scope = { root: folder, home: current.home };
+            openQuiet.clear();
+            render([], null);
+            list.scrollTop = 0;
+          });
+          elsewhere.append(more);
+        }
       }
     }
     const editingKey = editing ? selected : null;
@@ -899,6 +1037,51 @@ function boot(): void {
     else openQuiet.add(day);
     render([key], "nearest");
   }
+
+  const focusList = (): void => {
+    groupsBox.focus({ preventScroll: true });
+  };
+
+  /** Tidy: in or out of the removal, and the cursor goes there. */
+  const toggleChosen = (key: string): void => {
+    if (!tidy || !key.startsWith("arc:")) return;
+    const arcPath = key.slice("arc:".length);
+    if (tidy.chosen.has(arcPath)) tidy.chosen.delete(arcPath);
+    else tidy.chosen.add(arcPath);
+    render([key], null);
+  };
+
+  const enterTidy = (): void => {
+    editing = null;
+    tidy = { chosen: new Set(), fresh: true, returnTo: selected };
+    queryBox.value = "";
+    terms = [];
+    list.scrollTop = 0;
+    render([], "nearest");
+    focusList();
+  };
+
+  const exitTidy = (): void => {
+    const back = tidy?.returnTo ?? null;
+    tidy = null;
+    list.scrollTop = 0;
+    render([back], "center");
+    queryBox.focus();
+  };
+
+  /** Tidy's one step: everything chosen, in one request, undone as one. */
+  const removeChosen = (): void => {
+    const current = tidy;
+    if (!current) return;
+    const chosen = items.flatMap((item) => (item.kind === "arc" && current.chosen.has(item.path) ? [item.path] : []));
+    if (chosen.length === 0) return;
+    const label = countText(chosen.length);
+    send("remove", chosen, label);
+    showNotice(`Removing ${label}…`);
+    exitTidy();
+  };
+
+  tidyAction.addEventListener("click", () => removeChosen());
 
   queryBox.addEventListener("input", () => {
     terms = queryTerms(queryBox.value);
@@ -927,6 +1110,7 @@ function boot(): void {
       showAll = false;
       openQuiet.clear();
       editing = null;
+      tidy = null;
       queryBox.value = "";
       terms = [];
       list.scrollTop = 0;
@@ -956,24 +1140,35 @@ function boot(): void {
       else index = { kind: "unreadable", reason: isString(reason) && reason ? reason : "unknown error" };
       render([], null);
     },
-    /** Native's answer to a request: what happened, said plainly. */
-    actionResult(request: number, ok: boolean, message: string, held?: string): void {
+    /**
+     * Native's answer to a request: what happened, said plainly. For a
+     * removal, `held` lists where each arc that moved is held, so whatever
+     * moved can be undone, even when some of a batch did not.
+     */
+    actionResult(request: number, ok: boolean, message: string, held?: unknown): void {
       const asked = requests.get(request);
       if (!asked) return;
       requests.delete(request);
+      const heldPaths = Array.isArray(held) ? held.filter((p): p is string => isString(p) && p.startsWith("/")) : [];
+      if (asked.kind === "remove") {
+        undo = heldPaths.length > 0 ? { held: heldPaths, originals: asked.paths, label: ok ? asked.label : countText(heldPaths.length) } : null;
+        if (undoTimer) clearTimeout(undoTimer);
+        undoTimer = setTimeout(() => {
+          undo = null;
+          // An error stays on screen; its Undo does not outlive the undo.
+          if (noticeShown.error && noticeShown.undoable) showNotice(noticeShown.text, { error: true });
+        }, UNDO_MS);
+      }
       if (!ok) {
         landing = null;
         returning = null;
-        showNotice(isString(message) && message ? message : "That did not work.", { error: true });
+        showNotice(isString(message) && message ? message : "That did not work.", { error: true, undoable: asked.kind === "remove" && undo !== null });
         return;
       }
       if (asked.kind === "remove") {
-        undo = isString(held) && held.startsWith("/") ? { held, original: asked.path, title: asked.title } : null;
-        if (undoTimer) clearTimeout(undoTimer);
-        undoTimer = setTimeout(() => { undo = null; }, UNDO_MS);
-        showNotice(`Removed “${asked.title}”`, { undoable: undo !== null });
+        showNotice(`Removed ${asked.label}`, { undoable: undo !== null });
       } else if (asked.kind === "restore") {
-        showNotice(`Restored “${asked.title}”.`);
+        showNotice(`Restored ${asked.label}.`);
       } else {
         showNotice(asked.kind === "rename" ? "Renamed." : "Noted.");
       }
@@ -987,15 +1182,20 @@ function boot(): void {
     const at = items.findIndex((item) => item.key === selected);
     const next = moveIndex(items.length, at, delta);
     if (next >= 0) select(items[next].key, "nearest");
+    // The keys that walk the list take you into it, where N (and in Tidy, Space) work.
+    if (document.activeElement !== groupsBox) focusList();
   };
 
   document.addEventListener("keydown", (event) => {
     if (event.isComposing || editing) return;
     const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
+    const inList = document.activeElement === groupsBox;
     if (event.key === "Escape") {
       event.preventDefault();
-      // First the query, then the Library.
-      if (queryBox.value) {
+      // Tidy steps back to the list; then the query clears; then the Library closes.
+      if (tidy) {
+        exitTidy();
+      } else if (queryBox.value) {
         queryBox.value = "";
         terms = [];
         render([selected], "nearest");
@@ -1006,11 +1206,15 @@ function boot(): void {
       // As in /resume: Tab switches between this folder and every project.
       event.preventDefault();
       showAll = !showAll;
+      if (tidy) tidy.fresh = true;
       list.scrollTop = 0;
       render([selected], "nearest");
     } else if (plain && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
-      step(event.key === "ArrowDown" ? 1 : -1);
+      const atTop = items.findIndex((item) => item.key === selected) <= 0;
+      // Up from the first line goes back to the search box.
+      if (event.key === "ArrowUp" && atTop && inList && !tidy) queryBox.focus();
+      else step(event.key === "ArrowDown" ? 1 : -1);
     } else if (plain && (event.key === "PageDown" || event.key === "PageUp")) {
       event.preventDefault();
       step(event.key === "PageDown" ? 10 : -10);
@@ -1019,17 +1223,26 @@ function boot(): void {
       step(event.key === "End" ? items.length : -items.length);
     } else if (plain && event.key === "Enter") {
       event.preventDefault();
-      const item = currentItem();
+      // In Tidy nothing moves on a stray Enter: ⌘⌫ removes.
+      const item = tidy ? undefined : currentItem();
       if (item?.kind === "quiet") toggleQuiet(item.day, item.key);
-      else {
+      else if (item?.kind === "tidy") enterTidy();
+      else if (item?.kind === "arc") {
         const arc = currentArc();
         if (arc) resume(arc);
       }
-    } else if (event.metaKey && event.key === "Backspace" && !queryBox.value) {
-      // ⌘⌫ removes, but never while it would edit the query.
+    } else if (tidy && plain && event.key === " ") {
       event.preventDefault();
-      const arc = currentArc();
-      if (arc) remove(arc);
+      if (selected) toggleChosen(selected);
+    } else if (event.metaKey && event.key === "Backspace" && (tidy || !queryBox.value)) {
+      // ⌘⌫ removes (in Tidy, everything chosen), but never while it would edit the query.
+      event.preventDefault();
+      if (tidy) {
+        removeChosen();
+      } else {
+        const arc = currentArc();
+        if (arc) remove(arc);
+      }
     } else if (event.metaKey && !event.shiftKey && event.key.toLowerCase() === "r") {
       // Rename. Always taken: in the menu ⌘R resets the terminal behind the Library.
       event.preventDefault();
@@ -1037,8 +1250,12 @@ function boot(): void {
     } else if (event.metaKey && !event.shiftKey && event.key.toLowerCase() === "z" && undo) {
       event.preventDefault();
       undoRemoval();
-    } else if (plain && event.key.length === 1 && document.activeElement !== queryBox) {
-      // Typing anywhere searches.
+    } else if (!tidy && plain && inList && event.key.toLowerCase() === "n" && currentArc()) {
+      // In the list (not the search box), N edits the note.
+      event.preventDefault();
+      startEditing("note");
+    } else if (!tidy && plain && (event.key.length === 1 || event.key === "Backspace") && document.activeElement !== queryBox) {
+      // Typing anywhere else searches, and Backspace edits the search.
       queryBox.focus();
     }
   });

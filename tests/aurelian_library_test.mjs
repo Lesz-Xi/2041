@@ -187,7 +187,7 @@ function page() {
     return node;
   };
   const ids = ["library", "list", "title", "path", "count", "hint", "notice", "status", "groups", "elsewhere", "reading"];
-  const elements = new Map([...ids.map((id) => [id, element("div")]), ["query", element("input")]]);
+  const elements = new Map([...ids.map((id) => [id, element("div")]), ["query", element("input")], ["tidyAction", element("button")]]);
   const style = new Map();
   const document = {
     activeElement: null,
@@ -455,6 +455,9 @@ test("the arrow keys move the selection and the reading pane follows it", () => 
   key({ key: "Home" });
   assert.equal(selectedLine()[0].children[0].textContent, "First");
   key({ key: "End" });
+  assert.equal(selectedLine().length, 0, "the last stop is the Tidy line, below the groups");
+  assert.match(pane()[0], /^Tidy shows what to remove/);
+  key({ key: "ArrowUp" });
   assert.equal(selectedLine()[0].children[0].textContent, "Hey");
   assert.equal(selectedLine()[0].revealed, "nearest");
   lines()[0].click();
@@ -552,20 +555,20 @@ test("Remove goes to native once, and Undo (its button or ⌘Z) restores it to t
   assert.equal(key({ key: "Backspace", metaKey: true }), false, "⌘⌫ edits a search, never removes");
   type("");
   assert.equal(key({ key: "Backspace", metaKey: true }), true);
-  assert.deepEqual(plain(messages.at(-1)), { action: "remove", path: "/s/two.jsonl", request: 1 });
+  assert.deepEqual(plain(messages.at(-1)), { action: "remove", paths: ["/s/two.jsonl"], request: 1 });
   assert.equal(notice().text, "Removing “Second”…");
   key({ key: "Backspace", metaKey: true });
   assert.equal(messages.filter((m) => m.action === "remove").length, 1, "once is enough");
   api.setIndex(ARCS());
   assert.equal(selectedLine()[0].children[0].textContent, "Second", "a refresh before it is done keeps the line");
-  api.actionResult(1, true, "", "/h/two.jsonl");
+  api.actionResult(1, true, "", ["/h/two.jsonl"]);
   assert.equal(notice().text, "Removed “Second”");
   assert.equal(notice().undo.textContent, "Undo");
   // The index catches up without it; the selection lands next door.
   api.setIndex(index(JSON.parse(ARCS()).entries.filter((e) => e.id !== "two")));
   assert.equal(selectedLine()[0].children[0].textContent, "First");
   assert.equal(key({ key: "z", metaKey: true }), true);
-  assert.deepEqual(plain(messages.at(-1)), { action: "restore", path: "/h/two.jsonl", request: 2 });
+  assert.deepEqual(plain(messages.at(-1)), { action: "restore", paths: ["/h/two.jsonl"], request: 2 });
   assert.equal(notice().text, "Restoring “Second”…");
   api.actionResult(2, true, "");
   assert.equal(notice().text, "Restored “Second”.");
@@ -574,19 +577,19 @@ test("Remove goes to native once, and Undo (its button or ⌘Z) restores it to t
   assert.equal(key({ key: "z", metaKey: true }), false, "one undo per removal");
   // The button undoes too, and an undo expires with its notice.
   key({ key: "Backspace", metaKey: true });
-  api.actionResult(3, true, "", "/h/two.jsonl");
+  api.actionResult(3, true, "", ["/h/two.jsonl"]);
   notice().undo.click();
-  assert.deepEqual(plain(messages.at(-1)), { action: "restore", path: "/h/two.jsonl", request: 4 });
+  assert.deepEqual(plain(messages.at(-1)), { action: "restore", paths: ["/h/two.jsonl"], request: 4 });
   api.actionResult(4, true, "");
   key({ key: "Backspace", metaKey: true });
-  api.actionResult(5, true, "", "/h/two.jsonl");
+  api.actionResult(5, true, "", ["/h/two.jsonl"]);
   flush();
   assert.equal(notice().hidden, true);
   assert.equal(key({ key: "z", metaKey: true }), false, "too late to undo");
   // A removal without a held path cannot be undone, and says nothing it cannot do.
   api.setIndex(ARCS());
   key({ key: "Backspace", metaKey: true });
-  api.actionResult(6, true, "", "");
+  api.actionResult(6, true, "", []);
   assert.equal(notice().undo, undefined);
 });
 
@@ -602,7 +605,7 @@ test("native's failure is said plainly and stays; an answer to nothing is ignore
   // A failed restore does not pull the selection back later.
   key({ key: "ArrowDown" });
   key({ key: "Backspace", metaKey: true });
-  api.actionResult(2, true, "", "/h/two.jsonl");
+  api.actionResult(2, true, "", ["/h/two.jsonl"]);
   key({ key: "ArrowUp" });
   key({ key: "z", metaKey: true });
   api.actionResult(3, false, "Could not restore it: a file is already there.");
@@ -641,6 +644,7 @@ test("Rename and Note edit in place: Enter saves, Esc cancels, an unchanged one 
   const { api, key, keyIn, action, openEditor, messages, notice, selectedLine, document, elements } = page();
   api.setScope(HERE, HOME, "");
   api.setIndex(ARCS());
+  api.focus();
   action("Rename").click();
   let input = openEditor();
   assert.equal(input.className, "reading-title-edit");
@@ -736,6 +740,165 @@ test("Reveal asks native to show the session file", () => {
   assert.deepEqual(plain(messages.at(-1)), { action: "reveal", path: "/s/one.jsonl" });
 });
 
+const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString();
+const MB = 1024 * 1024;
+const TIDY = () => index([
+  arc("one", { path: "/s/one.jsonl", cwd: HERE, modified: daysAgo(0), sizeBytes: 2 * MB, recall: { goal: "Real work", files: [] } }),
+  arc("hey", { path: "/s/hey.jsonl", cwd: HERE, modified: daysAgo(1), kind: "greeting", sizeBytes: 1000, recall: { goal: "Hey", files: [] } }),
+  arc("cmd", { path: "/s/cmd.jsonl", cwd: HERE, modified: daysAgo(2), kind: "command-only", sizeBytes: 2000, recall: { goal: "/model", files: [] } }),
+  arc("void", { path: "/s/void.jsonl", cwd: HERE, modified: daysAgo(3), kind: "empty", prompts: 0, sizeBytes: 500, recall: { files: [] } }),
+  arc("big", { path: "/s/big.jsonl", cwd: HERE, modified: daysAgo(40), sizeBytes: 30 * MB, recall: { goal: "Big and old", files: [] } }),
+  arc("bigger", { path: "/s/bigger.jsonl", cwd: HERE, modified: daysAgo(90), sizeBytes: 45 * MB, recall: { goal: "Bigger and older", files: [] } }),
+  arc("busy", { path: "/s/busy.jsonl", cwd: HERE, modified: daysAgo(2), sizeBytes: 30 * MB, recall: { goal: "Big but recent", files: [] } }),
+  arc("small", { path: "/s/small.jsonl", cwd: HERE, modified: daysAgo(60), sizeBytes: 1 * MB, recall: { goal: "Old but small", files: [] } }),
+  arc("open", { path: "/s/open.jsonl", cwd: HERE, modified: daysAgo(50), kind: "greeting", sizeBytes: 100, recall: { goal: "Open greeting", files: [] } }),
+  arc("far", { path: "/s/far.jsonl", cwd: "/Users/lesz/Developer/rhine-waves", modified: daysAgo(5), kind: "greeting", sizeBytes: 300, recall: { goal: "Far greeting", files: [] } }),
+]);
+
+test("Tidy offers what holds nothing and what is heavy and idle, never an open arc", () => {
+  const m = model();
+  const parsed = m.parseLibraryIndex(TIDY());
+  const groups = m.tidyGroups(parsed.arcs, new Date(), new Set(["/s/open.jsonl"]));
+  assert.deepEqual(plain(groups.nothing.map((a) => a.id)), ["hey", "cmd", "void", "far"], "every quiet kind, newest first; the open one is left out");
+  assert.deepEqual(plain(groups.heavy.map((a) => a.id)), ["bigger", "big"], "over 20 MB and idle 30 days, largest first");
+  assert.equal(m.tidyLineText(groups), "4 arcs hold nothing · Tidy");
+  assert.equal(m.tidyLineText({ nothing: [groups.nothing[0]], heavy: [] }), "1 arc holds nothing · Tidy");
+  assert.equal(m.tidyLineText({ nothing: [], heavy: groups.heavy }), "2 heavy, idle arcs · Tidy");
+  assert.equal(m.tidyLineText({ nothing: [], heavy: [] }), "");
+  assert.equal(m.removeText(groups.nothing), "Remove 4 arcs · 4 KB");
+  assert.equal(m.removeText(groups.heavy), "Remove 2 arcs · 75.0 MB");
+  assert.equal(m.removeText([]), "Nothing chosen");
+  // Exactly at the thresholds: 20 MB is not heavy; 30 days idle is idle.
+  const edge = m.parseLibraryIndex(index([
+    arc("at20", { path: "/s/at20.jsonl", modified: daysAgo(31), sizeBytes: 20 * MB }),
+    arc("at30", { path: "/s/at30.jsonl", modified: new Date(Date.now() - 30 * 86_400_000 - 1000).toISOString(), sizeBytes: 21 * MB }),
+  ])).arcs;
+  assert.deepEqual(plain(m.tidyGroups(edge, new Date(), new Set()).heavy.map((a) => a.id)), ["at30"]);
+});
+
+test("the list ends with the Tidy line, a stop of its own; Tidy opens with what holds nothing chosen", () => {
+  const { api, key, type, elements, text, days, document, pane } = page();
+  api.setScope(HERE, HOME, "");
+  api.setLive(["/s/open.jsonl"]);
+  api.setIndex(TIDY());
+  const tidyLink = () => elements.get("elsewhere").children.find((n) => n.className.includes("tidy-link"));
+  assert.equal(tidyLink().textContent, "3 arcs hold nothing · Tidy", "this folder's, without the open one");
+  type("real");
+  assert.equal(tidyLink(), undefined, "not while searching");
+  type("");
+  tidyLink().click();
+  assert.equal(elements.get("query").hidden, true, "the search gives way to the action");
+  assert.equal(elements.get("tidyAction").hidden, false);
+  assert.equal(elements.get("tidyAction").textContent, "Remove 3 arcs · 3 KB ⌘⌫", "1,000 + 2,000 + 500 bytes");
+  assert.equal(text("status"), "Kept 30 days, then moved to the Trash.");
+  assert.equal(text("count"), "Esc · back");
+  assert.equal(document.activeElement, elements.get("groups"));
+  assert.equal(elements.get("groups").attributes["aria-multiselectable"], "true");
+  const shown = days();
+  assert.deepEqual(plain(shown.map((d) => d.label)), ["Nothing to come back to · 3", "Heavy and idle · 2"]);
+  assert.deepEqual(plain(shown[0].arcs), ["Hey", "/model", "No prompt"]);
+  assert.deepEqual(plain(shown[1].arcs), ["Bigger and older", "Big and old"]);
+  const rows = elements.get("groups").children.flatMap((s) => s.children[1].children);
+  assert.deepEqual(plain(rows.map((r) => r.classList.contains("is-chosen"))), [true, true, true, false, false], "nothing chosen of the heavy ones");
+  assert.deepEqual(plain(rows.map((r) => r.attributes["aria-selected"])), ["true", "true", "true", "false", "false"]);
+  assert.equal(rows[3].children[1].textContent, "45.0 MB", "the heavy group shows size where age was");
+  assert.equal(rows.filter((r) => r.classList.contains("is-selected")).length, 0, "the band means chosen, not the cursor");
+  assert.equal(rows[0].classList.contains("is-cursor"), true);
+  assert.match(pane().at(-1), /^In the removal\. Space leaves it out\./);
+  // Enter by keyboard too: from the list, End reaches the line.
+  key({ key: "Escape" });
+  assert.equal(elements.get("query").hidden, false, "Esc steps back to the list");
+  key({ key: "End" });
+  key({ key: "Enter" });
+  assert.equal(elements.get("tidyAction").hidden, false);
+});
+
+test("in Tidy, Space chooses, ⌘⌫ removes the choice in one request, and one Undo restores it all", () => {
+  const { api, key, elements, messages, notice, flush } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(TIDY());
+  elements.get("elsewhere").children.find((n) => n.className.includes("tidy-link")).click();
+  assert.equal(elements.get("tidyAction").textContent, "Remove 4 arcs · 4 KB ⌘⌫");
+  key({ key: " " });
+  assert.equal(elements.get("tidyAction").textContent, "Remove 3 arcs · 3 KB ⌘⌫", "Space leaves the first one out");
+  key({ key: "End" });
+  key({ key: " " });
+  assert.equal(elements.get("tidyAction").textContent, "Remove 4 arcs · 30.0 MB ⌘⌫", "and adds a heavy one");
+  const before = messages.length;
+  assert.equal(key({ key: "Enter" }), true);
+  assert.equal(key({ key: "x" }), false);
+  assert.equal(key({ key: "r", metaKey: true }), true, "⌘R is still taken");
+  assert.equal(messages.length, before, "Enter, typing and ⌘R do nothing in Tidy");
+  key({ key: "Backspace", metaKey: true });
+  assert.deepEqual(plain(messages.at(-1)), { action: "remove", paths: ["/s/cmd.jsonl", "/s/void.jsonl", "/s/open.jsonl", "/s/big.jsonl"], request: 1 });
+  assert.equal(elements.get("query").hidden, false, "back in the list while it runs");
+  assert.equal(notice().text, "Removing 4 arcs…");
+  api.actionResult(1, true, "", ["/h/cmd.jsonl", "/h/void.jsonl", "/h/open.jsonl", "/h/big.jsonl"]);
+  assert.equal(notice().text, "Removed 4 arcs");
+  key({ key: "z", metaKey: true });
+  assert.deepEqual(plain(messages.at(-1)), { action: "restore", paths: ["/h/cmd.jsonl", "/h/void.jsonl", "/h/open.jsonl", "/h/big.jsonl"], request: 2 });
+  api.actionResult(2, true, "");
+  assert.equal(notice().text, "Restored 4 arcs.");
+  // Part of a batch can fail: what moved can still come back, until the undo expires.
+  elements.get("elsewhere").children.find((n) => n.className.includes("tidy-link")).click();
+  key({ key: "Backspace", metaKey: true });
+  api.actionResult(3, false, "Removed 3; 1 could not be: open in a running TUI (pid 7).", ["/h/hey.jsonl", "/h/cmd.jsonl", "/h/void.jsonl"]);
+  assert.deepEqual(plain({ text: notice().text, error: notice().error, undo: notice().undo?.textContent }),
+    { text: "Removed 3; 1 could not be: open in a running TUI (pid 7).", error: true, undo: "Undo" });
+  flush();
+  assert.equal(notice().undo, undefined, "the error stays; its Undo goes with the undo");
+  assert.equal(notice().error, true);
+  assert.equal(key({ key: "z", metaKey: true }), false);
+});
+
+test("Tidy's Esc sends nothing, Tab starts the choice afresh, and with nothing chosen nothing moves", () => {
+  const { api, key, elements, messages, days } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(TIDY());
+  key({ key: "ArrowDown" });
+  const was = messages.length;
+  elements.get("elsewhere").children.find((n) => n.className.includes("tidy-link")).click();
+  key({ key: " " });
+  key({ key: "Tab" });
+  assert.deepEqual(plain(days()[0].arcs), ["Hey", "/model", "No prompt", "Far greeting", "Open greeting"], "every project's");
+  assert.equal(elements.get("tidyAction").textContent, "Remove 5 arcs · 4 KB ⌘⌫", "chosen afresh for the new scope");
+  for (let i = 0; i < 5; i++) {
+    key({ key: " " });
+    key({ key: "ArrowDown" });
+  }
+  assert.equal(elements.get("tidyAction").textContent, "Nothing chosen");
+  assert.equal(elements.get("tidyAction").disabled, true);
+  key({ key: "Backspace", metaKey: true });
+  elements.get("tidyAction").click();
+  key({ key: "Escape" });
+  assert.equal(messages.length, was, "nothing was sent");
+  assert.equal(elements.get("query").hidden, false);
+});
+
+test("N edits the note from the list; in the search box N is a letter", () => {
+  const { api, key, keyIn, openEditor, document, elements } = page();
+  api.setScope(HERE, HOME, "");
+  api.setIndex(ARCS());
+  api.focus();
+  assert.equal(key({ key: "n" }), false, "in the search box, typed");
+  assert.equal(openEditor(), undefined);
+  key({ key: "ArrowDown" });
+  assert.equal(document.activeElement, elements.get("groups"), "the arrow keys take you into the list");
+  assert.equal(key({ key: "n" }), true);
+  assert.equal(openEditor().className, "reading-note-edit");
+  keyIn(openEditor(), "Escape");
+  assert.equal(document.activeElement, elements.get("groups"), "and closing the editor returns there");
+  key({ key: "ArrowUp" });
+  key({ key: "ArrowUp" });
+  assert.equal(document.activeElement, elements.get("query"), "up from the first line is the search box");
+  key({ key: "ArrowDown" });
+  key({ key: "Backspace" });
+  assert.equal(document.activeElement, elements.get("query"), "Backspace in the list edits the search");
+  key({ key: "ArrowDown" });
+  key({ key: "x" });
+  assert.equal(document.activeElement, elements.get("query"), "any other letter searches");
+});
+
 test("the page takes the sidebar's four themes and nothing else", () => {
   const { api, document, style } = page();
   api.setAppearance({ theme: "carbon", zoom: 1.1, hairlines: true, lane: 52 });
@@ -827,7 +990,13 @@ test("native reads the index off the main thread and checks everything the page 
   // Resume takes only a live session file; restore only a held one.
   assert.match(receive, /case "resume":\n\s*guard let path = iTermSessionLibraryActions\.validatedArcPath\(body\["path"\], held: false\) else \{/);
   const perform = view.slice(view.indexOf("private func perform"), view.indexOf("private func answer"));
-  assert.match(perform, /validatedArcPath\(body\["path"\], held: verb == "restore"\)/);
+  // Remove and restore take one arc or Tidy's batch: every path checked (held ones for a restore), one bad one refuses it all.
+  assert.match(perform, /guard let raw = body\["paths"\] as\? \[Any\], \(1\.\.\.iTermSessionLibraryActions\.batchLimit\)\.contains\(raw\.count\) else \{/);
+  assert.match(perform, /raw\.compactMap \{ iTermSessionLibraryActions\.validatedArcPath\(\$0, held: verb == "restore"\) \}\n\s*guard checked\.count == raw\.count else \{/);
+  // Rename and note take one live arc.
+  assert.match(perform, /case "rename", "note":\n\s*guard let path = iTermSessionLibraryActions\.validatedArcPath\(body\["path"\], held: false\) else \{/);
+  // The holding folder's purge rides on opening the Library, at most daily.
+  assert.match(view, /@objc func startObservingIndex\(\) \{\n\s*guard observation == nil else \{ return \}\n\s*actions\.purgeIfDue\(\)/);
   assert.match(perform, /guard let request = body\["request"\] as\? Int, request > 0 else/);
   assert.match(perform, /limit: isName \? iTermSessionLibraryActions\.nameLimit : iTermSessionLibraryActions\.noteLimit/);
   // Answers are arguments too.
@@ -861,7 +1030,12 @@ test("Resume goes to the arc's open tab in any window, else resumes it in its ow
 test("actions run Twin-Sparrow's CLI by argv, off the main thread, and never through a shell", () => {
   const actions = read("sources/Browser/Library/iTermSessionLibraryActions.swift");
   assert.match(actions, /\["library", verb, "--json", "--"\] \+ arguments/);
-  assert.match(actions, /private func run\(verb: String, arguments: \[String\]\) -> \(ok: Bool, message: String, held: String\) \{\n\s*dispatchPrecondition\(condition: \.onQueue\(queue\)\)/);
+  assert.match(actions, /private func run\(verb: String, arguments: \[String\]\) -> Outcome \{\n\s*dispatchPrecondition\(condition: \.onQueue\(queue\)\)/);
+  // The purge is Twin-Sparrow's own (to the Trash, never unlinked), once a day, and only a purge that ran is recorded.
+  const purge = actions.slice(actions.indexOf("@objc func purgeIfDue()"), actions.indexOf("/// The working folder recorded"));
+  assert.match(purge, /self\.run\(verb: "purge", arguments: \[\]\)/);
+  assert.match(purge, /if outcome\.ran \{\n\s*defaults\.set\(Date\(\), forKey: Self\.lastPurgeDefaultsKey\)/);
+  assert.match(actions, /purgeInterval: TimeInterval = 24 \* 60 \* 60/);
   // Only the one-time PATH probe uses a shell, and it is handed no page data.
   assert.equal(actions.split('URL(fileURLWithPath: "/bin/zsh")').length - 1, 1);
   assert.match(actions, /\["-i", "-l", "-c", "print -r -- \\"aurelian-cli=\$\(whence -p twin-sparrow\)\\"; print -r -- \\"aurelian-path=\$PATH\\""\]/);
@@ -870,9 +1044,24 @@ test("actions run Twin-Sparrow's CLI by argv, off the main thread, and never thr
   assert.match(actions, /process\.terminate\(\)[\s\S]*kill\(process\.processIdentifier, SIGKILL\)/);
   // The native harness (tests/aurelian_library_actions_native.swift) covers the behaviour; it must keep covering it.
   const harness = read("tests/aurelian_library_actions_native.swift");
-  for (const check of ["a session file comes back exactly as sent", "a folder linked outside is refused", "a name is an argument, never shell text", "output that is not a report is not a success"]) {
+  for (const check of ["a session file comes back exactly as sent", "a folder linked outside is refused", "a name is an argument, never shell text", "output that is not a report is not a success", "part of a batch: what moved can come back", "a purge with nothing to move succeeds", "not again within the day"]) {
     assert.ok(harness.includes(check), check);
   }
+});
+
+test("2041's sidebar and Library scrollbars are micro: 3px, and nothing that overrides them", () => {
+  const sidebar = read("sources/Browser/Sidebar/sidebar.css");
+  assert.doesNotMatch(sidebar, /^\s*scrollbar-(width|color)\s*:/m, "the sidebar declares neither");
+  assert.match(sidebar, /\.scroll::-webkit-scrollbar \{\n\s*width: 3px;/);
+  const css = read("sources/Browser/Library/library.css");
+  // Measured in WebKit with "Show scroll bars: Always": 17px plain, 13px with
+  // scrollbar-width: thin, 3px with ::-webkit-scrollbar alone, 13px with both.
+  assert.doesNotMatch(css, /^\s*scrollbar-(width|color)\s*:/m, "no declaration of either");
+  assert.match(css, /\.library-list::-webkit-scrollbar,\n\.reading::-webkit-scrollbar \{\n\s*width: 3px;/);
+  assert.match(css, /\.reading::-webkit-scrollbar-thumb \{\n\s*background: var\(--sb-scrollbar\);\n\s*border-radius: 2px;/);
+  // Tidy's chosen rows that touch read as one band.
+  assert.match(css, /\.arc\.is-chosen \+ \.arc\.is-chosen \{\n\s*border-top-left-radius: 0;/);
+  assert.match(css, /\.arc\.is-chosen:has\(\+ \.arc\.is-chosen\) \{\n\s*border-bottom-left-radius: 0;/);
 });
 
 test("one token source for the sidebar and the Library, loaded first", () => {

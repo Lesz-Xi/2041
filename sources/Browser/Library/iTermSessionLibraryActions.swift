@@ -3,7 +3,7 @@
 //  2041
 //
 //  The Library's actions on arcs, carried out by Twin-Sparrow's own CLI
-//  (`twin-sparrow library rename|note|remove|restore`), which owns the
+//  (`twin-sparrow library rename|note|remove|restore|purge`), which owns the
 //  session files and refuses one open in a running TUI. Each runs off the
 //  main thread as a plain process: the CLI and its arguments go in argv,
 //  never through a shell. Nothing the page sends is used before it is
@@ -36,10 +36,14 @@ final class iTermSessionLibraryActions: NSObject {
 
     static let nameLimit = 200
     static let noteLimit = 2000
+    /// Tidy removes in one request; more than this is not a tidy.
+    static let batchLimit = 5000
     private static let actionTimeout: TimeInterval = 30
     private static let probeTimeout: TimeInterval = 10
     private static let cliDefaultsKey = "NoSyncAurelianTwinSparrowCLI"
     private static let agentDirDefaultsKey = "NoSyncAurelianTwinSparrowAgentDir"
+    private static let lastPurgeDefaultsKey = "NoSyncAurelianLibraryLastPurge"
+    private static let purgeInterval: TimeInterval = 24 * 60 * 60
 
     private let queue = DispatchQueue(label: "com.aurelian.session-library-actions", qos: .userInitiated)
     // `queue` only: the CLI and the PATH it runs with, found once.
@@ -100,16 +104,46 @@ final class iTermSessionLibraryActions: NSObject {
     // MARK: - Running the CLI
 
     /// Runs `twin-sparrow library <verb> --json -- <arguments…>`. `completion`
-    /// runs on the main thread with whether it worked, a plain sentence when
-    /// it did not, and, for a removal, where the arc is now held ("" otherwise).
+    /// runs on the main thread with whether all of it worked, a plain sentence
+    /// when it did not, and, for a removal, where each arc that moved is now
+    /// held (some of a batch can move while others are refused).
     func perform(verb: String,
                  arguments: [String],
-                 completion: @escaping (_ ok: Bool, _ message: String, _ held: String) -> Void) {
+                 completion: @escaping (_ ok: Bool, _ message: String, _ held: [String]) -> Void) {
         queue.async { [weak self] in
             guard let self else { return }
             let outcome = self.run(verb: verb, arguments: arguments)
             DispatchQueue.main.async {
                 completion(outcome.ok, outcome.message, outcome.held)
+            }
+        }
+    }
+
+    /// Whether a purge is due: none yet, a day since the last, or a clock that went back.
+    static func purgeIsDue(last: Date?, now: Date) -> Bool {
+        guard let last else { return true }
+        return now < last || now.timeIntervalSince(last) >= purgeInterval
+    }
+
+    /// The holding folder's schedule (plan §4.3): arcs held over 30 days go to
+    /// the Trash, by Twin-Sparrow's `library purge`, which never unlinks and
+    /// keeps a file the Trash refuses. At most once a day, when the Library
+    /// opens, queued behind any action. A purge that ran is recorded even when
+    /// a file was kept (trying again sooner would not change that); one that
+    /// could not run (no CLI, a timeout) is tried on the next open.
+    @objc func purgeIfDue() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            let defaults = UserDefaults.standard
+            guard Self.purgeIsDue(last: defaults.object(forKey: Self.lastPurgeDefaultsKey) as? Date, now: Date()) else {
+                return
+            }
+            let outcome = self.run(verb: "purge", arguments: [])
+            if outcome.ran {
+                defaults.set(Date(), forKey: Self.lastPurgeDefaultsKey)
+            }
+            if !outcome.ok {
+                XLog("Library: purge: \(outcome.message)")
             }
         }
     }
@@ -141,14 +175,24 @@ final class iTermSessionLibraryActions: NSObject {
         }
     }
 
-    private func run(verb: String, arguments: [String]) -> (ok: Bool, message: String, held: String) {
+    /// What a run came to. `ran` is whether the CLI ran to the end and answered.
+    private struct Outcome {
+        var ok: Bool
+        var message: String
+        var held: [String] = []
+        var ran = false
+    }
+
+    private static let pastTense = ["remove": "Removed", "restore": "Restored", "purge": "Moved to the Trash"]
+
+    private func run(verb: String, arguments: [String]) -> Outcome {
         dispatchPrecondition(condition: .onQueue(queue))
         let found: (cli: String, path: String)
         switch resolve() {
         case .success(let value):
             found = value
         case .failure(let reason):
-            return (false, reason.text, "")
+            return Outcome(ok: false, message: reason.text)
         }
         var environment = ["PATH": found.path, "HOME": NSHomeDirectory()]
         // The CLI acts on the folder the Library reads, not only the default one.
@@ -160,23 +204,34 @@ final class iTermSessionLibraryActions: NSObject {
                                    ["library", verb, "--json", "--"] + arguments,
                                    environment: environment,
                                    timeout: Self.actionTimeout) else {
-            return (false, "Twin-Sparrow's CLI (\(found.cli)) could not be started.", "")
+            return Outcome(ok: false, message: "Twin-Sparrow's CLI (\(found.cli)) could not be started.")
         }
         if result.timedOut {
-            return (false, "twin-sparrow library \(verb) took longer than \(Int(Self.actionTimeout)) s and was stopped.", "")
+            return Outcome(ok: false, message: "twin-sparrow library \(verb) took longer than \(Int(Self.actionTimeout)) s and was stopped.")
         }
+        // A report is the CLI's `{ ok: [...], failed: [...] }`; anything else is not one.
         let report = (try? JSONSerialization.jsonObject(with: result.stdout)) as? [String: Any]
-        let done = report?["ok"] as? [[String: Any]] ?? []
-        let failed = report?["failed"] as? [[String: Any]] ?? []
-        if result.status == 0, failed.isEmpty, !done.isEmpty {
-            return (true, "", verb == "remove" ? done.first?["to"] as? String ?? "" : "")
+        guard let done = report?["ok"] as? [[String: Any]], let failed = report?["failed"] as? [[String: Any]] else {
+            let firstError = String(decoding: result.stderr, as: UTF8.self)
+                .split(separator: "\n").first.map(String.init) ?? ""
+            return Outcome(ok: false,
+                           message: firstError.isEmpty ? "twin-sparrow library \(verb) exited with status \(result.status)." : firstError,
+                           ran: true)
         }
-        if let reason = failed.first?["reason"] as? String, !reason.isEmpty {
-            return (false, "Could not \(verb) it: \(reason).", "")
+        let held = verb == "remove" ? done.compactMap { $0["to"] as? String } : []
+        // A purge with nothing to move is done; any other verb must have done something.
+        if result.status == 0, failed.isEmpty, !done.isEmpty || verb == "purge" {
+            return Outcome(ok: true, message: "", held: held, ran: true)
         }
-        let firstError = String(decoding: result.stderr, as: UTF8.self)
-            .split(separator: "\n").first.map(String.init) ?? ""
-        return (false, firstError.isEmpty ? "twin-sparrow library \(verb) exited with status \(result.status)." : firstError, "")
+        let reason = (failed.first?["reason"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            ?? "twin-sparrow library \(verb) exited with status \(result.status)"
+        if !done.isEmpty {
+            // Part of a batch: what moved, and what did not.
+            let did = Self.pastTense[verb] ?? "Did"
+            return Outcome(ok: false, message: "\(did) \(done.count); \(failed.count) could not be: \(reason).", held: held, ran: true)
+        }
+        let what = failed.count > 1 ? "\(failed.count) arcs" : "it"
+        return Outcome(ok: false, message: "Could not \(verb) \(what): \(reason).", ran: true)
     }
 
     private struct ResolveFailure: Error {
