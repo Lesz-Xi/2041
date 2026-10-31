@@ -341,16 +341,22 @@ test("phase 3: the header counts who needs you, and the jump key visits them", (
   assert.match(layout, /_needsYou\.hidden = \(_needsYouCount == 0\);/);
   assert.match(layout, /NSMinX\(split\) - kNeedsYouSpacing - pillWidth/);
   assert.match(layout, /trailingEdge - 12 - x/);
-  // It reads "1 needs you" / "2 need you", in monochrome: no orange (it counts
-  // done and failed too), a hairline frame, the key in a key cap.
+  // It reads "1 needs you" / "2 need you" in ink, with a hairline frame and the
+  // key in a key cap.
   assert.match(slice(header, "- (NSString *)countText {"), /self\.count == 1 \? @"needs" : @"need"/);
-  assert.doesNotMatch(header, /waitingColor|0xE0 \/ 255\.0 green:0x82|0xC2 \/ 255\.0 green:0x57/);
   const draw = slice(header, "- (void)drawRect:(NSRect)dirtyRect {\n    const CGFloat pixel = 1.0 / MAX(1, self.window.backingScaleFactor);\n    NSColor *ink = [self ink];");
   assert.match(draw, /xRadius:4\s*yRadius:4\]/);
   assert.match(draw, /\[\[ink colorWithAlphaComponent:0\.18\] setStroke\];/);
   assert.match(draw, /if \(!_markHidden\) \{/);
   assert.match(header, /static const CGFloat kNeedsYouMarkSize = 4;/);
-  assert.match(slice(header, "- (NSColor *)markColor {"), /self\.dark \? NSColor\.whiteColor/);
+  // The mark is the sidebar's needs-you orange, both themes read from tokens.css
+  // (its dark value covers Graphite and Carbon too).
+  const tokens = read("../sources/Browser/Shared/tokens.css");
+  const waiting = [...tokens.matchAll(/--sb-waiting: #([0-9A-Fa-f]{6});/g)].map((m) => m[1].toUpperCase());
+  assert.deepEqual(waiting, ["C2570C", "E0823A"]);
+  const srgb = (hex) => new RegExp(`colorWithSRGBRed:0x${hex.slice(0, 2)} / 255\\.0 green:0x${hex.slice(2, 4)} / 255\\.0 blue:0x${hex.slice(4, 6)} / 255\\.0 alpha:1\\]`);
+  const mark = slice(header, "- (NSColor *)markColor {");
+  assert.match(mark, new RegExp(`self\\.dark \\? \\[NSColor ${srgb(waiting[1]).source}\\s*: \\[NSColor ${srgb(waiting[0]).source};`));
   // The mark blinks like a cursor when the count rises: 530 ms halves, ending
   // on, steady under reduced motion, on a timer that runs during drags too.
   assert.match(header, /kNeedsYouBlinkHalfPeriod = 0\.53;/);

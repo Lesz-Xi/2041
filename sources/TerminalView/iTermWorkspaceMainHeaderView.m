@@ -669,10 +669,11 @@ static const NSInteger kNeedsYouBlinkToggles = 16;
     return self.inkColor ?: NSColor.labelColor;
 }
 
-// The working mark's ink: snow white on dark, near-black on light.
+// The mark's ink: the sidebar's needs-you orange (--sb-waiting in tokens.css),
+// on the shared dark, Graphite and Carbon, and a deeper cut on light.
 - (NSColor *)markColor {
-    return self.dark ? NSColor.whiteColor
-                     : [NSColor colorWithSRGBRed:0x11 / 255.0 green:0x11 / 255.0 blue:0x11 / 255.0 alpha:1];
+    return self.dark ? [NSColor colorWithSRGBRed:0xE0 / 255.0 green:0x82 / 255.0 blue:0x3A / 255.0 alpha:1]
+                     : [NSColor colorWithSRGBRed:0xC2 / 255.0 green:0x57 / 255.0 blue:0x0C / 255.0 alpha:1];
 }
 
 - (NSString *)countText {
