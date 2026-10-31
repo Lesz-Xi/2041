@@ -619,9 +619,10 @@ static NSImage *iTermWorkspaceRepoMark(NSString *hostName, NSColor *color) {
 
 @end
 
-// "▪ 2 need you ⌃⌘J": how many of this window's sessions need you, and the
-// key that jumps to the next one; pressing it jumps too. Monochrome, a frame
-// drawn by a hairline, the key in a key cap. Its 4 pt mark blinks like the
+// "▪ 2 to check ⌃⌘J": how many of this window's sessions need you (waiting,
+// failed or done), and the key that jumps to the next one; pressing it jumps
+// too. The words in ink, a frame drawn by a hairline, the key in a key cap.
+// Its 4 pt mark, in the sidebar's needs-you orange, blinks like the
 // terminal's cursor, the sign for "waiting for your input": a hard on/off at
 // 530 ms for 8 s after the count rises, then steady, and steady from the start
 // under reduced motion (docs/plans/2026-10-29-attention-rest-memory.md).
@@ -677,7 +678,7 @@ static const NSInteger kNeedsYouBlinkToggles = 16;
 }
 
 - (NSString *)countText {
-    return [NSString stringWithFormat:@"%lu %@ you", (unsigned long)self.count, self.count == 1 ? @"needs" : @"need"];
+    return [NSString stringWithFormat:@"%lu to check", (unsigned long)self.count];
 }
 
 - (NSAttributedString *)countLine {
@@ -839,8 +840,8 @@ static const NSInteger kNeedsYouBlinkToggles = 16;
 }
 
 - (NSString *)accessibilityLabel {
-    return [NSString stringWithFormat:@"%lu %@ you", (unsigned long)self.count,
-            self.count == 1 ? @"session needs" : @"sessions need"];
+    return [NSString stringWithFormat:@"%lu %@ to check", (unsigned long)self.count,
+            self.count == 1 ? @"session" : @"sessions"];
 }
 
 - (NSString *)accessibilityHelp {

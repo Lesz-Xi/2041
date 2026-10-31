@@ -341,9 +341,14 @@ test("phase 3: the header counts who needs you, and the jump key visits them", (
   assert.match(layout, /_needsYou\.hidden = \(_needsYouCount == 0\);/);
   assert.match(layout, /NSMinX\(split\) - kNeedsYouSpacing - pillWidth/);
   assert.match(layout, /trailingEdge - 12 - x/);
-  // It reads "1 needs you" / "2 need you" in ink, with a hairline frame and the
-  // key in a key cap.
-  assert.match(slice(header, "- (NSString *)countText {"), /self\.count == 1 \? @"needs" : @"need"/);
+  // It reads "1 to check" / "2 to check" in ink (one form for any count; true
+  // of waiting, failed and done alike), with a hairline frame and the key in a
+  // key cap. VoiceOver hears "1 session to check" / "2 sessions to check".
+  const countText = slice(header, "- (NSString *)countText {");
+  assert.match(countText, /@"%lu to check", \(unsigned long\)self\.count\]/);
+  assert.doesNotMatch(countText, /need/);
+  const spoken = slice(header, "- (NSString *)accessibilityLabel {\n    return [NSString stringWithFormat:@\"%lu %@ to check\"");
+  assert.match(spoken, /self\.count == 1 \? @"session" : @"sessions"/);
   const draw = slice(header, "- (void)drawRect:(NSRect)dirtyRect {\n    const CGFloat pixel = 1.0 / MAX(1, self.window.backingScaleFactor);\n    NSColor *ink = [self ink];");
   assert.match(draw, /xRadius:4\s*yRadius:4\]/);
   assert.match(draw, /\[\[ink colorWithAlphaComponent:0\.18\] setStroke\];/);
