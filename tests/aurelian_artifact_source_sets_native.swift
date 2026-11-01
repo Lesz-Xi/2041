@@ -17,7 +17,8 @@ struct ArtifactSourceSetTests {
     struct Manifest: Codable { var version: Int; var entries: [ArtifactEntry] }
     static func main() throws {
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("2041-source-sets-\(UUID())")
+        let temporary = ProcessInfo.processInfo.environment["ARTIFACT_TEST_TEMP_ROOT"].map { URL(fileURLWithPath: $0) } ?? fm.temporaryDirectory
+        let root = temporary.resolvingSymlinksInPath().appendingPathComponent("2041-source-sets-\(UUID())")
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }
         let work = root.appendingPathComponent("work"), other = root.appendingPathComponent("other"), base = root.appendingPathComponent("support")

@@ -1,13 +1,15 @@
 # 2041 Artifacts — integration and verification
 
-Status at this source checkpoint: the initial Artifacts implementation and compact-header revision were built, installed, and relaunched under prior authorization. The structured-preview and paper-source-set revisions are included here and verified in the native harness; a subsequent full application build requires its own receipt. They have not been installed or relaunched. Running-app/TUI acceptance remains partial. The task-only source checkpoint excludes unrelated staged and native/sidebar work; committing or pushing does not qualify the running application.
+**Current source status:** Copy path and one-way live folder views are implemented and verified by focused native/JS fixtures, but this extension has not been built into, installed as, or accepted in the running 2041 application. Prior build/install and preview/source-set results below are historical receipts, not qualification of these changes. Full LaTeX compilation remains unimplemented. The broader offscreen WebKit rerun is blocked under the restricted fixture environment; see the live-path section for the exact current evidence and limits. Unrelated staged/native/sidebar work must remain separate.
 
 ## Implemented boundary
 
 The first Sidecar destination is now **Artifacts**, alongside the existing Web and Design destinations. The implementation follows the revised minimal Paper direction: [2041 Design / Artifact UI Design](https://app.paper.design/file/01M638NZDW7N3F98JKKTAFD7JN/p-6-0). This is a native AppKit implementation, not an embedded Paper prototype.
 
 - `sources/Artifacts/ArtifactStore.swift`: workspace-scoped manifest and managed file copies; UUID identities; nested folders; favorite folders; rename/move; batch import; reversible recursive removal.
-- `sources/Artifacts/iTermArtifactsView.swift`: asynchronous native collection shelf, search/sort, folder navigation, multi-selection, context menus, read-only previews, Finder reveal, import/drop-in, and worker-prepared drag-out URLs.
+- `sources/Artifacts/iTermArtifactsView.swift`: asynchronous native collection shelf, search/sort, folder navigation, multi-selection, context menus, read-only previews, Finder reveal, import/drop-in, worker-prepared drag-out URLs and explicit Copy path.
+- `sources/Artifacts/ArtifactMaterializer.swift`: bounded relative-tree validation and independent, digest-verified read-only copies.
+- `sources/Artifacts/ArtifactLiveFolders.swift`: authoritative generation preparation, controlled current pointer and post-commit retention.
 - `sources/TerminalView/iTermRootTerminalView.{h,m}`: Artifacts destination, chrome/theme/zoom integration, explicit reference callback.
 - `sources/TerminalView/PseudoTerminal.m`: current local project/cwd binding and guarded path insertion into the current agent session.
 
@@ -19,7 +21,7 @@ Storage is `~/Library/Application Support/2041/Artifacts/<SHA256(canonical works
 
 Imports stream bytes and record SHA-256, detect source size/mtime changes, flush the copy, and make the managed file read-only. File copies are snapshots, not synchronized links. Unsupported formats may be stored without claiming preview support.
 
-Manifest writes are atomic. Transactions reload under a process-wide lock to protect multiple windows in one app process. Cross-process concurrent writers are not qualified by this implementation or its tests.
+Manifest publication uses explicit same-directory staging and an atomic rename. Transactions reload under a recursive process mutex and a kernel advisory lease on the workspace storage directory; nested file-reference reads share the lease. Compatible new app instances honor that lease through preparation, publication, cleanup and notification. Kernel lease ownership/release is fixture-tested; arbitrary cross-process stress and non-cooperating older binaries are not qualified. Quit older app instances before enabling format 3. Opening an empty shelf still creates no storage.
 
 Storage directories must be current-user-owned and private. Manifest/hierarchy/name validation rejects corrupt or hostile indexes, duplicate identities, cycles, unsafe names, and unexpected filesystem types. Import refuses file symlinks, directories, devices, FIFOs, and non-file URLs. Security-scoped source access is bracketed during copying. Invalid batches roll back newly created objects.
 
@@ -53,7 +55,7 @@ Ordinary terminal file drops retain their existing semantics, including their ex
 
 `ContextWorkCoordinator.swift`, `iTermContextWorkView.swift`, `ContextWorkspaceScripts.swift`, and `RecordWorkflowEventBuiltInFunction.swift` are excluded from production Sources. Their source files were retained on disk, including pre-existing work; this is not a destructive purge of other contributors' changes. Existing `.aurelian/workspace.toml`, historical records, independent record-model code, and the Files Rail's existing ledger-derived open-editor metadata are preserved. Web and Design remain adjacent destinations, not reimplemented surfaces.
 
-## Verification performed
+## Earlier checkpoint verification (historical)
 
 | Check | Result | What it proves |
 | --- | --- | --- |
@@ -146,7 +148,7 @@ Optional companion UUIDs are stored on the main entry in the same atomic manifes
 
 Source-set writes compare the chooser's original companion IDs with the current manifest and refuse stale overwrites. Workspace/request tokens suppress stale async results; old workspace menu items cannot paste or edit a newly selected workspace. Busy state invalidates prepared source-set paths; an error triggers a fresh check rather than leaving a stale cache. Cross-process concurrency remains unqualified, as with the shelf itself.
 
-Existing shelves remain manifest **version 1** until associations are saved; those with associations become **version 2**. This intentionally makes older format-1 binaries refuse the index instead of reading it and silently discarding associations on their next write. The chooser warns about this compatibility boundary. Clearing all associations (including those on removed main entries, restored first) permits version 1 again. No destructive payload migration is involved.
+Without live folder views, existing shelves remain manifest **version 1** until associations are saved; those with associations become **version 2**. This intentionally makes older format-1 binaries refuse the index instead of silently discarding associations. Clearing all associations permits version 1 again only when live tracking has not enabled format 3. With live tracking, clearing companions does not downgrade the index or disable folder synchronization. No managed payload migration is involved.
 
 ### Verification and limits
 
@@ -154,9 +156,43 @@ Existing shelves remain manifest **version 1** until associations are saved; tho
 
 Task baselines, logs and light/narrow source-set snapshots are under `/tmp/2041-artifact-source-sets.lM5WO7` (temporary local evidence). The unrelated staged patch is preserved. Full application build/install/relaunch and real receiving-TUI/VoiceOver acceptance remain pending.
 
+## Copy path and live folder views — current source extension
+
+### Operator contract
+
+- Right-click one file, including a file inside a folder, and choose **Copy path**. The clipboard receives the managed payload's absolute path, not its original source location. File paths and bytes retain their previous rename/move/removal semantics.
+- Right-click one folder and choose **Copy path**. First use presents **Enable a live folder path?**, explains one-way read-only synchronization and format-3 compatibility, and permits Cancel without changing storage or the clipboard.
+- The copied folder handle is `<workspace-store>/live-folders/current/folders/<folder-UUID>/`. It is a real filesystem directory view reached through an app-owned current-generation link. The clipboard deliberately keeps this un-resolved handle, never the frozen physical generation path.
+- Imports, file/folder renames and moves, removal and Undo in Artifacts update the already-copied path. Renaming/moving the selected folder does not change its UUID handle. Removing it makes that live path unavailable; Undo restores it. Requested handles survive reopening the store.
+- Contents use current shelf labels and logical hierarchy, including empty subfolders. Source-set associations do not automatically place files into this hierarchy or make it a compile-ready bundle.
+- Synchronization is **Artifacts → folder view**, not two-way editing or original-file watching. View files are independent owner-read-only copies (0400), with read/search-only directories (0500), not hard links to canonical payloads. External edits are not imported and can be overwritten by an update or re-copy. Same-account filesystem tampering is not prevented by these conventional permissions.
+- Copying never calls the prompt-reference callback, sends a newline, uploads, or starts an engine. Workspace-bound menu identities reject stale actions. Slow preparation does not overwrite a newer clipboard owner; progress and completion are reported in the location line.
+
+### Publication, migration and retention
+
+The real design object is a **stable live view coupled to authoritative metadata**, not a persistent export of a logical group. Format 3 publishes a complete immutable application generation containing both its index and all requested views, then atomically switches one `current` link. All fallible file preparation and SHA-256 verification precede publication. A failed preparation leaves the prior index/views intact; failed imports roll back only their newly created payloads. Initial migration publishes a prepared generation before atomically replacing the legacy root marker; no live handle is returned before that marker commits.
+
+**Important storage authority:** in format 3, root `manifest.json` is a versioned marker; authoritative entries are in `live-folders/current/manifest.json`. The `live-folders` directory is **not disposable cache**. Back up the entire workspace store, including `objects`, generations and the current link, with app instances closed and symlinks preserved. Do not delete generations or copy only the root marker. Missing/corrupt markers, foreign current-link targets and invalid live identities fail closed rather than silently creating an empty index. There is no downgrade/migration-reversal tool.
+
+Only app-owned generation pointers use symlinks; imported payload and other canonical storage-file rejection rules are not relaxed. Workspace-directory advisory locking serializes compatible transactions, including generation pruning. Current and prior generations are retained; original managed payloads remain retained for existing file references and Undo. This is not secure erasure or a general purge feature.
+
+Limits: 64 requested folder identities per workspace (including removed identities retained for Undo), at most 1024 files and 1024 subdirectories per view, depth 32 and 2048 UTF-8 bytes per relative path, and 256 MiB of file data across requested views. Nested requested views count their duplicated bytes. There is not yet a deactivate-handle UI. Mutations that cannot prepare the requested views are rejected instead of silently leaving a stale mirror.
+
+**Cut/tradeoff:** no frozen-folder Copy action, two-way Finder editor, rewritten canonical payload paths, folder drag export, automatic prompt admission or TeX compilation. Independent copies and synchronous preparation under the worker-side transaction lease cost disk space and I/O; UUID-based handles are less pretty than names, but survive folder rename/move and preserve existing file references.
+
+### Current verification and claim ceiling
+
+- **57 storage + 61 source-set + 61 live-folder + 16 native clipboard checks pass (195 native checks).** Live checks cover same-path import/rename/move, nested empty folders, remove/Undo, reopened stores, source integrity, failed-import rollback, stale/foreign pointers, format guards, bounds, cleanup and kernel transaction-lease ownership/release. Clipboard checks exercise actual native menu selectors and confirmation-sheet Cancel/accept with a private named pasteboard, never the user's clipboard or a real agent.
+- **14 focused JS/source/asset checks and 141 adjacent source checks pass** (the 141 include the focused tests). Both new Swift helpers are registered once in the same production Sources phase as ArtifactStore; project plist and shell syntax checks pass. Current production sources and native acceptance fixtures compile with Swift 5, warnings-as-errors, arm64 macOS 12.4 targeting; this is not a macOS 12 runtime test.
+- Controlled native fixtures use an allowlisted empty environment, scratch-only filesystem writes, denied networking and bounded execution. The storage profile is distinct from the AppKit clipboard profile. Resource evidence uses hard CPU/file-size/descriptor limits and monitored resident-memory/wall-time termination; the RSS watchdog is **not a hard allocation quota** and is not a production compiler containment claim.
+- The broader existing offscreen view/renderer rerun is **not passing evidence**: WebKit rule-list compilation fails with `WKErrorDomain:6` under the restricted environment, including a task-owned rule-cache probe; a full view attempt was also terminated at its 30-second CPU budget. Renderer source/assets were not changed to bypass those constraints. Historical 88-view/10-WebKit results above are not promoted into current results. Full application build, installation, live clipboard/VoiceOver/TUI acceptance, concurrent-process stress, crash/power-loss testing and independent security review remain unqualified.
+- Full-document TeX compilation remains separate and unimplemented. No user paper was compiled, no engine installed and no packages fetched. Local compiler isolation/resource readiness remains unresolved; existing KaTeX preview behavior is unchanged.
+
+Reproduce the focused feature harness with `bash tools/test_artifacts.sh --live-folders-only`. Its successful native/JS components were run individually under the controlled fixture profiles; the full all-features script is not claimed passing. Current temporary evidence is `/tmp/2041-materialized-preview.EHuZK6` (location pointer `/tmp/2041-materialized-preview-location`), including source baselines, compile/test logs and sandbox probes. This is local temporary evidence, not a durable release receipt. Publication, application build, installation and relaunch require separate receipts; these focused fixture results do not establish those outcomes.
+
 ## Remaining runtime acceptance
 
-1. Build the latest preview/source-set revision, then install/relaunch only under applicable authorization in a test workspace. Confirm the monochrome controls as well as Artifacts/Web/Design and absence of old Context/Operations entry points, including when an old Context preference is set.
+1. Build the latest live-folder/clipboard revision, then install/relaunch only under applicable authorization in a disposable test workspace. Confirm the monochrome controls as well as Artifacts/Web/Design and absence of old Context/Operations entry points, including when an old Context preference is set.
 2. Import supported/unsupported and large files through the panel and Finder drop; create/favorite/nest/rename/move/remove/undo; switch projects/windows and relaunch. Confirm original files and draft references survive.
 3. Review PDF/image content, narrow layouts, zoom, light/dark host chrome, keyboard focus and VoiceOver in the actual app.
 4. In a real idle local agent prompt, exercise Add paths and drag-out. Confirm no send, no cross-tab retargeting, and honest behavior for unsupported receivers, running agents, shells, and remote sessions. Ordinary terminal drops must remain unchanged.

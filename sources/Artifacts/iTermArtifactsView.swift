@@ -3,6 +3,12 @@ import AppKit
 import ImageIO
 import PDFKit
 
+private final class ArtifactCopyPathTarget: NSObject {
+    let id: UUID
+    let generation: UUID
+    init(id: UUID, generation: UUID) { self.id = id; self.generation = generation }
+}
+
 private final class ArtifactSourceSetTarget: NSObject {
     let id: UUID
     let generation: UUID
@@ -287,6 +293,9 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private var sourceSetError: String?
     private var sourceSetGeneration = UUID()
     private var busy = false
+    private var livePathConsentGeneration: UUID?
+    // Injectable private pasteboard for the native harness; production defaults to the system clipboard.
+    var pathPasteboard = NSPasteboard.general
     private var lastRemoval: UUID?
     private var observer: NSObjectProtocol?
     private let heading = NSTextField(labelWithString: "Artifacts")
@@ -450,16 +459,20 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
 
     private func perform(_ operation: @escaping (ArtifactStore) throws -> Void) {
+        performResult(operation) { _ in }
+    }
+    private func performResult<T>(_ operation: @escaping (ArtifactStore) throws -> T, completion: @escaping (T) -> Void) {
         guard let store, !busy else { return }
         busy = true; sourceSetSnapshot = nil; sourceSetGeneration = UUID(); updateEnabled()
         let token = generation
         io.async { [weak self] in
             do {
-                try operation(store)
+                let result = try operation(store)
                 let entries = try store.allEntries()
                 DispatchQueue.main.async {
                     guard let self, token == self.generation else { return }
                     self.busy = false; self.entries = entries; self.filter(); self.updateEnabled()
+                    completion(result)
                 }
             } catch {
                 DispatchQueue.main.async {
@@ -899,6 +912,41 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         // Synchronous delivery binds the explicit click to the current target session; no async retargeting.
         onReferencePaths?(paths)
     }
+    @objc private func copyPath(_ sender: NSMenuItem) {
+        guard !busy, let target = sender.representedObject as? ArtifactCopyPathTarget,
+              target.generation == generation, let entry = entries.first(where: { $0.id == target.id }) else { return }
+        if entry.isFolder && livePathConsentGeneration != generation {
+            guard let window else { return }
+            let alert = NSAlert(); alert.messageText = "Enable a live folder path?"
+            alert.informativeText = "This read-only managed folder stays synchronized with Artifacts. Edits made outside Artifacts are not imported. Individual managed file paths remain unchanged.\n\nThis enables artifact index format 3; older builds cannot open this workspace’s Artifacts. Quit older app instances before enabling."
+            alert.addButton(withTitle: "Enable and copy path"); alert.addButton(withTitle: "Cancel")
+            alert.beginSheetModal(for: window) { [weak self] response in
+                guard let self, response == .alertFirstButtonReturn, target.generation == self.generation else { return }
+                self.livePathConsentGeneration = self.generation
+                self.copyResolvedPath(entry, generation: target.generation)
+            }
+        } else { copyResolvedPath(entry, generation: target.generation) }
+    }
+    private func copyResolvedPath(_ entry: ArtifactEntry, generation token: UUID) {
+        guard !busy, token == generation else { return }
+        let pasteboard = pathPasteboard, changeCount = pasteboard.changeCount
+        location.stringValue = entry.isFolder ? "Preparing live folder…" : "Copying managed path…"
+        performResult({ store in
+            let url = entry.isFolder ? try store.liveFolderURL(for: entry.id) : try store.fileURL(for: entry.id)
+            guard !url.path.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
+                throw ArtifactStoreError(message: "This path contains control characters and cannot be copied.")
+            }
+            return url
+        }) { [weak self] url in
+            guard let self, self.generation == token else { return }
+            guard self.entries.contains(where: { $0.id == entry.id }) else { self.location.stringValue = "Artifact no longer available"; return }
+            // A slow materialization must not overwrite a newer copy made in another app.
+            guard pasteboard.changeCount == changeCount else { self.location.stringValue = "Clipboard changed; copy the path again"; return }
+            pasteboard.clearContents()
+            guard pasteboard.setString(url.path, forType: .string) else { self.location.stringValue = "Path could not be copied"; return }
+            self.location.stringValue = entry.isFolder ? "Live folder path copied · Read only" : "Managed file path copied"
+        }
+    }
     @objc private func reveal() {
         let ids = previewID.map { [$0] } ?? selection.filter { !$0.isFolder }.map(\.id)
         perform { store in
@@ -910,6 +958,13 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         let menu = NSMenu(); menu.autoenablesItems = false
         func add(_ title: String, _ action: Selector) { let item = menu.addItem(withTitle: title, action: action, keyEquivalent: ""); item.target = self }
         if path != nil {
+            if selection.count == 1 {
+                let entry = selection[0]
+                let item = menu.addItem(withTitle: "Copy path", action: #selector(copyPath(_:)), keyEquivalent: "")
+                item.target = self; item.isEnabled = !busy
+                item.representedObject = ArtifactCopyPathTarget(id: entry.id, generation: generation)
+                item.toolTip = entry.isFolder ? "Copy a stable live folder path. Artifacts changes update its read-only contents." : "Copy the managed file’s absolute path, not its original location."
+            }
             if selection.allSatisfy({ !$0.isFolder }) {
                 add("Add paths to prompt", #selector(referenceSelection)); add("Reveal in Finder", #selector(reveal))
             }

@@ -5,19 +5,32 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d "${TMPDIR:-/tmp}/2041-artifacts.XXXXXX")
 trap 'rm -rf "$work"' EXIT
+export ARTIFACT_TEST_TEMP_ROOT="$work"
+store_sources=(sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactMaterializer.swift sources/Artifacts/ArtifactLiveFolders.swift)
 xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
-  sources/Artifacts/ArtifactStore.swift tests/aurelian_artifact_store_native.swift \
+  "${store_sources[@]}" tests/aurelian_artifact_store_native.swift \
   -o "$work/store-tests"
 "$work/store-tests"
 xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
-  sources/Artifacts/ArtifactStore.swift tests/aurelian_artifact_source_sets_native.swift \
+  "${store_sources[@]}" tests/aurelian_artifact_source_sets_native.swift \
   -o "$work/source-set-tests"
 "$work/source-set-tests"
 xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
-  sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactRenderedPreview.swift sources/Artifacts/iTermArtifactsView.swift \
+  "${store_sources[@]}" tests/aurelian_artifact_live_folders_native.swift -o "$work/live-folder-tests"
+"$work/live-folder-tests"
+xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
+  "${store_sources[@]}" sources/Artifacts/ArtifactRenderedPreview.swift sources/Artifacts/iTermArtifactsView.swift \
   tests/aurelian_artifact_view_native.swift -o "$work/view-tests"
 cp sources/Artifacts/Resources/Artifacts*Light.pdf "$work/"
 cp -R sources/Artifacts/Resources/ArtifactPreview "$work/"
+xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
+  "${store_sources[@]}" sources/Artifacts/ArtifactRenderedPreview.swift sources/Artifacts/iTermArtifactsView.swift \
+  tests/aurelian_artifact_clipboard_native.swift -o "$work/clipboard-tests"
+"$work/clipboard-tests"
+if [[ "${1:-}" == "--live-folders-only" ]]; then
+  node --test tests/aurelian_artifacts_test.mjs tests/aurelian_artifact_preview_test.mjs
+  exit 0
+fi
 status=0
 "$work/view-tests" > "$work/view.log" 2>&1 || status=$?
 cat "$work/view.log"

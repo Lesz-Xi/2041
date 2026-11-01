@@ -1,6 +1,7 @@
 // Offscreen AppKit harness, not a built/running 2041 integration test.
 import AppKit
 import PDFKit
+import Darwin
 
 @main
 struct ArtifactViewTests {
@@ -15,12 +16,14 @@ struct ArtifactViewTests {
     }
     static func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
     static func main() throws {
+        setbuf(stdout, nil)
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("2041-artifact-view-\(UUID())")
-        try fm.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: root) }
+        let temporary = ProcessInfo.processInfo.environment["ARTIFACT_TEST_TEMP_ROOT"].map { URL(fileURLWithPath: $0) } ?? fm.temporaryDirectory
+        let root = temporary.resolvingSymlinksInPath().appendingPathComponent("2041-artifact-view-\(UUID())")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? ArtifactMaterializer.removeOwnedTree(root) }
         let work = root.appendingPathComponent("work")
         try fm.createDirectory(at: work, withIntermediateDirectories: false)
         let base = root.appendingPathComponent("support")
@@ -380,6 +383,7 @@ struct ArtifactViewTests {
         check(view.subviews.compactMap { $0 as? NSButton }.filter { $0.title == "Import" || $0.toolTip == "New folder" }.allSatisfy { !$0.isEnabled },
               "no local workspace disables mutation controls")
         check(try store.allEntries().contains { $0.id == folder.id } && imported.count == 4, "view navigation does not mutate stored sources")
+        try ArtifactMaterializer.removeOwnedTree(root)
         print("\(failures) view failures")
         exit(failures == 0 ? 0 : 1)
     }

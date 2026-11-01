@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F20410000000000000000018 /* ArtifactMaterializer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000019 /* ArtifactMaterializer.swift */; };
+		F2041000000000000000001A /* ArtifactLiveFolders.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2041000000000000000001B /* ArtifactLiveFolders.swift */; };
 		F20410000000000000000010 /* ArtifactRenderedPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000011 /* ArtifactRenderedPreview.swift */; };
 		F20410000000000000000012 /* ArtifactPreview in Resources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000013 /* ArtifactPreview */; };
 		F20410000000000000000014 /* ArtifactsEyeLight.pdf in Resources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000015 /* ArtifactsEyeLight.pdf */; };
@@ -5731,6 +5733,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F20410000000000000000019 /* ArtifactMaterializer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactMaterializer.swift"; sourceTree = SOURCE_ROOT; };
+		F2041000000000000000001B /* ArtifactLiveFolders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactLiveFolders.swift"; sourceTree = SOURCE_ROOT; };
 		F20410000000000000000011 /* ArtifactRenderedPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactRenderedPreview.swift"; sourceTree = SOURCE_ROOT; };
 		F20410000000000000000013 /* ArtifactPreview */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "sources/Artifacts/Resources/ArtifactPreview"; sourceTree = SOURCE_ROOT; };
 		F20410000000000000000015 /* ArtifactsEyeLight.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "sources/Artifacts/Resources/ArtifactsEyeLight.pdf"; sourceTree = SOURCE_ROOT; };
@@ -9911,7 +9915,7 @@
 /* Begin PBXGroup section */
 		F20410000000000000000005 /* Artifacts */ = {
 			isa = PBXGroup;
-			children = (F20410000000000000000003 /* ArtifactStore.swift */, F20410000000000000000004 /* iTermArtifactsView.swift */, F20410000000000000000011 /* ArtifactRenderedPreview.swift */, F20410000000000000000013 /* ArtifactPreview */, F20410000000000000000015 /* ArtifactsEyeLight.pdf */, F20410000000000000000017 /* ArtifactsCodeLight.pdf */, F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */, F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */, F2041000000000000000000D /* ArtifactsListPlusLight.pdf */, F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */, F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */);
+			children = (F20410000000000000000003 /* ArtifactStore.swift */, F20410000000000000000019 /* ArtifactMaterializer.swift */, F2041000000000000000001B /* ArtifactLiveFolders.swift */, F20410000000000000000004 /* iTermArtifactsView.swift */, F20410000000000000000011 /* ArtifactRenderedPreview.swift */, F20410000000000000000013 /* ArtifactPreview */, F20410000000000000000015 /* ArtifactsEyeLight.pdf */, F20410000000000000000017 /* ArtifactsCodeLight.pdf */, F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */, F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */, F2041000000000000000000D /* ArtifactsListPlusLight.pdf */, F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */, F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */);
 			name = Artifacts;
 			sourceTree = "<group>";
 		};
@@ -20645,6 +20649,8 @@
 				AE204100000000000000001B /* ContextRecoveryAuthority.swift in Sources */,
 				A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */,
 				F20410000000000000000001 /* ArtifactStore.swift in Sources */,
+				F20410000000000000000018 /* ArtifactMaterializer.swift in Sources */,
+				F2041000000000000000001A /* ArtifactLiveFolders.swift in Sources */,
 				F20410000000000000000002 /* iTermArtifactsView.swift in Sources */,
 				F20410000000000000000010 /* ArtifactRenderedPreview.swift in Sources */,
 				A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */,

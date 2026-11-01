@@ -133,14 +133,22 @@ struct ArtifactStoreError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// All callers perform I/O on a worker queue. The lock serializes windows in this process;
-/// each transaction reloads the manifest, so a second window cannot overwrite a stale snapshot.
+/// All callers perform I/O on a worker queue. A recursive process mutex permits nested reads;
+/// an advisory workspace-directory lock serializes compatible writers across app instances.
+/// Each transaction reloads metadata while holding both locks.
 final class ArtifactStore {
     static let didChange = Notification.Name("2041.Artifacts.didChange")
     private static let lock = NSRecursiveLock()
+    // Accessed only while `lock` is held; nested fileURL/reference calls share the outer lease.
+    private static var heldRoots: [String: Int32] = [:]
     private let fm = FileManager.default
     let root: URL
-    private struct Manifest: Codable { let version: Int; let entries: [ArtifactEntry] }
+    private struct Manifest: Codable {
+        let version: Int
+        let entries: [ArtifactEntry]
+        var liveFolderIDs: [UUID]? = nil
+        var state: String? = nil
+    }
     private let maximumEntries = 10_000
 
     init(workspace: URL, base: URL? = nil) throws {
@@ -186,19 +194,34 @@ final class ArtifactStore {
         try checked(objects, directory: true)
     }
 
-    private func read() throws -> [ArtifactEntry] {
-        guard fm.fileExists(atPath: root.path) else { return [] }
+    private func read() throws -> [ArtifactEntry] { try readManifest().entries }
+
+    private func readManifest() throws -> Manifest {
+        guard fm.fileExists(atPath: root.path) else { return Manifest(version: 1, entries: []) }
         try checked(root, directory: true)
-        guard fm.fileExists(atPath: manifestURL.path) else { return [] }
+        guard fm.fileExists(atPath: manifestURL.path) else {
+            guard !fm.fileExists(atPath: root.appendingPathComponent("live-folders").path) else { throw fail("Live artifact index marker is missing. Existing state was not replaced.") }
+            return Manifest(version: 1, entries: [])
+        }
         try checked(manifestURL, directory: false)
         let size = (try fm.attributesOfItem(atPath: manifestURL.path)[.size] as? NSNumber)?.intValue ?? 0
         guard size <= 8 * 1024 * 1024 else { throw fail("Artifact index is too large to open safely.") }
-        let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: manifestURL))
-        guard [1, 2].contains(manifest.version), manifest.entries.count <= maximumEntries else { throw fail("Unsupported artifact index.") }
-        guard manifest.version == 2 || manifest.entries.allSatisfy({ $0.companionIDs == nil }) else { throw fail("Invalid source-set index version.") }
+        var manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: manifestURL))
+        if manifest.version == 3 {
+            guard manifest.state == "live-folders-v1", manifest.entries.isEmpty, manifest.liveFolderIDs == nil else { throw fail("Invalid live artifact index marker.") }
+            manifest = try JSONDecoder().decode(Manifest.self, from: ArtifactLiveFolders.currentData(root: root))
+            guard manifest.version == 3, manifest.state == nil, manifest.liveFolderIDs?.isEmpty == false else { throw fail("Invalid live artifact generation.") }
+        } else {
+            guard [1, 2].contains(manifest.version), manifest.state == nil, manifest.liveFolderIDs == nil else { throw fail("Unsupported artifact index.") }
+        }
+        guard manifest.entries.count <= maximumEntries else { throw fail("Unsupported artifact index.") }
+        guard manifest.version >= 2 || manifest.entries.allSatisfy({ $0.companionIDs == nil }) else { throw fail("Invalid source-set index version.") }
         let entries = manifest.entries
         guard Set(entries.map(\.id)).count == entries.count else { throw fail("Duplicate artifact identity in the index.") }
         let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        if let live = manifest.liveFolderIDs {
+            guard live.count <= 64, Set(live).count == live.count, live.allSatisfy({ byID[$0]?.isFolder == true }) else { throw fail("Invalid live folder identities.") }
+        }
         for entry in entries {
             _ = try validName(entry.name)
             if entry.isFolder {
@@ -228,24 +251,107 @@ final class ArtifactStore {
         let active = entries.filter { $0.removal == nil }
         let siblingKeys = active.map { "\($0.parentID?.uuidString ?? "root")/\($0.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX")))" }
         guard Set(siblingKeys).count == siblingKeys.count else { throw fail("Conflicting artifact names in the index.") }
-        return entries
+        return manifest
     }
 
-    private func save(_ entries: [ArtifactEntry]) throws {
+    private func save(_ entries: [ArtifactEntry], liveFolderIDs: [UUID]? = nil) throws {
         guard entries.count <= maximumEntries else { throw fail("This workspace has reached its artifact limit.") }
+        let previous = try readManifest()
+        let live = liveFolderIDs ?? previous.liveFolderIDs ?? []
+        guard previous.version != 3 || !live.isEmpty else { throw fail("Live folder tracking cannot be silently disabled.") }
         try prepare()
         if fm.fileExists(atPath: manifestURL.path) { try checked(manifestURL, directory: false) }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        // Older binaries reject version 2 rather than silently discard companion associations.
-        let version = entries.contains { $0.companionIDs != nil } ? 2 : 1
-        try encoder.encode(Manifest(version: version, entries: entries)).write(to: manifestURL, options: .atomic)
-        // The containing directory is private (0700). No fallible operation follows the commit.
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        if live.isEmpty {
+            let version = entries.contains { $0.companionIDs != nil } ? 2 : 1
+            let data = try encoder.encode(Manifest(version: version, entries: entries))
+            guard data.count <= 8 * 1024 * 1024 else { throw fail("Artifact index is too large to save safely.") }
+            // Explicit same-directory staging avoids Foundation's implicit replacement directory,
+            // and gives imports an unambiguous commit point before rollback becomes unsafe.
+            let next = root.appendingPathComponent(".next-index-\(UUID().uuidString)")
+            defer { try? fm.removeItem(at: next) }
+            try data.write(to: next, options: .withoutOverwriting)
+            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: next.path)
+            guard Darwin.rename(next.path, manifestURL.path) == 0 else { throw fail("Could not atomically save the artifact index. Nothing was committed.") }
+        } else {
+            guard live.count <= 64, Set(live).count == live.count, live.allSatisfy({ id in entries.contains { $0.id == id && $0.isFolder } }) else { throw fail("At most 64 valid live folder handles are supported per workspace.") }
+            let plans = try live.compactMap { id -> (UUID, ArtifactTreePlan)? in
+                guard entries.contains(where: { $0.id == id && $0.removal == nil }) else { return nil }
+                return (id, try folderPlan(id, entries: entries))
+            }
+            let data = try encoder.encode(Manifest(version: 3, entries: entries, liveFolderIDs: live))
+            let marker = previous.version == 3 ? nil : root.appendingPathComponent(".next-index-\(UUID().uuidString)")
+            defer { if let marker { try? fm.removeItem(at: marker) } }
+            if let marker {
+                try encoder.encode(Manifest(version: 3, entries: [], state: "live-folders-v1")).write(to: marker, options: .withoutOverwriting)
+                try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: marker.path)
+            }
+            let prepared = try ArtifactLiveFolders.prepare(root: root, data: data, plans: plans)
+            do {
+                try prepared.publish()
+                if let marker {
+                    // Until this explicit atomic commit, legacy metadata is authoritative and no
+                    // live handle has been returned. No fallible operation follows a successful rename.
+                    guard Darwin.rename(marker.path, manifestURL.path) == 0 else {
+                        prepared.restorePointer()
+                        throw fail("Could not enable live folder storage. The legacy index remains authoritative.")
+                    }
+                }
+            } catch { prepared.discard(); throw error }
+            prepared.finish()
+        }
+        // No fallible operation follows the canonical commit; failed imports may safely roll back payloads.
         NotificationCenter.default.post(name: Self.didChange, object: root.path)
     }
 
-    private func locked<T>(_ operation: () throws -> T) rethrows -> T {
+    private func folderPlan(_ id: UUID, entries: [ArtifactEntry]) throws -> ArtifactTreePlan {
+        guard let folder = entries.first(where: { $0.id == id && $0.isFolder && $0.removal == nil }) else { throw fail("The folder is no longer available.") }
+        let children = Dictionary(grouping: entries.filter { $0.removal == nil }, by: \.parentID)
+        var pending: [(UUID, String)] = [(id, "")], directories: [String] = [], files: [ArtifactTreeFile] = []
+        while let (parent, prefix) = pending.popLast() {
+            for entry in children[parent] ?? [] {
+                let path = prefix.isEmpty ? entry.name : "\(prefix)/\(entry.name)"
+                try ArtifactMaterializer.validatePath(path)
+                if entry.isFolder { directories.append(path); pending.append((entry.id, path)) }
+                else {
+                    guard let digest = entry.digest else { throw fail("A selected file has no verified digest.") }
+                    files.append(ArtifactTreeFile(path: path, source: try managedURL(for: entry), digest: digest, byteCount: entry.byteCount))
+                }
+                guard directories.count <= 1024, files.count <= 1024 else { throw fail("A live folder exceeds its 1024-file/folder limit. No artifact change was committed.") }
+            }
+        }
+        return ArtifactTreePlan(name: folder.name, directories: directories, files: files)
+    }
+
+    /// Stable live handle, not an original location or an immutable snapshot directory.
+    /// Re-publication on Copy also repairs a view modified outside Artifacts without importing those edits.
+    func liveFolderURL(for id: UUID) throws -> URL {
+        try locked(write: true) {
+            let manifest = try readManifest()
+            guard manifest.entries.contains(where: { $0.id == id && $0.isFolder && $0.removal == nil }) else { throw fail("The folder is no longer available.") }
+            var ids = manifest.liveFolderIDs ?? []
+            if !ids.contains(id) { ids.append(id) }
+            try save(manifest.entries, liveFolderIDs: ids)
+            return ArtifactLiveFolders.publicURL(root: root, id: id)
+        }
+    }
+
+    private func locked<T>(write: Bool = false, _ operation: () throws -> T) throws -> T {
         Self.lock.lock(); defer { Self.lock.unlock() }
+        if Self.heldRoots[root.path] != nil { return try operation() }
+        if !fm.fileExists(atPath: root.path) {
+            guard write else { return try operation() } // Opening an empty shelf remains read-only.
+            try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        }
+        try checked(root, directory: true)
+        let descriptor = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard descriptor >= 0 else { throw fail("Could not open artifact storage for a transaction.") }
+        defer { close(descriptor) }
+        var result: Int32
+        repeat { result = flock(descriptor, LOCK_EX) } while result != 0 && errno == EINTR
+        guard result == 0 else { throw fail("This filesystem could not lock artifact storage. Nothing was changed.") }
+        Self.heldRoots[root.path] = descriptor
+        defer { Self.heldRoots.removeValue(forKey: root.path); _ = flock(descriptor, LOCK_UN) }
         return try operation()
     }
 
@@ -272,7 +378,7 @@ final class ArtifactStore {
     }
 
     @discardableResult func createFolder(name: String, parent: UUID?, favorite: Bool) throws -> ArtifactEntry {
-        try locked {
+        try locked(write: true) {
             var entries = try read()
             try validateParent(parent, entries: entries)
             let name = try validName(name)
@@ -286,7 +392,7 @@ final class ArtifactStore {
     }
 
     func rename(_ id: UUID, to name: String) throws {
-        try locked {
+        try locked(write: true) {
             var entries = try read()
             guard let index = entries.firstIndex(where: { $0.id == id && $0.removal == nil }) else { throw fail("Artifact not found.") }
             let name = try validName(name)
@@ -297,7 +403,7 @@ final class ArtifactStore {
     }
 
     func setFavorite(_ id: UUID, to favorite: Bool) throws {
-        try locked {
+        try locked(write: true) {
             var entries = try read()
             guard let index = entries.firstIndex(where: { $0.id == id && $0.isFolder && $0.removal == nil }) else { throw fail("Folder not found.") }
             entries[index].favorite = favorite
@@ -306,7 +412,7 @@ final class ArtifactStore {
     }
 
     func move(_ ids: Set<UUID>, to parent: UUID?) throws {
-        try locked {
+        try locked(write: true) {
             var entries = try read()
             try validateParent(parent, entries: entries)
             let moving = entries.filter { ids.contains($0.id) && $0.removal == nil }
@@ -328,7 +434,7 @@ final class ArtifactStore {
     }
 
     @discardableResult func remove(_ ids: Set<UUID>) throws -> UUID {
-        try locked {
+        try locked(write: true) {
             var entries = try read()
             let batch = UUID()
             var removed = ids
@@ -346,7 +452,7 @@ final class ArtifactStore {
     }
 
     func restore(_ batch: UUID) throws {
-        try locked {
+        try locked(write: true) {
             var entries = try read()
             let restored = entries.filter { $0.removal == batch }
             guard !restored.isEmpty else { throw fail("Nothing to undo.") }
@@ -362,7 +468,7 @@ final class ArtifactStore {
     }
 
     @discardableResult func importFiles(_ urls: [URL], parent: UUID?) throws -> [ArtifactEntry] {
-        try locked {
+        try locked(write: true) {
             var entries = try read()
             try validateParent(parent, entries: entries)
             guard !urls.isEmpty, urls.count <= 256, entries.count + urls.count <= maximumEntries else { throw fail("Import up to 256 files at once.") }
@@ -458,7 +564,7 @@ final class ArtifactStore {
 
     /// Optimistic check prevents an open chooser from overwriting another window's association edits.
     func setCompanions(for mainID: UUID, ids: [UUID], replacing expected: [UUID]) throws {
-        try locked {
+        try locked(write: true) {
             var entries = try read()
             guard let index = entries.firstIndex(where: { $0.id == mainID && $0.removal == nil }),
                   entries[index].isTeXSource else { throw fail("Choose an available TeX main document.") }

@@ -14,7 +14,7 @@ const method = (source, start, end) => {
 };
 
 test("Artifacts is built; retired Context and Operations sources are not", () => {
-  for (const file of ["ArtifactStore.swift", "iTermArtifactsView.swift", "ArtifactRenderedPreview.swift"]) {
+  for (const file of ["ArtifactStore.swift", "ArtifactMaterializer.swift", "ArtifactLiveFolders.swift", "iTermArtifactsView.swift", "ArtifactRenderedPreview.swift"]) {
     assert.equal(project.split(`/* ${file} in Sources */`).length - 1, 2);
   }
   for (const file of ["ArtifactsListPlusLight.pdf", "ArtifactsFolderOpenLight.pdf", "ArtifactsEyeLight.pdf", "ArtifactsCodeLight.pdf", "ArtifactPreview"]) {
@@ -64,6 +64,21 @@ test("source-set reference is synchronous, workspace-bound, explicit and uses on
   const target = method(view, "private func sourceSetTarget", "@objc private func showSourceSetMenu");
   assert.match(target, /target\.generation == generation/);
   assert.match(target, /target\.id == sourceSetMainID/);
+});
+
+test("Copy path is clipboard-only, workspace-bound, and does not overwrite a newer clipboard", () => {
+  const copy = method(view, "@objc private func copyPath", "@objc private func reveal()");
+  assert.match(copy, /target\.generation == generation/);
+  assert.match(copy, /liveFolderURL\(for: entry\.id\)/);
+  assert.match(copy, /store\.fileURL\(for: entry\.id\)/);
+  assert.match(copy, /pasteboard\.changeCount == changeCount/);
+  assert.match(copy, /pasteboard\.setString\(url\.path, forType: \.string\)/);
+  assert.doesNotMatch(copy, /onReferencePaths|pasteString|writeTask|resolvingSymlinksInPath/);
+  assert.match(copy, /older builds cannot open/);
+  const live = read("sources/Artifacts/ArtifactLiveFolders.swift");
+  assert.match(live, /current\/folders/);
+  assert.match(live, /Darwin\.rename/);
+  assert.match(live, /generations\/\\\(/);
 });
 
 test("the UI does not pretend paths are rich attachments or automatic model admission", () => {
