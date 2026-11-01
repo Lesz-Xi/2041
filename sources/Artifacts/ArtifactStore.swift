@@ -14,6 +14,118 @@ struct ArtifactEntry: Codable, Equatable, Identifiable {
     let digest: String?
     let storedName: String?
     var removal: UUID?
+    // One-level, explicit associations to existing managed files; never inferred by version/name.
+    var companionIDs: [UUID]? = nil
+    var isTeXSource: Bool { !isFolder && (storedName as NSString?)?.pathExtension.lowercased() == "tex" }
+}
+
+struct ArtifactSourceSet {
+    let main: ArtifactEntry
+    let members: [ArtifactEntry]
+    let urls: [URL]?
+    let bibliography: ArtifactBibliographyCheck
+    let issues: [String]
+    var summary: String { "\(members.count) \(members.count == 1 ? "file" : "files") · " + (issues.isEmpty ? "Literal bibliography names matched" : "Check sources") }
+    var explanation: String {
+        ([summary, "This checks literal filenames in the main document only, not TeX expansion, citation keys, conditionals or compilation.",
+          "Companions keep their managed paths; they are not physical siblings of the main document.",
+          "Selected files:\n" + members.map { ($0.id == main.id ? "Main: " : "Companion: ") + ($0.storedName ?? $0.name) }.joined(separator: "\n"),
+          "Declared bibliography names: " + (bibliography.declaredNames.isEmpty ? "none found" : bibliography.declaredNames.joined(separator: ", "))] + issues).joined(separator: "\n\n")
+    }
+}
+
+/// A small lexical check, not a TeX interpreter. No filesystem resolution or execution occurs here.
+struct ArtifactBibliographyCheck {
+    let declaredNames: [String]
+    let missingNames: [String]
+    let issues: [String]
+
+    static func inspect(_ source: String, companionNames: [String], truncated: Bool = false) -> Self {
+        let chars = Array(source.prefix(524_288))
+        var index = 0, declarations = 0
+        var names: [String] = [], issues: [String] = []
+        func skipSpace() {
+            while index < chars.count {
+                if chars[index].isWhitespace { index += 1 }
+                else if chars[index] == "%" { while index < chars.count && chars[index] != "\n" { index += 1 } }
+                else { break }
+            }
+        }
+        func group(_ open: Character, _ close: Character) -> String? {
+            skipSpace()
+            guard index < chars.count, chars[index] == open else { return nil }
+            index += 1
+            var result = "", depth = 1, count = 0
+            while index < chars.count && count < 4096 {
+                let char = chars[index]; index += 1; count += 1
+                if char == "%" { while index < chars.count && chars[index] != "\n" { index += 1 }; continue }
+                if char == "\\", index < chars.count {
+                    result.append(char); result.append(chars[index]); index += 1; count += 1; continue
+                }
+                if char == open { depth += 1 }
+                if char == close { depth -= 1; if depth == 0 { return result } }
+                result.append(char)
+            }
+            return nil
+        }
+        while index < chars.count && declarations < 256 && names.count + issues.count < 256 {
+            if chars[index] == "%" { while index < chars.count && chars[index] != "\n" { index += 1 }; continue }
+            guard chars[index] == "\\" else { index += 1; continue }
+            index += 1
+            let start = index
+            while index < chars.count && chars[index].isLetter { index += 1 }
+            let command = String(chars[start..<index])
+            if command.isEmpty { if index < chars.count { index += 1 }; continue }
+            if command == "verb" {
+                if index < chars.count && chars[index] == "*" { index += 1 }
+                if index < chars.count {
+                    let delimiter = chars[index]; index += 1
+                    while index < chars.count && chars[index] != delimiter && chars[index] != "\n" { index += 1 }
+                    if index < chars.count { index += 1 }
+                }
+                continue
+            }
+            if command == "begin" {
+                let saved = index
+                if let environment = group("{", "}"), ["verbatim", "verbatim*", "Verbatim", "lstlisting", "minted"].contains(environment) {
+                    let end = Array("\\end{\(environment)}")
+                    while index < chars.count && !chars[index...].starts(with: end) { index += 1 }
+                    if index < chars.count { index += end.count }
+                    else { issues.append("Unclosed \(environment) block; dependency inspection is incomplete.") }
+                } else { index = saved }
+                continue
+            }
+            guard command == "addbibresource" || command == "bibliography" else { continue }
+            declarations += 1; skipSpace()
+            if index < chars.count && chars[index] == "[" {
+                guard group("[", "]") != nil else { issues.append("Unresolved \\\(command) options."); continue }
+                issues.append("\\\(command) options were not evaluated; only its literal filename is checked.")
+            }
+            guard let argument = group("{", "}") else { issues.append("Unresolved \\\(command) argument."); continue }
+            let values = command == "bibliography" ? argument.components(separatedBy: ",") : [argument]
+            for value in values {
+                guard names.count + issues.count < 256 else { break }
+                var name = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                while name.hasPrefix("./") { name.removeFirst(2) }
+                let literal = !name.isEmpty && name.unicodeScalars.allSatisfy {
+                    CharacterSet.letters.contains($0) || CharacterSet.decimalDigits.contains($0) || "-_. ".unicodeScalars.contains($0)
+                }
+                guard literal, name != ".", name != ".." else {
+                    issues.append("Unresolved bibliography path: \(value.prefix(160)). Macros, URLs and directory layouts are not resolved."); continue
+                }
+                if command == "bibliography" && !name.lowercased().hasSuffix(".bib") { name += ".bib" }
+                if !names.contains(name) { names.append(name) }
+            }
+        }
+        if truncated || source.count > 524_288 { issues.append("Inspection limited to the first 512 KB; later dependencies are unknown.") }
+        if declarations == 256 || names.count + issues.count >= 256 { issues.append("Inspection limit reached; remaining dependencies are unknown.") }
+        if declarations == 0 { issues.append("No literal external bibliography declaration found. Embedded bibliographies need no .bib; macro-generated dependencies remain unknown.") }
+        let missing = names.filter { !companionNames.contains($0) }
+        issues += missing.map { "Missing bibliography in the selected source set: \($0). No version was substituted." }
+        let counts = Dictionary(grouping: companionNames, by: { $0 }).mapValues(\.count)
+        issues += names.filter { (counts[$0] ?? 0) > 1 }.map { "Ambiguous bibliography filename: \($0). Select one intended version explicitly." }
+        return Self(declaredNames: names, missingNames: missing, issues: issues)
+    }
 }
 
 struct ArtifactStoreError: LocalizedError {
@@ -82,7 +194,8 @@ final class ArtifactStore {
         let size = (try fm.attributesOfItem(atPath: manifestURL.path)[.size] as? NSNumber)?.intValue ?? 0
         guard size <= 8 * 1024 * 1024 else { throw fail("Artifact index is too large to open safely.") }
         let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: manifestURL))
-        guard manifest.version == 1, manifest.entries.count <= maximumEntries else { throw fail("Unsupported artifact index.") }
+        guard [1, 2].contains(manifest.version), manifest.entries.count <= maximumEntries else { throw fail("Unsupported artifact index.") }
+        guard manifest.version == 2 || manifest.entries.allSatisfy({ $0.companionIDs == nil }) else { throw fail("Invalid source-set index version.") }
         let entries = manifest.entries
         guard Set(entries.map(\.id)).count == entries.count else { throw fail("Duplicate artifact identity in the index.") }
         let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
@@ -95,6 +208,13 @@ final class ArtifactStore {
                       let digest = entry.digest, digest.count == 64,
                       digest.allSatisfy({ $0.isHexDigit }), !entry.favorite, entry.byteCount >= 0 else {
                     throw fail("Invalid file metadata.")
+                }
+            }
+            if let companions = entry.companionIDs {
+                guard entry.isTeXSource, !companions.isEmpty, companions.count <= 64,
+                      Set(companions).count == companions.count, !companions.contains(entry.id),
+                      companions.allSatisfy({ byID[$0]?.isFolder == false }) else {
+                    throw fail("Invalid source-set association.")
                 }
             }
             var seen: Set<UUID> = [entry.id]
@@ -117,7 +237,9 @@ final class ArtifactStore {
         if fm.fileExists(atPath: manifestURL.path) { try checked(manifestURL, directory: false) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        try encoder.encode(Manifest(version: 1, entries: entries)).write(to: manifestURL, options: .atomic)
+        // Older binaries reject version 2 rather than silently discard companion associations.
+        let version = entries.contains { $0.companionIDs != nil } ? 2 : 1
+        try encoder.encode(Manifest(version: version, entries: entries)).write(to: manifestURL, options: .atomic)
         // The containing directory is private (0700). No fallible operation follows the commit.
         NotificationCenter.default.post(name: Self.didChange, object: root.path)
     }
@@ -318,13 +440,71 @@ final class ArtifactStore {
     func fileURL(for id: UUID) throws -> URL {
         try locked {
             guard let entry = try read().first(where: { $0.id == id && !$0.isFolder && $0.removal == nil }) else { throw fail("File not found.") }
-            try checked(objects, directory: true)
-            let folder = objects.appendingPathComponent(entry.id.uuidString, isDirectory: true)
-            try checked(folder, directory: true)
-            guard let name = entry.storedName else { throw fail("Missing stored filename.") }
-            let url = folder.appendingPathComponent(name)
-            try checked(url, directory: false)
-            return url
+            return try managedURL(for: entry)
+        }
+    }
+
+    /// Caller holds the store lock and has validated this entry from the current manifest.
+    private func managedURL(for entry: ArtifactEntry) throws -> URL {
+        guard !entry.isFolder, entry.removal == nil else { throw fail("File not found.") }
+        try checked(objects, directory: true)
+        let folder = objects.appendingPathComponent(entry.id.uuidString, isDirectory: true)
+        try checked(folder, directory: true)
+        guard let name = entry.storedName else { throw fail("Missing stored filename.") }
+        let url = folder.appendingPathComponent(name)
+        try checked(url, directory: false)
+        return url
+    }
+
+    /// Optimistic check prevents an open chooser from overwriting another window's association edits.
+    func setCompanions(for mainID: UUID, ids: [UUID], replacing expected: [UUID]) throws {
+        try locked {
+            var entries = try read()
+            guard let index = entries.firstIndex(where: { $0.id == mainID && $0.removal == nil }),
+                  entries[index].isTeXSource else { throw fail("Choose an available TeX main document.") }
+            guard (entries[index].companionIDs ?? []) == expected else { throw fail("This source set changed in another window. Reopen Sources before saving.") }
+            let activeFiles = Set(entries.filter { !$0.isFolder && $0.removal == nil }.map(\.id))
+            guard ids.count <= 64, Set(ids).count == ids.count, !ids.contains(mainID),
+                  ids.allSatisfy({ activeFiles.contains($0) }) else { throw fail("Choose up to 64 other available files in this workspace.") }
+            entries[index].companionIDs = ids.isEmpty ? nil : ids
+            try save(entries)
+        }
+    }
+
+    /// Bounded, local-only inspection. A source set is not a directory or a compile-ready bundle.
+    func sourceSet(for mainID: UUID) throws -> ArtifactSourceSet {
+        try locked {
+            let entries = try read()
+            guard let main = entries.first(where: { $0.id == mainID && $0.removal == nil }), main.isTeXSource else {
+                throw fail("Choose an available TeX main document.")
+            }
+            let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+            let members = [main] + (main.companionIDs ?? []).compactMap { byID[$0] }
+            var urls: [URL] = [], availableNames: [String] = [], issues: [String] = []
+            for member in members {
+                do {
+                    let url = try managedURL(for: member)
+                    urls.append(url)
+                    if member.id != mainID, let name = member.storedName { availableNames.append(name) }
+                } catch { issues.append("Unavailable source: \(member.storedName ?? member.name). Re-select it or restore the removed file.") }
+            }
+            var source = "", truncated = false
+            do {
+                let handle = try FileHandle(forReadingFrom: managedURL(for: main))
+                defer { try? handle.close() }
+                let data = try handle.read(upToCount: 524_289) ?? Data()
+                truncated = data.count > 524_288
+                let prefix = data.prefix(524_288)
+                if truncated { source = String(decoding: prefix, as: UTF8.self) }
+                else {
+                    guard let text = String(data: prefix, encoding: .utf8) else { throw fail("TeX source is not readable UTF-8.") }
+                    source = text
+                }
+            } catch { issues.append("Could not inspect the main document: \(error.localizedDescription)") }
+            let bibliography = ArtifactBibliographyCheck.inspect(source, companionNames: availableNames, truncated: truncated)
+            issues += bibliography.issues
+            return ArtifactSourceSet(main: main, members: members, urls: urls.count == members.count ? urls : nil,
+                                     bibliography: bibliography, issues: issues)
         }
     }
 

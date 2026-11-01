@@ -25,7 +25,7 @@ struct ArtifactViewTests {
         try fm.createDirectory(at: work, withIntermediateDirectories: false)
         let base = root.appendingPathComponent("support")
         let source = work.appendingPathComponent("manuscript.tex")
-        try Data("\\documentclass{article}\n\\title{Test}\n".utf8).write(to: source)
+        try Data("\\documentclass{article}\n\\title{Test}\n\\addbibresource{references.v0.6.bib}\n".utf8).write(to: source)
         let notes = work.appendingPathComponent("notes.md")
         let noteText = "# Notes\nSource text\n\n" + (1...120).map { "Line \($0): a read-only Markdown preview keeps its source and native scrolling." }.joined(separator: "\n")
         try Data(noteText.utf8).write(to: notes)
@@ -220,6 +220,22 @@ struct ArtifactViewTests {
         check(previewActions.allSatisfy { $0.frame.width >= 32 && $0.frame.height >= 32 && view.bounds.contains($0.frame) }, "zooming out does not shrink preview icon targets below 32 points")
         view.chromeScale = 1; view.frame.size = NSSize(width: 528, height: 730)
         view.surfaceColor = nil; view.appearance = NSAppearance(named: .darkAqua)
+        guard let mode = view.subviews.compactMap({ $0 as? NSButton }).first(where: { $0.action == NSSelectorFromString("toggleReadablePreview") }) else { check(false,"source/preview control exists"); exit(1) }
+        check(!mode.isHidden && mode.isEnabled && mode.toolTip == "View readable preview" && mode.frame.width >= 32 && mode.frame.height >= 32 && mode.image?.representations.contains(where: { $0 is NSPDFImageRep }) == true, "Markdown exposes the bundled, usable source/preview toggle")
+        let originalSource = textView.string
+        guard let noteEntry = imported.first(where: { $0.name == "notes.md" }) else { check(false,"managed Markdown fixture exists"); exit(1) }
+        let managedNote = try store.fileURL(for: noteEntry.id)
+        let originalBytes = try Data(contentsOf: managedNote)
+        mode.performClick(nil)
+        if let reader = view.subviews.compactMap({ $0 as? ArtifactRenderedPreview }).first {
+            var rendered = false
+            reader.onFinished = { rendered = $0 }
+            pump(until: { rendered }, seconds:15)
+            check(rendered && textScroll.isHidden && mode.toolTip == "View source", "toggle opens the same Markdown in a readable renderer")
+        } else { check(false,"readable renderer is attached") }
+        mode.performClick(nil)
+        check(!textScroll.isHidden && textView.string == originalSource && view.subviews.compactMap({ $0 as? ArtifactRenderedPreview }).isEmpty, "returning to Source preserves exact text and releases the renderer")
+        check(try Data(contentsOf: managedNote) == originalBytes, "Source/Preview toggling leaves the managed file bytes unchanged")
         previewBack?.performClick(nil)
         for (query, isPDF) in [("figure.png", false), ("paper.pdf", true)] {
             search.stringValue = query; view.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: search))
@@ -284,7 +300,82 @@ struct ArtifactViewTests {
         pump { descendants(collection).compactMap { $0 as? NSTextField }.contains { $0.stringValue.contains("# Notes") } }
         try capture("light")
         check(view.layer?.backgroundColor?.alpha == 1, "light shelf paints an opaque readable surface matching its host color")
+        // Source sets use explicit existing-file selection; ordinary add-paths remains individual.
+        let bibURL = work.appendingPathComponent("references.v0.6.bib")
+        let oldBibURL = work.appendingPathComponent("references.v0.5.bib")
+        try Data("@book{right, title={Right version}}".utf8).write(to: bibURL)
+        try Data("@book{old, title={Old version}}".utf8).write(to: oldBibURL)
+        let bibs = try store.importFiles([bibURL, oldBibURL], parent: nil)
+        let texEntry = imported[0]
+        let texBytes = try Data(contentsOf: store.fileURL(for: texEntry.id))
+        search.stringValue = "manuscript.tex"
+        view.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: search))
+        pump { collection.dataSource?.collectionView(collection, numberOfItemsInSection: 0) == 1 }
+        collection.selectionIndexPaths = [IndexPath(item: 0, section: 0)]
+        if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                       context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) { collection.keyDown(with: event) }
+        guard let sources = view.subviews.compactMap({ $0 as? NSButton }).first(where: { $0.title == "Sources…" }) else { check(false,"Sources control exists"); exit(1) }
+        pump { sources.menu?.items.count == 3 }
+        view.layoutSubtreeIfNeeded()
+        check(!sources.isHidden && sources.frame.height >= 32, "TeX preview exposes a usable Sources control")
+        check(view.subviews.compactMap { $0 as? NSTextField }.contains { $0.stringValue == "1 file · Check sources" }, "missing bibliography is visible, not silently paired by version")
+        guard let choose = sources.menu?.items.first(where: { $0.title == "Choose companion files…" }),
+              let noSetReference = sources.menu?.items.first(where: { $0.title == "Add source-set paths to prompt" }) else { check(false,"source-set actions exist"); exit(1) }
+        check(!noSetReference.isEnabled, "source-set reference is disabled before companions are associated")
+        let beforeChooser = try Data(contentsOf: store.root.appendingPathComponent("manifest.json"))
+        let picker = ArtifactCompanionPicker(entries: try store.allEntries(), mainID: texEntry.id, selected: [bibs[0].id])
+        check(!picker.candidates.contains { $0.id == texEntry.id || $0.isFolder }, "companion chooser excludes the main and folders")
+        check(picker.orderedSelection == [bibs[0].id], "chooser preselects exact saved identities")
+        if let table = picker.scroll.documentView as? NSTableView,
+           let row = picker.candidates.firstIndex(where: { $0.id == bibs[1].id }),
+           let button = picker.tableView(table, viewFor: table.tableColumns.first, row: row) as? NSButton {
+            button.performClick(nil)
+            check(picker.selectedIDs.contains(bibs[1].id), "native checkbox selects the explicit other version without substitution")
+        } else { check(false,"native checkbox available") }
+        check(try Data(contentsOf: store.root.appendingPathComponent("manifest.json")) == beforeChooser, "checkbox edits do not persist before Save")
+        _ = view.perform(NSSelectorFromString("chooseCompanions:"), with: choose)
+        pump { window.attachedSheet != nil }
+        if let sheet = window.attachedSheet {
+            check(descendants(sheet.contentView ?? NSView()).contains { $0 is NSScrollView }, "actual chooser sheet contains the native file checklist")
+            window.endSheet(sheet, returnCode: .alertSecondButtonReturn); sheet.orderOut(nil)
+            pump { window.attachedSheet == nil }
+            check(try Data(contentsOf: store.root.appendingPathComponent("manifest.json")) == beforeChooser, "Cancel leaves association metadata unchanged")
+        } else { check(false,"companion sheet opens") }
+        _ = view.perform(NSSelectorFromString("chooseCompanions:"), with: choose)
+        pump { window.attachedSheet != nil }
+        if let sheet = window.attachedSheet {
+            let bibButton = descendants(sheet.contentView ?? NSView()).compactMap { $0 as? NSButton }.first { $0.title == "references.v0.6.bib" }
+            check(bibButton != nil, "sheet lists the exact requested bibliography")
+            bibButton?.performClick(nil)
+            window.endSheet(sheet, returnCode: .alertFirstButtonReturn); sheet.orderOut(nil)
+            pump { sources.menu?.items.first(where: { $0.title == "Add source-set paths to prompt" })?.isEnabled == true }
+            check(try store.sourceSet(for: texEntry.id).main.companionIDs == [bibs[0].id], "saving the actual sheet persists the explicit companion")
+        } else { check(false,"companion sheet reopens") }
+        guard let setReference = sources.menu?.items.first(where: { $0.title == "Add source-set paths to prompt" }) else { check(false,"source-set reference prepared"); exit(1) }
+        references = []
+        _ = view.perform(NSSelectorFromString("referenceSourceSet:"), with: setReference)
+        check(references == (try store.sourceSet(for: texEntry.id).urls?.map(\.path) ?? []), "explicit source-set action references main and bibliography together")
+        check(references.count == 2 && references.allSatisfy { !$0.contains("\n") && !$0.contains("\r") }, "source-set callback retains no-send path semantics")
+        references = []; addIcon.performClick(nil)
+        check(references == [try store.fileURL(for: texEntry.id).path], "ordinary add-paths icon still references only the individual file")
+        view.chromeScale = 1.25; view.frame.size = NSSize(width: 320, height: 600); view.layoutSubtreeIfNeeded()
+        check(view.bounds.contains(sources.frame) && !sources.frame.intersects(mode.frame), "Sources control fits narrow zoom without covering Source/Preview")
+        try capture("source-set-narrow-zoom")
+        view.chromeScale = 1; view.frame.size = NSSize(width: 528, height: 730); view.layoutSubtreeIfNeeded()
+        try capture("source-set")
+        let removal = try store.remove([bibs[0].id])
+        pump { sources.menu?.items.first(where: { $0.title == "Add source-set paths to prompt" })?.isEnabled == false }
+        references = []
+        _ = view.perform(NSSelectorFromString("referenceSourceSet:"), with: setReference)
+        check(references.isEmpty, "removed companion cannot produce a partial or stale reference")
+        try store.restore(removal)
+        pump { sources.menu?.items.first(where: { $0.title == "Add source-set paths to prompt" })?.isEnabled == true }
+        check(try Data(contentsOf: store.fileURL(for: texEntry.id)) == texBytes, "source-set UI preserves the main document bytes")
         view.setWorkspaceDirectory("", name: "")
+        references = []
+        _ = view.perform(NSSelectorFromString("referenceSourceSet:"), with: setReference)
+        _ = view.perform(NSSelectorFromString("chooseCompanions:"), with: choose)
+        check(references.isEmpty && window.attachedSheet == nil, "old workspace menu actions cannot reference or edit the new workspace")
         try capture("unavailable")
         check(view.subviews.compactMap { $0 as? NSButton }.filter { $0.title == "Import" || $0.toolTip == "New folder" }.allSatisfy { !$0.isEnabled },
               "no local workspace disables mutation controls")

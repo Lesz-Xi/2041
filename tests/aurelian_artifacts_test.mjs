@@ -14,10 +14,10 @@ const method = (source, start, end) => {
 };
 
 test("Artifacts is built; retired Context and Operations sources are not", () => {
-  for (const file of ["ArtifactStore.swift", "iTermArtifactsView.swift"]) {
+  for (const file of ["ArtifactStore.swift", "iTermArtifactsView.swift", "ArtifactRenderedPreview.swift"]) {
     assert.equal(project.split(`/* ${file} in Sources */`).length - 1, 2);
   }
-  for (const file of ["ArtifactsListPlusLight.pdf", "ArtifactsFolderOpenLight.pdf"]) {
+  for (const file of ["ArtifactsListPlusLight.pdf", "ArtifactsFolderOpenLight.pdf", "ArtifactsEyeLight.pdf", "ArtifactsCodeLight.pdf", "ArtifactPreview"]) {
     assert.equal(project.split(`/* ${file} in Resources */`).length - 1, 2, `${file} has one build entry and one resource-phase entry`);
   }
   for (const file of ["ContextWorkCoordinator.swift", "iTermContextWorkView.swift", "ContextWorkspaceScripts.swift", "RecordWorkflowEventBuiltInFunction.swift"]) {
@@ -52,6 +52,18 @@ test("drag initiation only exports a worker-prepared file URL", () => {
   assert.match(drag, /dragURLs\[visibleEntries\[indexPath.item\].id\]/);
   assert.doesNotMatch(drag, /fileURL\(for:|referenceURLs\(|copyRegularFile|Data\(contentsOf:/);
   assert.match(view, /setDraggingSourceOperationMask\(.copy/);
+});
+
+test("source-set reference is synchronous, workspace-bound, explicit and uses only prepared paths", () => {
+  const action = method(view, "@objc private func referenceSourceSet", "@objc private func showSourceSetCheck");
+  assert.match(action, /sourceSetTarget\(sender\)/);
+  assert.match(action, /current\.companionIDs == snapshot\.main\.companionIDs/);
+  assert.match(action, /let urls = snapshot\.urls/);
+  assert.match(action, /onReferencePaths\?\(urls\.map\(\\\.path\)\)/);
+  assert.doesNotMatch(action, /io\.async|DispatchQueue|fileURL\(for:|Data\(contentsOf:|writeTask|pasteString/);
+  const target = method(view, "private func sourceSetTarget", "@objc private func showSourceSetMenu");
+  assert.match(target, /target\.generation == generation/);
+  assert.match(target, /target\.id == sourceSetMainID/);
 });
 
 test("the UI does not pretend paths are rich attachments or automatic model admission", () => {

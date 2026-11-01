@@ -10,9 +10,14 @@ xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
   -o "$work/store-tests"
 "$work/store-tests"
 xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
-  sources/Artifacts/ArtifactStore.swift sources/Artifacts/iTermArtifactsView.swift \
+  sources/Artifacts/ArtifactStore.swift tests/aurelian_artifact_source_sets_native.swift \
+  -o "$work/source-set-tests"
+"$work/source-set-tests"
+xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
+  sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactRenderedPreview.swift sources/Artifacts/iTermArtifactsView.swift \
   tests/aurelian_artifact_view_native.swift -o "$work/view-tests"
 cp sources/Artifacts/Resources/Artifacts*Light.pdf "$work/"
+cp -R sources/Artifacts/Resources/ArtifactPreview "$work/"
 status=0
 "$work/view-tests" > "$work/view.log" 2>&1 || status=$?
 cat "$work/view.log"
@@ -21,5 +26,8 @@ if grep -Eq 'UICollectionViewFlowLayoutBreakForInvalidSizes|Unrecognized colorsp
   echo 'FAIL - native view emitted a layout or color diagnostic' >&2
   exit 1
 fi
-node --test tests/aurelian_artifacts_test.mjs
+node --test tests/aurelian_artifacts_test.mjs tests/aurelian_artifact_preview_test.mjs
+xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
+  sources/Artifacts/ArtifactRenderedPreview.swift tests/aurelian_artifact_preview_native.swift -o "$work/render-tests"
+"$work/render-tests"
 bash tools/test_context_records_isolated.sh

@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F20410000000000000000010 /* ArtifactRenderedPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000011 /* ArtifactRenderedPreview.swift */; };
+		F20410000000000000000012 /* ArtifactPreview in Resources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000013 /* ArtifactPreview */; };
+		F20410000000000000000014 /* ArtifactsEyeLight.pdf in Resources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000015 /* ArtifactsEyeLight.pdf */; };
+		F20410000000000000000016 /* ArtifactsCodeLight.pdf in Resources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000017 /* ArtifactsCodeLight.pdf */; };
 		F2041000000000000000000C /* ArtifactsListPlusLight.pdf in Resources */ = {isa = PBXBuildFile; fileRef = F2041000000000000000000D /* ArtifactsListPlusLight.pdf */; };
 		F2041000000000000000000E /* ArtifactsFolderOpenLight.pdf in Resources */ = {isa = PBXBuildFile; fileRef = F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */; };
 		F2041000000000000000000A /* ArtifactsCaretLeftLight.pdf in Resources */ = {isa = PBXBuildFile; fileRef = F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */; };
@@ -5727,6 +5731,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F20410000000000000000011 /* ArtifactRenderedPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactRenderedPreview.swift"; sourceTree = SOURCE_ROOT; };
+		F20410000000000000000013 /* ArtifactPreview */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "sources/Artifacts/Resources/ArtifactPreview"; sourceTree = SOURCE_ROOT; };
+		F20410000000000000000015 /* ArtifactsEyeLight.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "sources/Artifacts/Resources/ArtifactsEyeLight.pdf"; sourceTree = SOURCE_ROOT; };
+		F20410000000000000000017 /* ArtifactsCodeLight.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "sources/Artifacts/Resources/ArtifactsCodeLight.pdf"; sourceTree = SOURCE_ROOT; };
 		F2041000000000000000000D /* ArtifactsListPlusLight.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "sources/Artifacts/Resources/ArtifactsListPlusLight.pdf"; sourceTree = SOURCE_ROOT; };
 		F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "sources/Artifacts/Resources/ArtifactsFolderOpenLight.pdf"; sourceTree = SOURCE_ROOT; };
 		F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "sources/Artifacts/Resources/ArtifactsCaretLeftLight.pdf"; sourceTree = SOURCE_ROOT; };
@@ -9903,7 +9911,7 @@
 /* Begin PBXGroup section */
 		F20410000000000000000005 /* Artifacts */ = {
 			isa = PBXGroup;
-			children = (F20410000000000000000003 /* ArtifactStore.swift */, F20410000000000000000004 /* iTermArtifactsView.swift */, F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */, F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */, F2041000000000000000000D /* ArtifactsListPlusLight.pdf */, F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */, F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */);
+			children = (F20410000000000000000003 /* ArtifactStore.swift */, F20410000000000000000004 /* iTermArtifactsView.swift */, F20410000000000000000011 /* ArtifactRenderedPreview.swift */, F20410000000000000000013 /* ArtifactPreview */, F20410000000000000000015 /* ArtifactsEyeLight.pdf */, F20410000000000000000017 /* ArtifactsCodeLight.pdf */, F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */, F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */, F2041000000000000000000D /* ArtifactsListPlusLight.pdf */, F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */, F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */);
 			name = Artifacts;
 			sourceTree = "<group>";
 		};
@@ -19320,6 +19328,9 @@
 				F2041000000000000000000A /* ArtifactsCaretLeftLight.pdf in Resources */,
 				F2041000000000000000000C /* ArtifactsListPlusLight.pdf in Resources */,
 				F2041000000000000000000E /* ArtifactsFolderOpenLight.pdf in Resources */,
+				F20410000000000000000012 /* ArtifactPreview in Resources */,
+				F20410000000000000000014 /* ArtifactsEyeLight.pdf in Resources */,
+				F20410000000000000000016 /* ArtifactsCodeLight.pdf in Resources */,
 				F20410000000000000000007 /* PhosphorIcons-LICENSE.txt in Resources */,
 				53C5650821B8CDF5002B3167 /* PowerlineSolidLeftArrow.pdf in Resources */,
 				A65B72B41B33C07D00F947A7 /* NextTip@2x.png in Resources */,
@@ -20635,6 +20646,7 @@
 				A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */,
 				F20410000000000000000001 /* ArtifactStore.swift in Sources */,
 				F20410000000000000000002 /* iTermArtifactsView.swift in Sources */,
+				F20410000000000000000010 /* ArtifactRenderedPreview.swift in Sources */,
 				A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */,
 				A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */,
 				A6CWFR0000000000001B /* CanonicalBundleAdapter.swift in Sources */,

@@ -3,6 +3,62 @@ import AppKit
 import ImageIO
 import PDFKit
 
+private final class ArtifactSourceSetTarget: NSObject {
+    let id: UUID
+    let generation: UUID
+    init(id: UUID, generation: UUID) { self.id = id; self.generation = generation }
+}
+
+/// Virtualized native checklist: existing managed files only, never a filesystem picker.
+final class ArtifactCompanionPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    let candidates: [ArtifactEntry]
+    private let labels: [String]
+    private(set) var selectedIDs: Set<UUID>
+    let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 380, height: 240))
+    private let table = NSTableView()
+    init(entries: [ArtifactEntry], mainID: UUID, selected: [UUID]) {
+        let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        func label(_ entry: ArtifactEntry) -> String {
+            var parts = [entry.name], parent = entry.parentID
+            while let id = parent, let folder = byID[id] { parts.insert(folder.name, at: 0); parent = folder.parentID }
+            let path = parts.joined(separator: " / ")
+            return path + (entry.storedName == entry.name ? "" : " [stored: \(entry.storedName ?? entry.name)]")
+        }
+        let files = entries.filter { !$0.isFolder && $0.removal == nil && $0.id != mainID }
+        candidates = files.sorted { label($0) == label($1) ? $0.id.uuidString < $1.id.uuidString : label($0).localizedStandardCompare(label($1)) == .orderedAscending }
+        labels = candidates.map(label)
+        selectedIDs = Set(selected).intersection(Set(candidates.map(\.id)))
+        super.init()
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("companion")); column.width = 360
+        table.addTableColumn(column); table.headerView = nil; table.rowHeight = 28
+        table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
+        table.delegate = self; table.dataSource = self
+        table.setAccessibilityLabel("Available managed companion files")
+        scroll.documentView = table; scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
+        scroll.borderType = .bezelBorder
+    }
+    var orderedSelection: [UUID] { candidates.filter { selectedIDs.contains($0.id) }.map(\.id) }
+    func numberOfRows(in tableView: NSTableView) -> Int { candidates.count }
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let identifier = NSUserInterfaceItemIdentifier("companion-checkbox")
+        let button = (tableView.makeView(withIdentifier: identifier, owner: self) as? NSButton) ?? NSButton(checkboxWithTitle: "", target: self, action: #selector(toggle(_:)))
+        button.identifier = identifier; button.title = labels[row]; button.toolTip = labels[row]
+        button.setAccessibilityLabel(labels[row]); button.tag = row
+        button.state = selectedIDs.contains(candidates[row].id) ? .on : .off
+        button.frame = NSRect(x: 0, y: 0, width: tableColumn?.width ?? 360, height: 28)
+        button.autoresizingMask = [.width]; button.lineBreakMode = .byTruncatingMiddle
+        return button
+    }
+    @objc private func toggle(_ sender: NSButton) {
+        guard candidates.indices.contains(sender.tag) else { return }
+        let id = candidates[sender.tag].id
+        if sender.state == .on {
+            guard selectedIDs.count < 64 else { sender.state = .off; NSSound.beep(); return }
+            selectedIDs.insert(id)
+        } else { selectedIDs.remove(id) }
+    }
+}
+
 /// Resolve layer colors into a concrete sRGB ramp; dynamic NSColor.cgColor outside a
 /// drawing appearance can otherwise produce light cards with dark-theme text.
 private struct ArtifactPalette {
@@ -223,6 +279,13 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private var dragURLs: [UUID: URL] = [:]
     private var folderID: UUID?
     private var previewID: UUID?
+    private var previewSource: String?
+    private var previewFormat: String?
+    private var showingRenderedPreview = false
+    private var renderedPreview: ArtifactRenderedPreview?
+    private var sourceSetSnapshot: ArtifactSourceSet?
+    private var sourceSetError: String?
+    private var sourceSetGeneration = UUID()
     private var busy = false
     private var lastRemoval: UUID?
     private var observer: NSObjectProtocol?
@@ -232,6 +295,9 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private let importButton = ArtifactButton(title: "Import", target: nil, action: nil)
     private let folderButton = ArtifactButton()
     private let backButton = ArtifactButton()
+    private let previewModeButton = ArtifactButton()
+    private let sourcesButton = ArtifactButton(title: "Sources…", target: nil, action: nil)
+    private let sourceSetStatus = NSTextField(labelWithString: "")
     private let sort = NSPopUpButton()
     private let undoButton = ArtifactButton(title: "Undo remove", target: nil, action: nil)
     private let scroll = NSScrollView()
@@ -250,7 +316,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         self.storageBase = storageBase
         super.init(frame: frame)
         wantsLayer = true
-        for child in [heading, location, search, importButton, folderButton, backButton, sort, undoButton, scroll, empty,
+        for child in [heading, location, search, importButton, folderButton, backButton, previewModeButton, sourcesButton, sourceSetStatus, sort, undoButton, scroll, empty,
                       previewScroll, previewImage, pdf, addButton, revealButton] { addSubview(child) }
         heading.font = .systemFont(ofSize: 14, weight: .medium)
         location.textColor = .secondaryLabelColor
@@ -266,6 +332,11 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         configure(backButton, action: #selector(back), label: "Back to parent folder")
         backButton.title = ""; backButton.imagePosition = .imageOnly
         backButton.image = ArtifactGlyph.load("ArtifactsCaretLeftLight", size: 14) ?? NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "Back")
+        configure(previewModeButton, action: #selector(toggleReadablePreview), label: "View readable preview")
+        previewModeButton.title = ""; previewModeButton.imagePosition = .imageOnly
+        previewModeButton.setButtonType(.toggle)
+        configure(sourcesButton, action: #selector(showSourceSetMenu(_:)), label: "Paper source-set actions")
+        sourceSetStatus.lineBreakMode = .byTruncatingTail
         configure(undoButton, action: #selector(undoRemoval), label: "Undo remove")
         configure(addButton, action: #selector(referenceSelection), label: "Add file paths to the prompt without sending")
         addButton.title = ""; addButton.imagePosition = .imageOnly
@@ -380,7 +451,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
 
     private func perform(_ operation: @escaping (ArtifactStore) throws -> Void) {
         guard let store, !busy else { return }
-        busy = true; updateEnabled()
+        busy = true; sourceSetSnapshot = nil; sourceSetGeneration = UUID(); updateEnabled()
         let token = generation
         io.async { [weak self] in
             do {
@@ -393,7 +464,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
             } catch {
                 DispatchQueue.main.async {
                     guard let self, token == self.generation else { return }
-                    self.busy = false; self.updateEnabled(); self.report(error)
+                    self.busy = false; self.updateEnabled(); self.refreshSourceSet(); self.report(error)
                 }
             }
         }
@@ -411,6 +482,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         undoButton.isHidden = previewID != nil || lastRemoval == nil
         undoButton.isEnabled = !busy
         addButton.isEnabled = !busy && store != nil && previewID.flatMap({ dragURLs[$0] }) != nil
+        previewModeButton.isEnabled = !busy && previewSource != nil && previewFormat != nil
+        sourcesButton.isEnabled = !busy && store != nil
     }
     private func filter() {
         if let folderID, !entries.contains(where: { $0.id == folderID && $0.isFolder }) { self.folderID = nil }
@@ -430,7 +503,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         empty.isHidden = !visibleEntries.isEmpty || previewID != nil
         backButton.isHidden = folderID == nil && previewID == nil
         if previewID == nil { location.stringValue = folderID.flatMap { id in entries.first { $0.id == id }?.name } ?? "" }
-        updateEnabled(); needsLayout = true
+        updateEnabled(); refreshSourceSet(); needsLayout = true
     }
     func controlTextDidChange(_ obj: Notification) { filter() }
     @objc private func sortChanged() { filter() }
@@ -442,7 +515,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         layer?.backgroundColor = colors.base.cgColor
         heading.textColor = colors.primary; location.textColor = colors.secondary; empty.textColor = colors.secondary
         previewText.textColor = colors.primary
-        for button in [importButton, folderButton, backButton, undoButton, addButton, revealButton] {
+        sourceSetStatus.textColor = colors.secondary; sourceSetStatus.font = .systemFont(ofSize: 12*s)
+        for button in [importButton, folderButton, backButton, previewModeButton, sourcesButton, undoButton, addButton, revealButton] {
             button.palette = colors; button.font = .systemFont(ofSize: 13*s, weight: .regular); button.needsDisplay = true
         }
         (previewScroll.verticalScroller as? ArtifactMicroScroller)?.ink = colors.primary
@@ -452,10 +526,23 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         sort.itemArray.forEach { $0.attributedTitle = NSAttributedString(string: $0.title, attributes: [.foregroundColor: colors.secondary, .font: NSFont.systemFont(ofSize: 12*s)]) }
         let p = 16*s, w = bounds.width, inner = max(0,w-2*p)
         let previewing = previewID != nil
+        let hasReadablePreview = previewing && previewFormat != nil
+        previewModeButton.isHidden = !hasReadablePreview
+        previewModeButton.frame = NSRect(x: w-p-36*s-max(32,32*s), y: 8*s, width: max(32,32*s), height: max(32,32*s))
+        previewModeButton.image?.size = NSSize(width: 16*s, height: 16*s)
+        renderedPreview?.updatePalette(renderPalette)
         location.isHidden = !previewing && folderID == nil
-        heading.frame = NSRect(x: p, y: 15*s, width: max(0,inner-(previewing ? 40 : 104)*s), height: 18*s)
+        heading.frame = NSRect(x: p, y: 15*s, width: max(0,inner-(previewing ? (hasReadablePreview ? 80 : 40) : 104)*s), height: 18*s)
         heading.font = .systemFont(ofSize: 14*s, weight: .medium)
-        location.frame = NSRect(x: p, y: 44*s, width: inner, height: 18*s)
+        let hasSourceSet = previewing && entries.first(where: { $0.id == previewID })?.isTeXSource == true
+        sourcesButton.isHidden = !hasSourceSet; sourceSetStatus.isHidden = !hasSourceSet
+        let sourceActionSize = max(32,32*s)
+        let sourcesY = 8*s + sourceActionSize + 4*s
+        let statusY = sourcesY + sourceActionSize + 4*s
+        sourcesButton.frame = NSRect(x: w-p-86*s, y: sourcesY, width: 86*s, height: sourceActionSize)
+        sourceSetStatus.frame = NSRect(x: p, y: statusY, width: inner, height: 16*s)
+        let locationY = hasSourceSet ? sourcesY+(sourceActionSize-18*s)/2 : 44*s
+        location.frame = NSRect(x: p, y: locationY, width: max(0,inner-(hasSourceSet ? 94*s : 0)), height: 18*s)
         location.font = .systemFont(ofSize: 12*s)
         importButton.frame = NSRect(x: w-p-60*s, y: 8*s, width: 60*s, height: 32*s)
         folderButton.frame = NSRect(x: w-p-96*s, y: 8*s, width: 32*s, height: 32*s)
@@ -476,9 +563,10 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         empty.frame = NSRect(x: p, y: max(180*s,bounds.height*0.45), width: inner, height: 24*s)
         let actionSize = max(32, 32*s)
         let footerY = max(0, bounds.height - p - actionSize)
-        let previewY = 84*s
+        let previewY = hasSourceSet ? statusY+28*s : 84*s
         let previewRect = NSRect(x: p, y: previewY, width: inner, height: max(0,footerY-12*s-previewY))
         previewScroll.frame = previewRect; previewImage.frame = previewRect; pdf.frame = previewRect
+        renderedPreview?.frame = previewRect
         if previewing { backButton.frame = NSRect(x: w-p-32*s, y: 8*s, width: 32*s, height: 32*s) }
         addButton.frame = NSRect(x: p, y: footerY, width: actionSize, height: actionSize)
         revealButton.frame = NSRect(x: w-p-actionSize, y: footerY, width: actionSize, height: actionSize)
@@ -543,7 +631,41 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         if entry.isFolder { folderID = entry.id; search.stringValue = ""; filter() }
         else { preview(entry) }
     }
+    private var renderPalette: ArtifactRenderedPreview.Palette {
+        func hex(_ color: NSColor) -> String {
+            let rgb = color.usingColorSpace(.sRGB) ?? .black
+            return String(format: "#%02x%02x%02x", Int(rgb.redComponent*255), Int(rgb.greenComponent*255), Int(rgb.blueComponent*255))
+        }
+        return .init(background: hex(palette.base), foreground: hex(palette.primary), secondary: hex(palette.secondary), scale: Double(chromeScale))
+    }
+    @objc private func toggleReadablePreview() {
+        guard previewID != nil, let source = previewSource, let format = previewFormat else { return }
+        showingRenderedPreview.toggle()
+        if showingRenderedPreview {
+            let reader = ArtifactRenderedPreview(frame: previewScroll.frame)
+            renderedPreview = reader; addSubview(reader)
+            reader.render(source: source, format: format, palette: renderPalette)
+            previewScroll.isHidden = true
+        } else {
+            renderedPreview?.removeFromSuperview(); renderedPreview = nil
+            previewScroll.isHidden = false
+        }
+        updatePreviewModeControl(); needsLayout = true
+    }
+    private func updatePreviewModeControl() {
+        let label = showingRenderedPreview ? "View source" : "View readable preview"
+        previewModeButton.setAccessibilityLabel(label); previewModeButton.toolTip = label
+        previewModeButton.state = showingRenderedPreview ? .on : .off
+        let resource = showingRenderedPreview ? "ArtifactsCodeLight" : "ArtifactsEyeLight"
+        let fallback = showingRenderedPreview ? "chevron.left.forwardslash.chevron.right" : "eye"
+        previewModeButton.image = ArtifactGlyph.load(resource, size: 16*chromeScale) ?? NSImage(systemSymbolName: fallback, accessibilityDescription: label)
+    }
     private func showPreview(_ show: Bool) {
+        if !show {
+            renderedPreview?.removeFromSuperview(); renderedPreview = nil
+            previewSource = nil; previewFormat = nil; showingRenderedPreview = false
+        }
+        previewModeButton.isHidden = !show || previewFormat == nil
         [search, importButton, folderButton, sort, scroll].forEach { $0.isHidden = show }
         undoButton.isHidden = show || lastRemoval == nil
         [previewScroll, previewImage, pdf].forEach { $0.isHidden = true }
@@ -554,9 +676,15 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
     private func preview(_ entry: ArtifactEntry) {
         guard let store else { return }
+        renderedPreview?.removeFromSuperview(); renderedPreview = nil
+        previewSource = nil; showingRenderedPreview = false
+        let extensionName = (entry.name as NSString).pathExtension.lowercased()
+        previewFormat = ["md", "markdown", "tex"].contains(extensionName) ? (extensionName == "tex" ? "tex" : "markdown") : nil
+        updatePreviewModeControl()
         previewID = entry.id; previewGeneration = UUID()
         let token = previewGeneration
         showPreview(true); backButton.isHidden = false; empty.isHidden = true
+        refreshSourceSet(); updateEnabled()
         location.stringValue = "\(entry.name.pathExtensionLabel) · \(ByteCountFormatter.string(fromByteCount: entry.byteCount, countStyle: .file)) · Read only"
         previewText.string = "Loading…"; previewScroll.isHidden = false
         io.async { [weak self] in
@@ -578,7 +706,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
                 let document = isPDF ? PDFDocument(url: url) : nil
                 DispatchQueue.main.async {
                     guard let self, token == self.previewGeneration, self.previewID == entry.id else { return }
-                    self.dragURLs[entry.id] = url; self.updateEnabled()
+                    self.dragURLs[entry.id] = url
+                    self.previewSource = text; self.updateEnabled()
                     self.previewScroll.isHidden = image != nil || document != nil
                     self.previewImage.image = image; self.previewImage.isHidden = image == nil
                     self.pdf.document = document; self.pdf.isHidden = document == nil
@@ -593,6 +722,114 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         else if let id = folderID { folderID = entries.first { $0.id == id }?.parentID }
         filter()
     }
+    private var sourceSetMainID: UUID? {
+        if let id = previewID { return entries.first(where: { $0.id == id && $0.isTeXSource })?.id }
+        return selection.count == 1 && selection[0].isTeXSource ? selection[0].id : nil
+    }
+    func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) { refreshSourceSet() }
+    func collectionView(_ collectionView: NSCollectionView, didDeselectItemsAt indexPaths: Set<IndexPath>) { refreshSourceSet() }
+
+    private func refreshSourceSet() {
+        sourceSetGeneration = UUID(); sourceSetSnapshot = nil; sourceSetError = nil
+        sourceSetStatus.stringValue = "Checking source filenames…"
+        sourceSetStatus.toolTip = "Literal bibliography check only; not compilation."
+        sourcesButton.menu = nil
+        guard let id = sourceSetMainID, let store else { return }
+        let token = sourceSetGeneration, workspace = generation
+        io.async { [weak self] in
+            let result = Result { try store.sourceSet(for: id) }
+            DispatchQueue.main.async {
+                guard let self, self.generation == workspace, self.sourceSetGeneration == token, self.sourceSetMainID == id else { return }
+                switch result {
+                case .success(let snapshot):
+                    self.sourceSetSnapshot = snapshot
+                    self.sourceSetStatus.stringValue = snapshot.summary
+                    self.sourceSetStatus.toolTip = snapshot.explanation
+                case .failure(let error):
+                    self.sourceSetError = error.localizedDescription
+                    self.sourceSetStatus.stringValue = "Source check unavailable"
+                    self.sourceSetStatus.toolTip = error.localizedDescription
+                }
+                self.sourcesButton.menu = self.makeSourceSetMenu(id)
+            }
+        }
+    }
+    private func makeSourceSetMenu(_ id: UUID) -> NSMenu {
+        let menu = NSMenu()
+        let target = ArtifactSourceSetTarget(id: id, generation: generation)
+        func add(_ title: String, _ action: Selector, enabled: Bool = true) {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = self; item.representedObject = target; item.isEnabled = enabled
+        }
+        menu.autoenablesItems = false
+        add("Choose companion files…", #selector(chooseCompanions(_:)), enabled: !busy)
+        let snapshot = sourceSetSnapshot.flatMap { $0.main.id == id ? $0 : nil }
+        add("Add source-set paths to prompt", #selector(referenceSourceSet(_:)),
+            enabled: !busy && snapshot?.urls != nil && (snapshot?.members.count ?? 0) > 1)
+        add("Bibliography check…", #selector(showSourceSetCheck(_:)), enabled: !busy && (snapshot != nil || sourceSetError != nil))
+        return menu
+    }
+    private func sourceSetTarget(_ sender: NSMenuItem) -> UUID? {
+        guard !busy, let target = sender.representedObject as? ArtifactSourceSetTarget,
+              target.generation == generation, target.id == sourceSetMainID else { return nil }
+        return target.id
+    }
+    @objc private func showSourceSetMenu(_ sender: NSButton) {
+        guard let id = sourceSetMainID, !busy else { return }
+        let menu = makeSourceSetMenu(id)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.maxY), in: sender)
+    }
+    @objc private func referenceSourceSet(_ sender: NSMenuItem) {
+        guard let id = sourceSetTarget(sender), let snapshot = sourceSetSnapshot, snapshot.main.id == id,
+              let current = entries.first(where: { $0.id == id }), current.companionIDs == snapshot.main.companionIDs,
+              let urls = snapshot.urls, urls.count > 1,
+              snapshot.members.allSatisfy({ member in entries.contains(where: { $0.id == member.id }) }) else { return }
+        // Worker-prepared paths, synchronously delivered on the explicit click; never send or retarget later.
+        onReferencePaths?(urls.map(\.path))
+    }
+    @objc private func showSourceSetCheck(_ sender: NSMenuItem) {
+        guard let id = sourceSetTarget(sender), let window else { return }
+        let alert = NSAlert(); alert.messageText = "Paper sources"
+        alert.informativeText = "Filename checks are not proof of citation resolution or a compile-ready project."
+        let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 380, height: 220))
+        text.isEditable = false; text.isSelectable = true
+        text.font = .systemFont(ofSize: 12); text.textContainerInset = NSSize(width: 8, height: 8)
+        text.autoresizingMask = [.width]; text.isVerticallyResizable = true
+        text.textContainer?.widthTracksTextView = true
+        text.string = sourceSetSnapshot.flatMap { $0.main.id == id ? $0.explanation : nil } ?? sourceSetError ?? "Source check unavailable."
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 380, height: 220))
+        scroll.documentView = text; scroll.hasVerticalScroller = true
+        alert.accessoryView = scroll
+        alert.addButton(withTitle: "Done"); alert.beginSheetModal(for: window)
+    }
+    @objc private func chooseCompanions(_ sender: NSMenuItem) {
+        guard let id = sourceSetTarget(sender), let store else { return }
+        let token = generation
+        io.async { [weak self] in
+            do {
+                let entries = try store.allEntries()
+                guard let main = entries.first(where: { $0.id == id && $0.isTeXSource }) else { return }
+                DispatchQueue.main.async {
+                    guard let self, self.generation == token, self.sourceSetMainID == id, !self.busy, let window = self.window else { return }
+                    let picker = ArtifactCompanionPicker(entries: entries, mainID: id, selected: main.companionIDs ?? [])
+                    let alert = NSAlert(); alert.messageText = "Companion files for \(main.name)"
+                    alert.informativeText = "Choose up to 64 existing files. Names do not imply a version match. Saving replaces this association; unavailable companions are omitted. No source bytes or paths change. Older builds cannot open a shelf while source-set associations are stored."
+                    alert.accessoryView = picker.scroll
+                    alert.addButton(withTitle: "Save companions"); alert.addButton(withTitle: "Cancel")
+                    alert.beginSheetModal(for: window) { [weak self, picker] response in
+                        guard response == .alertFirstButtonReturn, let self, self.generation == token,
+                              self.entries.contains(where: { $0.id == id && $0.isTeXSource }) else { return }
+                        guard !self.busy else {
+                            self.report(ArtifactStoreError(message: "The shelf is refreshing. Reopen Sources before saving companions.")); return
+                        }
+                        let ids = picker.orderedSelection
+                        self.perform { try $0.setCompanions(for: id, ids: ids, replacing: main.companionIDs ?? []) }
+                    }
+                }
+            } catch { DispatchQueue.main.async { if self?.generation == token && self?.sourceSetMainID == id { self?.report(error) } } }
+        }
+    }
+
     @objc private func importFiles() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false; panel.canChooseFiles = true
@@ -670,11 +907,15 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         }
     }
     private func menuForSelection(_ path: IndexPath?) -> NSMenu? {
-        let menu = NSMenu()
+        let menu = NSMenu(); menu.autoenablesItems = false
         func add(_ title: String, _ action: Selector) { let item = menu.addItem(withTitle: title, action: action, keyEquivalent: ""); item.target = self }
         if path != nil {
             if selection.allSatisfy({ !$0.isFolder }) {
                 add("Add paths to prompt", #selector(referenceSelection)); add("Reveal in Finder", #selector(reveal))
+            }
+            if selection.count == 1 && selection[0].isTeXSource {
+                let sourceMenu = makeSourceSetMenu(selection[0].id)
+                for item in sourceMenu.items { sourceMenu.removeItem(item); menu.addItem(item) }
             }
             if selection.count == 1 { add("Rename…", #selector(renameSelection)) }
             let move = NSMenu()
