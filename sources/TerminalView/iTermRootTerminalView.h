@@ -18,7 +18,6 @@
 @protocol iTermTabBarControlViewDelegate;
 @class iTermToolbeltView;
 @class iTermWorkspaceArtifact;
-@class iTermContextSnapshot;
 @class iTermWorkspaceRailView;
 @class iTermWorkspaceFilesTreeView;
 @class iTermWorkspaceFileViewerView;
@@ -98,27 +97,9 @@
 - (void)rootTerminalView:(iTermRootTerminalView *)sender
     didRequestSaveWorkspaceSidecarFileAtPath:(NSString *)path
                                     contents:(NSString *)contents;
-// Context panel Artifact admit/revoke. Digest is the artifact's currentDigest
-// as reported by the row at click time, so the approval binds to an exact
-// version — see iTermWorkspaceArtifact.h.
+// Explicit user request: insert local file paths into an idle agent composer, never send.
 - (void)rootTerminalView:(iTermRootTerminalView *)sender
-didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
-                   digest:(NSString *)digest;
-- (void)rootTerminalView:(iTermRootTerminalView *)sender
-didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
-- (void)rootTerminalViewDidRequestImportWorkRecord:(iTermRootTerminalView *)sender;
-- (void)rootTerminalViewDidRequestResetWorkRecord:(iTermRootTerminalView *)sender;
-- (void)rootTerminalView:(iTermRootTerminalView *)sender
-didRequestRunWorkspaceScript:(NSString *)kind;
-- (void)rootTerminalView:(iTermRootTerminalView *)sender
-didRequestPromptCompanion:(NSString *)kind;
-- (void)rootTerminalView:(iTermRootTerminalView *)sender
-didRequestSaveWorkspaceScript:(NSString *)kind
-                    body:(NSString *)body;
-- (void)rootTerminalView:(iTermRootTerminalView *)sender
-         didSelectWorkID:(NSString *)workID;
-- (void)rootTerminalView:(iTermRootTerminalView *)sender
-didRequestInspectWorkLocator:(NSString *)locator;
+    didRequestReferenceArtifactPaths:(NSArray<NSString *> *)paths;
 @end
 
 extern const NSInteger iTermRootTerminalViewWindowNumberLabelMargin;
@@ -221,17 +202,7 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 - (void)windowTitleDidChangeTo:(NSString *)title;
 - (void)workspaceSidecarWorkspaceNameDidChangeTo:(NSString *)workspaceName;
 - (void)workspaceSidecarDirectoryDidChangeTo:(NSString *)directory fileItems:(NSArray<NSDictionary *> *)fileItems;
-// Push the newest work-mode artifact into the Sidecar Console (mode 0). Nil path
-// clears it so the Console falls back to the provenance empty state.
-- (void)workspaceSidecarDidChangeActiveArtifactPath:(NSString *)path
-                                           contents:(NSString *)contents
-                                               type:(NSString *)type
-                                             status:(NSString *)status
-                                              title:(NSString *)title;
-// Pushes the full Context panel Artifacts list (the code-change artifact +
-// every ledger doc) into the sidecar. See iTermWorkspaceArtifact.h.
-- (void)workspaceSidecarDidChangeArtifacts:(NSArray<iTermWorkspaceArtifact *> *)artifacts;
-- (void)workspaceSidecarDidChangeContextSnapshot:(iTermContextSnapshot *)snapshot;
+- (void)workspaceArtifactsDirectoryDidChangeTo:(NSString *)directory name:(NSString *)name;
 - (BOOL)workspaceSidecarCanUseChosenSource;
 - (void)workspaceSidecarPreviewMarkdownFileAtPath:(NSString *)path
                                             title:(NSString *)title

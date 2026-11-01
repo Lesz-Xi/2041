@@ -1,0 +1,64 @@
+// Source-boundary regressions. Native behavior is exercised by tools/test_artifacts.sh.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
+const project = read("iTerm2.xcodeproj/project.pbxproj");
+const host = read("sources/TerminalView/PseudoTerminal.m");
+const root = read("sources/TerminalView/iTermRootTerminalView.m");
+const view = read("sources/Artifacts/iTermArtifactsView.swift");
+const method = (source, start, end) => {
+  const a = source.indexOf(start); assert.notEqual(a, -1, start);
+  const b = source.indexOf(end, a + start.length); assert.notEqual(b, -1, end);
+  return source.slice(a, b);
+};
+
+test("Artifacts is built; retired Context and Operations sources are not", () => {
+  for (const file of ["ArtifactStore.swift", "iTermArtifactsView.swift"]) {
+    assert.equal(project.split(`/* ${file} in Sources */`).length - 1, 2);
+  }
+  for (const file of ["ArtifactsListPlusLight.pdf", "ArtifactsFolderOpenLight.pdf"]) {
+    assert.equal(project.split(`/* ${file} in Resources */`).length - 1, 2, `${file} has one build entry and one resource-phase entry`);
+  }
+  for (const file of ["ContextWorkCoordinator.swift", "iTermContextWorkView.swift", "ContextWorkspaceScripts.swift", "RecordWorkflowEventBuiltInFunction.swift"]) {
+    assert.ok(!project.includes(`/* ${file} in Sources */`), `${file} is not in production sources`);
+  }
+  assert.doesNotMatch(read("sources/Language/iTermBuiltInFunctions.m"), /\[iTermRecordWorkflowEventBuiltInFunction registerBuiltInFunction\]/);
+  assert.doesNotMatch(root, /iTermContextWorkView|didRequestRunWorkspaceScript|_contextWorkView/);
+  assert.doesNotMatch(host, /runWorkspaceScript:|didRequestRunWorkspaceScript|contextWorkCoordinator/);
+});
+
+test("path reference binds to the current idle local agent and uses the session paste API", () => {
+  const action = method(host, "didRequestReferenceArtifactPaths:(NSArray<NSString *> *)paths {", "- (void)rootTerminalView:(iTermRootTerminalView *)sender\n    didRequestOpenWorkspaceSidecarPath:");
+  assert.match(action, /PTYSession \*session = self.currentSession;/);
+  assert.match(action, /workspaceBranchKindForTab:self.currentTab/);
+  assert.match(action, /iTermWorkspaceBranchStateRunning/);
+  assert.match(action, /\[session textViewIsOnLocalhost\]/);
+  assert.match(action, /NSCharacterSet.controlCharacterSet/);
+  assert.match(action, /\[session pasteString:[\s\S]*flags:0\]/);
+  assert.doesNotMatch(action, /\[session\.textview pasteString:|\[session writeTask:|filesTreeIdleAgentSession|append.*@"\\n"/);
+});
+
+test("Artifacts follows the matching project, not a stale Context pin or unrelated first project", () => {
+  const selection = method(host, "- (NSString *)workspaceArtifactsDirectory {", "- (void)updateWorkspaceSidecarContents {");
+  assert.match(selection, /textViewIsOnLocalhost/);
+  assert.match(selection, /path.length > matched.length/);
+  assert.doesNotMatch(selection, /firstObject|workspaceSidecarSourceDirectory/);
+  assert.match(root, /setWorkspaceDirectory:directory/);
+});
+
+test("drag initiation only exports a worker-prepared file URL", () => {
+  const drag = method(view, "pasteboardWriterForItemAt indexPath:", "    func collectionView(_ collectionView: NSCollectionView, validateDrop");
+  assert.match(drag, /dragURLs\[visibleEntries\[indexPath.item\].id\]/);
+  assert.doesNotMatch(drag, /fileURL\(for:|referenceURLs\(|copyRegularFile|Data\(contentsOf:/);
+  assert.match(view, /setDraggingSourceOperationMask\(.copy/);
+});
+
+test("the UI does not pretend paths are rich attachments or automatic model admission", () => {
+  assert.match(view, /configure\(addButton, action: #selector\(referenceSelection\), label: "Add file paths to the prompt without sending"\)/);
+  assert.match(view, /add\("Add paths to prompt", #selector\(referenceSelection\)\)/);
+  assert.doesNotMatch(view, /"In prompt"|"Attached"|"Uploaded"/);
+  assert.match(view, /read\(upToCount: 524_288\)/);
+  assert.match(view, /kCGImageSourceThumbnailMaxPixelSize: 1024/);
+  assert.match(view, /view\.cacheDisplay|previewText\.isEditable = false/);
+});

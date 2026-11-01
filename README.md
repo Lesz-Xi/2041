@@ -21,7 +21,7 @@ Aurelian is a macOS terminal built on iTerm2's mature core — VT100 emulation, 
 Two structural additions define Aurelian:
 
 - **Files Rail** (`⌘B`) — a native left-hand explorer for the working tree: open editors, project folders, and git changes, with a `+` menu that spawns Shell, Agent, Browser, or Canvas into the workspace.
-- **Sidecar** — a right-hand contextual panel with three modes: **Context** (the source driving the current session), **Web** (the sole browsing surface — see below), and **Design**. It docks alongside the terminal or expands to a full-width overlay for markdown/canvas previews.
+- **Sidecar** — a right-hand panel with three modes: **Artifacts** (workspace-local imported files), **Web** (the sole browsing surface — see below), and **Design**. It docks alongside the terminal or expands to a full-width overlay for markdown/canvas previews.
 
 Browsing is consolidated entirely into the Sidecar's Web mode. There is no main-view browser tab: bookmarks, history, and settings are backed by a shared `BrowserDatabase` and surfaced through the Sidecar's own menu, so the terminal's tab strip stays reserved for shells, agents, and canvases.
 
@@ -31,7 +31,8 @@ Aurelian keeps iTerm2's Python scripting API, trigger system, and profile model 
 
 **Workspace architecture**
 - **Files Rail** — left-hand project explorer (open editors, tree, changes) with a unified "new" menu (Shell / Agent / Browser / Canvas).
-- **Sidecar** — Context / Web / Design in one dockable or overlay panel, GPU-composited for smooth resize and scroll.
+- **Sidecar** — Artifacts / Web / Design in one dockable or overlay panel.
+- **Artifacts** — import local copies, organize nested folders, favorite folders, search, preview supported files read-only, and explicitly add file paths to an idle local agent prompt. Import does not upload, execute, attach, or send. Context and its Operations/Setup/Run controls are retired; historical records and existing workspace scripts are not deleted.
 - **Unified browsing** — one browser surface (Sidecar Web mode) instead of a separate main-view browser session; bookmarks and history share a single database.
 - **Agent-oriented sessions** — the rail's Agent kind launches a configurable CLI (preference-driven, not hardcoded) for AI-assisted terminal workflows.
 
@@ -52,6 +53,16 @@ Aurelian keeps iTerm2's Python scripting API, trigger system, and profile model 
 - **Open Quickly** — `⌘⇧O` searches across all sessions by tab title, command, hostname, directory, or badge.
 
 ---
+
+### Artifacts boundaries
+
+Artifacts follows the current local session's longest matching project root, or its local working directory when no project matches. Managed copies live in `~/Library/Application Support/2041/Artifacts/<workspace-hash>/`, separate from the project Files Rail. Renaming or moving a shelf item preserves its managed path. Remove is reversible and retains payloads for existing references; it is not secure deletion or disk reclamation. Copies do not synchronize with originals.
+
+Markdown and LaTeX preview as source text, not rendered/compiled output. Text previews are limited to 512 KB; image previews are bounded thumbnails; PDFs use PDFKit. Unknown formats remain stored and referenceable without claiming preview support. Favorites change navigation ordering only.
+
+**Add paths to prompt** inserts escaped local paths through the current agent session's paste API, without a newline. This is not rich attachment admission or proof that the receiving model read a file. Ordinary terminal file drops keep their existing behavior. No separate Twin-Sparrow code was changed for this fallback.
+
+Run focused storage, offscreen AppKit, and source-boundary checks with `bash tools/test_artifacts.sh`. These checks do not launch 2041 or establish real-TUI end-to-end behavior. See [Artifacts integration and verification](docs/handoffs/2041-artifacts-integration.md) for the implementation boundary and remaining runtime checks.
 
 ## Installation
 

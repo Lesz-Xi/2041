@@ -176,7 +176,6 @@ NSString *iTermNamespaceFromSignature(NSString *signature) {
     [iTermURLEncodeBuiltInFunction registerBuiltInFunction];
     [iTermTmuxFormatBuiltInFunction registerBuiltInFunction];
     [iTermSetStatusBuiltInFunction registerBuiltInFunction];
-    [iTermRecordWorkflowEventBuiltInFunction registerBuiltInFunction];
 }
 
 + (instancetype)sharedInstance {

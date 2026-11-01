@@ -1,0 +1,25 @@
+#!/bin/bash
+# Focused native tests: private temporary stores and an offscreen AppKit harness.
+# Does not build/launch 2041, install dependencies, or use a real agent/session.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d "${TMPDIR:-/tmp}/2041-artifacts.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
+  sources/Artifacts/ArtifactStore.swift tests/aurelian_artifact_store_native.swift \
+  -o "$work/store-tests"
+"$work/store-tests"
+xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
+  sources/Artifacts/ArtifactStore.swift sources/Artifacts/iTermArtifactsView.swift \
+  tests/aurelian_artifact_view_native.swift -o "$work/view-tests"
+cp sources/Artifacts/Resources/Artifacts*Light.pdf "$work/"
+status=0
+"$work/view-tests" > "$work/view.log" 2>&1 || status=$?
+cat "$work/view.log"
+if [[ "$status" != 0 ]]; then exit "$status"; fi
+if grep -Eq 'UICollectionViewFlowLayoutBreakForInvalidSizes|Unrecognized colorspace|Bad colorspace name' "$work/view.log"; then
+  echo 'FAIL - native view emitted a layout or color diagnostic' >&2
+  exit 1
+fi
+node --test tests/aurelian_artifacts_test.mjs
+bash tools/test_context_records_isolated.sh

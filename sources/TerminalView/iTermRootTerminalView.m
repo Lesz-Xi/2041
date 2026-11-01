@@ -84,10 +84,6 @@ static const CGFloat kWorkspaceBrowserSidecarMaximumWidth = 1600;
 static const CGFloat kWorkspaceBrowserSidecarMaximumWidthAsFractionOfWindow = 0.82;
 static const CGFloat kWorkspaceMinimumTerminalLayoutWidth = 160;
 static const CGFloat kWorkspaceSidecarInset = 12;
-// Artifact cards: two comfortable text lines + card padding, with a gap
-// between stacked cards so each reads as its own admittable object.
-static const CGFloat kWorkspaceSidecarArtifactCardHeight = 56;
-static const CGFloat kWorkspaceSidecarArtifactCardGap = 8;
 static const CGFloat kWorkspaceSidecarAppleTVButtonWidth = 40;
 static NSString *const iTermWorkspaceSidecarAppleTVButtonTitle = @" tv";
 static NSString *const iTermWorkspaceDesignLabMessageHandlerName = @"aurelianDesignLab";
@@ -95,19 +91,6 @@ static NSString *const iTermWorkspaceDesignLabMessageHandlerName = @"aurelianDes
 static BOOL iTermWorkspaceSidecarPathIsHTMLFile(NSString *path) {
     NSString *extension = path.pathExtension.lowercaseString;
     return [extension isEqualToString:@"html"] || [extension isEqualToString:@"htm"];
-}
-
-// Warm brass accent, shared by the Stale gate color and the Re-admit button tint.
-static NSColor *iTermSidecarFileRowBrass(void) {
-    static NSColor *color;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        color = [NSColor colorWithCalibratedRed:201.0 / 255.0
-                                          green:163.0 / 255.0
-                                           blue:90.0 / 255.0
-                                          alpha:1.0];
-    });
-    return color;
 }
 
 static NSString *const iTermWorkspaceChromeThemePreferenceKey = @"NoSyncWorkspaceChromeTheme";
@@ -337,26 +320,8 @@ typedef struct {
 - (void)workspaceSidecarViewDidFinishResize:(iTermWorkspaceSidecarView *)sidecarView;
 - (void)workspaceSidecarViewDidChangeMode:(iTermWorkspaceSidecarView *)sidecarView;
 - (void)workspaceSidecarViewDidRequestToggleExpanded:(iTermWorkspaceSidecarView *)sidecarView;
-// Context panel Artifact admit/revoke. Digest is the artifact's currentDigest
-// at the moment of the click, so the approval binds to an exact version.
 - (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
-                       digest:(NSString *)digest;
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-didRequestRevokeArtifactWithIdentifier:(NSString *)identifier;
-- (void)workspaceSidecarViewDidRequestImportWorkRecord:(iTermWorkspaceSidecarView *)sidecarView;
-- (void)workspaceSidecarViewDidRequestResetWorkRecord:(iTermWorkspaceSidecarView *)sidecarView;
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-didRequestRunWorkspaceScript:(NSString *)kind;
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-didRequestPromptCompanion:(NSString *)kind;
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-didRequestSaveWorkspaceScript:(NSString *)kind
-                    body:(NSString *)body;
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-           didSelectWorkID:(NSString *)workID;
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-    didRequestInspectLocator:(NSString *)locator;
+    didRequestReferenceArtifactPaths:(NSArray<NSString *> *)paths;
 @end
 
 @protocol iTermWorkspaceRailIconStripViewDelegate;
@@ -990,574 +955,6 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 @end
 
 
-@interface iTermWorkspaceSidecarArtifactStackView : NSView
-@end
-
-@implementation iTermWorkspaceSidecarArtifactStackView
-
-- (BOOL)isFlipped {
-    return YES;
-}
-
-@end
-
-// One compact card per Artifact (the code-change working set, or a ledger
-// doc). Owns two interactions — body click to expand into the trust ladder,
-// and an Admit/Revoke button — so it hand-rolls hit-testing rather than
-// leaning on NSControl's single target/action.
-@class iTermWorkspaceSidecarArtifactRowView;
-@protocol iTermWorkspaceSidecarArtifactRowViewDelegate<NSObject>
-- (void)artifactRowViewDidClickBody:(iTermWorkspaceSidecarArtifactRowView *)row;
-// The row already knows its own gate, so a single toggle covers both
-// directions; the delegate reads row.artifact.gate to decide admit vs revoke.
-- (void)artifactRowViewDidToggleAdmit:(iTermWorkspaceSidecarArtifactRowView *)row;
-@end
-
-static NSString *iTermWorkspaceArtifactKindGlyph(iTermWorkspaceArtifactKind kind) {
-    switch (kind) {
-        case iTermWorkspaceArtifactKindCodeChange: return @"arrow.triangle.branch";
-        case iTermWorkspaceArtifactKindPlan: return @"checklist";
-        case iTermWorkspaceArtifactKindDebug: return @"ladybug";
-        case iTermWorkspaceArtifactKindLearn: return @"book";
-        case iTermWorkspaceArtifactKindResearch: return @"magnifyingglass";
-        case iTermWorkspaceArtifactKindLedgerOther: return @"text.alignleft";
-    }
-    return @"doc";
-}
-
-static NSString *iTermWorkspaceArtifactGateWord(iTermWorkspaceArtifactGate gate) {
-    switch (gate) {
-        case iTermWorkspaceArtifactGateLocked: return @"Not admitted";
-        // Reserved: no evaluator exists in v1, so this word is currently unreachable
-        // (-[iTermWorkspaceArtifact gate] never returns Blocked). Kept distinct from
-        // "Not admitted" for when a future evaluator can actually fail a check.
-        case iTermWorkspaceArtifactGateBlocked: return @"Blocked";
-        case iTermWorkspaceArtifactGateStale: return @"Stale — re-admit";
-        case iTermWorkspaceArtifactGateReady: return @"Admitted";
-    }
-    return @"";
-}
-
-static NSColor *iTermWorkspaceArtifactGateColor(iTermWorkspaceArtifactGate gate, BOOL lightTheme) {
-    switch (gate) {
-        case iTermWorkspaceArtifactGateLocked:
-            return lightTheme ? [NSColor colorWithCalibratedWhite:0.42 alpha:0.85]
-                              : [NSColor colorWithCalibratedWhite:0.72 alpha:0.85];
-        // Reserved (see iTermWorkspaceArtifactGateWord); distinct red so a future
-        // evaluator failure reads unambiguously worse than "just not admitted yet."
-        case iTermWorkspaceArtifactGateBlocked:
-            return lightTheme ? [NSColor colorWithCalibratedRed:0.66 green:0.28 blue:0.24 alpha:1.0]
-                              : [NSColor colorWithCalibratedRed:0.84 green:0.46 blue:0.42 alpha:1.0];
-        case iTermWorkspaceArtifactGateStale:
-            return iTermSidecarFileRowBrass();
-        case iTermWorkspaceArtifactGateReady:
-            return lightTheme ? [NSColor colorWithCalibratedRed:0.24 green:0.52 blue:0.30 alpha:1.0]
-                              : [NSColor colorWithCalibratedRed:0.52 green:0.78 blue:0.55 alpha:1.0];
-    }
-    return NSColor.secondaryLabelColor;
-}
-
-@interface iTermWorkspaceSidecarArtifactRowView : NSControl
-@property(nonatomic, strong) iTermWorkspaceArtifact *artifact;
-@property(nonatomic) BOOL rowExpanded;
-@property(nonatomic, weak) id<iTermWorkspaceSidecarArtifactRowViewDelegate> rowDelegate;
-@end
-
-@implementation iTermWorkspaceSidecarArtifactRowView {
-    NSButton *_admitButton;
-    NSTrackingArea *_trackingArea;
-    BOOL _hovered;
-    BOOL _pressed;
-}
-
-- (instancetype)initWithFrame:(NSRect)frameRect {
-    self = [super initWithFrame:frameRect];
-    if (self) {
-        self.wantsLayer = YES;
-        _admitButton = [[NSButton alloc] initWithFrame:NSZeroRect];
-        _admitButton.bezelStyle = NSBezelStyleRecessed;
-        _admitButton.controlSize = NSControlSizeMini;
-        _admitButton.font = [NSFont systemFontOfSize:10 weight:NSFontWeightMedium];
-        _admitButton.refusesFirstResponder = YES;
-        _admitButton.target = self;
-        _admitButton.action = @selector(admitButtonDidClick:);
-        [self addSubview:_admitButton];
-    }
-    return self;
-}
-
-- (BOOL)isFlipped {
-    return YES;
-}
-
-- (BOOL)acceptsFirstResponder {
-    return YES;
-}
-
-- (void)setArtifact:(iTermWorkspaceArtifact *)artifact {
-    _artifact = artifact;
-    // The affordance is the state: Admit (locked) / Revoke (admitted, quiet) /
-    // Re-admit (stale). The gate word never needs to repeat in the meta line.
-    switch (artifact.gate) {
-        case iTermWorkspaceArtifactGateReady:
-            _admitButton.title = @"Revoke";
-            _admitButton.contentTintColor = nil;
-            break;
-        case iTermWorkspaceArtifactGateStale:
-            _admitButton.title = @"Re-admit";
-            _admitButton.contentTintColor = iTermSidecarFileRowBrass();
-            break;
-        default:
-            _admitButton.title = @"Admit";
-            _admitButton.contentTintColor = nil;
-            break;
-    }
-    [_admitButton sizeToFit];
-    self.toolTip = [NSString stringWithFormat:@"%@\n%@ · %@ · not evaluated",
-                    artifact.title ?: @"", artifact.digestShort, iTermWorkspaceArtifactGateWord(artifact.gate)];
-    [self setNeedsDisplay:YES];
-    [self setNeedsLayout:YES];
-}
-
-- (void)setRowExpanded:(BOOL)rowExpanded {
-    _rowExpanded = rowExpanded;
-    [self setNeedsLayout:YES];
-    [self setNeedsDisplay:YES];
-}
-
-- (void)admitButtonDidClick:(id)sender {
-    [self.rowDelegate artifactRowViewDidToggleAdmit:self];
-}
-
-- (void)updateTrackingAreas {
-    [super updateTrackingAreas];
-    if (_trackingArea) {
-        [self removeTrackingArea:_trackingArea];
-    }
-    _trackingArea = [[NSTrackingArea alloc] initWithRect:self.bounds
-                                                 options:(NSTrackingMouseEnteredAndExited |
-                                                          NSTrackingActiveInKeyWindow |
-                                                          NSTrackingInVisibleRect)
-                                                   owner:self
-                                                userInfo:nil];
-    [self addTrackingArea:_trackingArea];
-}
-
-- (void)mouseEntered:(NSEvent *)event {
-    _hovered = YES;
-    [self setNeedsDisplay:YES];
-}
-
-- (void)mouseExited:(NSEvent *)event {
-    _hovered = NO;
-    _pressed = NO;
-    [self setNeedsDisplay:YES];
-}
-
-- (void)mouseDown:(NSEvent *)event {
-    _pressed = YES;
-    [self setNeedsDisplay:YES];
-}
-
-- (void)mouseUp:(NSEvent *)event {
-    const BOOL inside = _pressed && NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds);
-    _pressed = NO;
-    [self setNeedsDisplay:YES];
-    if (inside) {
-        [self.rowDelegate artifactRowViewDidClickBody:self];
-    }
-}
-
-// Card padding: 12 horizontal, content spans two lines. The Admit/Re-admit
-// affordance sits on the top (title) line; the quiet Revoke for an admitted
-// artifact drops to the bottom (meta) line so the top line reads as a calm
-// green confirmation. A code-change card reserves room for its chevron.
-- (void)layout {
-    [super layout];
-    // Expanded, the Approved rung of the ladder owns admit/revoke, so the face
-    // button steps aside — a single source of state and action.
-    _admitButton.hidden = self.rowExpanded;
-    const CGFloat cardRight = NSWidth(self.bounds) - 12;
-    const CGFloat buttonWidth = MAX(52, NSWidth(_admitButton.frame));
-    const CGFloat buttonHeight = 18;
-    if (self.artifact.gate == iTermWorkspaceArtifactGateReady) {
-        // Every card now carries a chevron on the meta line; reserve room for it.
-        const CGFloat chevronReserve = 18;
-        _admitButton.frame = NSMakeRect(cardRight - chevronReserve - buttonWidth,
-                                        NSHeight(self.bounds) - 9 - buttonHeight,
-                                        buttonWidth,
-                                        buttonHeight);
-    } else {
-        _admitButton.frame = NSMakeRect(cardRight - buttonWidth, 9, buttonWidth, buttonHeight);
-    }
-}
-
-- (void)drawRect:(NSRect)dirtyRect {
-    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    const iTermWorkspaceArtifactGate gate = self.artifact.gate;
-
-    // Card chrome — drawn here (not on a layer) because rows are rebuilt on
-    // every rebuildArtifactRows and never visited by the theme refresh, so a
-    // layer approach would need per-row theme plumbing. Fill recipe matches
-    // the retired identity card: chrome background blended toward white/black.
-    NSRect card = NSInsetRect(self.bounds, 0.5, 1);
-    NSBezierPath *cardPath = [NSBezierPath bezierPathWithRoundedRect:card xRadius:12 yRadius:12];
-    NSColor *chromeBackground = [iTermWorkspaceChromeBackgroundColorForView(self, 1.0)
-                                    colorUsingColorSpace:NSColorSpace.genericRGBColorSpace];
-    NSColor *cardBlendTarget = lightTheme ? NSColor.whiteColor : NSColor.blackColor;
-    NSColor *cardFill = [chromeBackground blendedColorWithFraction:(lightTheme ? 0.34 : 0.14)
-                                                           ofColor:cardBlendTarget] ?: chromeBackground;
-    [cardFill setFill];
-    [cardPath fill];
-    if (_hovered || self.rowExpanded || _pressed) {
-        const CGFloat wash = _pressed ? 0.06 : (self.rowExpanded ? 0.05 : 0.035);
-        [[NSColor colorWithCalibratedWhite:(lightTheme ? 0 : 1) alpha:wash] setFill];
-        [cardPath fill];
-    }
-    NSColor *cardHairline = lightTheme
-        ? [NSColor colorWithCalibratedWhite:0 alpha:0.09]
-        : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.10];
-    [cardHairline setStroke];
-    cardPath.lineWidth = 0.5;
-    [cardPath stroke];
-
-    const CGFloat cardH = NSHeight(self.bounds);
-    const CGFloat glyphSize = 15;
-    const CGFloat glyphX = 12;
-    const CGFloat textX = glyphX + glyphSize + 9;
-
-    NSColor *glyphColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.22 alpha:0.68]
-                                     : NSColor.secondaryLabelColor;
-    [self drawSymbolNamed:iTermWorkspaceArtifactKindGlyph(self.artifact.kind)
-                   inRect:NSMakeRect(glyphX, 10, glyphSize, glyphSize)
-                    color:glyphColor
-                pointSize:13
-                   weight:NSFontWeightRegular];
-
-    static NSParagraphStyle *truncStyle;
-    static NSFont *titleFont;
-    static NSFont *metaFont;
-    static NSFont *stateFont;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-        ps.lineBreakMode = NSLineBreakByTruncatingTail;
-        truncStyle = [ps copy];
-        titleFont = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
-        metaFont = [NSFont monospacedSystemFontOfSize:9.5 weight:NSFontWeightRegular];
-        stateFont = [NSFont systemFontOfSize:11 weight:NSFontWeightMedium];
-    });
-
-    // Collapsed, the face carries state: a calm green confirmation on the top
-    // line, or the Admit/Re-admit affordance. Expanded, all of that moves into
-    // the trust ladder below, so the face is just glyph + title + chevron.
-    CGFloat titleRight = NSWidth(self.bounds) - 12;
-    if (!self.rowExpanded) {
-        if (gate == iTermWorkspaceArtifactGateReady) {
-            NSColor *readyColor = iTermWorkspaceArtifactGateColor(iTermWorkspaceArtifactGateReady, lightTheme);
-            NSDictionary *stateAttrs = @{ NSForegroundColorAttributeName: readyColor,
-                                          NSFontAttributeName: stateFont };
-            NSString *readyLabel = @"✓ Admitted";
-            const CGFloat labelW = ceil([readyLabel sizeWithAttributes:stateAttrs].width);
-            NSRect labelFrame = NSMakeRect(NSWidth(self.bounds) - 12 - labelW, 10, labelW, 16);
-            [readyLabel drawInRect:labelFrame withAttributes:stateAttrs];
-            titleRight = NSMinX(labelFrame) - 8;
-        } else {
-            titleRight = NSMinX(_admitButton.frame) - 8;
-        }
-    }
-
-    NSDictionary *titleAttrs = @{
-        NSForegroundColorAttributeName: NSColor.labelColor,
-        NSFontAttributeName: titleFont,
-        NSParagraphStyleAttributeName: truncStyle,
-    };
-    NSRect titleFrame = NSMakeRect(textX, 9, MAX(0, titleRight - textX), 17);
-    [(self.artifact.title.length ? self.artifact.title : @"Untitled") drawInRect:titleFrame withAttributes:titleAttrs];
-
-    // Chevron discloses the trust ladder — present on every card kind now.
-    const CGFloat chevronSize = 11;
-    NSRect chevronRect = NSMakeRect(NSWidth(self.bounds) - 12 - chevronSize, cardH - 22, chevronSize, chevronSize);
-    [self drawSymbolNamed:(self.rowExpanded ? @"chevron.down" : @"chevron.right")
-                   inRect:chevronRect
-                    color:NSColor.tertiaryLabelColor
-                pointSize:9
-                   weight:NSFontWeightMedium];
-
-    // Meta line lives only on the collapsed face; expanded, the ladder's
-    // Produced rung carries the digest, so repeating it here would double up.
-    if (!self.rowExpanded) {
-        CGFloat metaRight = NSMinX(chevronRect) - 6;
-        if (gate == iTermWorkspaceArtifactGateReady) {
-            metaRight = MIN(metaRight, NSMinX(_admitButton.frame) - 8);
-        }
-        NSString *summary = self.artifact.summary.length ? self.artifact.summary : @"—";
-        NSString *meta = [NSString stringWithFormat:@"%@ · %@ · not evaluated",
-                          self.artifact.digestShort.length ? self.artifact.digestShort : @"………",
-                          summary];
-        NSDictionary *metaAttrs = @{
-            NSForegroundColorAttributeName: NSColor.tertiaryLabelColor,
-            NSFontAttributeName: metaFont,
-            NSParagraphStyleAttributeName: truncStyle,
-        };
-        NSRect metaFrame = NSMakeRect(textX, cardH - 22, MAX(0, metaRight - textX), 13);
-        [meta drawInRect:metaFrame withAttributes:metaAttrs];
-    }
-}
-
-- (void)drawSymbolNamed:(NSString *)symbolName
-                 inRect:(NSRect)rect
-                  color:(NSColor *)color
-              pointSize:(CGFloat)pointSize
-                 weight:(NSFontWeight)weight {
-    NSImage *image = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:nil];
-    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize
-                                                                                                weight:weight
-                                                                                                 scale:NSImageSymbolScaleSmall];
-    image = [image imageWithSymbolConfiguration:configuration] ?: image;
-    iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
-    NSImage *tinted = [tintedImage imageTintedWithColor:color size:rect.size];
-    [tinted drawInRect:rect
-              fromRect:NSZeroRect
-             operation:NSCompositingOperationSourceOver
-              fraction:1
-        respectFlipped:YES
-                 hints:nil];
-}
-
-@end
-
-// The trust ladder — the vertical spine of the Reviewable-Artifact System Map,
-// restricted to the four stages Aurelian actually owns on disk. Shown in the
-// detail pane when a card is expanded. Unlike artifact rows (rebuilt every
-// -setArtifacts:), this is a single persistent subview, so it redraws against
-// the current theme like the console reader does.
-static const CGFloat kWorkspaceSidecarLadderRungHeight = 38;
-static const CGFloat kWorkspaceSidecarLadderHeight = kWorkspaceSidecarLadderRungHeight * 4;
-
-@interface iTermWorkspaceSidecarLadderView : NSView
-@property(nonatomic, strong) iTermWorkspaceArtifact *artifact;
-+ (CGFloat)ladderHeight;
-- (void)setAdmitButtonTarget:(id)target action:(SEL)action;
-@end
-
-@implementation iTermWorkspaceSidecarLadderView {
-    iTermWorkspaceArtifact *_artifact;
-    NSButton *_admitButton;
-}
-
-+ (CGFloat)ladderHeight {
-    return kWorkspaceSidecarLadderHeight;
-}
-
-- (instancetype)initWithFrame:(NSRect)frameRect {
-    self = [super initWithFrame:frameRect];
-    if (self) {
-        self.wantsLayer = YES;
-        _admitButton = [[NSButton alloc] initWithFrame:NSZeroRect];
-        _admitButton.bezelStyle = NSBezelStyleRecessed;
-        _admitButton.controlSize = NSControlSizeMini;
-        _admitButton.font = [NSFont systemFontOfSize:10 weight:NSFontWeightMedium];
-        _admitButton.refusesFirstResponder = YES;
-        [self addSubview:_admitButton];
-    }
-    return self;
-}
-
-- (BOOL)isFlipped {
-    return YES;
-}
-
-- (void)setAdmitButtonTarget:(id)target action:(SEL)action {
-    _admitButton.target = target;
-    _admitButton.action = action;
-}
-
-- (void)setArtifact:(iTermWorkspaceArtifact *)artifact {
-    _artifact = artifact;
-    switch (artifact.gate) {
-        case iTermWorkspaceArtifactGateReady:
-            _admitButton.title = @"Revoke";
-            _admitButton.contentTintColor = nil;
-            break;
-        case iTermWorkspaceArtifactGateStale:
-            _admitButton.title = @"Re-admit";
-            _admitButton.contentTintColor = iTermSidecarFileRowBrass();
-            break;
-        default:
-            _admitButton.title = @"Admit";
-            _admitButton.contentTintColor = nil;
-            break;
-    }
-    [_admitButton sizeToFit];
-    // Nothing to admit without a digest (e.g. a clean repo's code-change card).
-    _admitButton.hidden = (artifact.currentDigest.length == 0);
-    [self setNeedsLayout:YES];
-    [self setNeedsDisplay:YES];
-}
-
-- (void)layout {
-    [super layout];
-    // Approved is the third rung (index 2); its affordance sits at that rung's
-    // right edge, vertically centered in the rung slot.
-    const CGFloat buttonWidth = MAX(52, NSWidth(_admitButton.frame));
-    const CGFloat buttonHeight = 18;
-    const CGFloat rungTop = 2 * kWorkspaceSidecarLadderRungHeight;
-    _admitButton.frame = NSMakeRect(NSWidth(self.bounds) - 12 - buttonWidth,
-                                    rungTop + (kWorkspaceSidecarLadderRungHeight - buttonHeight) / 2.0,
-                                    buttonWidth,
-                                    buttonHeight);
-}
-
-- (NSString *)shortDigest:(NSString *)digest {
-    if (digest.length <= 8) {
-        return digest ?: @"";
-    }
-    return [digest substringToIndex:8];
-}
-
-- (void)drawRect:(NSRect)dirtyRect {
-    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    const iTermWorkspaceArtifactGate gate = _artifact.gate;
-
-    static NSParagraphStyle *truncStyle;
-    static NSFont *nameFont;
-    static NSFont *valueFont;
-    static NSFont *monoFont;
-    static NSFont *subFont;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-        ps.lineBreakMode = NSLineBreakByTruncatingTail;
-        truncStyle = [ps copy];
-        nameFont = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
-        valueFont = [NSFont systemFontOfSize:11.5 weight:NSFontWeightRegular];
-        monoFont = [NSFont monospacedSystemFontOfSize:11 weight:NSFontWeightRegular];
-        subFont = [NSFont systemFontOfSize:10 weight:NSFontWeightRegular];
-    });
-
-    NSColor *nameColor = lightTheme ? [NSColor colorWithCalibratedWhite:0.20 alpha:0.92]
-                                    : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.92];
-    NSColor *valueColor = NSColor.labelColor;
-    NSColor *mutedColor = NSColor.tertiaryLabelColor;
-
-    const CGFloat glyphX = 8;
-    const CGFloat glyphSize = 15;
-    const CGFloat nameX = 32;
-    const CGFloat valueX = 112;
-
-    // Captured by the rung block below; hoisted so the block doesn't implicitly
-    // retain self through the bare ivar.
-    const BOOL admitVisible = !_admitButton.hidden;
-    const CGFloat admitLeft = NSMinX(_admitButton.frame);
-
-    // Renders one rung. mainLineOnly rungs vertically center a single line;
-    // rungs with a sub-line stack a value line above a muted reason line.
-    void (^drawRung)(NSInteger, NSString *, NSColor *, NSString *, NSString *, NSColor *, NSDictionary *, NSString *, NSColor *) =
-        ^(NSInteger index, NSString *symbol, NSColor *symbolColor, NSString *name,
-          NSString *value, NSColor *valColor, NSDictionary *valFontAttr, NSString *sub, NSColor *subColor) {
-        const CGFloat top = index * kWorkspaceSidecarLadderRungHeight;
-        const CGFloat rightMargin = NSWidth(self.bounds) - 12;
-        // The Approved rung reserves room for its button.
-        const CGFloat valueRight = (index == 2 && admitVisible) ? admitLeft - 8 : rightMargin;
-
-        [self drawSymbolNamed:symbol
-                       inRect:NSMakeRect(glyphX, top + (kWorkspaceSidecarLadderRungHeight - glyphSize) / 2.0, glyphSize, glyphSize)
-                        color:symbolColor
-                    pointSize:13
-                       weight:NSFontWeightRegular];
-
-        NSDictionary *nameAttrs = @{ NSForegroundColorAttributeName: nameColor, NSFontAttributeName: nameFont };
-        const CGFloat nameY = sub.length ? top + 6 : top + (kWorkspaceSidecarLadderRungHeight - 16) / 2.0;
-        [name drawInRect:NSMakeRect(nameX, nameY, valueX - nameX - 6, 16) withAttributes:nameAttrs];
-
-        if (value.length) {
-            NSMutableDictionary *valAttrs = [@{ NSForegroundColorAttributeName: valColor,
-                                                NSParagraphStyleAttributeName: truncStyle } mutableCopy];
-            [valAttrs addEntriesFromDictionary:valFontAttr];
-            [value drawInRect:NSMakeRect(valueX, nameY, MAX(0, valueRight - valueX), 16) withAttributes:valAttrs];
-        }
-        if (sub.length) {
-            NSDictionary *subAttrs = @{ NSForegroundColorAttributeName: subColor,
-                                        NSFontAttributeName: subFont,
-                                        NSParagraphStyleAttributeName: truncStyle };
-            [sub drawInRect:NSMakeRect(valueX, top + 22, MAX(0, rightMargin - valueX), 13) withAttributes:subAttrs];
-        }
-    };
-
-    NSColor *doneColor = iTermWorkspaceArtifactGateColor(iTermWorkspaceArtifactGateReady, lightTheme);
-    NSDictionary *monoAttr = @{ NSFontAttributeName: monoFont };
-    NSDictionary *valueAttr = @{ NSFontAttributeName: valueFont };
-
-    // 1 — Produced: the artifact exists; identify it by digest. Always satisfied.
-    drawRung(0, @"checkmark.circle.fill", [doneColor colorWithAlphaComponent:0.75], @"Produced",
-             (_artifact.digestShort.length ? _artifact.digestShort : @"………"), valueColor, monoAttr, nil, nil);
-
-    // 2 — Evaluated: no producer in v1. Honest empty, clearly a future stage.
-    drawRung(1, @"circle.dashed", mutedColor, @"Evaluated",
-             @"no evaluator yet", mutedColor, valueAttr,
-             @"Tests and hash-chain land here later", NSColor.quaternaryLabelColor);
-
-    // 3 — Approved: human authorization bound to an exact digest. Hosts the button.
-    NSString *approvedValue;
-    NSString *approvedSymbol;
-    NSColor *approvedSymbolColor;
-    switch (gate) {
-        case iTermWorkspaceArtifactGateReady:
-            approvedValue = [@"admitted " stringByAppendingString:_artifact.digestShort ?: @""];
-            approvedSymbol = @"checkmark.circle.fill";
-            approvedSymbolColor = doneColor;
-            break;
-        case iTermWorkspaceArtifactGateStale:
-            approvedValue = [NSString stringWithFormat:@"admitted %@ — superseded",
-                             [self shortDigest:_artifact.approval.approvedDigest]];
-            approvedSymbol = @"exclamationmark.circle";
-            approvedSymbolColor = iTermSidecarFileRowBrass();
-            break;
-        default:
-            approvedValue = @"not admitted";
-            approvedSymbol = @"circle.dashed";
-            approvedSymbolColor = mutedColor;
-            break;
-    }
-    drawRung(2, approvedSymbol, approvedSymbolColor, @"Approved",
-             approvedValue, valueColor, valueAttr, nil, nil);
-
-    // 4 — Gate: the derived verdict, recomputed from the rungs above.
-    NSColor *gateColor = iTermWorkspaceArtifactGateColor(gate, lightTheme);
-    NSString *gateReason;
-    switch (gate) {
-        case iTermWorkspaceArtifactGateReady:   gateReason = @"Approved at this digest"; break;
-        case iTermWorkspaceArtifactGateStale:   gateReason = @"Approved digest no longer current"; break;
-        case iTermWorkspaceArtifactGateBlocked: gateReason = @"A required check failed"; break;
-        default:                                gateReason = @"Needs approval at this digest"; break;
-    }
-    drawRung(3, (gate == iTermWorkspaceArtifactGateReady) ? @"diamond.fill" : @"diamond", gateColor, @"Gate",
-             iTermWorkspaceArtifactGateWord(gate), gateColor, valueAttr, gateReason, mutedColor);
-}
-
-- (void)drawSymbolNamed:(NSString *)symbolName
-                 inRect:(NSRect)rect
-                  color:(NSColor *)color
-              pointSize:(CGFloat)pointSize
-                 weight:(NSFontWeight)weight {
-    NSImage *image = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:nil];
-    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize
-                                                                                                weight:weight
-                                                                                                 scale:NSImageSymbolScaleSmall];
-    image = [image imageWithSymbolConfiguration:configuration] ?: image;
-    iTermTintedImage *tintedImage = [[iTermTintedImage alloc] initWithImage:image];
-    NSImage *tinted = [tintedImage imageTintedWithColor:color size:rect.size];
-    [tinted drawInRect:rect
-              fromRect:NSZeroRect
-             operation:NSCompositingOperationSourceOver
-              fraction:1
-        respectFlipped:YES
-                 hints:nil];
-}
-
-@end
-
 @interface iTermWorkspaceSidecarWeakScriptMessageHandler : NSObject<WKScriptMessageHandler>
 - (instancetype)initWithDelegate:(id<WKScriptMessageHandler>)delegate;
 @end
@@ -1875,64 +1272,15 @@ static const CGFloat kWorkspaceSidecarLadderHeight = kWorkspaceSidecarLadderRung
 
 @end
 
-#pragma mark - Console lens descriptors
-
-// The Console renders one document model through four work-mode "lenses" keyed
-// by the artifact's `artifact_type` frontmatter. The lens only changes header
-// chrome — eyebrow text, SF-symbol glyph, and accent color. Unknown types get a
-// generic "CONSOLE" lens so an artifact always renders (never falls back to the
-// provenance empty state). Adding a lens is one entry here.
-typedef struct {
-    NSString *eyebrow;
-    NSString *glyph;   // SF Symbol name
-    NSColor *accent;
-} iTermConsoleLensDescriptor;
-
-static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSString *artifactType) {
-    NSString *type = artifactType.length ? artifactType : @"";
-    if ([type isEqualToString:@"PlanArtifact"]) {
-        return (iTermConsoleLensDescriptor){ @"Plan", @"checklist",
-            [NSColor colorWithCalibratedRed:201.0 / 255.0 green:163.0 / 255.0 blue:90.0 / 255.0 alpha:1.0] };
-    }
-    if ([type isEqualToString:@"DebugArtifact"]) {
-        return (iTermConsoleLensDescriptor){ @"Debug", @"ladybug",
-            [NSColor colorWithCalibratedRed:206.0 / 255.0 green:112.0 / 255.0 blue:92.0 / 255.0 alpha:1.0] };
-    }
-    if ([type isEqualToString:@"LearnArtifact"]) {
-        return (iTermConsoleLensDescriptor){ @"Learn", @"book",
-            [NSColor colorWithCalibratedRed:120.0 / 255.0 green:170.0 / 255.0 blue:110.0 / 255.0 alpha:1.0] };
-    }
-    if ([type isEqualToString:@"ResearchArtifact"]) {
-        return (iTermConsoleLensDescriptor){ @"Research", @"magnifyingglass",
-            [NSColor colorWithCalibratedRed:110.0 / 255.0 green:150.0 / 255.0 blue:210.0 / 255.0 alpha:1.0] };
-    }
-    // Generic Console lens for any other artifact_type (still renders).
-    return (iTermConsoleLensDescriptor){ @"Console", @"text.alignleft",
-        [NSColor colorWithCalibratedRed:201.0 / 255.0 green:163.0 / 255.0 blue:90.0 / 255.0 alpha:1.0] };
-}
-
 @protocol iTermWorkspaceFileViewerViewDelegate;
 
-@interface iTermWorkspaceSidecarView : NSView<NSTextFieldDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSMenuDelegate, iTermSidecarBrowserAdapterDelegate, iTermWorkspaceSidecarArtifactRowViewDelegate, iTermContextWorkViewDelegate>
+@interface iTermWorkspaceSidecarView : NSView<NSTextFieldDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSMenuDelegate, iTermSidecarBrowserAdapterDelegate>
 @property(nonatomic, assign, nullable) id<iTermWorkspaceSidecarViewDelegate> delegate;
 @property(nonatomic, copy) NSString *workspaceName;
 @property(nonatomic, copy) NSString *directory;
-// The Context panel Artifacts list: the code-change artifact (if the source
-// is inside a repo) followed by every recognized ledger doc. Replaces the
-// old single activeArtifactPath as the top-level state driver — that API
-// stays, now used only to expand one ledger artifact's body into the Console
-// reader when its row is clicked.
-@property(nonatomic, copy) NSArray<iTermWorkspaceArtifact *> *artifacts;
 @property(nonatomic) NSInteger selectedModeIndex;
 @property(nonatomic) BOOL panelExpanded;
-- (void)setContextSnapshot:(iTermContextSnapshot *)snapshot;
-// Push the active work-mode artifact into the Console (mode 0). Pass a nil path
-// to clear it and fall back to the provenance empty state.
-- (void)setActiveArtifactPath:(NSString *)path
-                     contents:(NSString *)contents
-                         type:(NSString *)type
-                       status:(NSString *)status
-                        title:(NSString *)title;
+- (void)setArtifactsWorkspaceDirectory:(NSString *)directory name:(NSString *)name;
 - (void)openHTMLFileInBrowserAtPath:(NSString *)path;
 - (void)openDesignLabApplicationInSidecar;
 - (void)showFilePreviewAtPath:(NSString *)path;
@@ -2013,18 +1361,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     // Standalone empty-state label (folder identity now lives in the header
     // trio, not a card). Shown centered when the directory has no artifacts.
     NSTextField *_contextBoundaryLabel;
-    // Console (mode 0 when a work-mode artifact is active): a scrollable rendered
-    // Plan/Debug/Learn/Research document.
-    NSScrollView *_consoleScrollView;
-    NSTextView *_consoleTextView;
-    NSTextField *_consoleEyebrowLabel;
-    NSTextField *_consoleTitleLabel;
-    NSTextField *_consoleStatusLabel;
-    NSString *_activeArtifactPath;
-    NSString *_activeArtifactContents;
-    NSString *_activeArtifactType;
-    NSString *_activeArtifactStatus;
-    NSString *_activeArtifactTitle;
     NSButton *_browserTabButton;
     NSButton *_browserAddTabButton;
     NSButton *_browserBackButton;
@@ -2046,21 +1382,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     // iterm2-about: scheme routing (bookmarks / history / settings) that the
     // retired main-view browser used.
     iTermSidecarBrowserAdapter *_browserAdapter;
-    // Context panel Artifacts list: one row per element of self.artifacts,
-    // stacked in a plain flipped container above the expanded card's detail
-    // pane (the trust ladder, plus a Console reader for ledger docs).
-    iTermContextWorkView *_contextWorkView;
-    iTermWorkspaceSidecarArtifactStackView *_artifactStackView;
-    NSMutableArray<iTermWorkspaceSidecarArtifactRowView *> *_artifactRowViews;
-    NSArray<iTermWorkspaceArtifact *> *_artifacts;
-    // The trust ladder for whichever card is expanded (Produced/Evaluated/
-    // Approved/Gate). A single persistent subview so it redraws against the
-    // current theme, unlike the rows which are rebuilt each -setArtifacts:.
-    iTermWorkspaceSidecarLadderView *_artifactLadderView;
-    // Identifier of the artifact whose detail pane is showing below the
-    // stack, or nil if none is expanded. Nil by default — the panel opens
-    // calm; the user expands a card to reveal its evidence.
-    NSString *_expandedArtifactIdentifier;
+    iTermArtifactsView *_artifactsView;
     NSMutableArray<NSDictionary<NSString *, id> *> *_browserFavorites;
     NSMutableArray<NSButton *> *_browserFavoriteButtons;
     NSButton *_browserAddFavoriteButton;
@@ -2149,7 +1471,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 }
 
 - (void)installSidecarModeImages {
-    [_modeControl setImage:[self sidecarModeSymbolNamed:@"text.alignleft" description:@"Context"] forSegment:0];
+    [_modeControl setImage:[self sidecarModeSymbolNamed:@"tray.full" description:@"Artifacts"] forSegment:0];
     [_modeControl setImage:[self sidecarModeSymbolNamed:@"globe" description:@"Web"] forSegment:1];
     [_modeControl setImage:[self sidecarModeSymbolNamed:@"paintpalette" description:@"Design"] forSegment:2];
 }
@@ -2404,14 +1726,14 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         [self addSubview:_sourceOpenFolderButton];
 
 
-        // Sidecar modes: Context · Web · Design. Files lives on the left rail.
+        // Sidecar modes: Artifacts · Web · Design. Files lives on the left rail.
         _modeControl = [[NSSegmentedControl alloc] initWithFrame:NSZeroRect];
         _modeControl.segmentCount = 3;
         [_modeControl setLabel:@"" forSegment:0];
         [_modeControl setLabel:@"" forSegment:1];
         [_modeControl setLabel:@"" forSegment:2];
         [self installSidecarModeImages];
-        [_modeControl setToolTip:@"Context" forSegment:0];
+        [_modeControl setToolTip:@"Artifacts" forSegment:0];
         [_modeControl setToolTip:@"Web" forSegment:1];
         [_modeControl setToolTip:@"Design" forSegment:2];
         [_modeControl setWidth:42 forSegment:0];
@@ -2466,44 +1788,6 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         _contextBoundaryLabel.lineBreakMode = NSLineBreakByWordWrapping;
         _contextBoundaryLabel.usesSingleLineMode = NO;
         [self addSubview:_contextBoundaryLabel];
-
-        // Console (mode 0 with an active artifact): lens eyebrow + title + status
-        // pill above a scrollable rendered document.
-        _consoleEyebrowLabel = [NSTextField newLabelStyledTextField];
-        _consoleEyebrowLabel.font = [NSFont monospacedSystemFontOfSize:9.5 weight:NSFontWeightMedium];
-        [self addSubview:_consoleEyebrowLabel];
-
-        _consoleTitleLabel = [NSTextField newLabelStyledTextField];
-        _consoleTitleLabel.font = [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
-        _consoleTitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-        [self addSubview:_consoleTitleLabel];
-
-        _consoleStatusLabel = [NSTextField newLabelStyledTextField];
-        _consoleStatusLabel.font = [NSFont monospacedSystemFontOfSize:8.5 weight:NSFontWeightSemibold];
-        _consoleStatusLabel.alignment = NSTextAlignmentRight;
-        [self addSubview:_consoleStatusLabel];
-
-        _consoleTextView = [[NSTextView alloc] initWithFrame:NSZeroRect];
-        _consoleTextView.editable = NO;
-        _consoleTextView.selectable = YES;
-        _consoleTextView.richText = YES;
-        _consoleTextView.drawsBackground = NO;
-        _consoleTextView.textContainerInset = NSMakeSize(0, 4);
-        _consoleTextView.verticallyResizable = YES;
-        _consoleTextView.horizontallyResizable = NO;
-        _consoleTextView.autoresizingMask = NSViewWidthSizable;
-        _consoleTextView.textContainer.widthTracksTextView = YES;
-
-        _consoleScrollView = [[NSScrollView alloc] initWithFrame:NSZeroRect];
-        _consoleScrollView.drawsBackground = NO;
-        _consoleScrollView.contentView.drawsBackground = NO;
-        _consoleScrollView.hasVerticalScroller = YES;
-        _consoleScrollView.autohidesScrollers = YES;
-        _consoleScrollView.scrollerStyle = NSScrollerStyleOverlay;
-        _consoleScrollView.verticalScroller = [[iTermWorkspaceSidecarMicroScroller alloc] initWithFrame:NSZeroRect];
-        _consoleScrollView.borderType = NSNoBorder;
-        _consoleScrollView.documentView = _consoleTextView;
-        [self addSubview:_consoleScrollView];
 
         _browserWebViews = [NSMutableArray array];
         _browserTabButtons = [NSMutableArray array];
@@ -2726,21 +2010,15 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         }
         [self addSubview:_designLabExtractionWebView];
 
-        _artifactRowViews = [NSMutableArray array];
-        _contextWorkView = [[iTermContextWorkView alloc] initWithFrame:NSZeroRect];
-        _contextWorkView.workDelegate = self;
-        _contextWorkView.hidden = YES;
-        [self addSubview:_contextWorkView];
-        _artifactStackView = [[iTermWorkspaceSidecarArtifactStackView alloc] initWithFrame:NSZeroRect];
-        _artifactStackView.wantsLayer = YES;
-        [self addSubview:_artifactStackView];
-
-        // The trust ladder for the expanded card. Persistent (redraws against
-        // the current theme); its Admit/Revoke button routes back to us.
-        _artifactLadderView = [[iTermWorkspaceSidecarLadderView alloc] initWithFrame:NSZeroRect];
-        _artifactLadderView.hidden = YES;
-        [_artifactLadderView setAdmitButtonTarget:self action:@selector(ladderAdmitButtonDidClick:)];
-        [self addSubview:_artifactLadderView];
+        _artifactsView = [[iTermArtifactsView alloc] initWithFrame:NSZeroRect];
+        __weak iTermWorkspaceSidecarView *weakArtifactsHost = self;
+        _artifactsView.onReferencePaths = ^(NSArray<NSString *> *paths) {
+            iTermWorkspaceSidecarView *host = weakArtifactsHost;
+            if (host && [host.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestReferenceArtifactPaths:)]) {
+                [host.delegate workspaceSidecarView:host didRequestReferenceArtifactPaths:paths];
+            }
+        };
+        [self addSubview:_artifactsView];
 
         _filePreviewView = [[iTermWorkspaceFileViewerView alloc] initWithFrame:NSZeroRect];
         _filePreviewView.hidden = YES;
@@ -2919,246 +2197,12 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [self updateCopy];
 }
 
-- (void)setArtifacts:(NSArray<iTermWorkspaceArtifact *> *)artifacts {
-    _artifacts = [artifacts ?: @[] copy];
-    // Nothing is expanded by default — the panel opens calm as a stack of
-    // collapsed cards; the user expands a card to see its evidence. Once
-    // expanded, the choice is preserved across refreshes (so admitting an
-    // artifact doesn't yank the detail pane away); only a vanished artifact
-    // (e.g. a removed ledger doc) collapses.
-    if (_expandedArtifactIdentifier.length) {
-        BOOL stillExists = NO;
-        for (iTermWorkspaceArtifact *artifact in _artifacts) {
-            if ([artifact.identifier isEqualToString:_expandedArtifactIdentifier]) {
-                stillExists = YES;
-                break;
-            }
-        }
-        if (!stillExists) {
-            _expandedArtifactIdentifier = nil;
-        }
-    }
-    [self rebuildArtifactRows];
-    [self updateExpandedArtifactDetailPane];
-    [self updateCopy];
-}
-
-- (void)setContextSnapshot:(iTermContextSnapshot *)snapshot {
-    [_contextWorkView apply:snapshot];
-    [self setNeedsLayout:YES];
-}
-
-#pragma mark - iTermContextWorkViewDelegate
-
-- (void)contextWorkViewDidRequestImport:(iTermContextWorkView *)view {
-    if ([self.delegate respondsToSelector:@selector(workspaceSidecarViewDidRequestImportWorkRecord:)]) {
-        [self.delegate workspaceSidecarViewDidRequestImportWorkRecord:self];
-    }
-}
-
-- (void)contextWorkViewDidRequestReset:(iTermContextWorkView *)view {
-    if ([self.delegate respondsToSelector:@selector(workspaceSidecarViewDidRequestResetWorkRecord:)]) {
-        [self.delegate workspaceSidecarViewDidRequestResetWorkRecord:self];
-    }
-}
-
-- (void)contextWorkView:(iTermContextWorkView *)view didRequestRunScript:(NSString *)kind {
-    if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestRunWorkspaceScript:)]) {
-        [self.delegate workspaceSidecarView:self didRequestRunWorkspaceScript:kind];
-    }
-}
-
-- (void)contextWorkView:(iTermContextWorkView *)view didRequestPromptCompanion:(NSString *)kind {
-    if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestPromptCompanion:)]) {
-        [self.delegate workspaceSidecarView:self didRequestPromptCompanion:kind];
-    }
-}
-
-- (void)contextWorkView:(iTermContextWorkView *)view didRequestSaveScript:(NSString *)kind body:(NSString *)body {
-    if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestSaveWorkspaceScript:body:)]) {
-        [self.delegate workspaceSidecarView:self didRequestSaveWorkspaceScript:kind body:body];
-    }
-}
-
-- (void)contextWorkView:(iTermContextWorkView *)view didSelectWorkID:(NSString *)workID {
-    if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didSelectWorkID:)]) {
-        [self.delegate workspaceSidecarView:self didSelectWorkID:workID];
-    }
-}
-
-- (void)contextWorkView:(iTermContextWorkView *)view didRequestInspectLocator:(NSString *)locator {
-    if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestInspectLocator:)]) {
-        [self.delegate workspaceSidecarView:self didRequestInspectLocator:locator];
-    }
-}
-
-- (void)contextWorkView:(iTermContextWorkView *)view didRequestRevealLocator:(NSString *)locator {
-    [self contextWorkView:view didRequestInspectLocator:locator];
-}
-
-- (void)contextWorkView:(iTermContextWorkView *)view didRequestCopyLocator:(NSString *)locator {
-    if (!locator.length) {
-        return;
-    }
-    NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
-    [pasteboard clearContents];
-    [pasteboard setString:locator forType:NSPasteboardTypeString];
-}
-
-- (void)contextWorkView:(iTermContextWorkView *)view didSelectEvidenceIdentifier:(NSString *)identifier {
-    if (!identifier.length) {
-        return;
-    }
-    _expandedArtifactIdentifier = identifier;
-    [self updateExpandedArtifactDetailPane];
-    [self setNeedsLayout:YES];
-}
-
-- (void)rebuildArtifactRows {
-    for (iTermWorkspaceSidecarArtifactRowView *row in _artifactRowViews) {
-        [row removeFromSuperview];
-    }
-    [_artifactRowViews removeAllObjects];
-    if (!_artifactStackView) {
-        return;
-    }
-    const CGFloat rowWidth = MAX(0, NSWidth(_artifactStackView.bounds));
-    // Seed frame only; -layout reflows to the real card height.
-    const CGFloat rowHeight = kWorkspaceSidecarArtifactCardHeight;
-    NSUInteger rowIndex = 0;
-    for (iTermWorkspaceArtifact *artifact in _artifacts) {
-        iTermWorkspaceSidecarArtifactRowView *row = [[iTermWorkspaceSidecarArtifactRowView alloc]
-            initWithFrame:NSMakeRect(0, rowIndex * rowHeight, rowWidth, rowHeight)];
-        row.autoresizingMask = NSViewWidthSizable;
-        row.artifact = artifact;
-        row.rowExpanded = [artifact.identifier isEqualToString:_expandedArtifactIdentifier];
-        row.rowDelegate = self;
-        [_artifactStackView addSubview:row];
-        [_artifactRowViews addObject:row];
-        rowIndex++;
-    }
-    [self setNeedsLayout:YES];
-}
-
-// Drives the detail pane below the artifact stack: the expanded card's trust
-// ladder (Produced/Evaluated/Approved/Gate), plus — for a ledger artifact — the
-// single-document Console reader below it. A code-change card is ladder-only:
-// its console is cleared, so nothing renders beneath the ladder.
-- (void)updateExpandedArtifactDetailPane {
-    iTermWorkspaceArtifact *expanded = nil;
-    for (iTermWorkspaceArtifact *artifact in _artifacts) {
-        if ([artifact.identifier isEqualToString:_expandedArtifactIdentifier]) {
-            expanded = artifact;
-            break;
-        }
-    }
-    [_artifactLadderView setArtifact:expanded];
-    if (!expanded || expanded.kind == iTermWorkspaceArtifactKindCodeChange) {
-        [self setActiveArtifactPath:nil contents:nil type:nil status:nil title:nil];
-        return;
-    }
-    NSString *lensType = @"";
-    switch (expanded.kind) {
-        case iTermWorkspaceArtifactKindPlan: lensType = @"PlanArtifact"; break;
-        case iTermWorkspaceArtifactKindDebug: lensType = @"DebugArtifact"; break;
-        case iTermWorkspaceArtifactKindLearn: lensType = @"LearnArtifact"; break;
-        case iTermWorkspaceArtifactKindResearch: lensType = @"ResearchArtifact"; break;
-        default: break;
-    }
-    [self setActiveArtifactPath:expanded.path
-                        contents:expanded.contents
-                            type:lensType
-                          status:iTermWorkspaceArtifactGateWord(expanded.gate)
-                           title:expanded.title];
-}
-
-#pragma mark - iTermWorkspaceSidecarArtifactRowViewDelegate
-
-- (void)artifactRowViewDidClickBody:(iTermWorkspaceSidecarArtifactRowView *)row {
-    NSString *identifier = row.artifact.identifier;
-    if (!identifier.length) {
-        return;
-    }
-    _expandedArtifactIdentifier = [identifier isEqualToString:_expandedArtifactIdentifier] ? nil : identifier;
-    for (iTermWorkspaceSidecarArtifactRowView *rowView in _artifactRowViews) {
-        rowView.rowExpanded = [rowView.artifact.identifier isEqualToString:_expandedArtifactIdentifier];
-    }
-    [self updateExpandedArtifactDetailPane];
-    [self setNeedsLayout:YES];
-}
-
-- (void)artifactRowViewDidToggleAdmit:(iTermWorkspaceSidecarArtifactRowView *)row {
-    [self toggleAdmitForArtifact:row.artifact];
-}
-
-// The ladder's Approved rung hosts the admit affordance when a card is
-// expanded; it resolves the expanded artifact and shares the row's toggle path.
-- (void)ladderAdmitButtonDidClick:(id)sender {
-    for (iTermWorkspaceArtifact *artifact in _artifacts) {
-        if ([artifact.identifier isEqualToString:_expandedArtifactIdentifier]) {
-            [self toggleAdmitForArtifact:artifact];
-            return;
-        }
-    }
-}
-
-- (void)toggleAdmitForArtifact:(iTermWorkspaceArtifact *)artifact {
-    if (!artifact.identifier.length) {
-        return;
-    }
-    if (artifact.gate == iTermWorkspaceArtifactGateReady) {
-        if ([self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestRevokeArtifactWithIdentifier:)]) {
-            [self.delegate workspaceSidecarView:self didRequestRevokeArtifactWithIdentifier:artifact.identifier];
-        }
-    } else if (artifact.currentDigest.length &&
-               [self.delegate respondsToSelector:@selector(workspaceSidecarView:didRequestAdmitArtifactWithIdentifier:digest:)]) {
-        [self.delegate workspaceSidecarView:self
-      didRequestAdmitArtifactWithIdentifier:artifact.identifier
-                                      digest:artifact.currentDigest];
-    }
-}
-
-- (void)setActiveArtifactPath:(NSString *)path
-                     contents:(NSString *)contents
-                         type:(NSString *)type
-                       status:(NSString *)status
-                        title:(NSString *)title {
-    const BOOL changed = !((_activeArtifactPath == path || [_activeArtifactPath isEqualToString:path]) &&
-                           (_activeArtifactContents == contents || [_activeArtifactContents isEqualToString:contents]));
-    _activeArtifactPath = [path copy];
-    _activeArtifactContents = [contents copy];
-    _activeArtifactType = [type copy];
-    _activeArtifactStatus = [status copy];
-    _activeArtifactTitle = [title copy];
-    if (changed && _consoleTextView) {
-        [self renderConsoleArtifact];
-    }
-    [self updateCopy];
-    [self setNeedsLayout:YES];
-}
-
-- (void)renderConsoleArtifact {
-    if (!_activeArtifactContents.length) {
-        [_consoleTextView.textStorage setAttributedString:[[NSAttributedString alloc] initWithString:@""]];
-        return;
-    }
-    const BOOL lightTheme = iTermWorkspaceChromeUsesLightThemeForView(self);
-    NSColor *primary = lightTheme ? [NSColor colorWithCalibratedWhite:0.12 alpha:1.0]
-                                  : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.96];
-    NSColor *secondary = lightTheme ? [NSColor colorWithCalibratedWhite:0.34 alpha:1.0]
-                                    : [NSColor colorWithCalibratedRed:143.0 / 255.0 green:138.0 / 255.0 blue:130.0 / 255.0 alpha:0.90];
-    iTermConsoleMarkdownRenderer *renderer =
-        [[iTermConsoleMarkdownRenderer alloc] initWithLightTheme:lightTheme
-                                                    primaryColor:primary
-                                                  secondaryColor:secondary];
-    [_consoleTextView.textStorage setAttributedString:[renderer attributedStringFromMarkdown:_activeArtifactContents
-                                                                             stripFrontmatter:YES]];
-    [_consoleTextView.layoutManager ensureLayoutForTextContainer:_consoleTextView.textContainer];
-    [_consoleTextView scrollPoint:NSZeroPoint];
+- (void)setArtifactsWorkspaceDirectory:(NSString *)directory name:(NSString *)name {
+    [_artifactsView setWorkspaceDirectory:directory ?: @"" name:name ?: @""];
 }
 
 - (void)setSelectedModeIndex:(NSInteger)selectedModeIndex {
-    // 0 Context · 1 Web · 2 Design. Switching a destination hides the held
+    // 0 Artifacts · 1 Web · 2 Design. Switching a destination hides the held
     // document body without destroying it — the chip keeps the file.
     _showingHeldDocument = NO;
     _selectedModeIndex = MAX(0, MIN(2, selectedModeIndex));
@@ -6097,8 +5141,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                     @"Open a Mac folder to use as the Design source.";
             break;
         default: // Context
-            _titleLabel.stringValue = @"Context";
-            _emptyTitleLabel.stringValue = @"Context";
+            _titleLabel.stringValue = @"Artifacts";
+            _emptyTitleLabel.stringValue = @"Artifacts";
             _emptyDetailLabel.stringValue = [status isEqualToString:@"available"] ?
                     @"Open a folder to choose the Sidecar source." :
                     [self workspaceSidecarEmptyDetailForStatus:status];
@@ -6108,16 +5152,6 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _directoryLabel.stringValue = [NSString stringWithFormat:@"Source %@", displayPath];
     _contextBoundaryLabel.stringValue = @"No artifacts yet — code changes and ledger docs for this directory will appear here.";
 
-    // Console header (mode 0 with an active artifact). The lens keys off the
-    // artifact_type; provenance labels above stay as the empty state.
-    if (_activeArtifactPath.length) {
-        iTermConsoleLensDescriptor lens = iTermConsoleLensDescriptorForArtifactType(_activeArtifactType);
-        _consoleEyebrowLabel.stringValue = lens.eyebrow;
-        _consoleEyebrowLabel.textColor = lens.accent;
-        _consoleTitleLabel.stringValue = _activeArtifactTitle.length ? _activeArtifactTitle : @"Untitled";
-        _consoleStatusLabel.stringValue = _activeArtifactStatus.length ? _activeArtifactStatus : @"";
-        _consoleStatusLabel.textColor = [lens.accent colorWithAlphaComponent:0.9];
-    }
     [self setNeedsLayout:YES];
 }
 
@@ -6129,31 +5163,15 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     CGFloat y = kWorkspaceSidecarInset;
 
     const BOOL showingContext = (self.selectedModeIndex == 0);
-    const BOOL showingWorkRecords = showingContext && [iTermUserDefaults contextWorkRecordsEnabled];
-    // Work-record Context owns the panel. The artifact stack / admission
-    // ladder (Code changes) is the previous surface and stays off while the
-    // flag is on.
-    const BOOL showingConsoleArtifact = showingContext && !showingWorkRecords && _activeArtifactPath.length > 0;
-    const BOOL showingArtifactStack = showingContext && !showingWorkRecords;
-    const BOOL showingLadder = showingArtifactStack && _expandedArtifactIdentifier.length > 0;
-    // Provenance header only for Context (Web=1, Design=2 have their own chrome).
-    const BOOL showingProvenanceHeader = showingContext;
-    _titleLabel.hidden = !showingProvenanceHeader;
-    _directoryLabel.hidden = !showingProvenanceHeader;
-    _sourceOpenFolderButton.hidden = !showingProvenanceHeader;
-    _artifactStackView.hidden = !showingArtifactStack;
-    // The empty-state hint shows only when the directory has no artifacts.
-    _contextBoundaryLabel.hidden = !showingContext || _artifacts.count > 0 || [iTermUserDefaults contextWorkRecordsEnabled];
-    _artifactLadderView.hidden = !showingLadder;
-    _consoleEyebrowLabel.hidden = !showingConsoleArtifact;
-    _consoleTitleLabel.hidden = !showingConsoleArtifact;
-    _consoleStatusLabel.hidden = !showingConsoleArtifact;
-    _consoleScrollView.hidden = !showingConsoleArtifact;
+    // Artifacts replaces both Context variants, regardless of old preference values.
+    _titleLabel.hidden = YES;
+    _directoryLabel.hidden = YES;
+    _sourceOpenFolderButton.hidden = YES;
+    _contextBoundaryLabel.hidden = YES;
     _titleLabel.frame = NSZeroRect;
     _directoryLabel.frame = NSZeroRect;
     _sourceOpenFolderButton.frame = NSZeroRect;
     _contextBoundaryLabel.frame = NSZeroRect;
-    _artifactStackView.frame = NSZeroRect;
 
     const CGFloat chromeBtn = iTermWorkspaceChromeSize(28);
     const CGFloat chromeH = iTermWorkspaceChromeSize(24);
@@ -6169,6 +5187,9 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                      chromeH);
     const BOOL holdingDocument = _heldDocumentPath.length > 0;
     const BOOL previewing = [self filePreviewActive];
+    _artifactsView.hidden = !showingContext || previewing;
+    _artifactsView.chromeScale = iTermWorkspaceChromeScale();
+    [_artifactsView setNeedsLayout:YES];
     _modeControl.hidden = previewing;
     const CGFloat chromeRight = NSMinX(_expandButton.frame) - 6;
     CGFloat modeWidth = holdingDocument
@@ -6207,13 +5228,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
         _titleLabel.hidden = YES;
         _directoryLabel.hidden = YES;
         _sourceOpenFolderButton.hidden = YES;
-        _artifactStackView.hidden = YES;
         _contextBoundaryLabel.hidden = YES;
-        _artifactLadderView.hidden = YES;
-        _consoleEyebrowLabel.hidden = YES;
-        _consoleTitleLabel.hidden = YES;
-        _consoleStatusLabel.hidden = YES;
-        _consoleScrollView.hidden = YES;
         _emptyEmblemView.hidden = YES;
         _emptyTitleLabel.hidden = YES;
         _emptyDetailLabel.hidden = YES;
@@ -6246,22 +5261,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     y += iTermWorkspaceChromeSize(34);
     _filePreviewView.hidden = YES;
 
-    if (showingProvenanceHeader) {
-        const CGFloat sourceButtonWidth = 84;
-        _titleLabel.frame = NSMakeRect(kWorkspaceSidecarInset,
-                                       y,
-                                       MAX(0, contentWidth - sourceButtonWidth - 8),
-                                       17);
-        _sourceOpenFolderButton.frame = NSMakeRect(kWorkspaceSidecarInset + contentWidth - sourceButtonWidth,
-                                                   y - 3,
-                                                   sourceButtonWidth,
-                                                   24);
-        _directoryLabel.frame = NSMakeRect(kWorkspaceSidecarInset,
-                                           y + 24,
-                                           contentWidth,
-                                           14);
-        y += 48;
-    }
+
 
     _resizeHandleView.frame = NSMakeRect(0, 0, kWorkspaceRailResizeHandleWidth, NSHeight(self.bounds));
     [self addSubview:_resizeHandleView positioned:NSWindowAbove relativeTo:nil];
@@ -6300,60 +5300,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     _browserServersDetailLabel.hidden = !showingBrowse || _browserHasLoadedRequest;
     _browserShowAllButton.hidden = !showingBrowse || _browserHasLoadedRequest;
 
-    _contextWorkView.hidden = !showingWorkRecords;
-    if (showingWorkRecords) {
-        const CGFloat workHeight = MAX(0, NSHeight(self.bounds) - y - kWorkspaceSidecarInset);
-        _contextWorkView.frame = NSMakeRect(kWorkspaceSidecarInset, y, contentWidth, workHeight);
-        y += workHeight;
-    }
-
-    if (showingContext && !showingWorkRecords) {
-        CGFloat detailTop = y;
-        if (_artifacts.count == 0) {
-            // Calm centered empty-state, no card, no stack.
-            const CGFloat labelH = 44;
-            const CGFloat labelY = floor(NSHeight(self.bounds) * 0.30);
-            _contextBoundaryLabel.frame = NSMakeRect(kWorkspaceSidecarInset, labelY, contentWidth, labelH);
-        } else {
-            _contextBoundaryLabel.frame = NSZeroRect;
-            // Artifact card stack, with a gap between cards so each reads as
-            // its own admittable object.
-            const CGFloat cardH = kWorkspaceSidecarArtifactCardHeight;
-            const CGFloat gap = kWorkspaceSidecarArtifactCardGap;
-            const CGFloat stackHeight = (CGFloat)_artifacts.count * cardH + MAX(0, (CGFloat)_artifacts.count - 1) * gap;
-            _artifactStackView.frame = NSMakeRect(kWorkspaceSidecarInset, y, contentWidth, stackHeight);
-            NSUInteger reflowIndex = 0;
-            for (iTermWorkspaceSidecarArtifactRowView *row in _artifactRowViews) {
-                row.frame = NSMakeRect(0, reflowIndex * (cardH + gap), contentWidth, cardH);
-                reflowIndex++;
-            }
-            detailTop = y + stackHeight + gap;
-        }
-
-        // Detail pane for whichever artifact card is expanded: the trust ladder
-        // flush beneath the stack, then — for a ledger card — the Console reader
-        // below the ladder. A code-change card is ladder-only.
-        if (showingLadder) {
-            const CGFloat ladderHeight = [iTermWorkspaceSidecarLadderView ladderHeight];
-            _artifactLadderView.frame = NSMakeRect(kWorkspaceSidecarInset, detailTop, contentWidth, ladderHeight);
-            detailTop += ladderHeight + kWorkspaceSidecarArtifactCardGap;
-        } else {
-            _artifactLadderView.frame = NSZeroRect;
-        }
-
-        if (showingConsoleArtifact) {
-            _consoleEyebrowLabel.frame = NSMakeRect(kWorkspaceSidecarInset, detailTop, contentWidth, 12);
-            const CGFloat statusWidth = 96;
-            _consoleStatusLabel.frame = NSMakeRect(kWorkspaceSidecarInset + contentWidth - statusWidth, detailTop + 15, statusWidth, 15);
-            _consoleTitleLabel.frame = NSMakeRect(kWorkspaceSidecarInset, detailTop + 15, MAX(0, contentWidth - statusWidth - 8), 20);
-            const CGFloat headerBottom = detailTop + 42;
-            _consoleScrollView.frame = NSMakeRect(kWorkspaceSidecarInset,
-                                                  headerBottom,
-                                                  contentWidth,
-                                                  MAX(0, NSHeight(self.bounds) - headerBottom - kWorkspaceSidecarInset));
-            _consoleTextView.textContainer.containerSize = NSMakeSize(contentWidth, CGFLOAT_MAX);
-            [_consoleTextView setFrameSize:NSMakeSize(contentWidth, MAX(NSHeight(_consoleScrollView.contentView.bounds), NSHeight(_consoleTextView.frame)))];
-        }
+    if (showingContext) {
+        _artifactsView.frame = NSMakeRect(0, y, width, MAX(0, NSHeight(self.bounds) - y));
     }
 
     if (showingDesignLab) {
@@ -11634,25 +10582,13 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     self.workspaceSidecarView.directory = directory;
 }
 
-- (void)workspaceSidecarDidChangeActiveArtifactPath:(NSString *)path
-                                           contents:(NSString *)contents
-                                               type:(NSString *)type
-                                             status:(NSString *)status
-                                              title:(NSString *)title {
-    [self.workspaceSidecarView setActiveArtifactPath:path contents:contents type:type status:status title:title];
-}
-
-- (void)workspaceSidecarDidChangeArtifacts:(NSArray<iTermWorkspaceArtifact *> *)artifacts {
-    self.workspaceSidecarView.artifacts = artifacts;
-}
-
-- (void)workspaceSidecarDidChangeContextSnapshot:(iTermContextSnapshot *)snapshot {
-    [self.workspaceSidecarView setContextSnapshot:snapshot];
+- (void)workspaceArtifactsDirectoryDidChangeTo:(NSString *)directory name:(NSString *)name {
+    [self.workspaceSidecarView setArtifactsWorkspaceDirectory:directory name:name];
 }
 
 - (BOOL)workspaceSidecarCanUseChosenSource {
-    // Chosen source applies to Context only (not Web=1 or Design=2).
-    return self.workspaceSidecarView.selectedModeIndex == 0;
+    // Imported files belong to the active project, never an old pinned Context source.
+    return NO;
 }
 
 - (void)enterWorkspaceDesignLabBackFace {
@@ -11973,65 +10909,9 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-didRequestAdmitArtifactWithIdentifier:(NSString *)identifier
-                       digest:(NSString *)digest {
-    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestAdmitArtifactWithIdentifier:digest:)]) {
-        [self.delegate rootTerminalView:self didRequestAdmitArtifactWithIdentifier:identifier digest:digest];
-    }
-}
-
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-didRequestRevokeArtifactWithIdentifier:(NSString *)identifier {
-    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestRevokeArtifactWithIdentifier:)]) {
-        [self.delegate rootTerminalView:self didRequestRevokeArtifactWithIdentifier:identifier];
-    }
-}
-
-- (void)workspaceSidecarViewDidRequestImportWorkRecord:(iTermWorkspaceSidecarView *)sidecarView {
-    if ([self.delegate respondsToSelector:@selector(rootTerminalViewDidRequestImportWorkRecord:)]) {
-        [self.delegate rootTerminalViewDidRequestImportWorkRecord:self];
-    }
-}
-
-- (void)workspaceSidecarViewDidRequestResetWorkRecord:(iTermWorkspaceSidecarView *)sidecarView {
-    if ([self.delegate respondsToSelector:@selector(rootTerminalViewDidRequestResetWorkRecord:)]) {
-        [self.delegate rootTerminalViewDidRequestResetWorkRecord:self];
-    }
-}
-
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-didRequestRunWorkspaceScript:(NSString *)kind {
-    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestRunWorkspaceScript:)]) {
-        [self.delegate rootTerminalView:self didRequestRunWorkspaceScript:kind];
-    }
-}
-
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-didRequestPromptCompanion:(NSString *)kind {
-    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestPromptCompanion:)]) {
-        [self.delegate rootTerminalView:self didRequestPromptCompanion:kind];
-    }
-}
-
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-didRequestSaveWorkspaceScript:(NSString *)kind
-                    body:(NSString *)body {
-    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestSaveWorkspaceScript:body:)]) {
-        [self.delegate rootTerminalView:self didRequestSaveWorkspaceScript:kind body:body];
-    }
-}
-
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-           didSelectWorkID:(NSString *)workID {
-    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didSelectWorkID:)]) {
-        [self.delegate rootTerminalView:self didSelectWorkID:workID];
-    }
-}
-
-- (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
-    didRequestInspectLocator:(NSString *)locator {
-    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestInspectWorkLocator:)]) {
-        [self.delegate rootTerminalView:self didRequestInspectWorkLocator:locator];
+    didRequestReferenceArtifactPaths:(NSArray<NSString *> *)paths {
+    if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestReferenceArtifactPaths:)]) {
+        [self.delegate rootTerminalView:self didRequestReferenceArtifactPaths:paths];
     }
 }
 

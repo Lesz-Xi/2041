@@ -7,6 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F2041000000000000000000C /* ArtifactsListPlusLight.pdf in Resources */ = {isa = PBXBuildFile; fileRef = F2041000000000000000000D /* ArtifactsListPlusLight.pdf */; };
+		F2041000000000000000000E /* ArtifactsFolderOpenLight.pdf in Resources */ = {isa = PBXBuildFile; fileRef = F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */; };
+		F2041000000000000000000A /* ArtifactsCaretLeftLight.pdf in Resources */ = {isa = PBXBuildFile; fileRef = F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */; };
+		F20410000000000000000006 /* ArtifactsFolderPlusLight.pdf in Resources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */; };
+		F20410000000000000000007 /* PhosphorIcons-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */; };
+		F20410000000000000000001 /* ArtifactStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000003 /* ArtifactStore.swift */; };
+		F20410000000000000000002 /* iTermArtifactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000004 /* iTermArtifactsView.swift */; };
 		01A01787661B9E1F5177DAB7 /* iTermJobTerminationMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677BAE3BF6167A6719904C54 /* iTermJobTerminationMonitor.swift */; };
 		01D8567525D898E2B0DB6FF1 /* iTermWindowBorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77FCEB05FACE33F5F7947261 /* iTermWindowBorderView.swift */; };
 		02B907EBABFCDE0B68A178AF /* iTermDockBadgeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1179CD897A4780286BB29AAC /* iTermDockBadgeController.swift */; };
@@ -1149,11 +1156,7 @@
 		A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000009 /* SourceObservationAdapter.swift */; };
 		A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000A /* HOEGSTrialReportAdapter.swift */; };
 		A6CWFR0000000000001B /* CanonicalBundleAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000B /* CanonicalBundleAdapter.swift */; };
-		A6CWFR0000000000001C /* ContextWorkCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000C /* ContextWorkCoordinator.swift */; };
-		A6CWFR0000000000001D /* iTermContextWorkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000D /* iTermContextWorkView.swift */; };
 		A6CWFR0000000000001E /* ContextWorkLiveIngest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000E /* ContextWorkLiveIngest.swift */; };
-		A6CWFR0000000000001F /* RecordWorkflowEventBuiltInFunction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR0000000000000F /* RecordWorkflowEventBuiltInFunction.swift */; };
-		A6CWFR00000000000020 /* ContextWorkspaceScripts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CWFR00000000000010 /* ContextWorkspaceScripts.swift */; };
 		A608A30927BC79C600BA4F1A /* SelectionExtraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A608A30827BC79C600BA4F1A /* SelectionExtraction.swift */; };
 		A608A58027978076003525F7 /* VT100ScreenMark.m in Sources */ = {isa = PBXBuildFile; fileRef = A693395B1851A61D00EBEA20 /* VT100ScreenMark.m */; };
 		A608A5812797811D003525F7 /* iTermCapturedOutputMark.m in Sources */ = {isa = PBXBuildFile; fileRef = A62C3B3D1BD40DC900B5629D /* iTermCapturedOutputMark.m */; };
@@ -5724,6 +5727,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F2041000000000000000000D /* ArtifactsListPlusLight.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "sources/Artifacts/Resources/ArtifactsListPlusLight.pdf"; sourceTree = SOURCE_ROOT; };
+		F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "sources/Artifacts/Resources/ArtifactsFolderOpenLight.pdf"; sourceTree = SOURCE_ROOT; };
+		F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "sources/Artifacts/Resources/ArtifactsCaretLeftLight.pdf"; sourceTree = SOURCE_ROOT; };
+		F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "sources/Artifacts/Resources/ArtifactsFolderPlusLight.pdf"; sourceTree = SOURCE_ROOT; };
+		F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "sources/Artifacts/Resources/PhosphorIcons-LICENSE.txt"; sourceTree = SOURCE_ROOT; };
+		F20410000000000000000003 /* ArtifactStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactStore.swift"; sourceTree = SOURCE_ROOT; };
+		F20410000000000000000004 /* iTermArtifactsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/iTermArtifactsView.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000004 /* sidebar.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Sidebar/sidebar.html"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000005 /* sidebar.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Sidebar/sidebar.css"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000006 /* sidebar.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Sidebar/sidebar.js"; sourceTree = SOURCE_ROOT; };
@@ -9891,6 +9901,12 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		F20410000000000000000005 /* Artifacts */ = {
+			isa = PBXGroup;
+			children = (F20410000000000000000003 /* ArtifactStore.swift */, F20410000000000000000004 /* iTermArtifactsView.swift */, F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */, F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */, F2041000000000000000000D /* ArtifactsListPlusLight.pdf */, F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */, F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */);
+			name = Artifacts;
+			sourceTree = "<group>";
+		};
 		A6A900102FA2000000000010 /* agent_icon */ = {
 			isa = PBXGroup;
 			children = (
@@ -10037,6 +10053,7 @@
 				A62A7A6D2F988847007CAA0B /* SlowOperationXPC */,
 				A6B14FFA2F985560006C7417 /* Snippets */,
 				A6F1LES0000000000000050 /* Aurelian */,
+				F20410000000000000000005 /* Artifacts */,
 				A6CWFR000000000000G0 /* ContextWorkflow */,
 				A62A77BD2F987A7E007CAA0B /* SplitPanel */,
 				A62A7A802F9889CB007CAA0B /* SSH */,
@@ -19299,6 +19316,11 @@
 				A6F1F01D00000000000015 /* FiraCode-Regular.ttf in Resources */,
 				A6F1F01D00000000000013 /* FolderOpen.pdf in Resources */,
 				A6F1F01D00000000000012 /* FolderSimple.pdf in Resources */,
+				F20410000000000000000006 /* ArtifactsFolderPlusLight.pdf in Resources */,
+				F2041000000000000000000A /* ArtifactsCaretLeftLight.pdf in Resources */,
+				F2041000000000000000000C /* ArtifactsListPlusLight.pdf in Resources */,
+				F2041000000000000000000E /* ArtifactsFolderOpenLight.pdf in Resources */,
+				F20410000000000000000007 /* PhosphorIcons-LICENSE.txt in Resources */,
 				53C5650821B8CDF5002B3167 /* PowerlineSolidLeftArrow.pdf in Resources */,
 				A65B72B41B33C07D00F947A7 /* NextTip@2x.png in Resources */,
 				A6F6AF8A2F98999200F9F8F3 /* ProfilesWindow.xib in Resources */,
@@ -20611,14 +20633,12 @@
 				AE204100000000000000001A /* ContextCheckpointBackup.swift in Sources */,
 				AE204100000000000000001B /* ContextRecoveryAuthority.swift in Sources */,
 				A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */,
+				F20410000000000000000001 /* ArtifactStore.swift in Sources */,
+				F20410000000000000000002 /* iTermArtifactsView.swift in Sources */,
 				A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */,
 				A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */,
 				A6CWFR0000000000001B /* CanonicalBundleAdapter.swift in Sources */,
-				A6CWFR0000000000001C /* ContextWorkCoordinator.swift in Sources */,
-				A6CWFR0000000000001D /* iTermContextWorkView.swift in Sources */,
 				A6CWFR0000000000001E /* ContextWorkLiveIngest.swift in Sources */,
-				A6CWFR0000000000001F /* RecordWorkflowEventBuiltInFunction.swift in Sources */,
-				A6CWFR00000000000020 /* ContextWorkspaceScripts.swift in Sources */,
 				A6F000162F99000100ABCDEF /* iTermWorkspace.m in Sources */,
 				A6F000172F99000100ABCDEF /* iTermWorkspaceController.m in Sources */,
 				A6F000182F99000100ABCDEF /* iTermWorkspaceRailView.m in Sources */,

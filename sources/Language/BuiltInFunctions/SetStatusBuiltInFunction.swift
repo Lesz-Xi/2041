@@ -93,14 +93,6 @@ extension SetStatusBuiltInFunction: iTermBuiltInFunctionProtocol {
                 }
 
                 session.screenSetTabStatus(update)
-                if iTermUserDefaults.contextWorkRecordsEnabled {
-                    let detail = parameters[detailArg] as? String
-                    ContextSessionActivityLog.shared.apply(
-                        sessionID: sessionID,
-                        status: parameters[statusArg] as? String ?? session.tabStatus?.statusText,
-                        detail: (detail?.isEmpty == false) ? detail : nil,
-                        detailCleared: detail?.isEmpty == true)
-                }
                 completion(nil, nil)
             }
         iTermBuiltInFunctions.sharedInstance().register(builtInFunction, namespace: "iterm2")

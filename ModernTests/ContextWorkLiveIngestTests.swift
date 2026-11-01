@@ -151,32 +151,6 @@ final class ContextWorkLiveIngestTests: XCTestCase {
         XCTAssertEqual(reduced.evidence.count, 1)
     }
 
-    func testCoordinatorFollowsLiveWorkForSession() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("live-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let hub = ContextWorkLiveHub(store: ContextWorkStore(rootURL: root))
-        let events = ContextWorkSyntheticWorkflow.events(
-            workID: ContextWorkID(rawValue: "live:sess-coord"),
-            sessionID: "sess-coord")
-        for event in events.prefix(2) {
-            _ = try hub.record(event)
-        }
-        let reader = iTermContextWorkCoordinator(storeRoot: root)
-        var snapshot: ContextSnapshot?
-        reader.updateSourceDirectory(
-            "/tmp/synthetic",
-            workspaceName: "synthetic",
-            followingFolder: true,
-            sessionGUID: "sess-coord",
-            artifacts: [],
-            sessionActivity: nil) { objc in
-                snapshot = objc.snapshot
-            }
-        XCTAssertEqual(snapshot?.workID.rawValue, "live:sess-coord")
-        XCTAssertEqual(snapshot?.originLabel, "Following session")
-        XCTAssertEqual(snapshot?.runs.first?.executionLabel, "Running")
-    }
-
     func testActivityLogRecordsBashAndCompletesOnClear() {
         ContextSessionActivityLog.shared.resetForTests()
         defer { ContextSessionActivityLog.shared.resetForTests() }
@@ -205,83 +179,5 @@ final class ContextWorkLiveIngestTests: XCTestCase {
             detailCleared: true)
         lines = ContextSessionActivityLog.shared.lines(sessionID: session)
         XCTAssertEqual(lines.map(\.stateLabel), ["done", "done"])
-    }
-
-    func testCoordinatorResetReturnsToSource() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("live-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = ContextWorkStore(rootURL: root)
-        let work = ContextWorkID(rawValue: "imported-1")
-        let event = ContextWorkflowEvent.make(
-            kind: .workDeclared,
-            workID: work,
-            producerID: "import",
-            producerEpoch: "e",
-            producerSeq: 1,
-            payload: ContextEventPayload(title: "Imported trial", origin: .importedReport))
-        try store.append(
-            events: [event],
-            title: "Imported trial",
-            origin: .importedReport,
-            projectLocator: "/tmp/repo",
-            sourceID: ContextSourceID(rawValue: "import"))
-        let coordinator = iTermContextWorkCoordinator(storeRoot: root)
-        coordinator.updateSourceDirectory(
-            "/tmp/repo",
-            workspaceName: "repo",
-            followingFolder: true,
-            sessionGUID: "s",
-            artifacts: [],
-            sessionActivity: nil) { _ in }
-        coordinator.selectWorkID(work.rawValue)
-        var snapshot = coordinator.currentSnapshot()
-        XCTAssertTrue(snapshot.canReset)
-        XCTAssertEqual(snapshot.workID, work)
-        coordinator.resetToSource()
-        snapshot = coordinator.currentSnapshot()
-        XCTAssertFalse(snapshot.canReset)
-        XCTAssertTrue(snapshot.workID.rawValue.hasPrefix("sourceobs:"))
-        XCTAssertEqual(snapshot.originLabel, "Following session")
-    }
-}
-
-final class ContextWorkspaceScriptsTests: XCTestCase {
-    func testParsesMultilineSetupAndRun() {
-        let text = """
-        [scripts]
-        setup = \"\"\"
-        python3 -m venv .venv
-        .venv/bin/pip install -e .
-        \"\"\"
-        run = "python3 -m pytest"
-        """
-        let scripts = ContextWorkspaceScripts.parse(text)
-        XCTAssertTrue(scripts.setup?.contains("python3 -m venv") == true)
-        XCTAssertEqual(scripts.run, "python3 -m pytest")
-    }
-
-    func testIgnoresOtherTables() {
-        let text = """
-        [other]
-        setup = "nope"
-        [scripts]
-        run = "make test"
-        """
-        let scripts = ContextWorkspaceScripts.parse(text)
-        XCTAssertNil(scripts.setup)
-        XCTAssertEqual(scripts.run, "make test")
-    }
-
-    func testEmptyFileIsEmptyScripts() {
-        XCTAssertEqual(ContextWorkspaceScripts.parse(""), ContextWorkspaceScripts.Scripts())
-    }
-
-    func testEncodeRoundTrip() {
-        let original = ContextWorkspaceScripts.Scripts(
-            setup: "python3 -m venv .venv\n.venv/bin/pip install -e .",
-            run: "python3 -m pytest")
-        let parsed = ContextWorkspaceScripts.parse(ContextWorkspaceScripts.encode(original))
-        XCTAssertEqual(parsed.setup?.trimmingCharacters(in: .newlines), original.setup)
-        XCTAssertEqual(parsed.run?.trimmingCharacters(in: .newlines), original.run)
     }
 }
