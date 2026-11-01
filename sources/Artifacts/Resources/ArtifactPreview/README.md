@@ -20,12 +20,13 @@ Source projects: https://github.com/markdown-it/markdown-it and https://github.c
 
 ## Behavior and limits
 
-- Native Source is the initial view. The eye/code control switches the same managed document between Source and Preview without modifying its bytes.
+- Markdown (`.md`/`.markdown`, identified by its preserved stored extension) opens in readable Preview. The eye/code control switches the same managed document between Source and Preview without modifying its bytes. Other text starts in Source; TeX compilation stays explicit.
 - Markdown uses the real Markdown-it block/inline parser. Small token rules recognize `$…$`, `$$…$$` and standalone `$$` blocks without interpreting fenced/indented code as math.
 - KaTeX renders math with an always-deny trust callback, strict errors, 250 expansions, maximum size 20 and per-expression length limit 8192. Unsupported/trust-requiring math retains escaped source instead of producing active links or HTML extensions. At most 128 expressions are typeset per render.
 - Input is limited to 512 KiB by the native source reader and 524288 characters by JS. Markdown nesting is capped at 32; the post-parse token limit is 20000. A native 10-second fallback timer protects the interaction, but is **not** a hard CPU/process execution quota.
 - The host routes Markdown to this WK renderer. `.tex` now uses the separate explicit `ArtifactTeXCompiler` → PDFKit path, not this math-expression renderer. The JS expression-only mode remains an internal regression fixture; it is not a full-document preview or compiler. No TeX process is started by this resource directory, import or ordinary file opening.
-- Raw HTML is disabled. Images are shown as omitted labels; links remain non-navigating text. Document scripts, remote resources, frames and forms are not granted capabilities.
+- Shelf teasers skip standalone Markdown metadata-comment lines, including comments truncated by their bounded 512-byte glance; fenced/indented examples remain source. This is not a full Markdown renderer, and never changes the managed file.
+- Raw HTML is disabled. Complete HTML comments (including machine markers such as `<!-- impeccable:product-schema 1 -->`) are omitted by block/inline parser rules in rendered prose. Escaped examples and fenced, indented or inline code remain literal; incomplete comments remain visible instead of silently discarding the rest of a document. Source bytes are never filtered or rewritten. Images are shown as omitted labels; links remain non-navigating text. Document scripts, remote resources, frames and forms are not granted capabilities.
 - CSP restricts scripts/styles/fonts to bundled resources and denies connections/images/frames/objects/forms. Separately installed WKContentRuleList rules block HTTP(S), WebSocket and FTP schemes; rule compilation failure is fail-closed.
 - The WebKit data store is non-persistent, there are no native script-message handlers, and navigation is limited to initial loading of the exact entry file. Returning to Source/back releases the reader.
 

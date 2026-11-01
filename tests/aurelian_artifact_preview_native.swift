@@ -38,7 +38,7 @@ struct ArtifactPreviewTests {
         var finished = false
         var succeeded = false
         reader.onFinished = { value in succeeded = value; finished = true }
-        let source = "# Offline document\n\n- First\n- Second\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n$E=mc^2$\n\n```tex\n$x$\n```\n\n<script>window.artifactInjected=true</script>\n\n![remote](https://example.invalid/image.png)"
+        let source = "# Offline document\n\n<!-- impeccable:product-schema 1 -->\n\nBefore <!-- private inline marker --> after.\n<!-- machine-metadata\n# Internal heading\n-->\nContinued prose.\n\n- First\n- Second\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n$E=mc^2$\n\n```tex\n$x$\n```\n\n<script>window.artifactInjected=true</script>\n\n![remote](https://example.invalid/image.png)"
         reader.render(source: source, format: "markdown", palette: palette)
         pump { finished }
         check(finished && succeeded,"bundled Markdown and math load in real WebKit without a server")
@@ -49,6 +49,7 @@ struct ArtifactPreviewTests {
         capture("markdown-light")
         check(js("String(document.querySelectorAll('h1,ul,table,.katex,pre').length)",in:reader.webView) == "5","real WebKit contains heading, list, table, math and code structure")
         check(js("String(window.artifactInjected)",in:reader.webView) == "undefined","document-provided script is not executed")
+        check(js("String(!document.getElementById('document').textContent.includes('impeccable:') && !document.getElementById('document').textContent.includes('private inline marker') && document.getElementById('document').textContent.includes('Before  after.'))",in:reader.webView) == "true", "real WebKit hides metadata comments while preserving surrounding prose")
         check(js("String(document.querySelectorAll('img,iframe,a').length)",in:reader.webView) == "0","document links, images and frames do not acquire active capabilities")
         // data: would succeed without CSP, so this cannot pass merely because DNS/network failed.
         _ = js("window.artifactFetch='pending';document.addEventListener('securitypolicyviolation',function(e){if(e.violatedDirective==='connect-src'){window.artifactFetch='csp-blocked'}});fetch('data:text/plain,probe').then(function(){window.artifactFetch='allowed'},function(){});'started'",in:reader.webView)

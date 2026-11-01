@@ -4,6 +4,37 @@
   var md = window.markdownit({ html:false, linkify:false, typographer:false, maxNesting:32 });
   var escape = md.utils.escapeHtml;
   var mathCount = 0;
+  // Suppress real HTML comments as reading metadata, without enabling HTML or
+  // rewriting source. Parser rules leave escaped text and fenced/indented/inline code literal.
+  function commentEnd(state, from) {
+    // A missing closer is shared by every later opener in this parser state.
+    // Avoid repeatedly scanning a long, incomplete metadata/comment fragment.
+    if (state.artifactCommentNoClose) return -1;
+    var close = state.src.indexOf('-->', from);
+    if (close < 0) state.artifactCommentNoClose = true;
+    return close;
+  }
+  md.inline.ruler.before('escape', 'artifact_comment', function (state) {
+    if (state.src.slice(state.pos, state.pos + 4) !== '<!--') return false;
+    var close = commentEnd(state, state.pos + 4);
+    if (close < 0 || close + 3 > state.posMax) return false;
+    state.pos = close + 3;
+    return true;
+  });
+  md.block.ruler.before('html_block', 'artifact_comment_block', function (state, start, end, silent) {
+    if (state.sCount[start] - state.blkIndent >= 4) return false;
+    var begin = state.bMarks[start] + state.tShift[start];
+    if (state.src.slice(begin, begin + 4) !== '<!--') return false;
+    var close = commentEnd(state, begin + 4);
+    var limit = end < state.lineMax ? state.bMarks[end] : state.src.length;
+    if (close < 0 || close + 3 > limit) return false;
+    var last = start;
+    while (last < end && state.eMarks[last] < close + 3) ++last;
+    // Trailing prose belongs to the inline parser, not to this whole-line rule.
+    if (last === end || state.src.slice(close + 3, state.eMarks[last]).trim()) return false;
+    if (!silent) state.line = last + 1;
+    return true;
+  }, { alt:['paragraph','reference','blockquote'] });
   function math(source, display) {
     if (++mathCount > 128 || source.length > 8192) {
       return '<code class="math-error">' + escape(source) + '</code>';

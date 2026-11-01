@@ -36,6 +36,39 @@ test('HTML, images and links do not become active document capabilities', () => 
   assert.match(f.root.innerHTML,/&lt;script&gt;/);
   assert.equal(f.context.stolen,undefined);
 });
+test('reading prose omits complete metadata comments without hiding adjacent content', () => {
+  const f=fixture();
+  const source='# Product\n\n<!-- impeccable:product-schema 1 -->\n\n## Platform\n\nweb\n\n<!-- internal metadata\n\n# Hidden heading\n<script>window.stolen=true</script>\n-->\n\nBefore <!-- inline marker --> after.\n\n<!-- comment -->Trailing prose\n\nEnd';
+  assert.equal(f.render(source),'ready');
+  assert.match(f.root.innerHTML,/<h1>Product<\/h1>/);
+  assert.match(f.root.innerHTML,/<h2>Platform<\/h2>/);
+  assert.match(f.root.innerHTML,/Before  after\./);
+  assert.match(f.root.innerHTML,/Trailing prose/);
+  assert.match(f.root.innerHTML,/End/);
+  assert.doesNotMatch(f.root.innerHTML,/impeccable|metadata|Hidden heading|stolen|inline marker|&lt;!--/);
+  assert.equal(f.context.stolen,undefined);
+});
+test('standalone metadata comments interrupt prose without needing a blank line', () => {
+  const f=fixture();
+  f.render('Opening prose\n<!-- machine metadata\n# Hidden internal heading\n-->\nClosing prose');
+  assert.match(f.root.innerHTML,/Opening prose/);
+  assert.match(f.root.innerHTML,/Closing prose/);
+  assert.doesNotMatch(f.root.innerHTML,/machine metadata|Hidden internal heading|&lt;!--/);
+});
+test('comment examples in fenced, indented and inline code or escaped prose remain literal', () => {
+  const f=fixture();
+  f.render('```html\n<!-- fenced example -->\n```\n\n    <!-- indented example -->\n\n`<!-- inline example -->`\n\n\\<!-- escaped example -->');
+  for (const word of ['fenced','indented','inline','escaped']) assert.match(f.root.innerHTML,new RegExp('&lt;!-- '+word+' example --&gt;'));
+});
+test('comment rules respect containers, CRLF and incomplete input', () => {
+  const f=fixture();
+  f.render('> <!-- quote metadata -->\r\n> Kept quote\r\n\r\n- <!-- list metadata -->\r\n  Kept item\r\n\r\n<!-- incomplete\r\nKept remainder');
+  assert.match(f.root.innerHTML,/Kept quote/);
+  assert.match(f.root.innerHTML,/Kept item/);
+  assert.match(f.root.innerHTML,/Kept remainder/);
+  assert.doesNotMatch(f.root.innerHTML,/quote metadata|list metadata/);
+  assert.match(f.root.innerHTML,/&lt;!-- incomplete/);
+});
 test('math delimiters in fenced code remain literal and untrusted TeX commands stay source', () => {
   const f=fixture();f.render('```tex\n$x^2$\n```\n\n$\\href{javascript:alert(1)}{click}$');
   assert.match(f.root.innerHTML,/<pre><code[^>]*>\$x\^2\$/);

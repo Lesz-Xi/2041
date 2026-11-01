@@ -125,7 +125,7 @@ private enum ArtifactGlyph {
 /// Keep native thumb dragging, paging and accessibility; only the painted rail is micro.
 /// The 12-point interaction lane is intentionally wider than its 3-point visible thumb.
 private final class ArtifactMicroScroller: NSScroller {
-    var ink = NSColor.labelColor { didSet { needsDisplay = true } }
+    var ink = NSColor.labelColor { didSet { if oldValue != ink { needsDisplay = true } } }
     var outlinesAgainstPaper = false
     override class var isCompatibleWithOverlayScrollers: Bool { true }
     override class func scrollerWidth(for controlSize: NSControl.ControlSize, scrollerStyle: NSScroller.Style) -> CGFloat { 12 }
@@ -158,17 +158,22 @@ private final class ArtifactMicroScroller: NSScroller {
 /// PDFKit owns document layout, scrolling and input. Reuse our native micro thumb on
 /// its AppKit scroll views without private class names, swizzling or global preferences.
 private final class ArtifactPDFView: PDFView {
-    var ink = NSColor.labelColor { didSet { styleScrollers(in: self) } }
+    var ink = NSColor.labelColor { didSet { if oldValue != ink { styleScrollers(in: self) } } }
     override func layout() { super.layout(); styleScrollers(in: self) }
     private func styleScrollers(in view: NSView) {
         if let scroll = view as? NSScrollView {
+            if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay }
             if let scroller = scroll.verticalScroller, !(scroller is ArtifactMicroScroller) {
                 scroll.verticalScroller = ArtifactMicroScroller(frame: scroller.frame)
+                // A new thumb otherwise starts with no range until PDFKit next scrolls.
+                scroll.reflectScrolledClipView(scroll.contentView)
             }
-            if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay }
             if let scroller = scroll.verticalScroller as? ArtifactMicroScroller {
                 scroller.outlinesAgainstPaper = true; scroller.ink = ink
             }
+            // PDFKit owns the page/tile tree beneath this document scroll view.
+            // Styling its chrome must not walk those descendants on every layout.
+            return
         }
         for child in view.subviews { styleScrollers(in: child) }
     }
@@ -240,12 +245,15 @@ private final class ArtifactItem: NSCollectionViewItem {
         _ = view
         self.entry = entry; self.scale = scale; self.palette = palette
         nameLabel.stringValue = entry.name
-        detail.stringValue = entry.isFolder ? (count == 1 ? "1 item" : "\(count) items") : "\(entry.name.pathExtensionLabel) · \(ByteCountFormatter.string(fromByteCount: entry.byteCount, countStyle: .file))"
-        detail.font = .systemFont(ofSize: 12 * scale)
+        nameLabel.isHidden = entry.isImageArtifact
+        view.toolTip = entry.name
+        detail.stringValue = entry.isFolder ? (count == 1 ? "1 item" : "\(count) items") : "\((entry.storedName ?? entry.name).pathExtensionLabel) · \(ByteCountFormatter.string(fromByteCount: entry.byteCount, countStyle: .file))"
+        detail.font = .systemFont(ofSize: 10 * scale)
         snippet.font = .monospacedSystemFont(ofSize: 11 * scale, weight: .regular)
         nameLabel.textColor = palette.primary
         detail.textColor = palette.secondary; snippet.textColor = palette.secondary
         image.contentTintColor = palette.secondary
+        image.setAccessibilityLabel(entry.name)
         image.image = NSImage(systemSymbolName: entry.isFolder ? "folder" : "doc", accessibilityDescription: entry.isFolder ? "Folder" : "File")
         star.isHidden = !entry.isFolder
         star.state = entry.favorite ? .on : .off
@@ -276,7 +284,8 @@ private final class ArtifactItem: NSCollectionViewItem {
         } else {
             nameLabel.frame = NSRect(x: 12*s, y: 28*s, width: max(0,w-24*s), height: 18*s)
             detail.frame = NSRect(x: 12*s, y: 10*s, width: max(0,w-24*s), height: 15*s)
-            image.frame = NSRect(x: 12*s, y: 60*s, width: max(0,w-24*s), height: max(0,h-70*s))
+            let imageY: CGFloat = (entry?.isImageArtifact == true ? 34 : 60)*s
+            image.frame = NSRect(x: 12*s, y: imageY, width: max(0,w-24*s), height: max(0,h-imageY-10*s))
             snippet.frame = image.frame
         }
     }
@@ -284,6 +293,10 @@ private final class ArtifactItem: NSCollectionViewItem {
 
 private extension String {
     var pathExtensionLabel: String { let ext = (self as NSString).pathExtension; return ext.isEmpty ? "FILE" : ext.uppercased() }
+    var isArtifactImageName: Bool { ["png","jpg","jpeg","heic","webp","gif","tif","tiff","bmp"].contains((self as NSString).pathExtension.lowercased()) }
+}
+private extension ArtifactEntry {
+    var isImageArtifact: Bool { !isFolder && (storedName ?? name).isArtifactImageName }
 }
 
 @objc(iTermArtifactsView)
@@ -350,7 +363,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private let backButton = ArtifactButton()
     private let previewModeButton = ArtifactButton()
     private let texCompileButton = ArtifactButton(title: "Preview PDF", target: nil, action: nil)
-    private let sourcesButton = ArtifactButton(title: "Sources…", target: nil, action: nil)
+    private let sourcesButton = ArtifactButton()
     private let sourceSetStatus = NSTextField(labelWithString: "")
     private let sort = NSPopUpButton()
     private let undoButton = ArtifactButton(title: "Undo remove", target: nil, action: nil)
@@ -392,6 +405,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         previewModeButton.setButtonType(.toggle)
         configure(texCompileButton, action: #selector(compileTeXPreview), label: "Compile PDF preview; no upload or automatic package downloads")
         configure(sourcesButton, action: #selector(showSourceSetMenu(_:)), label: "Paper source-set actions")
+        sourcesButton.title = ""; sourcesButton.imagePosition = .imageOnly
+        sourcesButton.image = ArtifactGlyph.load("ArtifactsFilesLight", size: 16) ?? NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "Paper sources")
         sourceSetStatus.lineBreakMode = .byTruncatingTail
         configure(undoButton, action: #selector(undoRemoval), label: "Undo remove")
         configure(addButton, action: #selector(referenceSelection), label: "Add file paths to the prompt without sending")
@@ -609,7 +624,10 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         previewModeButton.image?.size = NSSize(width: 16*s, height: 16*s)
         renderedPreview?.updatePalette(renderPalette)
         let savedPreview = showingRenderedPreview && displayedPDF != nil
-        location.isHidden = (!previewing && folderID == nil) || savedPreview
+        let previewEntry = entries.first { $0.id == previewID }
+        let previewExtension = ((previewEntry?.storedName ?? previewEntry?.name ?? "") as NSString).pathExtension.lowercased()
+        let bibliographyPreview = previewing && previewExtension == "bib"
+        location.isHidden = (!previewing && folderID == nil) || savedPreview || bibliographyPreview
         heading.frame = NSRect(x: p, y: 15*s, width: max(0,inner-(previewing ? (hasReadablePreview ? 80 : 40) : 104)*s), height: 18*s)
         heading.font = .systemFont(ofSize: 14*s, weight: .medium)
         let hasSourceSet = previewing && sourceSetMainID != nil
@@ -619,12 +637,13 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         let sourceActionSize = max(32,32*s)
         let sourcesY = 8*s + sourceActionSize + 4*s
         let statusY = sourcesY + sourceActionSize + 4*s
-        sourcesButton.frame = NSRect(x: w-p-86*s, y: sourcesY, width: 86*s, height: sourceActionSize)
-        texCompileButton.frame = NSRect(x: w-p-190*s, y: sourcesY, width: 96*s, height: sourceActionSize)
+        sourcesButton.frame = NSRect(x: w-p-sourceActionSize, y: sourcesY, width: sourceActionSize, height: sourceActionSize)
+        sourcesButton.image?.size = NSSize(width: 16*s, height: 16*s)
+        texCompileButton.frame = NSRect(x: sourcesButton.frame.minX-104*s, y: sourcesY, width: 96*s, height: sourceActionSize)
         sourceSetStatus.frame = NSRect(x: p, y: statusY, width: inner, height: 16*s)
         let locationY = hasSourceSet ? sourcesY+(sourceActionSize-18*s)/2 : 44*s
-        location.frame = NSRect(x: p, y: locationY, width: max(0,inner-(hasSourceSet ? 198*s : 0)), height: 18*s)
-        location.font = .systemFont(ofSize: 12*s)
+        location.frame = NSRect(x: p, y: locationY, width: max(0,inner-(hasSourceSet ? sourceActionSize+112*s : 0)), height: 18*s)
+        location.font = .systemFont(ofSize: 10*s)
         importButton.frame = NSRect(x: w-p-60*s, y: 8*s, width: 60*s, height: 32*s)
         folderButton.frame = NSRect(x: w-p-96*s, y: 8*s, width: 32*s, height: 32*s)
         folderButton.image?.size = NSSize(width: 16*s, height: 16*s)
@@ -644,7 +663,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         empty.frame = NSRect(x: p, y: max(180*s,bounds.height*0.45), width: inner, height: 24*s)
         let actionSize = max(32, 32*s)
         let footerY = max(0, bounds.height - p - actionSize)
-        let previewY = hasSourceSet ? (sourceSetStatus.isHidden ? statusY+4*s : statusY+28*s) : 84*s
+        let previewY = hasSourceSet ? (sourceSetStatus.isHidden ? statusY+4*s : statusY+28*s) : (location.isHidden ? 52 : 84)*s
         let previewRect = NSRect(x: p, y: previewY, width: inner, height: max(0,footerY-12*s-previewY))
         previewScroll.frame = previewRect; previewImage.frame = previewRect; pdf.frame = previewRect
         renderedPreview?.frame = previewRect
@@ -665,8 +684,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
             let token = generation
             io.async { [weak self, weak item] in
                 guard let url = try? store.fileURL(for: entry.id) else { return }
-                let image = Self.thumbnail(url: url, name: entry.name)
-                let snippet = image == nil ? Self.textThumbnail(url: url, name: entry.name) : nil
+                let image = Self.thumbnail(url: url, name: entry.storedName ?? entry.name)
+                let snippet = image == nil ? Self.textThumbnail(url: url, name: entry.storedName ?? entry.name) : nil
                 DispatchQueue.main.async {
                     guard let self, self.generation == token, self.entries.contains(where: { $0.id == entry.id }) else { return }
                     self.dragURLs[entry.id] = url
@@ -690,7 +709,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
 
     private static func thumbnail(url: URL, name: String) -> NSImage? {
-        guard ["png","jpg","jpeg","heic","webp","gif","tif","tiff","bmp"].contains((name as NSString).pathExtension.lowercased()),
+        guard name.isArtifactImageName,
               let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
                   kCGImageSourceThumbnailMaxPixelSize: 1024, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary) else { return nil }
@@ -701,8 +720,35 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
               let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: 512) else { return nil }
-        let lines = String(decoding: data, as: UTF8.self).components(separatedBy: .newlines).filter { !$0.isEmpty }.prefix(3)
-        return lines.map { String($0.prefix(44)) }.joined(separator: "\n")
+        var lines = String(decoding: data, as: UTF8.self).components(separatedBy: .newlines)
+        if ["md", "markdown"].contains((name as NSString).pathExtension.lowercased()) {
+            // A bounded source teaser, not a second Markdown renderer: skip standalone
+            // metadata comments (including a tail cut off by the 512-byte read), but keep code.
+            var inComment = false
+            var fence: (mark: Character, count: Int)?
+            lines = lines.compactMap { line in
+                var text = line.trimmingCharacters(in: .whitespaces)
+                if !inComment, let mark = text.first, mark == "`" || mark == "~" {
+                    let count = text.prefix { $0 == mark }.count
+                    if let open = fence {
+                        if mark == open.mark && count >= open.count && text.dropFirst(count).trimmingCharacters(in: .whitespaces).isEmpty { fence = nil }
+                    } else if count >= 3 { fence = (mark, count) }
+                    return line
+                }
+                if !inComment && (fence != nil || line.hasPrefix("    ") || line.hasPrefix("\t")) { return line }
+                if inComment {
+                    guard let end = text.range(of: "-->") else { return nil }
+                    inComment = false; text = String(text[end.upperBound...]).trimmingCharacters(in: .whitespaces)
+                }
+                while text.hasPrefix("<!--") {
+                    guard let end = text.range(of: "-->") else { inComment = true; return nil }
+                    text = String(text[end.upperBound...]).trimmingCharacters(in: .whitespaces)
+                }
+                return text.isEmpty ? nil : text
+            }
+        }
+        let snippet = lines.filter { !$0.isEmpty }.prefix(3).map { String($0.prefix(44)) }.joined(separator: "\n")
+        return snippet.isEmpty ? nil : snippet
     }
 
     private var selection: [ArtifactEntry] {
@@ -736,15 +782,18 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         }
         showingRenderedPreview.toggle()
         if showingRenderedPreview {
-            let reader = ArtifactRenderedPreview(frame: previewScroll.frame)
-            renderedPreview = reader; addSubview(reader)
-            reader.render(source: source, format: format, palette: renderPalette)
-            previewScroll.isHidden = true
+            showReadablePreview(source: source, format: format)
         } else {
             renderedPreview?.removeFromSuperview(); renderedPreview = nil
             previewScroll.isHidden = false
         }
         updatePreviewModeControl(); needsLayout = true
+    }
+    private func showReadablePreview(source: String, format: String) {
+        let reader = ArtifactRenderedPreview(frame: previewScroll.frame)
+        renderedPreview = reader; addSubview(reader)
+        reader.render(source: source, format: format, palette: renderPalette)
+        previewScroll.isHidden = true
     }
     private func updatePreviewModeControl() {
         let label = texJob != nil ? "Cancel PDF compilation" : (showingRenderedPreview ? "View source" : (previewFormat == "tex" ? "Compile PDF preview" : "View readable preview"))
@@ -784,19 +833,19 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         downloadButton.toolTip = "Download PDF"
         renderedPreview?.removeFromSuperview(); renderedPreview = nil
         previewSource = nil; showingRenderedPreview = false
-        let extensionName = entry.isTeXSource ? "tex" : (entry.name as NSString).pathExtension.lowercased()
+        let extensionName = entry.isTeXSource ? "tex" : ((entry.storedName ?? entry.name) as NSString).pathExtension.lowercased()
         previewFormat = ["md", "markdown", "tex"].contains(extensionName) ? (extensionName == "tex" ? "tex" : "markdown") : nil
         updatePreviewModeControl()
         previewID = entry.id; previewGeneration = UUID()
         let token = previewGeneration
         showPreview(true); backButton.isHidden = false; empty.isHidden = true
         refreshSourceSet(); updateEnabled()
-        location.stringValue = "\(entry.name.pathExtensionLabel) · \(ByteCountFormatter.string(fromByteCount: entry.byteCount, countStyle: .file)) · Read only"
+        location.stringValue = "\((entry.storedName ?? entry.name).pathExtensionLabel) · \(ByteCountFormatter.string(fromByteCount: entry.byteCount, countStyle: .file))"
         previewText.string = "Loading…"; previewScroll.isHidden = false
         io.async { [weak self] in
             do {
                 let url = try store.fileURL(for: entry.id)
-                let image = Self.thumbnail(url: url, name: entry.name)
+                let image = Self.thumbnail(url: url, name: entry.storedName ?? entry.name)
                 let ext = ((entry.storedName ?? entry.name) as NSString).pathExtension.lowercased()
                 let isPDF = ext == "pdf"
                 let textExtensions = ["md","markdown","tex","txt","csv","json","yaml","yml","toml","log","swift","m","h","js","ts","py","rs","css","html","xml","bib"]
@@ -838,6 +887,11 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
                         self.sourcesButton.menu = self.makeSourceSetMenu(entry.id)
                     }
                     self.previewText.string = text; self.previewText.textColor = self.palette.primary
+                    // Opening Markdown always starts in the reader; Source remains an explicit, lossless toggle.
+                    if self.previewFormat == "markdown" {
+                        self.showingRenderedPreview = true
+                        self.showReadablePreview(source: text, format: "markdown")
+                    }
                     self.updatePreviewModeControl()
                 }
             } catch { DispatchQueue.main.async { if self?.previewGeneration == token { self?.report(error) } } }

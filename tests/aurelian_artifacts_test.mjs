@@ -17,7 +17,7 @@ test("Artifacts is built; retired Context and Operations sources are not", () =>
   for (const file of ["ArtifactStore.swift", "ArtifactMaterializer.swift", "ArtifactLiveFolders.swift", "iTermArtifactsView.swift", "ArtifactRenderedPreview.swift"]) {
     assert.equal(project.split(`/* ${file} in Sources */`).length - 1, 2);
   }
-  for (const file of ["ArtifactsListPlusLight.pdf", "ArtifactsFolderOpenLight.pdf", "ArtifactsEyeLight.pdf", "ArtifactsCodeLight.pdf", "ArtifactsDownloadLight.pdf", "ArtifactPreview"]) {
+  for (const file of ["ArtifactsListPlusLight.pdf", "ArtifactsFolderOpenLight.pdf", "ArtifactsEyeLight.pdf", "ArtifactsCodeLight.pdf", "ArtifactsDownloadLight.pdf", "ArtifactsFilesLight.pdf", "ArtifactPreview"]) {
     assert.equal(project.split(`/* ${file} in Resources */`).length - 1, 2, `${file} has one build entry and one resource-phase entry`);
   }
   for (const file of ["ContextWorkCoordinator.swift", "iTermContextWorkView.swift", "ContextWorkspaceScripts.swift", "RecordWorkflowEventBuiltInFunction.swift"]) {
@@ -26,6 +26,18 @@ test("Artifacts is built; retired Context and Operations sources are not", () =>
   assert.doesNotMatch(read("sources/Language/iTermBuiltInFunctions.m"), /\[iTermRecordWorkflowEventBuiltInFunction registerBuiltInFunction\]/);
   assert.doesNotMatch(root, /iTermContextWorkView|didRequestRunWorkspaceScript|_contextWorkView/);
   assert.doesNotMatch(host, /runWorkspaceScript:|didRequestRunWorkspaceScript|contextWorkCoordinator/);
+});
+
+test("Artifacts shares the browser drag ceiling without imposing the browser minimum", () => {
+  const sizing=method(root, "- (CGFloat)constrainedWorkspaceSidecarWidthForPreferredWidth:(CGFloat)preferredWidth {", "- (CGFloat)workspaceSidecarRestoredWidth {");
+  assert.match(root, /kWorkspaceSidecarMaximumWidth = 1600;/);
+  assert.match(root, /kWorkspaceSidecarMaximumWidthAsFractionOfWindow = 0\.82;/);
+  const ceiling=method(sizing, "const CGFloat maximumWidth =", "if (maximumWidth <= 0)");
+  assert.match(ceiling,/MIN\(kWorkspaceSidecarMaximumWidth/);
+  assert.match(ceiling,/NSWidth\(self.bounds\) \* kWorkspaceSidecarMaximumWidthAsFractionOfWindow/);
+  assert.doesNotMatch(ceiling,/browserMode|selectedModeIndex/);
+  assert.match(sizing,/browserMode \? kWorkspaceBrowserSidecarMinimumWidth : kWorkspaceSidecarMinimumWidth/);
+  assert.match(root,/kWorkspaceSidecarMinimumWidth = 240;/);
 });
 
 test("path reference binds to the current idle local agent and uses the session paste API", () => {
@@ -79,6 +91,15 @@ test("Copy path is clipboard-only, workspace-bound, and does not overwrite a new
   assert.match(live, /current\/folders/);
   assert.match(live, /Darwin\.rename/);
   assert.match(live, /generations\/\\\(/);
+});
+
+test("PDF chrome work is idempotent and stays outside the page/tile hierarchy", () => {
+  const pdf=method(view,"private final class ArtifactPDFView: PDFView {","/// Item widths depend");
+  assert.match(pdf,/if oldValue != ink \{ styleScrollers\(in: self\) \}/);
+  assert.match(pdf,/return\s*}\s*for child in view.subviews/);
+  assert.doesNotMatch(pdf,/scrollWheel|document\s*=|layoutDocumentView|goTo/);
+  const thumb=method(view,"private final class ArtifactMicroScroller: NSScroller {","/// PDFKit owns document layout");
+  assert.match(thumb,/if oldValue != ink \{ needsDisplay = true \}/);
 });
 
 test("the UI does not pretend paths are rich attachments or automatic model admission", () => {

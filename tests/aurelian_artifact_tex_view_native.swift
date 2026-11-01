@@ -55,13 +55,25 @@ import Darwin
         check(!download.isHidden && download.isEnabled && download.title.isEmpty && download.accessibilityLabel() == "Download PDF", "saved output exposes one accessible icon-only Download PDF action")
         check(download.image?.representations.contains(where:{$0 is NSPDFImageRep}) == true, "download uses the bundled Phosphor Light vector")
         view.needsLayout = true; view.layoutSubtreeIfNeeded(); pdf.layoutSubtreeIfNeeded()
-        check(!view.subviews.compactMap({$0 as? NSTextField}).contains(where:{ !$0.isHidden && ($0.stringValue.contains("Read only") || $0.stringValue.hasPrefix("Compiled PDF")) }), "successful PDF hides both redundant caption lines")
+        check(!view.subviews.compactMap({$0 as? NSTextField}).contains(where:{ !$0.isHidden && ($0.stringValue.hasPrefix("TEX · ") || $0.stringValue.hasPrefix("Compiled PDF")) }), "successful PDF hides both redundant caption lines")
         let scrollers = descendants(pdf).compactMap { $0 as? NSScrollView }
         check(scrollers.contains { $0.verticalScroller.map { String(describing:type(of:$0)) == "ArtifactMicroScroller" } == true && $0.scrollerStyle == .overlay }, "PDFKit receives the shared micro overlay scroller")
         let lane = scrollers.compactMap(\.verticalScroller).first { String(describing:type(of:$0)) == "ArtifactMicroScroller" }
         check(lane.map { type(of:$0).scrollerWidth(for:.regular,scrollerStyle:.overlay) == 12 } == true, "PDF retains a 12-point native interaction lane around its thin thumb")
         pdf.goToNextPage(nil)
         check(pdf.currentPage.flatMap { pdf.document?.index(for:$0) } == 1, "native next-page navigation still works after scrollbar styling")
+        let layoutDocument = pdf.document, layoutPage = pdf.currentPage
+        for _ in 0..<40 { view.layout(); pdf.layout() }
+        check(pdf.document === layoutDocument && pdf.currentPage === layoutPage, "repeated chrome layout preserves the same PDF and current page")
+        check(scrollers.contains { $0.verticalScroller === lane }, "repeated layout retains the installed native micro scroller")
+        if let documentScroll = scrollers.first(where: { $0.verticalScroller === lane }), let originalScroller = documentScroll.verticalScroller {
+            documentScroll.verticalScroller = NSScroller(frame: originalScroller.frame)
+            pdf.layout()
+            check(documentScroll.verticalScroller.map { String(describing: type(of: $0)) == "ArtifactMicroScroller" } == true,
+                  "PDFKit scroller replacement is restyled on the next layout")
+            check(documentScroll.verticalScroller.map { $0.knobProportion > 0 && $0.knobProportion < 1 } == true,
+                  "restyled PDF scroller has a usable proportional thumb without waiting for a user scroll")
+        } else { check(false, "PDF document scroll view exists") }
         pdf.goToFirstPage(nil)
         func capture(_ name: String) throws {
             guard let directory = CommandLine.arguments.dropFirst().first else { return }

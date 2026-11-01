@@ -30,7 +30,7 @@ struct ArtifactViewTests {
         let source = work.appendingPathComponent("manuscript.tex")
         try Data("\\documentclass{article}\n\\title{Test}\n\\addbibresource{references.v0.6.bib}\n".utf8).write(to: source)
         let notes = work.appendingPathComponent("notes.md")
-        let noteText = "# Notes\nSource text\n\n" + (1...120).map { "Line \($0): a read-only Markdown preview keeps its source and native scrolling." }.joined(separator: "\n")
+        let noteText = "# Notes\n<!-- impeccable:product-schema 1 -->\n<!-- metadata\n    private-field: do not display\n-->\nSource text\n\n" + (1...120).map { "Line \($0): a read-only Markdown preview keeps its source and native scrolling." }.joined(separator: "\n")
         try Data(noteText.utf8).write(to: notes)
         let imageURL = work.appendingPathComponent("figure.png")
         guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 16, pixelsHigh: 16, bitsPerSample: 8,
@@ -49,7 +49,7 @@ struct ArtifactViewTests {
         let folder = try store.createFolder(name: "Research", parent: nil, favorite: true)
         let imported = try store.importFiles([source, notes, imageURL, pdfURL], parent: nil)
         let folderNote = work.appendingPathComponent("design-details.md")
-        try Data("# Design\nOne note inside this folder.\n".utf8).write(to: folderNote)
+        try Data("```html\n<!-- deliberate-example -->\n```\nOne note inside this folder.\n".utf8).write(to: folderNote)
         _ = try store.importFiles([folderNote], parent: folder.id)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 528, height: 730), styleMask: [.borderless], backing: .buffered, defer: false)
         let view = iTermArtifactsView(frame: NSRect(x: 0, y: 0, width: 528, height: 730), storageBase: base)
@@ -74,6 +74,15 @@ struct ArtifactViewTests {
         try capture("shelf")
         check(collection.dataSource?.collectionView(collection, numberOfItemsInSection: 0) == 5, "async load renders folder and four files")
         check(collection.frame.width > 400, "collection receives a usable document width")
+        let imageCard = (0..<5).compactMap { collection.item(at: IndexPath(item: $0, section: 0)) }.first { $0.view.accessibilityLabel()?.hasPrefix("figure.png,") == true }
+        check(imageCard.map { item in
+            let fields = descendants(item.view).compactMap { $0 as? NSTextField }
+            return fields.contains { $0.stringValue == "figure.png" && $0.isHidden }
+                && fields.contains { $0.stringValue.hasPrefix("PNG · ") && !$0.isHidden && $0.font?.pointSize == 10 }
+                && item.view.toolTip == "figure.png"
+        } == true, "image card displays only micro format/size; filename remains in hover and accessibility")
+        check(descendants(collection).compactMap { $0 as? NSTextField }.filter { $0.stringValue.contains(" · ") }.allSatisfy { $0.font?.pointSize == 10 }, "file metadata uses a consistent 10-point secondary style")
+        check(!descendants(collection).compactMap { $0 as? NSTextField }.contains { $0.stringValue.contains("impeccable:") || $0.stringValue.contains("private-field:") }, "Markdown card teasers omit standalone schema and indented metadata comments")
         guard let importAction = view.subviews.compactMap({ $0 as? NSButton }).first(where: { $0.title == "Import" }),
               let folderAction = view.subviews.compactMap({ $0 as? NSButton }).first(where: { $0.toolTip == "New folder" }) else {
             check(false, "header actions exist"); exit(1)
@@ -148,9 +157,15 @@ struct ArtifactViewTests {
                                        context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) { collection.keyDown(with: event) }
         pump { descendants(view).compactMap { $0 as? NSTextView }.contains { $0.string.contains("# Notes") } }
         check(descendants(view).compactMap { $0 as? NSTextView }.contains { $0.string.contains("# Notes") && !$0.isEditable }, "Markdown preview is read only and loads source bytes")
+        let initialMode = view.subviews.compactMap { $0 as? NSButton }.first { $0.action == NSSelectorFromString("toggleReadablePreview") }
+        let initialReader = view.subviews.compactMap { $0 as? ArtifactRenderedPreview }.first
+        check(initialReader != nil && initialMode?.toolTip == "View source" && descendants(view).compactMap { $0 as? NSTextView }.first?.enclosingScrollView?.isHidden == true,
+              "opening Markdown defaults to rendered Preview, not Source")
+        initialMode?.performClick(nil)
+        check(view.subviews.compactMap { $0 as? ArtifactRenderedPreview }.isEmpty && initialMode?.toolTip == "View readable preview", "Source remains an explicit reversible action")
         view.setWorkspaceDirectory(work.path, name: "Fixture")
-        check(view.subviews.compactMap { $0 as? NSTextField }.contains { !$0.isHidden && $0.stringValue.contains("Read only") },
-              "same-workspace refresh preserves useful preview metadata")
+        check(view.subviews.compactMap { $0 as? NSTextField }.contains { !$0.isHidden && $0.stringValue.hasPrefix("MD · ") && $0.font?.pointSize == 10 && !$0.stringValue.contains("Read only") },
+              "same-workspace refresh preserves micro metadata without redundant Read only copy")
         view.layoutSubtreeIfNeeded()
         let previewBack = descendants(view).compactMap { $0 as? NSButton }.first { $0.toolTip == "Back to parent folder" }
         check(previewBack?.image?.isTemplate == true && previewBack?.image?.size.width == 14 && previewBack?.image?.representations.contains(where: { $0 is NSPDFImageRep }) == true,
@@ -263,7 +278,8 @@ struct ArtifactViewTests {
         check(collection.dataSource?.collectionView(collection, numberOfItemsInSection: 0) == 1, "keyboard Return opens a folder with its Markdown note")
         view.layoutSubtreeIfNeeded()
         check(view.subviews.compactMap { $0 as? NSTextField }.contains { !$0.isHidden && $0.stringValue == "Research" }, "folder navigation keeps its location label")
-        pump { descendants(collection).compactMap { $0 as? NSTextField }.contains { $0.stringValue.contains("One note inside") } }
+        pump { descendants(collection).compactMap { $0 as? NSTextField }.contains { $0.stringValue.contains("deliberate-example") } }
+        check(descendants(collection).compactMap { $0 as? NSTextField }.contains { $0.stringValue.contains("<!-- deliberate-example -->") }, "Markdown card teasers preserve deliberately fenced comment examples")
         try capture("folder")
         let back = descendants(view).compactMap { $0 as? NSButton }.first { $0.toolTip == "Back to parent folder" }
         back?.performClick(nil)
@@ -317,10 +333,12 @@ struct ArtifactViewTests {
         collection.selectionIndexPaths = [IndexPath(item: 0, section: 0)]
         if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
                                        context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) { collection.keyDown(with: event) }
-        guard let sources = view.subviews.compactMap({ $0 as? NSButton }).first(where: { $0.title == "Sources…" }) else { check(false,"Sources control exists"); exit(1) }
+        guard let sources = view.subviews.compactMap({ $0 as? NSButton }).first(where: { $0.action == NSSelectorFromString("showSourceSetMenu:") }) else { check(false,"Sources control exists"); exit(1) }
         pump { sources.menu?.items.count == 3 }
         view.layoutSubtreeIfNeeded()
-        check(!sources.isHidden && sources.frame.height >= 32, "TeX preview exposes a usable Sources control")
+        check(!sources.isHidden && sources.frame.height >= 32 && sources.frame.width >= 32, "TeX preview exposes a usable Sources control")
+        check(sources.title.isEmpty && sources.image?.isTemplate == true && sources.image?.representations.contains(where: { $0 is NSPDFImageRep }) == true && sources.image?.size.width == 16 && sources.accessibilityLabel() == "Paper source-set actions" && sources.toolTip?.contains("source") == true,
+              "Sources is a bundled Phosphor Light icon with an accessible name and tooltip")
         check(view.subviews.compactMap { $0 as? NSTextField }.contains { $0.stringValue == "1 file · Check sources" }, "missing bibliography is visible, not silently paired by version")
         guard let choose = sources.menu?.items.first(where: { $0.title == "Choose companion files…" }),
               let noSetReference = sources.menu?.items.first(where: { $0.title == "Add source-set paths to prompt" }) else { check(false,"source-set actions exist"); exit(1) }
@@ -374,6 +392,24 @@ struct ArtifactViewTests {
         try store.restore(removal)
         pump { sources.menu?.items.first(where: { $0.title == "Add source-set paths to prompt" })?.isEnabled == true }
         check(try Data(contentsOf: store.fileURL(for: texEntry.id)) == texBytes, "source-set UI preserves the main document bytes")
+        previewBack?.performClick(nil)
+        search.stringValue = "references.v0.6.bib"; view.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: search))
+        collection.selectionIndexPaths = [IndexPath(item: 0, section: 0)]
+        if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                       context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) { collection.keyDown(with: event) }
+        pump { textView.string.contains("@book{right") }
+        view.layoutSubtreeIfNeeded()
+        check(!textScroll.isHidden && !textView.isEditable && textScroll.frame.minY == 52, "BIB opens read-only without reserving a metadata row")
+        check(!view.subviews.compactMap { $0 as? NSTextField }.contains { !$0.isHidden && $0.stringValue.hasPrefix("BIB · ") }, "BIB preview omits its format, size and Read only caption")
+        try capture("bib-preview")
+        previewBack?.performClick(nil)
+        search.stringValue = "notes.md"; view.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: search))
+        collection.selectionIndexPaths = [IndexPath(item: 0, section: 0)]
+        if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                       context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36) { collection.keyDown(with: event) }
+        pump { view.subviews.contains { $0 is ArtifactRenderedPreview } }
+        check(textScroll.isHidden && mode.toolTip == "View source", "reopening Markdown resets to Preview even after reading Source")
+        check(try Data(contentsOf: managedNote) == originalBytes, "default Preview and comment filtering leave the managed Markdown unchanged")
         view.setWorkspaceDirectory("", name: "")
         references = []
         _ = view.perform(NSSelectorFromString("referenceSourceSet:"), with: setReference)

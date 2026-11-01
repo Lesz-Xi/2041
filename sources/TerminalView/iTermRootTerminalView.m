@@ -76,12 +76,11 @@ static const CGFloat kWorkspaceRailResizeHandleWidth = 10;
 static const CGFloat kWorkspaceRailWindowButtonPadding = 4;
 static const CGFloat kWorkspaceSidecarDefaultWidth = 286;
 static const CGFloat kWorkspaceSidecarMinimumWidth = 240;
-static const CGFloat kWorkspaceSidecarMaximumWidth = 720;
-static const CGFloat kWorkspaceSidecarMaximumWidthAsFractionOfWindow = 0.46;
+// Artifacts, Web and Design share the same drag ceiling; compact minima remain mode-specific.
+static const CGFloat kWorkspaceSidecarMaximumWidth = 1600;
+static const CGFloat kWorkspaceSidecarMaximumWidthAsFractionOfWindow = 0.82;
 static const CGFloat kWorkspaceBrowserSidecarDefaultWidth = 680;
 static const CGFloat kWorkspaceBrowserSidecarMinimumWidth = 520;
-static const CGFloat kWorkspaceBrowserSidecarMaximumWidth = 1600;
-static const CGFloat kWorkspaceBrowserSidecarMaximumWidthAsFractionOfWindow = 0.82;
 static const CGFloat kWorkspaceMinimumTerminalLayoutWidth = 160;
 static const CGFloat kWorkspaceSidecarInset = 12;
 static const CGFloat kWorkspaceSidecarAppleTVButtonWidth = 40;
@@ -10000,8 +9999,8 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 
 - (CGFloat)constrainedWorkspaceSidecarWidthForPreferredWidth:(CGFloat)preferredWidth {
     const BOOL browserMode = (self.workspaceSidecarView.selectedModeIndex == 1 || self.workspaceSidecarView.selectedModeIndex == 2);
-    const CGFloat maximumWidth = MIN(browserMode ? kWorkspaceBrowserSidecarMaximumWidth : kWorkspaceSidecarMaximumWidth,
-                                     MAX(0, NSWidth(self.bounds) * (browserMode ? kWorkspaceBrowserSidecarMaximumWidthAsFractionOfWindow : kWorkspaceSidecarMaximumWidthAsFractionOfWindow)));
+    const CGFloat maximumWidth = MIN(kWorkspaceSidecarMaximumWidth,
+                                     MAX(0, NSWidth(self.bounds) * kWorkspaceSidecarMaximumWidthAsFractionOfWindow));
     if (maximumWidth <= 0) {
         return 0;
     }
