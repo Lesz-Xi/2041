@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F20420000000000000000001 /* ArtifactTeXCompiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20420000000000000000002 /* ArtifactTeXCompiler.swift */; };
+		F20420000000000000000003 /* ArtifactTeX.sb in Resources */ = {isa = PBXBuildFile; fileRef = F20420000000000000000004 /* ArtifactTeX.sb */; };
 		F20410000000000000000018 /* ArtifactMaterializer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000019 /* ArtifactMaterializer.swift */; };
 		F2041000000000000000001A /* ArtifactLiveFolders.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2041000000000000000001B /* ArtifactLiveFolders.swift */; };
 		F20410000000000000000010 /* ArtifactRenderedPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000011 /* ArtifactRenderedPreview.swift */; };
@@ -5733,6 +5735,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F20420000000000000000002 /* ArtifactTeXCompiler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactTeXCompiler.swift"; sourceTree = SOURCE_ROOT; };
+		F20420000000000000000004 /* ArtifactTeX.sb */ = {isa = PBXFileReference; lastKnownFileType = text; path = "sources/Artifacts/Resources/ArtifactTeX.sb"; sourceTree = SOURCE_ROOT; };
+		F20420000000000000000005 /* ArtifactTeXWorker.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = "sources/Artifacts/ArtifactTeXWorker.c"; sourceTree = SOURCE_ROOT; };
 		F20410000000000000000019 /* ArtifactMaterializer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactMaterializer.swift"; sourceTree = SOURCE_ROOT; };
 		F2041000000000000000001B /* ArtifactLiveFolders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactLiveFolders.swift"; sourceTree = SOURCE_ROOT; };
 		F20410000000000000000011 /* ArtifactRenderedPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactRenderedPreview.swift"; sourceTree = SOURCE_ROOT; };
@@ -9915,7 +9920,7 @@
 /* Begin PBXGroup section */
 		F20410000000000000000005 /* Artifacts */ = {
 			isa = PBXGroup;
-			children = (F20410000000000000000003 /* ArtifactStore.swift */, F20410000000000000000019 /* ArtifactMaterializer.swift */, F2041000000000000000001B /* ArtifactLiveFolders.swift */, F20410000000000000000004 /* iTermArtifactsView.swift */, F20410000000000000000011 /* ArtifactRenderedPreview.swift */, F20410000000000000000013 /* ArtifactPreview */, F20410000000000000000015 /* ArtifactsEyeLight.pdf */, F20410000000000000000017 /* ArtifactsCodeLight.pdf */, F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */, F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */, F2041000000000000000000D /* ArtifactsListPlusLight.pdf */, F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */, F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */);
+			children = (F20420000000000000000002 /* ArtifactTeXCompiler.swift */, F20420000000000000000004 /* ArtifactTeX.sb */, F20420000000000000000005 /* ArtifactTeXWorker.c */, F20410000000000000000003 /* ArtifactStore.swift */, F20410000000000000000019 /* ArtifactMaterializer.swift */, F2041000000000000000001B /* ArtifactLiveFolders.swift */, F20410000000000000000004 /* iTermArtifactsView.swift */, F20410000000000000000011 /* ArtifactRenderedPreview.swift */, F20410000000000000000013 /* ArtifactPreview */, F20410000000000000000015 /* ArtifactsEyeLight.pdf */, F20410000000000000000017 /* ArtifactsCodeLight.pdf */, F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */, F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */, F2041000000000000000000D /* ArtifactsListPlusLight.pdf */, F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */, F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */);
 			name = Artifacts;
 			sourceTree = "<group>";
 		};
@@ -17421,6 +17426,7 @@
 				93BD20450FE16DD50059656D /* Rewrite version number in plist file */,
 				874206480564169600CFC3F1 /* Headers */,
 				8742064A0564169600CFC3F1 /* Resources */,
+				F20420000000000000000006 /* Build Artifact TeX Worker */,
 				8742064E0564169600CFC3F1 /* Sources */,
 				874206510564169600CFC3F1 /* Frameworks */,
 				874206560564169600CFC3F1 /* CopyFiles */,
@@ -19332,6 +19338,7 @@
 				F2041000000000000000000A /* ArtifactsCaretLeftLight.pdf in Resources */,
 				F2041000000000000000000C /* ArtifactsListPlusLight.pdf in Resources */,
 				F2041000000000000000000E /* ArtifactsFolderOpenLight.pdf in Resources */,
+				F20420000000000000000003 /* ArtifactTeX.sb in Resources */,
 				F20410000000000000000012 /* ArtifactPreview in Resources */,
 				F20410000000000000000014 /* ArtifactsEyeLight.pdf in Resources */,
 				F20410000000000000000016 /* ArtifactsCodeLight.pdf in Resources */,
@@ -20010,6 +20017,17 @@
 /* End PBXRezBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		F20420000000000000000006 /* Build Artifact TeX Worker */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(SRCROOT)/sources/Artifacts/ArtifactTeXWorker.c", "$(SRCROOT)/tools/build_artifact_tex_worker.sh");
+			name = "Build Artifact TeX Worker";
+			outputPaths = ("$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/ArtifactTeXWorker");
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec /bin/sh \"$SRCROOT/tools/build_artifact_tex_worker.sh\"";
+		};
 		1D6EDB0419AEA20D005A7799 /* Update SVN Revision */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 12;
@@ -20652,6 +20670,7 @@
 				F20410000000000000000018 /* ArtifactMaterializer.swift in Sources */,
 				F2041000000000000000001A /* ArtifactLiveFolders.swift in Sources */,
 				F20410000000000000000002 /* iTermArtifactsView.swift in Sources */,
+				F20420000000000000000001 /* ArtifactTeXCompiler.swift in Sources */,
 				F20410000000000000000010 /* ArtifactRenderedPreview.swift in Sources */,
 				A6CWFR00000000000019 /* SourceObservationAdapter.swift in Sources */,
 				A6CWFR0000000000001A /* HOEGSTrialReportAdapter.swift in Sources */,

@@ -4,9 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d "${TMPDIR:-/tmp}/2041-artifacts.XXXXXX")
-trap 'rm -rf "$work"' EXIT
+# Live generations are intentionally 0500. Restore traversal/write only in our mktemp tree;
+# find -P never follows current/foreign symlinks to another tree.
+cleanup() { find -P "$work" -type d -exec chmod u+rwx {} +; rm -rf "$work"; }
+trap cleanup EXIT
 export ARTIFACT_TEST_TEMP_ROOT="$work"
-store_sources=(sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactMaterializer.swift sources/Artifacts/ArtifactLiveFolders.swift)
+store_sources=(sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactMaterializer.swift sources/Artifacts/ArtifactLiveFolders.swift sources/Artifacts/ArtifactTeXCompiler.swift)
 xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
   "${store_sources[@]}" tests/aurelian_artifact_store_native.swift \
   -o "$work/store-tests"

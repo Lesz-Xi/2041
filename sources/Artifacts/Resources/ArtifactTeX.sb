@@ -1,0 +1,35 @@
+;; Local TeX worker, macOS Seatbelt. Deprecated API: fail closed if unavailable.
+;; Parameters are native-owned absolute paths, never document text.
+(version 1)
+(deny default)
+(allow process-exec (literal (param "ENGINE")))
+(allow signal (target self))
+(allow sysctl-read)
+(allow file-map-executable
+    (subpath "/System/Library") (subpath "/System/Cryptexes")
+    (subpath "/System/Volumes/Preboot/Cryptexes")
+    (subpath "/usr/lib") (subpath "/Library/Apple")
+    (subpath "/opt/homebrew/Cellar") (subpath "/opt/homebrew/opt")
+    (subpath "/usr/local/Cellar") (subpath "/usr/local/opt")
+    (literal (param "ENGINE")))
+(allow file-read-metadata)
+(allow file-read*
+    (literal "/")
+    (subpath "/System/Library") (subpath "/System/Cryptexes")
+    (subpath "/System/Volumes/Preboot/Cryptexes")
+    (subpath "/usr/lib") (subpath "/Library/Apple") (subpath "/Library/Fonts")
+    (subpath "/opt/homebrew/Cellar") (subpath "/opt/homebrew/opt")
+    (subpath "/usr/local/Cellar") (subpath "/usr/local/opt")
+    (literal (param "ENGINE"))
+    (subpath (param "INPUT")) (subpath (param "OUTPUT"))
+    (subpath (param "CACHE"))
+    (literal "/dev/random") (literal "/dev/urandom"))
+(allow file-read* file-write* (literal "/dev/null"))
+(allow file-write* (subpath (param "OUTPUT")))
+(allow mach-lookup
+    ;; Reqwest constructs its proxy configuration even in --only-cached mode.
+    (global-name "com.apple.SystemConfiguration.configd")
+    (global-name "com.apple.system.logger")
+    (global-name "com.apple.FontObjectsServer")
+    (global-name "com.apple.fonts"))
+;; No network, process-fork, arbitrary executable, user documents or managed store reads.

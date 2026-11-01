@@ -289,6 +289,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private var previewFormat: String?
     private var showingRenderedPreview = false
     private var renderedPreview: ArtifactRenderedPreview?
+    private var texJob: ArtifactTeXCompiler?
+    private var texDiagnostics: String?
     private var sourceSetSnapshot: ArtifactSourceSet?
     private var sourceSetError: String?
     private var sourceSetGeneration = UUID()
@@ -305,6 +307,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private let folderButton = ArtifactButton()
     private let backButton = ArtifactButton()
     private let previewModeButton = ArtifactButton()
+    private let texCompileButton = ArtifactButton(title: "Preview PDF", target: nil, action: nil)
     private let sourcesButton = ArtifactButton(title: "Sources…", target: nil, action: nil)
     private let sourceSetStatus = NSTextField(labelWithString: "")
     private let sort = NSPopUpButton()
@@ -325,7 +328,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         self.storageBase = storageBase
         super.init(frame: frame)
         wantsLayer = true
-        for child in [heading, location, search, importButton, folderButton, backButton, previewModeButton, sourcesButton, sourceSetStatus, sort, undoButton, scroll, empty,
+        for child in [heading, location, search, importButton, folderButton, backButton, previewModeButton, texCompileButton, sourcesButton, sourceSetStatus, sort, undoButton, scroll, empty,
                       previewScroll, previewImage, pdf, addButton, revealButton] { addSubview(child) }
         heading.font = .systemFont(ofSize: 14, weight: .medium)
         location.textColor = .secondaryLabelColor
@@ -344,6 +347,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         configure(previewModeButton, action: #selector(toggleReadablePreview), label: "View readable preview")
         previewModeButton.title = ""; previewModeButton.imagePosition = .imageOnly
         previewModeButton.setButtonType(.toggle)
+        configure(texCompileButton, action: #selector(compileTeXPreview), label: "Compile PDF preview; no upload or automatic package downloads")
         configure(sourcesButton, action: #selector(showSourceSetMenu(_:)), label: "Paper source-set actions")
         sourceSetStatus.lineBreakMode = .byTruncatingTail
         configure(undoButton, action: #selector(undoRemoval), label: "Undo remove")
@@ -397,7 +401,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         showPreview(false); updateEnabled()
     }
     required init?(coder: NSCoder) { nil }
-    deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+    deinit { texJob?.cancel(); if let observer { NotificationCenter.default.removeObserver(observer) } }
 
     override func setFrameSize(_ newSize: NSSize) {
         let changed = frame.size != newSize
@@ -463,6 +467,11 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
     private func performResult<T>(_ operation: @escaping (ArtifactStore) throws -> T, completion: @escaping (T) -> Void) {
         guard let store, !busy else { return }
+        if previewFormat == "tex", texJob != nil || showingRenderedPreview {
+            texJob?.cancel(); texJob = nil; previewGeneration = UUID()
+            showingRenderedPreview = false; pdf.document = nil; pdf.isHidden = true; previewScroll.isHidden = false
+            updatePreviewModeControl()
+        }
         busy = true; sourceSetSnapshot = nil; sourceSetGeneration = UUID(); updateEnabled()
         let token = generation
         io.async { [weak self] in
@@ -496,6 +505,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         undoButton.isEnabled = !busy
         addButton.isEnabled = !busy && store != nil && previewID.flatMap({ dragURLs[$0] }) != nil
         previewModeButton.isEnabled = !busy && previewSource != nil && previewFormat != nil
+        texCompileButton.isEnabled = texJob != nil || (!busy && store != nil && previewSource != nil)
         sourcesButton.isEnabled = !busy && store != nil
     }
     private func filter() {
@@ -529,7 +539,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         heading.textColor = colors.primary; location.textColor = colors.secondary; empty.textColor = colors.secondary
         previewText.textColor = colors.primary
         sourceSetStatus.textColor = colors.secondary; sourceSetStatus.font = .systemFont(ofSize: 12*s)
-        for button in [importButton, folderButton, backButton, previewModeButton, sourcesButton, undoButton, addButton, revealButton] {
+        for button in [importButton, folderButton, backButton, previewModeButton, texCompileButton, sourcesButton, undoButton, addButton, revealButton] {
             button.palette = colors; button.font = .systemFont(ofSize: 13*s, weight: .regular); button.needsDisplay = true
         }
         (previewScroll.verticalScroller as? ArtifactMicroScroller)?.ink = colors.primary
@@ -549,13 +559,15 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         heading.font = .systemFont(ofSize: 14*s, weight: .medium)
         let hasSourceSet = previewing && entries.first(where: { $0.id == previewID })?.isTeXSource == true
         sourcesButton.isHidden = !hasSourceSet; sourceSetStatus.isHidden = !hasSourceSet
+        texCompileButton.isHidden = !hasSourceSet
         let sourceActionSize = max(32,32*s)
         let sourcesY = 8*s + sourceActionSize + 4*s
         let statusY = sourcesY + sourceActionSize + 4*s
         sourcesButton.frame = NSRect(x: w-p-86*s, y: sourcesY, width: 86*s, height: sourceActionSize)
+        texCompileButton.frame = NSRect(x: w-p-190*s, y: sourcesY, width: 96*s, height: sourceActionSize)
         sourceSetStatus.frame = NSRect(x: p, y: statusY, width: inner, height: 16*s)
         let locationY = hasSourceSet ? sourcesY+(sourceActionSize-18*s)/2 : 44*s
-        location.frame = NSRect(x: p, y: locationY, width: max(0,inner-(hasSourceSet ? 94*s : 0)), height: 18*s)
+        location.frame = NSRect(x: p, y: locationY, width: max(0,inner-(hasSourceSet ? 198*s : 0)), height: 18*s)
         location.font = .systemFont(ofSize: 12*s)
         importButton.frame = NSRect(x: w-p-60*s, y: 8*s, width: 60*s, height: 32*s)
         folderButton.frame = NSRect(x: w-p-96*s, y: 8*s, width: 32*s, height: 32*s)
@@ -653,6 +665,13 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
     @objc private func toggleReadablePreview() {
         guard previewID != nil, let source = previewSource, let format = previewFormat else { return }
+        if format == "tex" {
+            if showingRenderedPreview {
+                showingRenderedPreview = false; pdf.document = nil; pdf.isHidden = true; previewScroll.isHidden = false
+                updatePreviewModeControl(); refreshSourceSet()
+            } else { compileTeXPreview() }
+            return
+        }
         showingRenderedPreview.toggle()
         if showingRenderedPreview {
             let reader = ArtifactRenderedPreview(frame: previewScroll.frame)
@@ -666,17 +685,22 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         updatePreviewModeControl(); needsLayout = true
     }
     private func updatePreviewModeControl() {
-        let label = showingRenderedPreview ? "View source" : "View readable preview"
+        let label = texJob != nil ? "Cancel PDF compilation" : (showingRenderedPreview ? "View source" : (previewFormat == "tex" ? "Compile PDF preview" : "View readable preview"))
+        texCompileButton.title = texJob != nil ? "Cancel" : (showingRenderedPreview ? "Recompile" : "Preview PDF")
+        texCompileButton.setAccessibilityLabel(texJob != nil ? "Cancel PDF compilation" : "Compile PDF preview")
+        texCompileButton.toolTip = texJob != nil ? "Cancel PDF compilation" : "Compile the selected sources locally to PDF; no upload or automatic downloads"
         previewModeButton.setAccessibilityLabel(label); previewModeButton.toolTip = label
         previewModeButton.state = showingRenderedPreview ? .on : .off
         let resource = showingRenderedPreview ? "ArtifactsCodeLight" : "ArtifactsEyeLight"
         let fallback = showingRenderedPreview ? "chevron.left.forwardslash.chevron.right" : "eye"
-        previewModeButton.image = ArtifactGlyph.load(resource, size: 16*chromeScale) ?? NSImage(systemSymbolName: fallback, accessibilityDescription: label)
+        previewModeButton.image = texJob != nil ? NSImage(systemSymbolName: "stop", accessibilityDescription: label) : (ArtifactGlyph.load(resource, size: 16*chromeScale) ?? NSImage(systemSymbolName: fallback, accessibilityDescription: label))
     }
     private func showPreview(_ show: Bool) {
         if !show {
+            texJob?.cancel(); texJob = nil; texDiagnostics = nil
             renderedPreview?.removeFromSuperview(); renderedPreview = nil
             previewSource = nil; previewFormat = nil; showingRenderedPreview = false
+            pdf.document = nil; updatePreviewModeControl()
         }
         previewModeButton.isHidden = !show || previewFormat == nil
         [search, importButton, folderButton, sort, scroll].forEach { $0.isHidden = show }
@@ -689,9 +713,10 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
     private func preview(_ entry: ArtifactEntry) {
         guard let store else { return }
+        texJob?.cancel(); texJob = nil; texDiagnostics = nil
         renderedPreview?.removeFromSuperview(); renderedPreview = nil
         previewSource = nil; showingRenderedPreview = false
-        let extensionName = (entry.name as NSString).pathExtension.lowercased()
+        let extensionName = entry.isTeXSource ? "tex" : (entry.name as NSString).pathExtension.lowercased()
         previewFormat = ["md", "markdown", "tex"].contains(extensionName) ? (extensionName == "tex" ? "tex" : "markdown") : nil
         updatePreviewModeControl()
         previewID = entry.id; previewGeneration = UUID()
@@ -704,7 +729,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
             do {
                 let url = try store.fileURL(for: entry.id)
                 let image = Self.thumbnail(url: url, name: entry.name)
-                let ext = (entry.name as NSString).pathExtension.lowercased()
+                let ext = ((entry.storedName ?? entry.name) as NSString).pathExtension.lowercased()
                 let isPDF = ext == "pdf"
                 let textExtensions = ["md","markdown","tex","txt","csv","json","yaml","yml","toml","log","swift","m","h","js","ts","py","rs","css","html","xml","bib"]
                 var text = "No preview for this file."
@@ -735,6 +760,58 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         else if let id = folderID { folderID = entries.first { $0.id == id }?.parentID }
         filter()
     }
+    @objc private func compileTeXPreview() {
+        if let job = texJob { job.cancel(); return }
+        guard previewFormat == "tex", let id = previewID, let store, !busy else { return }
+        let job = ArtifactTeXCompiler(), workspace = generation, preview = previewGeneration
+        texJob = job; texDiagnostics = nil; showingRenderedPreview = false
+        pdf.document = nil; pdf.isHidden = true; previewScroll.isHidden = false
+        sourceSetStatus.stringValue = "Compiling PDF locally…"
+        sourceSetStatus.toolTip = "Explicit offline compilation of selected source copies. Cancel or leave this preview to stop."
+        updatePreviewModeControl(); updateEnabled()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = Result { () throws -> (ArtifactTeXResult, PDFDocument) in
+                let inputs = try ArtifactTeXInputs(store.sourceSet(for: id))
+                let output = try job.compile(inputs, configuration: .installed())
+                guard try ArtifactTeXInputs(store.sourceSet(for: id)).fingerprint == output.fingerprint else {
+                    throw ArtifactStoreError(message: "Paper sources changed during compilation. Recompile the current source set.")
+                }
+                guard let document = PDFDocument(data: output.pdf), document.pageCount > 0, document.pageCount <= 500 else {
+                    throw ArtifactStoreError(message: "Compiler output is not a readable PDF within the 500-page limit.")
+                }
+                return (output, document)
+            }
+            DispatchQueue.main.async {
+                guard let self, self.generation == workspace, self.previewGeneration == preview, self.texJob === job else { return }
+                self.texJob = nil
+                switch result {
+                case .success(let (output, document)):
+                    self.texDiagnostics = output.diagnostics; self.pdf.document = document
+                    self.pdf.isHidden = false; self.previewScroll.isHidden = true; self.showingRenderedPreview = true
+                    self.sourceSetStatus.stringValue = output.warnings ? "Compiled PDF · warnings — see Compilation log" : "Compiled PDF · \(document.pageCount) pages"
+                case .failure(let error):
+                    self.texDiagnostics = error.localizedDescription
+                    self.sourceSetStatus.stringValue = "PDF unavailable — Sources → Compilation log"
+                }
+                self.sourceSetStatus.toolTip = self.texDiagnostics
+                self.sourcesButton.menu = self.makeSourceSetMenu(id)
+                self.updatePreviewModeControl(); self.updateEnabled()
+            }
+        }
+    }
+    @objc private func showTeXLog(_ sender: NSMenuItem) {
+        guard sourceSetTarget(sender) != nil, let text = texDiagnostics, let window else { return }
+        let alert = NSAlert(); alert.messageText = "PDF compilation log"
+        alert.informativeText = "Local compiler diagnostics. Nothing was uploaded; missing resources are not downloaded automatically."
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 580, height: 320))
+        let view = NSTextView(frame: scroll.bounds); view.isEditable = false; view.string = text
+        view.isVerticallyResizable = true; view.autoresizingMask = [.width]
+        view.textContainer?.widthTracksTextView = true
+        view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        view.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        scroll.documentView = view; scroll.hasVerticalScroller = true; alert.accessoryView = scroll
+        alert.beginSheetModal(for: window)
+    }
     private var sourceSetMainID: UUID? {
         if let id = previewID { return entries.first(where: { $0.id == id && $0.isTeXSource })?.id }
         return selection.count == 1 && selection[0].isTeXSource ? selection[0].id : nil
@@ -756,8 +833,10 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
                 switch result {
                 case .success(let snapshot):
                     self.sourceSetSnapshot = snapshot
-                    self.sourceSetStatus.stringValue = snapshot.summary
-                    self.sourceSetStatus.toolTip = snapshot.explanation
+                    if self.texJob == nil && !self.showingRenderedPreview {
+                        self.sourceSetStatus.stringValue = snapshot.summary
+                        self.sourceSetStatus.toolTip = snapshot.explanation
+                    }
                 case .failure(let error):
                     self.sourceSetError = error.localizedDescription
                     self.sourceSetStatus.stringValue = "Source check unavailable"
@@ -775,7 +854,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
             item.target = self; item.representedObject = target; item.isEnabled = enabled
         }
         menu.autoenablesItems = false
-        add("Choose companion files…", #selector(chooseCompanions(_:)), enabled: !busy)
+        add("Choose companion files…", #selector(chooseCompanions(_:)), enabled: !busy && texJob == nil)
+        add("Compilation log…", #selector(showTeXLog(_:)), enabled: texDiagnostics != nil)
         let snapshot = sourceSetSnapshot.flatMap { $0.main.id == id ? $0 : nil }
         add("Add source-set paths to prompt", #selector(referenceSourceSet(_:)),
             enabled: !busy && snapshot?.urls != nil && (snapshot?.members.count ?? 0) > 1)
