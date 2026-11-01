@@ -17,7 +17,7 @@ test("Artifacts is built; retired Context and Operations sources are not", () =>
   for (const file of ["ArtifactStore.swift", "ArtifactMaterializer.swift", "ArtifactLiveFolders.swift", "iTermArtifactsView.swift", "ArtifactRenderedPreview.swift"]) {
     assert.equal(project.split(`/* ${file} in Sources */`).length - 1, 2);
   }
-  for (const file of ["ArtifactsListPlusLight.pdf", "ArtifactsFolderOpenLight.pdf", "ArtifactsEyeLight.pdf", "ArtifactsCodeLight.pdf", "ArtifactPreview"]) {
+  for (const file of ["ArtifactsListPlusLight.pdf", "ArtifactsFolderOpenLight.pdf", "ArtifactsEyeLight.pdf", "ArtifactsCodeLight.pdf", "ArtifactsDownloadLight.pdf", "ArtifactPreview"]) {
     assert.equal(project.split(`/* ${file} in Resources */`).length - 1, 2, `${file} has one build entry and one resource-phase entry`);
   }
   for (const file of ["ContextWorkCoordinator.swift", "iTermContextWorkView.swift", "ContextWorkspaceScripts.swift", "RecordWorkflowEventBuiltInFunction.swift"]) {

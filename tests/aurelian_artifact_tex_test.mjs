@@ -4,6 +4,7 @@ import test from 'node:test';
 const read = p => readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const view=read('sources/Artifacts/iTermArtifactsView.swift');
 const compiler=read('sources/Artifacts/ArtifactTeXCompiler.swift');
+const store=read('sources/Artifacts/ArtifactStore.swift');
 const worker=read('sources/Artifacts/ArtifactTeXWorker.c');
 const policy=read('sources/Artifacts/Resources/ArtifactTeX.sb');
 const project=read('iTerm2.xcodeproj/project.pbxproj');
@@ -17,7 +18,9 @@ test('TeX routes to explicit native PDF compilation, Markdown keeps its renderer
 });
 test('compiler results are bound to source identity and UI lifetime',()=>{
   assert.match(view,/self.generation == workspace, self.previewGeneration == preview, self.texJob === job/);
-  assert.match(view,/fingerprint == output.fingerprint/);
+  assert.match(store,/fingerprint == output.fingerprint/);
+  assert.match(view,/store.publishPDF\(output/);
+  assert.match(view,/commitPermission: job.publishIfActive/);
   assert.match(view,/deinit \{ texJob\?\.cancel\(\)/);
   assert.match(compiler,/ArtifactMaterializer.materialize/);
   assert.match(compiler,/entry.storedName/);
@@ -39,4 +42,23 @@ test('native compiler, policy and standalone helper are wired into the selected 
   assert.equal(project.split('/* Build Artifact TeX Worker */').length-1,2);
   assert.doesNotMatch(project,/ArtifactTeXWorker.c in Sources/);
   assert.match(read('tools/build_artifact_tex_worker.sh'),/EXECUTABLE_FOLDER_PATH\/ArtifactTeXWorker/);
+});
+test('durable publication is versioned and retained payloads are not silently reclaimed',()=>{
+  assert.match(store,/manifest.version == 4 \|\| allowMigration/);
+  assert.match(store,/live-folders-v2/);
+  assert.match(store,/maximumGeneratedBytes: Int64 = 256 \* 1024 \* 1024/);
+  assert.match(store,/maximumGeneratedRevisions = 1024/);
+  assert.match(store,/if mayDiscardGeneratedRevision\(revision.id\)/);
+  assert.doesNotMatch(compiler,/publishPDF\(|NSSavePanel|exportPDF\(/);
+});
+test('download is a single native icon action for an already-published revision',()=>{
+  const action=view.slice(view.indexOf('@objc private func downloadPDF()'),view.indexOf('@objc private func showTeXLog'));
+  assert.match(action,/let saved = displayedPDF/);
+  assert.match(action,/NSSavePanel\(\)/);
+  assert.match(action,/allowedContentTypes = \[.pdf\]/);
+  assert.match(action,/self.displayedPDF\?\.revision.id == saved.revision.id/);
+  assert.match(action,/store.exportPDF\(saved, to: destination\)/);
+  assert.doesNotMatch(action,/compileTeXPreview\(|\.compile\(|onReferencePaths|NSPasteboard/);
+  assert.equal(project.split('/* ArtifactsDownloadLight.pdf in Resources */').length-1,2);
+  assert.match(view,/downloadButton.title = ""; downloadButton.imagePosition = .imageOnly/);
 });

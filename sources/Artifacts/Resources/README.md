@@ -8,8 +8,9 @@ These are the exact **Light** variants from `@phosphor-icons/core` 2.1.1, inspec
 - `folder-open-light.svg` → `ArtifactsFolderOpenLight.pdf`: Reveal in Finder, drawn at 16 points.
 - `eye-light.svg` → `ArtifactsEyeLight.pdf`: switch from Source to readable Preview, drawn at 16 points.
 - `code-light.svg` → `ArtifactsCodeLight.pdf`: return to read-only Source, drawn at 16 points.
+- `download-simple-light.svg` → `ArtifactsDownloadLight.pdf`: export the displayed saved PDF revision, drawn at 16 points.
 
-The two preview footer actions are icon-only, with explanatory tooltips and accessible names. Their hit targets are at least 32 points and grow with chrome zoom; the labels remain in the context menu.
+The preview footer actions are icon-only, with explanatory tooltips and accessible names. Their hit targets are at least 32 points and grow with chrome zoom; the labels remain in the context menu.
 
 Source: https://github.com/phosphor-icons/phosphor-core
 
@@ -23,6 +24,7 @@ Original SVG SHA-256:
 - Folder open: `2aa614fd18fe12dc376950bfae276264f1d073942c1eb05224589065a9d5fb4f`.
 - Eye: `d7caa325711784ed9cda49b32da9ee49705fce80825b40c0ba43b82e14d216cf`.
 - Code: `7e1eafad649a79f5bf381ef23ab697557f8fe44529e4517aea10a3cc589e7bf5`.
+- Download: `dea5e244ee9cc9f78a9832b690f124d86cf71bc33b7a3ec809d53ecc3ba6b4a2`.
 
 The PDFs keep vector geometry and load through AppKit on the application's deployment targets, without a runtime SVG parser or dependency. They are tinted as template images. To regenerate with the existing local librsvg utility:
 
@@ -33,4 +35,5 @@ rsvg-convert --format=pdf --output=ArtifactsListPlusLight.pdf list-plus-light.sv
 rsvg-convert --format=pdf --output=ArtifactsFolderOpenLight.pdf folder-open-light.svg
 rsvg-convert --format=pdf --output=ArtifactsEyeLight.pdf eye-light.svg
 rsvg-convert --format=pdf --output=ArtifactsCodeLight.pdf code-light.svg
+rsvg-convert --format=pdf --output=ArtifactsDownloadLight.pdf download-simple-light.svg
 ```

@@ -31,6 +31,7 @@ struct ArtifactTeXResult {
     let diagnostics: String
     let fingerprint: String
     let warnings: Bool
+    let compiledAt = Date()
 }
 final class ArtifactTeXCompiler {
     struct Configuration {
@@ -53,19 +54,31 @@ final class ArtifactTeXCompiler {
     }
     private let lock = NSLock()
     private var cancelled = false
+    private var published = false
     private var process: Process?
-    func cancel() {
+    @discardableResult func cancel() -> Bool {
         lock.lock(); defer { lock.unlock() }
+        guard !published else { return false }
         cancelled = true
         if let process, process.isRunning {
             let pid = process.processIdentifier
             // The trusted worker establishes this group before executing the engine.
             if getpgid(pid) == pid { kill(-pid, SIGKILL) } else { process.terminate() }
         }
+        return true
     }
     private func checkCancelled() throws {
         lock.lock(); defer { lock.unlock() }
         if cancelled { throw ArtifactStoreError(message: "PDF compilation cancelled.") }
+    }
+    /// Cancellation and the store's final commit have one ordering point. The caller must
+    /// finish expensive staging first; only atomic pointer/marker publication runs here.
+    func publishIfActive(_ commit: () throws -> Void) throws {
+        lock.lock(); defer { lock.unlock() }
+        if cancelled { throw ArtifactStoreError(message: "PDF compilation cancelled. The previous saved PDF was kept.") }
+        guard !published else { throw ArtifactStoreError(message: "This compilation has already published its result.") }
+        try commit()
+        published = true
     }
     /// Synchronous worker-side API; caller delivers only a still-current result to the main thread.
     func compile(_ inputs: ArtifactTeXInputs, configuration: Configuration) throws -> ArtifactTeXResult {

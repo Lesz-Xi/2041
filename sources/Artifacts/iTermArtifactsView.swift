@@ -2,6 +2,7 @@
 import AppKit
 import ImageIO
 import PDFKit
+import UniformTypeIdentifiers
 
 private final class ArtifactCopyPathTarget: NSObject {
     let id: UUID
@@ -125,6 +126,7 @@ private enum ArtifactGlyph {
 /// The 12-point interaction lane is intentionally wider than its 3-point visible thumb.
 private final class ArtifactMicroScroller: NSScroller {
     var ink = NSColor.labelColor { didSet { needsDisplay = true } }
+    var outlinesAgainstPaper = false
     override class var isCompatibleWithOverlayScrollers: Bool { true }
     override class func scrollerWidth(for controlSize: NSControl.ControlSize, scrollerStyle: NSScroller.Style) -> CGFloat { 12 }
     override var scrollerStyle: NSScroller.Style {
@@ -142,7 +144,33 @@ private final class ArtifactMicroScroller: NSScroller {
         let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         // Thin geometry, not low contrast: keep the thumb discernible in both themes.
         ink.withAlphaComponent(contrast ? 0.8 : 0.6).setFill()
-        NSBezierPath(roundedRect: thin, xRadius: width / 2, yRadius: width / 2).fill()
+        let shape = NSBezierPath(roundedRect: thin, xRadius: width / 2, yRadius: width / 2)
+        shape.fill()
+        if outlinesAgainstPaper {
+            // PDF pages stay white even in dark chrome. A half-point dark contour
+            // preserves the light thumb's contrast when it overlays the paper edge.
+            NSColor.black.withAlphaComponent(contrast ? 0.9 : 0.65).setStroke()
+            shape.lineWidth = 0.5; shape.stroke()
+        }
+    }
+}
+
+/// PDFKit owns document layout, scrolling and input. Reuse our native micro thumb on
+/// its AppKit scroll views without private class names, swizzling or global preferences.
+private final class ArtifactPDFView: PDFView {
+    var ink = NSColor.labelColor { didSet { styleScrollers(in: self) } }
+    override func layout() { super.layout(); styleScrollers(in: self) }
+    private func styleScrollers(in view: NSView) {
+        if let scroll = view as? NSScrollView {
+            if let scroller = scroll.verticalScroller, !(scroller is ArtifactMicroScroller) {
+                scroll.verticalScroller = ArtifactMicroScroller(frame: scroller.frame)
+            }
+            if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay }
+            if let scroller = scroll.verticalScroller as? ArtifactMicroScroller {
+                scroller.outlinesAgainstPaper = true; scroller.ink = ink
+            }
+        }
+        for child in view.subviews { styleScrollers(in: child) }
     }
 }
 
@@ -291,6 +319,20 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private var renderedPreview: ArtifactRenderedPreview?
     private var texJob: ArtifactTeXCompiler?
     private var texDiagnostics: String?
+    private var displayedPDF: ArtifactSavedPDF?
+    private var pdfAttemptFailed = false
+    private var savingPDF = false
+    private let publicationOrigin = UUID()
+    // Native presentation seams for the offscreen harness; no message bridge exposes them.
+    var confirmPDFStorageUpgrade: (NSWindow, @escaping (Bool) -> Void) -> Void = { window, reply in
+        let alert = NSAlert(); alert.messageText = "Save compiled PDFs in Artifacts?"
+        alert.informativeText = "This workspace will use artifact format 4. Older 2041 builds cannot open it; quit older instances first. No downgrade is available. Successful compilation saves a PDF beside its sources. Retained revisions are limited to 256 MiB / 1024 revisions; existing paths are not automatically deleted. Nothing is uploaded or downloaded."
+        alert.addButton(withTitle: "Compile & Save PDF"); alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { reply($0 == .alertFirstButtonReturn) }
+    }
+    var presentPDFSavePanel: (NSSavePanel, NSWindow, @escaping (URL?) -> Void) -> Void = { panel, window, reply in
+        panel.beginSheetModal(for: window) { reply($0 == .OK ? panel.url : nil) }
+    }
     private var sourceSetSnapshot: ArtifactSourceSet?
     private var sourceSetError: String?
     private var sourceSetGeneration = UUID()
@@ -318,7 +360,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private let previewScroll = NSScrollView()
     private let previewText = NSTextView()
     private let previewImage = NSImageView()
-    private let pdf = PDFView()
+    private let pdf = ArtifactPDFView()
+    private let downloadButton = ArtifactButton()
     private let addButton = ArtifactButton()
     private let revealButton = ArtifactButton()
 
@@ -329,7 +372,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         super.init(frame: frame)
         wantsLayer = true
         for child in [heading, location, search, importButton, folderButton, backButton, previewModeButton, texCompileButton, sourcesButton, sourceSetStatus, sort, undoButton, scroll, empty,
-                      previewScroll, previewImage, pdf, addButton, revealButton] { addSubview(child) }
+                      previewScroll, previewImage, pdf, downloadButton, addButton, revealButton] { addSubview(child) }
         heading.font = .systemFont(ofSize: 14, weight: .medium)
         location.textColor = .secondaryLabelColor
         location.lineBreakMode = .byTruncatingMiddle
@@ -354,6 +397,9 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         configure(addButton, action: #selector(referenceSelection), label: "Add file paths to the prompt without sending")
         addButton.title = ""; addButton.imagePosition = .imageOnly
         addButton.image = ArtifactGlyph.load("ArtifactsListPlusLight", size: 16) ?? NSImage(systemSymbolName: "text.badge.plus", accessibilityDescription: "Add paths to prompt")
+        configure(downloadButton, action: #selector(downloadPDF), label: "Download PDF")
+        downloadButton.title = ""; downloadButton.imagePosition = .imageOnly
+        downloadButton.image = ArtifactGlyph.load("ArtifactsDownloadLight", size: 16) ?? NSImage(systemSymbolName: "arrow.down.to.line", accessibilityDescription: "Download PDF")
         configure(revealButton, action: #selector(reveal), label: "Reveal in Finder")
         revealButton.title = ""; revealButton.imagePosition = .imageOnly
         revealButton.image = ArtifactGlyph.load("ArtifactsFolderOpenLight", size: 16) ?? NSImage(systemSymbolName: "folder", accessibilityDescription: "Reveal in Finder")
@@ -395,7 +441,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         pdf.displaysPageBreaks = true
         registerForDraggedTypes([.fileURL])
         observer = NotificationCenter.default.addObserver(forName: ArtifactStore.didChange, object: nil, queue: .main) { [weak self] note in
-            guard let self, let root = note.object as? String, root == self.store?.root.path, !self.busy else { return }
+            guard let self, let root = note.object as? String, root == self.store?.root.path, !self.busy,
+                  note.userInfo?["publicationOrigin"] as? UUID != self.publicationOrigin else { return }
             self.reload()
         }
         showPreview(false); updateEnabled()
@@ -467,9 +514,10 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
     private func performResult<T>(_ operation: @escaping (ArtifactStore) throws -> T, completion: @escaping (T) -> Void) {
         guard let store, !busy else { return }
-        if previewFormat == "tex", texJob != nil || showingRenderedPreview {
+        let reopen = previewFormat == "tex" || displayedPDF != nil ? previewID : nil
+        if reopen != nil {
             texJob?.cancel(); texJob = nil; previewGeneration = UUID()
-            showingRenderedPreview = false; pdf.document = nil; pdf.isHidden = true; previewScroll.isHidden = false
+            displayedPDF = nil; showingRenderedPreview = false; pdf.document = nil; pdf.isHidden = true; previewScroll.isHidden = false
             updatePreviewModeControl()
         }
         busy = true; sourceSetSnapshot = nil; sourceSetGeneration = UUID(); updateEnabled()
@@ -481,12 +529,15 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
                 DispatchQueue.main.async {
                     guard let self, token == self.generation else { return }
                     self.busy = false; self.entries = entries; self.filter(); self.updateEnabled()
+                    if let reopen, self.previewID == reopen, let entry = entries.first(where: { $0.id == reopen }) { self.preview(entry) }
                     completion(result)
                 }
             } catch {
                 DispatchQueue.main.async {
                     guard let self, token == self.generation else { return }
-                    self.busy = false; self.updateEnabled(); self.refreshSourceSet(); self.report(error)
+                    self.busy = false; self.updateEnabled(); self.refreshSourceSet()
+                    if let reopen, self.previewID == reopen, let entry = self.entries.first(where: { $0.id == reopen }) { self.preview(entry) }
+                    self.report(error)
                 }
             }
         }
@@ -504,7 +555,9 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         undoButton.isHidden = previewID != nil || lastRemoval == nil
         undoButton.isEnabled = !busy
         addButton.isEnabled = !busy && store != nil && previewID.flatMap({ dragURLs[$0] }) != nil
-        previewModeButton.isEnabled = !busy && previewSource != nil && previewFormat != nil
+        previewModeButton.isEnabled = !busy && texJob == nil && previewSource != nil && previewFormat != nil
+        downloadButton.isHidden = displayedPDF == nil || !showingRenderedPreview
+        downloadButton.isEnabled = !downloadButton.isHidden && !busy && texJob == nil && !savingPDF
         texCompileButton.isEnabled = texJob != nil || (!busy && store != nil && previewSource != nil)
         sourcesButton.isEnabled = !busy && store != nil
     }
@@ -539,10 +592,11 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         heading.textColor = colors.primary; location.textColor = colors.secondary; empty.textColor = colors.secondary
         previewText.textColor = colors.primary
         sourceSetStatus.textColor = colors.secondary; sourceSetStatus.font = .systemFont(ofSize: 12*s)
-        for button in [importButton, folderButton, backButton, previewModeButton, texCompileButton, sourcesButton, undoButton, addButton, revealButton] {
+        for button in [importButton, folderButton, backButton, previewModeButton, texCompileButton, sourcesButton, undoButton, downloadButton, addButton, revealButton] {
             button.palette = colors; button.font = .systemFont(ofSize: 13*s, weight: .regular); button.needsDisplay = true
         }
         (previewScroll.verticalScroller as? ArtifactMicroScroller)?.ink = colors.primary
+        pdf.ink = colors.primary
         search.textColor = colors.primary
         search.placeholderAttributedString = NSAttributedString(string: "Find a file or folder", attributes: [.foregroundColor: colors.secondary])
         sort.isBordered = false
@@ -554,12 +608,14 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         previewModeButton.frame = NSRect(x: w-p-36*s-max(32,32*s), y: 8*s, width: max(32,32*s), height: max(32,32*s))
         previewModeButton.image?.size = NSSize(width: 16*s, height: 16*s)
         renderedPreview?.updatePalette(renderPalette)
-        location.isHidden = !previewing && folderID == nil
+        let savedPreview = showingRenderedPreview && displayedPDF != nil
+        location.isHidden = (!previewing && folderID == nil) || savedPreview
         heading.frame = NSRect(x: p, y: 15*s, width: max(0,inner-(previewing ? (hasReadablePreview ? 80 : 40) : 104)*s), height: 18*s)
         heading.font = .systemFont(ofSize: 14*s, weight: .medium)
-        let hasSourceSet = previewing && entries.first(where: { $0.id == previewID })?.isTeXSource == true
-        sourcesButton.isHidden = !hasSourceSet; sourceSetStatus.isHidden = !hasSourceSet
-        texCompileButton.isHidden = !hasSourceSet
+        let hasSourceSet = previewing && sourceSetMainID != nil
+        let quietPDF = savedPreview && displayedPDF?.isCurrent == true && !pdfAttemptFailed && texJob == nil
+        sourcesButton.isHidden = !hasSourceSet; sourceSetStatus.isHidden = !hasSourceSet || quietPDF
+        texCompileButton.isHidden = !hasSourceSet || previewFormat != "tex"
         let sourceActionSize = max(32,32*s)
         let sourcesY = 8*s + sourceActionSize + 4*s
         let statusY = sourcesY + sourceActionSize + 4*s
@@ -573,7 +629,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         folderButton.frame = NSRect(x: w-p-96*s, y: 8*s, width: 32*s, height: 32*s)
         folderButton.image?.size = NSSize(width: 16*s, height: 16*s)
         backButton.image?.size = NSSize(width: 14*s, height: 14*s)
-        for button in [addButton, revealButton] { button.image?.size = NSSize(width: 16*s, height: 16*s) }
+        for button in [addButton, downloadButton, revealButton] { button.image?.size = NSSize(width: 16*s, height: 16*s) }
         let searchY: CGFloat = (location.isHidden ? 48 : 72)*s
         let sortY = searchY + 38*s
         search.font = .systemFont(ofSize: 13*s)
@@ -588,13 +644,14 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         empty.frame = NSRect(x: p, y: max(180*s,bounds.height*0.45), width: inner, height: 24*s)
         let actionSize = max(32, 32*s)
         let footerY = max(0, bounds.height - p - actionSize)
-        let previewY = hasSourceSet ? statusY+28*s : 84*s
+        let previewY = hasSourceSet ? (sourceSetStatus.isHidden ? statusY+4*s : statusY+28*s) : 84*s
         let previewRect = NSRect(x: p, y: previewY, width: inner, height: max(0,footerY-12*s-previewY))
         previewScroll.frame = previewRect; previewImage.frame = previewRect; pdf.frame = previewRect
         renderedPreview?.frame = previewRect
         if previewing { backButton.frame = NSRect(x: w-p-32*s, y: 8*s, width: 32*s, height: 32*s) }
         addButton.frame = NSRect(x: p, y: footerY, width: actionSize, height: actionSize)
         revealButton.frame = NSRect(x: w-p-actionSize, y: footerY, width: actionSize, height: actionSize)
+        downloadButton.frame = NSRect(x: w-p-2*actionSize-8*s, y: footerY, width: actionSize, height: actionSize)
     }
 
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { visibleEntries.count }
@@ -669,6 +726,11 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
             if showingRenderedPreview {
                 showingRenderedPreview = false; pdf.document = nil; pdf.isHidden = true; previewScroll.isHidden = false
                 updatePreviewModeControl(); refreshSourceSet()
+            } else if let saved = displayedPDF {
+                pdf.document = PDFDocument(data: saved.data); pdf.isHidden = false; previewScroll.isHidden = true
+                showingRenderedPreview = true
+                sourceSetStatus.stringValue = pdfAttemptFailed ? "Previous PDF — latest compilation did not succeed; see log" : (saved.isCurrent ? "Compiled PDF" : "Previous PDF — source selection changed; recompile")
+                updatePreviewModeControl()
             } else { compileTeXPreview() }
             return
         }
@@ -686,7 +748,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
     private func updatePreviewModeControl() {
         let label = texJob != nil ? "Cancel PDF compilation" : (showingRenderedPreview ? "View source" : (previewFormat == "tex" ? "Compile PDF preview" : "View readable preview"))
-        texCompileButton.title = texJob != nil ? "Cancel" : (showingRenderedPreview ? "Recompile" : "Preview PDF")
+        texCompileButton.title = texJob != nil ? "Cancel" : (displayedPDF != nil ? "Recompile" : "Preview PDF")
         texCompileButton.setAccessibilityLabel(texJob != nil ? "Cancel PDF compilation" : "Compile PDF preview")
         texCompileButton.toolTip = texJob != nil ? "Cancel PDF compilation" : "Compile the selected sources locally to PDF; no upload or automatic downloads"
         previewModeButton.setAccessibilityLabel(label); previewModeButton.toolTip = label
@@ -694,15 +756,19 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         let resource = showingRenderedPreview ? "ArtifactsCodeLight" : "ArtifactsEyeLight"
         let fallback = showingRenderedPreview ? "chevron.left.forwardslash.chevron.right" : "eye"
         previewModeButton.image = texJob != nil ? NSImage(systemSymbolName: "stop", accessibilityDescription: label) : (ArtifactGlyph.load(resource, size: 16*chromeScale) ?? NSImage(systemSymbolName: fallback, accessibilityDescription: label))
+        sourcesButton.toolTip = displayedPDF?.revision.warnings == true ? "Paper sources; compilation warnings are available in Compilation log" : "Paper source-set actions"
+        updateEnabled(); needsLayout = true
     }
     private func showPreview(_ show: Bool) {
         if !show {
             texJob?.cancel(); texJob = nil; texDiagnostics = nil
             renderedPreview?.removeFromSuperview(); renderedPreview = nil
             previewSource = nil; previewFormat = nil; showingRenderedPreview = false
+            displayedPDF = nil; pdfAttemptFailed = false; savingPDF = false
             pdf.document = nil; updatePreviewModeControl()
         }
         previewModeButton.isHidden = !show || previewFormat == nil
+        downloadButton.isHidden = !show || displayedPDF == nil || !showingRenderedPreview
         [search, importButton, folderButton, sort, scroll].forEach { $0.isHidden = show }
         undoButton.isHidden = show || lastRemoval == nil
         [previewScroll, previewImage, pdf].forEach { $0.isHidden = true }
@@ -714,6 +780,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private func preview(_ entry: ArtifactEntry) {
         guard let store else { return }
         texJob?.cancel(); texJob = nil; texDiagnostics = nil
+        displayedPDF = nil; pdfAttemptFailed = false; savingPDF = false
+        downloadButton.toolTip = "Download PDF"
         renderedPreview?.removeFromSuperview(); renderedPreview = nil
         previewSource = nil; showingRenderedPreview = false
         let extensionName = entry.isTeXSource ? "tex" : (entry.name as NSString).pathExtension.lowercased()
@@ -741,7 +809,15 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
                     if entry.byteCount > 524_288 { text += "\n\n[Preview limited to 512 KB]" }
                 }
                 // PDFKit document creation stays off the main thread; no HTML or LaTeX is executed.
-                let document = isPDF ? PDFDocument(url: url) : nil
+                let saved: ArtifactSavedPDF?
+                var savedFailure: Error?
+                do { saved = try store.savedPDF(for: entry.id) }
+                catch {
+                    // A damaged derived result must not block reading/recompiling valid TeX.
+                    guard entry.isTeXSource else { throw error }
+                    saved = nil; savedFailure = error
+                }
+                let document = saved.map { PDFDocument(data: $0.data) } ?? (isPDF ? PDFDocument(url: url) : nil)
                 DispatchQueue.main.async {
                     guard let self, token == self.previewGeneration, self.previewID == entry.id else { return }
                     self.dragURLs[entry.id] = url
@@ -749,7 +825,20 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
                     self.previewScroll.isHidden = image != nil || document != nil
                     self.previewImage.image = image; self.previewImage.isHidden = image == nil
                     self.pdf.document = document; self.pdf.isHidden = document == nil
+                    self.displayedPDF = saved; self.showingRenderedPreview = saved != nil
+                    if let saved {
+                        self.texDiagnostics = saved.revision.diagnostics
+                        self.sourceSetStatus.stringValue = saved.isCurrent ? "Compiled PDF" : "Previous PDF — source selection changed; recompile"
+                        self.sourcesButton.menu = self.makeSourceSetMenu(saved.revision.mainID)
+                    }
+                    if let savedFailure {
+                        self.pdfAttemptFailed = true; self.texDiagnostics = savedFailure.localizedDescription
+                        self.sourceSetStatus.stringValue = "Saved PDF unavailable — recompile or see Compilation log"
+                        self.sourceSetStatus.toolTip = savedFailure.localizedDescription
+                        self.sourcesButton.menu = self.makeSourceSetMenu(entry.id)
+                    }
                     self.previewText.string = text; self.previewText.textColor = self.palette.primary
+                    self.updatePreviewModeControl()
                 }
             } catch { DispatchQueue.main.async { if self?.previewGeneration == token { self?.report(error) } } }
         }
@@ -761,41 +850,99 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         filter()
     }
     @objc private func compileTeXPreview() {
-        if let job = texJob { job.cancel(); return }
+        if let job = texJob {
+            guard job.cancel() else { return } // The final publication already won; deliver that result.
+            finishTeXJob(.failure(ArtifactStoreError(message: "PDF compilation cancelled. The previous saved PDF was kept.")))
+            return
+        }
         guard previewFormat == "tex", let id = previewID, let store, !busy else { return }
         let job = ArtifactTeXCompiler(), workspace = generation, preview = previewGeneration
-        texJob = job; texDiagnostics = nil; showingRenderedPreview = false
-        pdf.document = nil; pdf.isHidden = true; previewScroll.isHidden = false
+        texJob = job; pdfAttemptFailed = false
         sourceSetStatus.stringValue = "Compiling PDF locally…"
         sourceSetStatus.toolTip = "Explicit offline compilation of selected source copies. Cancel or leave this preview to stop."
-        updatePreviewModeControl(); updateEnabled()
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Result { () throws -> (ArtifactTeXResult, PDFDocument) in
-                let inputs = try ArtifactTeXInputs(store.sourceSet(for: id))
-                let output = try job.compile(inputs, configuration: .installed())
-                guard try ArtifactTeXInputs(store.sourceSet(for: id)).fingerprint == output.fingerprint else {
-                    throw ArtifactStoreError(message: "Paper sources changed during compilation. Recompile the current source set.")
+        updatePreviewModeControl()
+        io.async { [weak self] in
+            let consent = Result { try store.needsGeneratedPDFConsent() }
+            DispatchQueue.main.async {
+                guard let self, self.generation == workspace, self.previewGeneration == preview, self.texJob === job else { return }
+                switch consent {
+                case .failure(let error): self.finishTeXJob(.failure(error))
+                case .success(false): self.runTeXJob(job, mainID: id, store: store, allowMigration: false)
+                case .success(true):
+                    guard let window = self.window else { self.finishTeXJob(.failure(ArtifactStoreError(message: "Open this preview in a window to approve PDF storage."))); return }
+                    self.confirmPDFStorageUpgrade(window) { [weak self] approved in
+                        guard let self, self.generation == workspace, self.previewGeneration == preview, self.texJob === job else { return }
+                        if approved { self.runTeXJob(job, mainID: id, store: store, allowMigration: true) }
+                        else { self.finishTeXJob(.failure(ArtifactStoreError(message: "PDF compilation cancelled. Artifact storage was not upgraded."))) }
+                    }
                 }
+            }
+        }
+    }
+    private func runTeXJob(_ job: ArtifactTeXCompiler, mainID: UUID, store: ArtifactStore, allowMigration: Bool) {
+        let workspace = generation, preview = previewGeneration, origin = publicationOrigin
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = Result { () throws -> (ArtifactSavedPDF, PDFDocument) in
+                let inputs = try ArtifactTeXInputs(store.sourceSet(for: mainID))
+                let output = try job.compile(inputs, configuration: .installed())
                 guard let document = PDFDocument(data: output.pdf), document.pageCount > 0, document.pageCount <= 500 else {
                     throw ArtifactStoreError(message: "Compiler output is not a readable PDF within the 500-page limit.")
                 }
-                return (output, document)
+                let saved = try store.publishPDF(output, for: mainID, allowMigration: allowMigration,
+                    origin: origin, commitPermission: job.publishIfActive)
+                return (saved, document)
             }
             DispatchQueue.main.async {
                 guard let self, self.generation == workspace, self.previewGeneration == preview, self.texJob === job else { return }
-                self.texJob = nil
-                switch result {
-                case .success(let (output, document)):
-                    self.texDiagnostics = output.diagnostics; self.pdf.document = document
-                    self.pdf.isHidden = false; self.previewScroll.isHidden = true; self.showingRenderedPreview = true
-                    self.sourceSetStatus.stringValue = output.warnings ? "Compiled PDF · warnings — see Compilation log" : "Compiled PDF · \(document.pageCount) pages"
-                case .failure(let error):
-                    self.texDiagnostics = error.localizedDescription
-                    self.sourceSetStatus.stringValue = "PDF unavailable — Sources → Compilation log"
+                self.finishTeXJob(result)
+            }
+        }
+    }
+    private func finishTeXJob(_ result: Result<(ArtifactSavedPDF, PDFDocument), Error>) {
+        texJob = nil
+        switch result {
+        case .success(let (saved, document)):
+            displayedPDF = saved; pdfAttemptFailed = false
+            downloadButton.toolTip = "Download PDF"
+            texDiagnostics = saved.revision.diagnostics; pdf.document = document
+            pdf.isHidden = false; previewScroll.isHidden = true; showingRenderedPreview = true
+            if let index = entries.firstIndex(where: { $0.id == saved.entry.id }) { entries[index] = saved.entry }
+            else { entries.append(saved.entry) }
+            sourceSetStatus.stringValue = "Compiled PDF"
+        case .failure(let error):
+            texDiagnostics = error.localizedDescription; pdfAttemptFailed = true
+            sourceSetStatus.stringValue = displayedPDF == nil ? "PDF unavailable — Sources → Compilation log" : "Previous PDF — latest compilation did not succeed; see log"
+        }
+        sourceSetStatus.toolTip = texDiagnostics
+        if let id = sourceSetMainID { sourcesButton.menu = makeSourceSetMenu(id) }
+        updatePreviewModeControl()
+    }
+    @objc private func downloadPDF() {
+        guard let saved = displayedPDF, showingRenderedPreview, texJob == nil, !busy, !savingPDF,
+              let store, let window, window.attachedSheet == nil else { return }
+        let workspace = generation, preview = previewGeneration
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]; panel.allowsOtherFileTypes = false
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = (saved.entry.name as NSString).deletingPathExtension + ".pdf"
+        panel.title = "Download PDF"; panel.prompt = "Save"
+        savingPDF = true; updateEnabled()
+        presentPDFSavePanel(panel, window) { [weak self] destination in
+            guard let self, self.generation == workspace, self.previewGeneration == preview,
+                  self.displayedPDF?.revision.id == saved.revision.id else { return }
+            guard let destination else { self.savingPDF = false; self.updateEnabled(); return }
+            // Save confirms this frozen revision. Later navigation cannot retarget the accepted write.
+            self.io.async { [weak self] in
+                let result = Result { try store.exportPDF(saved, to: destination) }
+                DispatchQueue.main.async {
+                    guard let self, self.generation == workspace, self.previewGeneration == preview,
+                          self.displayedPDF?.revision.id == saved.revision.id else { return }
+                    self.savingPDF = false; self.updateEnabled()
+                    switch result {
+                    case .success: self.downloadButton.toolTip = "Download PDF · last saved as \(destination.lastPathComponent)"
+                    case .failure(let error): self.report(error)
+                    }
                 }
-                self.sourceSetStatus.toolTip = self.texDiagnostics
-                self.sourcesButton.menu = self.makeSourceSetMenu(id)
-                self.updatePreviewModeControl(); self.updateEnabled()
             }
         }
     }
@@ -813,7 +960,9 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         alert.beginSheetModal(for: window)
     }
     private var sourceSetMainID: UUID? {
-        if let id = previewID { return entries.first(where: { $0.id == id && $0.isTeXSource })?.id }
+        if let id = previewID, let entry = entries.first(where: { $0.id == id }) {
+            return entry.isTeXSource ? entry.id : entry.generatedPDF?.mainID
+        }
         return selection.count == 1 && selection[0].isTeXSource ? selection[0].id : nil
     }
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) { refreshSourceSet() }
@@ -821,8 +970,10 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
 
     private func refreshSourceSet() {
         sourceSetGeneration = UUID(); sourceSetSnapshot = nil; sourceSetError = nil
-        sourceSetStatus.stringValue = "Checking source filenames…"
-        sourceSetStatus.toolTip = "Literal bibliography check only; not compilation."
+        if !showingRenderedPreview {
+            sourceSetStatus.stringValue = "Checking source filenames…"
+            sourceSetStatus.toolTip = "Literal bibliography check only; not compilation."
+        }
         sourcesButton.menu = nil
         guard let id = sourceSetMainID, let store else { return }
         let token = sourceSetGeneration, workspace = generation
@@ -833,7 +984,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
                 switch result {
                 case .success(let snapshot):
                     self.sourceSetSnapshot = snapshot
-                    if self.texJob == nil && !self.showingRenderedPreview {
+                    if self.texJob == nil && !self.showingRenderedPreview && !self.pdfAttemptFailed {
                         self.sourceSetStatus.stringValue = snapshot.summary
                         self.sourceSetStatus.toolTip = snapshot.explanation
                     }
@@ -998,7 +1149,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         if entry.isFolder && livePathConsentGeneration != generation {
             guard let window else { return }
             let alert = NSAlert(); alert.messageText = "Enable a live folder path?"
-            alert.informativeText = "This read-only managed folder stays synchronized with Artifacts. Edits made outside Artifacts are not imported. Individual managed file paths remain unchanged.\n\nThis enables artifact index format 3; older builds cannot open this workspace’s Artifacts. Quit older app instances before enabling."
+            alert.informativeText = "This read-only managed folder stays synchronized with Artifacts. Edits made outside Artifacts are not imported. Individual managed file paths remain unchanged.\n\nThis enables live-folder storage (format 3 unless this workspace already uses a newer format). Newer formats are preserved; older builds cannot open newer workspace formats. Quit older app instances before enabling."
             alert.addButton(withTitle: "Enable and copy path"); alert.addButton(withTitle: "Cancel")
             alert.beginSheetModal(for: window) { [weak self] response in
                 guard let self, response == .alertFirstButtonReturn, target.generation == self.generation else { return }

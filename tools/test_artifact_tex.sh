@@ -12,6 +12,10 @@ xcrun swiftc -swift-version 5 -warnings-as-errors -target "$(uname -m)-apple-mac
   sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactMaterializer.swift sources/Artifacts/ArtifactLiveFolders.swift \
   sources/Artifacts/ArtifactTeXCompiler.swift tests/aurelian_artifact_tex_native.swift -o "$work/tex-tests"
 "$work/tex-tests" "$work/ArtifactTeXWorker" "$PWD/sources/Artifacts/Resources/ArtifactTeX.sb" "$engine" "$work/containment-probe"
+xcrun swiftc -swift-version 5 -warnings-as-errors -target "$(uname -m)-apple-macos12.4" -parse-as-library \
+  sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactMaterializer.swift sources/Artifacts/ArtifactLiveFolders.swift \
+  sources/Artifacts/ArtifactTeXCompiler.swift tests/aurelian_artifact_generated_pdf_native.swift -o "$work/generated-pdf-tests"
+"$work/generated-pdf-tests"
 cp sources/Artifacts/Resources/ArtifactTeX.sb "$work/"
 cp sources/Artifacts/Resources/Artifacts*Light.pdf "$work/"
 xcrun swiftc -swift-version 5 -warnings-as-errors -target "$(uname -m)-apple-macos12.4" -parse-as-library \

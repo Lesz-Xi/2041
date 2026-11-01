@@ -2,13 +2,13 @@
 
 ## Status and decision
 
-This source checkpoint records the implementation and focused acceptance; publication and whole-application rebuild receipts are separate. The previously installed app recorded under implementation `6ef2070` predates this compiler. Chief subsequently authorized commit/push followed by **rebuild only**: no app installation, launch, compiler-resource downloads or private-paper compilation is authorized by that rebuild request.
+This source checkpoint records the implementation and focused acceptance; publication and whole-application rebuild receipts are separate. **Latest source extension:** successful outputs are now published durably by `ArtifactStore` with explicit format-4 consent, saved-PDF reopening and an icon-only export action. See [the generated-PDF contract](ARTIFACT_GENERATED_PDF.md); this extension has not been built/installed as an application in this task. The original compiler/deployment receipts below remain historical. The previously installed app recorded under implementation `6ef2070` predates this compiler. Chief subsequently authorized commit/push followed by **rebuild only**: no app installation, launch, compiler-resource downloads or private-paper compilation is authorized by that rebuild request.
 
 Chief clarified the requirement with an Overleaf screenshot: import `.tex` and `.bib`, explicitly compile/recompile, then read a genuine typeset PDF. Existing math rendering and literal bibliography-name checks could not perform that operation.
 
-**Preserve:** workspace-local storage, original managed paths/bytes, source associations, Files Rail, Markdown/KaTeX reading, imported PDF viewing, clipboard and no-send prompt references. No storage-format migration is needed.
+**Preserve:** workspace-local storage, original managed paths/bytes, source associations, Files Rail, Markdown/KaTeX reading, imported PDF viewing, clipboard and no-send prompt references. Compilation alone does not change storage format; first durable PDF publication now requires explicit consent to format 4.
 
-**Change:** the main TeX artifact plus its selected companions form an immutable build snapshot. Original stored filenames, identities, digests and byte counts define the build fingerprint; shelf labels do not. Independent verified copies place the files beside each other. A separate worker owns execution and temporary output. PDFKit displays only a still-current result.
+**Change:** the main TeX artifact plus its selected companions form an immutable build snapshot. Original stored filenames, identities, digests and byte counts define the build fingerprint; shelf labels do not. Independent verified copies place the files beside each other. A separate worker owns execution and temporary output. PDFKit displays a saved result; changed source selection or a failed latest attempt is identified as a previous result, not a current successful build.
 
 **Cut:** user-facing TeX-expression preview, automatic compilation, cloud compilation/upload, automatic engine/package installation, document-provided shell commands, and a full Overleaf editor/project clone. The WK renderer remains the Markdown/math reader.
 
@@ -17,11 +17,11 @@ Chief clarified the requirement with an Overleaf screenshot: import `.tex` and `
 ## User path
 
 1. Import the main `.tex`, bibliography and any required `.sty`, `.bst`, images or supplementary files.
-2. Open the main artifact. Source opens read-only; nothing executes.
+2. Open the main artifact. A saved PDF reopens without execution; otherwise Source opens read-only.
 3. Sources → Choose companion files → Save.
-4. Preview PDF explicitly stages and compiles the selected set. The compiler's own TeX/BibTeX rerun logic produces the PDF; filename checks remain separate, non-authoritative diagnostics.
-5. Read the PDF. Recompile creates a fresh job; Source releases the displayed PDF; Cancel/back/workspace change stops the active job. Sources → Compilation log exposes bounded local diagnostics.
-6. Missing resources/errors remain failures. Warnings are visible. A PDF with unresolved citations is not evidence of valid references; engine exit 0 is insufficient when BibTeX reports errors.
+4. Preview PDF explicitly requests first-use format-4 storage consent, stages and compiles the selected set, then publishes the verified output beside the main artifact. The compiler's own TeX/BibTeX rerun logic produces the PDF; filename checks remain separate, non-authoritative diagnostics.
+5. Read the saved PDF. Recompile creates a fresh job; Source releases the PDFKit document, and returning to saved Preview does not compile. Cancel/back/workspace change stops an uncommitted job; failure preserves the last successful saved revision. Once publication wins its ordering point, cancellation does not undo that commit. Sources → Compilation log exposes bounded local diagnostics; Download PDF exports the displayed revision without executing the compiler.
+6. Missing resources/errors remain failures. Warnings remain available through Sources / Compilation log, including the Sources tooltip. The two redundant success captions are hidden; stale/failed-attempt warnings are not hidden. A PDF with unresolved citations is not evidence of valid references; engine exit 0 is insufficient when BibTeX reports errors.
 
 ## Component ownership
 
@@ -29,7 +29,8 @@ Chief clarified the requirement with an Overleaf screenshot: import `.tex` and `
 - `ArtifactTeXCompiler`: worker-side orchestration, minimal explicit environment, private scratch ownership, aggregate output/log monitoring, cancellation, result validation and cleanup. No shell interpolation, HTTP client, prompt insertion or clipboard operation.
 - `ArtifactTeXWorker.c`: a small standalone trusted monitor, built by `tools/build_artifact_tex_worker.sh` beside the application executable in `Contents/MacOS` (not the document resource directory). Forks a compiler child, sets hard CPU/file-size/FD/core limits, then uses the system sandbox launcher. The monitor does not parse source text. It waits/reaps, stops if its host exits, enforces a wall deadline and monitors RSS.
 - `ArtifactTeX.sb`: deny-default Seatbelt profile. Allows read-only runtime/fonts, explicitly selected snapshot and existing engine cache, and writes only to the per-job output. Allows narrowly named runtime IPC including configd (Reqwest initializes proxy metadata even with `--only-cached`). No network, arbitrary executable or process-fork grants. No broad `/System` subpath, because Data-volume aliases must not become a route to user files. Runtime policy is deprecated/platform-dependent and fails closed if unavailable; it is not a certified sandbox.
-- `iTermArtifactsView`: native Preview PDF/Recompile/Cancel controls and PDFKit, generation/preview/job identity guards, post-build fingerprint comparison, cancellation on mutation/reload/leave, and explicit diagnostics. `.tex` never goes through WK math rendering in the user path.
+- `ArtifactStore`: durable PDF validation, provenance, source-identity comparison under the workspace lease, immutable revision preparation, atomic metadata/live-view publication, retention budgets and byte-exact explicit export.
+- `iTermArtifactsView`: native Preview PDF/Recompile/Cancel controls and PDFKit, first-use storage consent, generation/preview/job identity guards, cancellation on mutation/reload/leave, saved-result reopening, explicit diagnostics and a single download icon. PDFKit retains native input/navigation while its vertical scrollers reuse the micro paint treatment. `.tex` never goes through WK math rendering in the user path.
 
 ## Execution and resource contract
 
@@ -41,7 +42,7 @@ Chief clarified the requirement with an Overleaf screenshot: import `.tex` and `
 - Child hard limits: CPU 30 seconds, each file 32 MiB, 64 open FDs, no core dump. Trusted monitor: 45-second wall deadline and 512 MiB RSS monitored termination. **RSS is not a hard allocation quota.**
 - Parent monitors 256 output entries, 64 MiB aggregate output and 256 KiB console log, with a 50-second backstop. These aggregate/disk thresholds are monitored termination, not filesystem quotas; a running process can overshoot between polls. Bounded additional TeX/BibTeX log reads, PDF ≤32 MiB and 500 pages in UI. Private scratch cleanup is best-effort and not secure deletion.
 - Each view owns at most one job; there is no application-wide compile pool or global memory quota. Multiple windows can independently consume their bounded per-job budgets.
-- No source or manifest writes occur as part of compilation. Derived PDF/logs are ephemeral; there is no automatic shelf insertion or durable output cache.
+- The compiler itself writes only its private job directory and leaves source/manifest bytes unchanged. The separate, explicit store publication step now persists one generated output and bounded provenance/logs after validation and consent. See the generated-PDF contract for format migration, retention and export; no downloaded copy is kept synchronized.
 
 ## Research evidence
 
@@ -56,7 +57,7 @@ Two public-documentation TinyFish searches and four selected page reads; no priv
 
 `bash tools/test_artifact_tex.sh` uses owned synthetic documents only. It performs genuine offline TeX/BibTeX compilation and extracts PDF text, checking typeset bibliography and resolved citations, preserved originals/managed bytes, filename collisions, errors (including ignored BibTeX errors), changed/removed companions, pre-start and running cancellation. A compiled synthetic probe tests denied outside-job read/write, loopback connection, fork and shell exec, plus absence of an inherited synthetic environment marker. The Data-volume alias fixture is explicitly skipped when that alias is not present; no runtime alias-denial claim follows from that skip.
 
-An offscreen native fixture verifies explicit Preview PDF (not automatic on open), genuine PDFKit output, Recompile with a fresh PDF object, Source, unchanged managed content, 32-point narrow-width target and suppression/cancellation after workspace change. Current results: **23 compiler/containment checks + 9 native UI checks**, plus **195 prior storage/source-set/live-folder/clipboard checks** and **18 focused JS/source/asset checks**, all passing on this machine. It is not installed-application, oldest-OS or VoiceOver acceptance.
+An offscreen native fixture verifies explicit Preview PDF (not automatic on open), genuine PDFKit output, Recompile with a fresh PDF object, Source, unchanged managed content, 32-point narrow-width target and suppression/cancellation after workspace change. Historical compiler checkpoint results were **23 compiler/containment checks + 9 native UI checks**, plus **195 prior storage/source-set/live-folder/clipboard checks** and **18 focused JS/source/asset checks**, all passing on this machine. Current generated-output checks and verification limits are recorded in the generated-PDF contract. It is not installed-application, oldest-OS or VoiceOver acceptance.
 
 `bash tools/test_artifacts.sh --live-folders-only` preserves storage/source-set/live-folder/private-pasteboard regressions and existing JS/asset checks. Its cleanup now restores directory access only inside the owned mktemp tree without following symlinks, so intentionally read-only live generations do not turn successful tests into an EXIT-cleanup failure.
 
