@@ -1,0 +1,15 @@
+#!/bin/bash
+# Compile the current canonical store, never a duplicate writer or stale cached implementation.
+# No app launch, package resolution, dependency installation or live-store action during compilation.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d "${TMPDIR:-/tmp}/2041-artifacts-import.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
+  "$repo/sources/Artifacts/ArtifactStore.swift" \
+  "$repo/sources/Artifacts/ArtifactMaterializer.swift" \
+  "$repo/sources/Artifacts/ArtifactLiveFolders.swift" \
+  "$repo/sources/Artifacts/ArtifactTeXCompiler.swift" \
+  "$repo/tools/ArtifactImportCommand.swift" -o "$work/artifacts-import"
+# Preserve the caller's cwd and pass each path as a distinct argv element, never shell source.
+"$work/artifacts-import" "$@"

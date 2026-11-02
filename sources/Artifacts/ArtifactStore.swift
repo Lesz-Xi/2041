@@ -532,7 +532,35 @@ final class ArtifactStore {
         }
     }
 
-    @discardableResult func importFiles(_ urls: [URL], parent: UUID?) throws -> [ArtifactEntry] {
+    /// Automation accepts only the stable, copied live-folder handle in this workspace's store.
+    /// Do not resolve `current` to a physical generation: it is a read view, not a write target.
+    /// Identity validation and import share the transaction lease, including the latest parent check.
+    func importFiles(_ urls: [URL], destinationReference: String) throws -> [ArtifactEntry] {
+        let prefix = root.path + "/live-folders/current/folders/"
+        guard destinationReference.hasPrefix(prefix),
+              !destinationReference.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
+            throw fail("Destination must be a copied live-folder path from the explicitly selected workspace and storage base.")
+        }
+        var identity = String(destinationReference.dropFirst(prefix.count))
+        if identity.hasSuffix("/") { identity.removeLast() }
+        guard let id = UUID(uuidString: identity), identity == id.uuidString else {
+            throw fail("Destination must end at a canonical folder UUID, not a file, traversal or frozen generation path.")
+        }
+        // Read-only acquisition does not create a store for an invalid or stale reference.
+        return try locked {
+            let manifest = try readManifest()
+            try validateParent(id, entries: manifest.entries)
+            guard manifest.liveFolderIDs?.contains(id) == true else {
+                throw fail("This folder has no copied live-folder handle. Copy its path in 2041 first.")
+            }
+            return try importFiles(urls, parent: id, collisionPolicy: .rejectBatch)
+        }
+    }
+
+    enum ImportCollisionPolicy { case rename, rejectBatch }
+
+    @discardableResult func importFiles(_ urls: [URL], parent: UUID?,
+                                        collisionPolicy: ImportCollisionPolicy = .rename) throws -> [ArtifactEntry] {
         try locked(write: true) {
             var entries = try read()
             try validateParent(parent, entries: entries)
@@ -544,6 +572,12 @@ final class ArtifactStore {
                 for source in urls {
                     guard source.isFileURL else { throw fail("Only local files can be imported.") }
                     let name = try validName(source.lastPathComponent)
+                    guard collisionPolicy != .rejectBatch || name.utf8.elementsEqual(source.lastPathComponent.utf8) else {
+                        throw fail("Filename would be normalized: \(source.lastPathComponent). Rename the source explicitly before importing this batch.")
+                    }
+                    if collisionPolicy == .rejectBatch && nameExists(name, parent: parent, entries: entries) {
+                        throw fail("Name collision: \(name). The entire batch was rejected; no existing artifact was overwritten or renamed.")
+                    }
                     var unique = name
                     var suffix = 2
                     while nameExists(unique, parent: parent, entries: entries) {
@@ -556,7 +590,9 @@ final class ArtifactStore {
                     let folder = objects.appendingPathComponent(id.uuidString, isDirectory: true)
                     try fm.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
                     created.append(folder)
-                    let result = try copyRegularFile(source, to: folder.appendingPathComponent(name))
+                    let result: (bytes: Int64, digest: String)
+                    do { result = try copyRegularFile(source, to: folder.appendingPathComponent(name)) }
+                    catch { throw fail("Cannot import \(source.path): \(error.localizedDescription)") }
                     let entry = ArtifactEntry(id: id, name: unique, parentID: parent, isFolder: false, favorite: false,
                                               added: Date(), byteCount: result.bytes, digest: result.digest, storedName: name)
                     entries.append(entry); imported.append(entry)

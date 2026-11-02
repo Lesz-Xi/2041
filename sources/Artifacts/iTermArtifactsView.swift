@@ -1203,7 +1203,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         if entry.isFolder && livePathConsentGeneration != generation {
             guard let window else { return }
             let alert = NSAlert(); alert.messageText = "Enable a live folder path?"
-            alert.informativeText = "This read-only managed folder stays synchronized with Artifacts. Edits made outside Artifacts are not imported. Individual managed file paths remain unchanged.\n\nThis enables live-folder storage (format 3 unless this workspace already uses a newer format). Newer formats are preserved; older builds cannot open newer workspace formats. Quit older app instances before enabling."
+            alert.informativeText = "This read-only managed folder stays synchronized with Artifacts. Edits made outside Artifacts are not imported. For non-GUI imports, pass this path and the workspace to the repository’s tools/artifacts-import command; do not copy files into this view. Individual managed file paths remain unchanged.\n\nThis enables live-folder storage (format 3 unless this workspace already uses a newer format). Newer formats are preserved; older builds cannot open newer workspace formats. Quit older app instances before enabling."
             alert.addButton(withTitle: "Enable and copy path"); alert.addButton(withTitle: "Cancel")
             alert.beginSheetModal(for: window) { [weak self] response in
                 guard let self, response == .alertFirstButtonReturn, target.generation == self.generation else { return }
@@ -1248,7 +1248,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
                 let item = menu.addItem(withTitle: "Copy path", action: #selector(copyPath(_:)), keyEquivalent: "")
                 item.target = self; item.isEnabled = !busy
                 item.representedObject = ArtifactCopyPathTarget(id: entry.id, generation: generation)
-                item.toolTip = entry.isFolder ? "Copy a stable live folder path. Artifacts changes update its read-only contents." : "Copy the managed file’s absolute path, not its original location."
+                item.toolTip = entry.isFolder ? "Copy a stable live folder reference (read only). For non-GUI imports, use tools/artifacts-import with this path and the workspace; never write into the view." : "Copy the managed file’s absolute path, not its original location."
             }
             if selection.allSatisfy({ !$0.isFolder }) {
                 add("Add paths to prompt", #selector(referenceSelection)); add("Reveal in Finder", #selector(reveal))

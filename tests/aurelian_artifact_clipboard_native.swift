@@ -67,12 +67,12 @@ struct ArtifactClipboardTests {
         pump { view.subviews.compactMap { $0 as? NSTextField }.contains { $0.stringValue.contains("Clipboard changed") } }
         check(clipboard.string(forType: .string) == "newer clipboard value", "asynchronous path preparation cannot overwrite a newer clipboard owner")
         guard let folderCopy = copyItem(query: "Research") else { check(false, "folder menu has Copy path"); throw TestFailed() }
-        check(folderCopy.toolTip?.contains("stable live folder") == true, "folder menu promises a live view rather than a frozen snapshot")
+        check(folderCopy.toolTip?.contains("stable live folder") == true && folderCopy.toolTip?.contains("read only") == true && folderCopy.toolTip?.contains("tools/artifacts-import") == true, "folder menu explains the read-only reference and supported import command")
         let index = store.root.appendingPathComponent("manifest.json"), beforeConsent = try Data(contentsOf: index)
         _ = view.perform(NSSelectorFromString("copyPath:"), with: folderCopy)
         pump { window.attachedSheet != nil }
         if let sheet = window.attachedSheet {
-            check(descendants(sheet.contentView ?? NSView()).compactMap { $0 as? NSTextField }.contains { $0.stringValue.contains("format 3") && $0.stringValue.contains("not imported") }, "first copy explains read-only one-way synchronization and older-build compatibility")
+            check(descendants(sheet.contentView ?? NSView()).compactMap { $0 as? NSTextField }.contains { $0.stringValue.contains("format 3") && $0.stringValue.contains("not imported") && $0.stringValue.contains("tools/artifacts-import") && $0.stringValue.contains("do not copy files into this view") }, "first copy explains read-only synchronization, supported import and older-build compatibility")
             window.endSheet(sheet, returnCode: .alertSecondButtonReturn); sheet.orderOut(nil)
             pump { window.attachedSheet == nil }
         } else { check(false, "first folder copy requires consent") }
