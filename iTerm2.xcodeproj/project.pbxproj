@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F20460000000000000000001 /* ArtifactTextDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20460000000000000000002 /* ArtifactTextDocument.swift */; };
+		F20460000000000000000003 /* ArtifactProjectFolderAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20460000000000000000004 /* ArtifactProjectFolderAccess.swift */; };
+		F20460000000000000000005 /* ArtifactProjectFolderBindings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20460000000000000000006 /* ArtifactProjectFolderBindings.swift */; };
+		F20460000000000000000007 /* ArtifactShelfLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20460000000000000000008 /* ArtifactShelfLocation.swift */; };
+		F20460000000000000000009 /* ArtifactTextDraftSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2046000000000000000000A /* ArtifactTextDraftSheet.swift */; };
+		F2046000000000000000000B /* ArtifactProjectFileTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2046000000000000000000C /* ArtifactProjectFileTable.swift */; };
 		F20420000000000000000001 /* ArtifactTeXCompiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20420000000000000000002 /* ArtifactTeXCompiler.swift */; };
 		F20420000000000000000003 /* ArtifactTeX.sb in Resources */ = {isa = PBXBuildFile; fileRef = F20420000000000000000004 /* ArtifactTeX.sb */; };
 		F20410000000000000000018 /* ArtifactMaterializer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20410000000000000000019 /* ArtifactMaterializer.swift */; };
@@ -5737,6 +5743,12 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F20460000000000000000002 /* ArtifactTextDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactTextDocument.swift"; sourceTree = SOURCE_ROOT; };
+		F20460000000000000000004 /* ArtifactProjectFolderAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactProjectFolderAccess.swift"; sourceTree = SOURCE_ROOT; };
+		F20460000000000000000006 /* ArtifactProjectFolderBindings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactProjectFolderBindings.swift"; sourceTree = SOURCE_ROOT; };
+		F20460000000000000000008 /* ArtifactShelfLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactShelfLocation.swift"; sourceTree = SOURCE_ROOT; };
+		F2046000000000000000000A /* ArtifactTextDraftSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactTextDraftSheet.swift"; sourceTree = SOURCE_ROOT; };
+		F2046000000000000000000C /* ArtifactProjectFileTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactProjectFileTable.swift"; sourceTree = SOURCE_ROOT; };
 		F20420000000000000000002 /* ArtifactTeXCompiler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Artifacts/ArtifactTeXCompiler.swift"; sourceTree = SOURCE_ROOT; };
 		F20420000000000000000004 /* ArtifactTeX.sb */ = {isa = PBXFileReference; lastKnownFileType = text; path = "sources/Artifacts/Resources/ArtifactTeX.sb"; sourceTree = SOURCE_ROOT; };
 		F20420000000000000000005 /* ArtifactTeXWorker.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = "sources/Artifacts/ArtifactTeXWorker.c"; sourceTree = SOURCE_ROOT; };
@@ -9924,7 +9936,7 @@
 /* Begin PBXGroup section */
 		F20410000000000000000005 /* Artifacts */ = {
 			isa = PBXGroup;
-			children = (F20420000000000000000002 /* ArtifactTeXCompiler.swift */, F20420000000000000000004 /* ArtifactTeX.sb */, F20420000000000000000005 /* ArtifactTeXWorker.c */, F20410000000000000000003 /* ArtifactStore.swift */, F20410000000000000000019 /* ArtifactMaterializer.swift */, F2041000000000000000001B /* ArtifactLiveFolders.swift */, F20410000000000000000004 /* iTermArtifactsView.swift */, F20410000000000000000011 /* ArtifactRenderedPreview.swift */, F20410000000000000000013 /* ArtifactPreview */, F20410000000000000000015 /* ArtifactsEyeLight.pdf */, F20410000000000000000017 /* ArtifactsCodeLight.pdf */, F20430000000000000000002 /* ArtifactsDownloadLight.pdf */, F20440000000000000000002 /* ArtifactsFilesLight.pdf */, F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */, F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */, F2041000000000000000000D /* ArtifactsListPlusLight.pdf */, F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */, F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */);
+			children = (F20460000000000000000002 /* ArtifactTextDocument.swift */, F20460000000000000000004 /* ArtifactProjectFolderAccess.swift */, F20460000000000000000006 /* ArtifactProjectFolderBindings.swift */, F20460000000000000000008 /* ArtifactShelfLocation.swift */, F2046000000000000000000A /* ArtifactTextDraftSheet.swift */, F2046000000000000000000C /* ArtifactProjectFileTable.swift */, F20420000000000000000002 /* ArtifactTeXCompiler.swift */, F20420000000000000000004 /* ArtifactTeX.sb */, F20420000000000000000005 /* ArtifactTeXWorker.c */, F20410000000000000000003 /* ArtifactStore.swift */, F20410000000000000000019 /* ArtifactMaterializer.swift */, F2041000000000000000001B /* ArtifactLiveFolders.swift */, F20410000000000000000004 /* iTermArtifactsView.swift */, F20410000000000000000011 /* ArtifactRenderedPreview.swift */, F20410000000000000000013 /* ArtifactPreview */, F20410000000000000000015 /* ArtifactsEyeLight.pdf */, F20410000000000000000017 /* ArtifactsCodeLight.pdf */, F20430000000000000000002 /* ArtifactsDownloadLight.pdf */, F20440000000000000000002 /* ArtifactsFilesLight.pdf */, F20410000000000000000008 /* ArtifactsFolderPlusLight.pdf */, F2041000000000000000000B /* ArtifactsCaretLeftLight.pdf */, F2041000000000000000000D /* ArtifactsListPlusLight.pdf */, F2041000000000000000000F /* ArtifactsFolderOpenLight.pdf */, F20410000000000000000009 /* PhosphorIcons-LICENSE.txt */);
 			name = Artifacts;
 			sourceTree = "<group>";
 		};
@@ -20672,6 +20684,12 @@
 				AE204100000000000000001A /* ContextCheckpointBackup.swift in Sources */,
 				AE204100000000000000001B /* ContextRecoveryAuthority.swift in Sources */,
 				A6CWFR00000000000018 /* ContextSnapshot.swift in Sources */,
+				F20460000000000000000001 /* ArtifactTextDocument.swift in Sources */,
+				F20460000000000000000003 /* ArtifactProjectFolderAccess.swift in Sources */,
+				F20460000000000000000005 /* ArtifactProjectFolderBindings.swift in Sources */,
+				F20460000000000000000007 /* ArtifactShelfLocation.swift in Sources */,
+				F20460000000000000000009 /* ArtifactTextDraftSheet.swift in Sources */,
+				F2046000000000000000000B /* ArtifactProjectFileTable.swift in Sources */,
 				F20410000000000000000001 /* ArtifactStore.swift in Sources */,
 				F20410000000000000000018 /* ArtifactMaterializer.swift in Sources */,
 				F2041000000000000000001A /* ArtifactLiveFolders.swift in Sources */,

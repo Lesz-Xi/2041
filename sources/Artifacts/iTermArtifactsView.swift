@@ -107,8 +107,12 @@ private final class ArtifactButton: NSButton {
             let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 5, yRadius: 5)
             (isHighlighted ? palette.border : palette.raised).setFill(); shape.fill()
         }
-        attributedTitle = NSAttributedString(string: title, attributes: [.font: font ?? NSFont.systemFont(ofSize: 13),
-            .foregroundColor: isEnabled ? palette.primary : palette.secondary])
+        // Assigning an empty attributedTitle changes NSButton's imageOnly position to imageOverlaps.
+        // Icon-only controls have no title to style; preserve their native image layout.
+        if !title.isEmpty {
+            attributedTitle = NSAttributedString(string: title, attributes: [.font: font ?? NSFont.systemFont(ofSize: 13),
+                .foregroundColor: isEnabled ? palette.primary : palette.secondary])
+        }
         contentTintColor = isEnabled ? palette.primary : palette.secondary
         super.draw(dirtyRect)
     }
@@ -324,7 +328,21 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private var entries: [ArtifactEntry] = []
     private var visibleEntries: [ArtifactEntry] = []
     private var dragURLs: [UUID: URL] = [:]
-    private var folderID: UUID?
+    private var shelfLocation: ArtifactShelfLocation = .managed(parent: nil)
+    private var folderID: UUID? {
+        get { if case .managed(let parent) = shelfLocation { return parent }; return nil }
+        set { shelfLocation = .managed(parent: newValue) }
+    }
+    private var projectRegistry: ArtifactProjectFolderBindings?
+    private var projectBinding: ArtifactProjectFolderBinding?
+    private let projectFiles = ArtifactProjectFileTable()
+    private var projectListing: [ArtifactProjectFile] = []
+    private var projectStatus = ""
+    private var projectPreview: ArtifactProjectFile?
+    private var projectPreviewURL: URL?
+    private var draftSheet: ArtifactTextDraftSheet?
+    private var activationObserver: NSObjectProtocol?
+    private var previewing: Bool { previewID != nil || projectPreview != nil }
     private var previewID: UUID?
     private var previewSource: String?
     private var previewFormat: String?
@@ -360,6 +378,10 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     private let search = NSSearchField()
     private let importButton = ArtifactButton(title: "Import", target: nil, action: nil)
     private let folderButton = ArtifactButton()
+    private let markdownButton = ArtifactButton()
+    private let textButton = ArtifactButton()
+    private let refreshButton = ArtifactButton(title: "Refresh", target: nil, action: nil)
+    private let backingPicker = NSPopUpButton()
     private let backButton = ArtifactButton()
     private let previewModeButton = ArtifactButton()
     private let texCompileButton = ArtifactButton(title: "Preview PDF", target: nil, action: nil)
@@ -385,7 +407,18 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         super.init(frame: frame)
         wantsLayer = true
         for child in [heading, location, search, importButton, folderButton, backButton, previewModeButton, texCompileButton, sourcesButton, sourceSetStatus, sort, undoButton, scroll, empty,
-                      previewScroll, previewImage, pdf, downloadButton, addButton, revealButton] { addSubview(child) }
+                      previewScroll, previewImage, pdf, downloadButton, addButton, revealButton, markdownButton, textButton, refreshButton, backingPicker, projectFiles.scroll] { addSubview(child) }
+        configure(markdownButton, action: #selector(createMarkdown), label: "New Markdown")
+        configure(textButton, action: #selector(createTextDocument), label: "New Text")
+        for button in [markdownButton, textButton] { button.title = ""; button.imagePosition = .imageOnly }
+        let documentSymbol = NSImage.SymbolConfiguration(pointSize: 16, weight: .light)
+        markdownButton.image = NSImage(systemSymbolName: "doc.richtext", accessibilityDescription: "New Markdown")?.withSymbolConfiguration(documentSymbol)
+        textButton.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: "New Text")?.withSymbolConfiguration(documentSymbol)
+        configure(refreshButton, action: #selector(refreshProjectFolder), label: "Refresh project folder")
+        backingPicker.addItems(withTitles: ["Managed artifacts", "Coms · Project-backed", "Set up shared folder…", "Copy collaboration reference", "Copy folder path", "Remove link…"])
+        backingPicker.target = self; backingPicker.action = #selector(changeBacking(_:)); backingPicker.menu?.autoenablesItems = false
+        backingPicker.setAccessibilityLabel("Artifact storage backing and shared-folder actions")
+        projectFiles.onOpen = { [weak self] file in self?.previewProjectFile(file) }
         heading.font = .systemFont(ofSize: 14, weight: .medium)
         location.textColor = .secondaryLabelColor
         location.lineBreakMode = .byTruncatingMiddle
@@ -460,10 +493,15 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
                   note.userInfo?["publicationOrigin"] as? UUID != self.publicationOrigin else { return }
             self.reload()
         }
+        activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.refreshProjectFolder() }
         showPreview(false); updateEnabled()
     }
     required init?(coder: NSCoder) { nil }
-    deinit { texJob?.cancel(); if let observer { NotificationCenter.default.removeObserver(observer) } }
+    deinit {
+        texJob?.cancel()
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
+    }
 
     override func setFrameSize(_ newSize: NSSize) {
         let changed = frame.size != newSize
@@ -494,6 +532,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
 
     @objc func setWorkspaceDirectory(_ path: String, name: String) {
+        if workspacePath != path { draftSheet?.invalidateDestination(); projectRegistry = nil; projectBinding = nil; projectPreview = nil; projectPreviewURL = nil; projectListing = []; projectFiles.files = [] }
         heading.toolTip = name.isEmpty ? nil : "Artifacts in \(name)"
         guard !path.isEmpty, path.hasPrefix("/") else {
             workspacePath = ""; generation = UUID(); previewGeneration = UUID()
@@ -516,9 +555,16 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
             do {
                 let store = try ArtifactStore(workspace: URL(fileURLWithPath: path), base: base)
                 let entries = try store.allEntries()
+                var registry: ArtifactProjectFolderBindings?, binding: ArtifactProjectFolderBinding?, linkError: String?
+                do {
+                    registry = try ArtifactProjectFolderBindings(workspace: URL(fileURLWithPath: path), registryBase: base?.appendingPathComponent("project-links"), managedBase: base)
+                    binding = try registry?.current()
+                } catch { linkError = error.localizedDescription }
                 DispatchQueue.main.async {
                     guard let self, self.generation == token else { return }
-                    self.store = store; self.entries = entries; self.filter()
+                    self.store = store; self.entries = entries; self.projectRegistry = registry; self.projectBinding = binding
+                    self.filter()
+                    self.backingPicker.toolTip = linkError ?? "Managed copies and real project files have different storage authorities."
                 }
             } catch { DispatchQueue.main.async { if self?.generation == token { self?.report(error) } } }
         }
@@ -528,7 +574,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         performResult(operation) { _ in }
     }
     private func performResult<T>(_ operation: @escaping (ArtifactStore) throws -> T, completion: @escaping (T) -> Void) {
-        guard let store, !busy else { return }
+        guard shelfLocation.isManaged, let store, !busy else { return }
         let reopen = previewFormat == "tex" || displayedPDF != nil ? previewID : nil
         if reopen != nil {
             texJob?.cancel(); texJob = nil; previewGeneration = UUID()
@@ -565,11 +611,22 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
     private func updateEnabled() {
-        importButton.isEnabled = store != nil && !busy
-        folderButton.isEnabled = store != nil && !busy
-        undoButton.isHidden = previewID != nil || lastRemoval == nil
+        importButton.isEnabled = shelfLocation.isManaged && store != nil && !busy
+        importButton.toolTip = shelfLocation.isManaged ? "Import files" : "Managed import only; project files are created directly in Coms."
+        folderButton.isEnabled = shelfLocation.isManaged && store != nil && !busy
+        markdownButton.isEnabled = store != nil && !busy && draftSheet == nil
+        textButton.isEnabled = markdownButton.isEnabled
+        refreshButton.isEnabled = !busy && projectRegistry != nil
+        sort.isEnabled = shelfLocation.isManaged
+        if !shelfLocation.isManaged { sort.selectItem(at: 1) }
+        backingPicker.isEnabled = !busy && store != nil && draftSheet == nil
+        backingPicker.selectItem(at: shelfLocation.isManaged ? 0 : 1)
+        backingPicker.item(at: 1)?.isEnabled = projectBinding != nil
+        backingPicker.item(at: 2)?.isEnabled = projectRegistry != nil
+        for index in 3...5 { backingPicker.item(at: index)?.isEnabled = projectBinding != nil }
+        undoButton.isHidden = previewing || !shelfLocation.isManaged || lastRemoval == nil
         undoButton.isEnabled = !busy
-        addButton.isEnabled = !busy && store != nil && previewID.flatMap({ dragURLs[$0] }) != nil
+        addButton.isEnabled = !busy && (projectPreviewURL != nil || (store != nil && previewID.flatMap({ dragURLs[$0] }) != nil))
         previewModeButton.isEnabled = !busy && texJob == nil && previewSource != nil && previewFormat != nil
         downloadButton.isHidden = displayedPDF == nil || !showingRenderedPreview
         downloadButton.isEnabled = !downloadButton.isHidden && !busy && texJob == nil && !savingPDF
@@ -577,6 +634,18 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         sourcesButton.isEnabled = !busy && store != nil
     }
     private func filter() {
+        if !shelfLocation.isManaged {
+            let query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            projectFiles.files = projectListing.filter { query.isEmpty || $0.name.localizedStandardContains(query) }
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            projectFiles.scroll.isHidden = previewing
+            scroll.isHidden = true; empty.stringValue = projectStatus
+            empty.isHidden = previewing || !projectFiles.files.isEmpty
+            backButton.isHidden = !previewing
+            if !previewing { location.stringValue = projectStatus }
+            updateEnabled(); needsLayout = true; return
+        }
+        projectFiles.scroll.isHidden = true
         if let folderID, !entries.contains(where: { $0.id == folderID && $0.isFolder }) { self.folderID = nil }
         if let previewID, !entries.contains(where: { $0.id == previewID }) { self.previewID = nil; showPreview(false) }
         let query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -607,7 +676,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         heading.textColor = colors.primary; location.textColor = colors.secondary; empty.textColor = colors.secondary
         previewText.textColor = colors.primary
         sourceSetStatus.textColor = colors.secondary; sourceSetStatus.font = .systemFont(ofSize: 12*s)
-        for button in [importButton, folderButton, backButton, previewModeButton, texCompileButton, sourcesButton, undoButton, downloadButton, addButton, revealButton] {
+        for button in [importButton, folderButton, markdownButton, textButton, refreshButton, backButton, previewModeButton, texCompileButton, sourcesButton, undoButton, downloadButton, addButton, revealButton] {
             button.palette = colors; button.font = .systemFont(ofSize: 13*s, weight: .regular); button.needsDisplay = true
         }
         (previewScroll.verticalScroller as? ArtifactMicroScroller)?.ink = colors.primary
@@ -617,7 +686,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         sort.isBordered = false
         sort.itemArray.forEach { $0.attributedTitle = NSAttributedString(string: $0.title, attributes: [.foregroundColor: colors.secondary, .font: NSFont.systemFont(ofSize: 12*s)]) }
         let p = 16*s, w = bounds.width, inner = max(0,w-2*p)
-        let previewing = previewID != nil
+        let previewing = self.previewing
         let hasReadablePreview = previewing && previewFormat != nil
         previewModeButton.isHidden = !hasReadablePreview
         previewModeButton.frame = NSRect(x: w-p-36*s-max(32,32*s), y: 8*s, width: max(32,32*s), height: max(32,32*s))
@@ -627,7 +696,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         let previewEntry = entries.first { $0.id == previewID }
         let previewExtension = ((previewEntry?.storedName ?? previewEntry?.name ?? "") as NSString).pathExtension.lowercased()
         let bibliographyPreview = previewing && previewExtension == "bib"
-        location.isHidden = (!previewing && folderID == nil) || savedPreview || bibliographyPreview
+        location.isHidden = (shelfLocation.isManaged && !previewing && folderID == nil) || savedPreview || bibliographyPreview
         heading.frame = NSRect(x: p, y: 15*s, width: max(0,inner-(previewing ? (hasReadablePreview ? 80 : 40) : 104)*s), height: 18*s)
         heading.font = .systemFont(ofSize: 14*s, weight: .medium)
         let hasSourceSet = previewing && sourceSetMainID != nil
@@ -646,10 +715,19 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         location.font = .systemFont(ofSize: 10*s)
         importButton.frame = NSRect(x: w-p-60*s, y: 8*s, width: 60*s, height: 32*s)
         folderButton.frame = NSRect(x: w-p-96*s, y: 8*s, width: 32*s, height: 32*s)
-        folderButton.image?.size = NSSize(width: 16*s, height: 16*s)
+        for button in [folderButton, markdownButton, textButton] { button.image?.size = NSSize(width: 16*s, height: 16*s) }
         backButton.image?.size = NSSize(width: 14*s, height: 14*s)
         for button in [addButton, downloadButton, revealButton] { button.image?.size = NSSize(width: 16*s, height: 16*s) }
-        let searchY: CGFloat = (location.isHidden ? 48 : 72)*s
+        let backingY: CGFloat = (location.isHidden ? 44 : 68)*s
+        backingPicker.frame = NSRect(x: p, y: backingY, width: max(0, inner - (shelfLocation.isManaged ? 0 : 76*s)), height: max(32,32*s))
+        backingPicker.font = .systemFont(ofSize: 12*s)
+        refreshButton.frame = NSRect(x: w-p-72*s, y: backingY, width: 72*s, height: max(32,32*s))
+        refreshButton.isHidden = previewing || shelfLocation.isManaged
+        let creationHeight = max(32,32*s), authorY = backingY + creationHeight + 8*s
+        let wrapAuthoring = inner < 2*creationHeight+8*s
+        markdownButton.frame = NSRect(x: p, y: authorY, width: creationHeight, height: creationHeight)
+        textButton.frame = NSRect(x: wrapAuthoring ? p : p+creationHeight+8*s, y: authorY+(wrapAuthoring ? creationHeight+4*s : 0), width: creationHeight, height: creationHeight)
+        let searchY: CGFloat = authorY + (wrapAuthoring ? 2*creationHeight+12*s : creationHeight+8*s)
         let sortY = searchY + 38*s
         search.font = .systemFont(ofSize: 13*s)
         search.frame = NSRect(x: p, y: searchY, width: inner, height: 28*s)
@@ -658,6 +736,8 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         undoButton.frame = NSRect(x: p+40*s, y: sortY, width: min(116*s,max(0,inner-160*s)), height: 32*s)
         let shelfY = sortY + 40*s
         scroll.frame = NSRect(x: p, y: shelfY, width: inner, height: max(0,bounds.height-shelfY-p))
+        projectFiles.scroll.frame = scroll.frame; projectFiles.table.rowHeight = 38*s
+        projectFiles.table.tableColumns.first?.width = projectFiles.scroll.contentSize.width
         collection.setFrameSize(NSSize(width: scroll.contentSize.width, height: max(collection.frame.height, scroll.contentSize.height)))
         (collection.collectionViewLayout as? NSCollectionViewFlowLayout)?.invalidateLayout()
         empty.frame = NSRect(x: p, y: max(180*s,bounds.height*0.45), width: inner, height: 24*s)
@@ -767,7 +847,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         return .init(background: hex(palette.base), foreground: hex(palette.primary), secondary: hex(palette.secondary), scale: Double(chromeScale))
     }
     @objc private func toggleReadablePreview() {
-        guard previewID != nil, let source = previewSource, let format = previewFormat else { return }
+        guard previewing, let source = previewSource, let format = previewFormat else { return }
         if format == "tex" {
             if showingRenderedPreview {
                 showingRenderedPreview = false; pdf.document = nil; pdf.isHidden = true; previewScroll.isHidden = false
@@ -818,11 +898,13 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         }
         previewModeButton.isHidden = !show || previewFormat == nil
         downloadButton.isHidden = !show || displayedPDF == nil || !showingRenderedPreview
-        [search, importButton, folderButton, sort, scroll].forEach { $0.isHidden = show }
+        [search, importButton, folderButton, sort, scroll, markdownButton, textButton, backingPicker].forEach { $0.isHidden = show }
+        projectFiles.scroll.isHidden = show || shelfLocation.isManaged
+        if !shelfLocation.isManaged { scroll.isHidden = true }
         undoButton.isHidden = show || lastRemoval == nil
         [previewScroll, previewImage, pdf].forEach { $0.isHidden = true }
         [addButton, revealButton].forEach { $0.isHidden = !show }
-        heading.stringValue = show ? entries.first { $0.id == previewID }?.name ?? "Artifact" : "Artifacts"
+        heading.stringValue = show ? projectPreview?.name ?? entries.first { $0.id == previewID }?.name ?? "Artifact" : "Artifacts"
         heading.lineBreakMode = .byTruncatingMiddle
         needsLayout = true
     }
@@ -899,6 +981,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
     @objc private func back() {
         previewGeneration = UUID()
+        if projectPreview != nil { projectPreview = nil; projectPreviewURL = nil; showPreview(false); refreshProjectFolder(); return }
         if previewID != nil { previewID = nil; pdf.document = nil; previewImage.image = nil; showPreview(false) }
         else if let id = folderID { folderID = entries.first { $0.id == id }?.parentID }
         filter()
@@ -1128,7 +1211,206 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         }
     }
 
+    @objc private func createMarkdown() { beginTextDraft(.markdown) }
+    @objc private func createTextDocument() { beginTextDraft(.text) }
+    private func beginTextDraft(_ kind: ArtifactTextKind) {
+        guard let window, let store, !busy, draftSheet == nil else { return }
+        let token = generation, destination = shelfLocation, registry = projectRegistry
+        let label: String
+        switch destination {
+        case .managed(let parent): label = "Managed artifacts / \(parent.flatMap { id in entries.first { $0.id == id }?.name } ?? "All artifacts")"
+        case .project(let binding): label = "Project-backed · \(binding.mailbox.path)"
+        }
+        let sheet = ArtifactTextDraftSheet(kind: kind, destination: label)
+        draftSheet = sheet; updateEnabled()
+        sheet.onClose = { [weak self, weak sheet] in
+            guard let self, self.draftSheet === sheet else { return }
+            self.draftSheet = nil; self.updateEnabled()
+        }
+        sheet.onCreate = { [weak self] document, reply in
+            guard let self, self.generation == token, self.shelfLocation == destination, !self.busy else {
+                reply(.failure(ArtifactStoreError(message: "The destination changed. The draft was not saved."))); return
+            }
+            self.busy = true; self.updateEnabled()
+            self.io.async { [weak self] in
+                do {
+                    let managed: ArtifactEntry?, project: ArtifactProjectCreation?
+                    switch destination {
+                    case .managed(let parent): managed = try store.createText(document, parent: parent); project = nil
+                    case .project(let binding):
+                        guard let registry, try registry.current() == binding else { throw ArtifactStoreError(message: "The shared-folder link changed. Refresh before creating a document.") }
+                        project = try registry.access.create(document, binding: binding); managed = nil
+                    }
+                    // Publication succeeded. A subsequent refresh failure must not misreport it as a failed write.
+                    let refreshed = managed == nil ? nil : try? store.allEntries()
+                    DispatchQueue.main.async {
+                        reply(.success(()))
+                        guard let self, self.generation == token, self.shelfLocation == destination else { return }
+                        self.busy = false
+                        if let managed {
+                            if let refreshed { self.entries = refreshed } else { self.entries.append(managed) }
+                            self.filter(); self.preview(managed)
+                        } else if let project {
+                            self.projectListing.append(project.file); self.filter(); self.previewProjectFile(project.file)
+                        }
+                        self.updateEnabled()
+                    }
+                } catch {
+                    DispatchQueue.main.async {
+                        reply(.failure(error))
+                        guard let self, self.generation == token else { return }
+                        self.busy = false; self.updateEnabled()
+                    }
+                }
+            }
+        }
+        sheet.present(for: window)
+    }
+
+    @objc private func changeBacking(_ sender: NSPopUpButton) {
+        let index = sender.indexOfSelectedItem
+        sender.selectItem(at: shelfLocation.isManaged ? 0 : 1)
+        guard !busy, draftSheet == nil else { return }
+        switch index {
+        case 0:
+            projectPreview = nil; projectPreviewURL = nil; previewID = nil; previewGeneration = UUID()
+            shelfLocation = .managed(parent: nil); search.stringValue = ""; showPreview(false); filter()
+        case 1:
+            guard let binding = projectBinding else { return }
+            previewID = nil; projectPreview = nil; projectPreviewURL = nil; previewGeneration = UUID()
+            shelfLocation = .project(binding); search.stringValue = ""; showPreview(false); refreshProjectFolder()
+        case 2: setupProjectFolder()
+        case 3: copyProjectReference(mailboxOnly: false)
+        case 4: copyProjectReference(mailboxOnly: true)
+        case 5: removeProjectLink()
+        default: break
+        }
+    }
+    @objc private func setupProjectFolder() {
+        guard !busy, let registry = projectRegistry, let window, draftSheet == nil else { return }
+        let token = generation
+        let alert = NSAlert(); alert.messageText = "Set up project-backed shared folder?"
+        alert.informativeText = "Project root: \(registry.access.workspace.path)\nMailbox: \(registry.access.workspace.appendingPathComponent("Coms").path)\n\nCreate Coms if absent, or link this exact real directory. Project files remain externally editable and do not have managed Undo. Existing managed folders remain unchanged. No agent, review or instruction-file update is started."
+        alert.addButton(withTitle: "Create or link Coms"); alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .alertFirstButtonReturn, self.generation == token, !self.busy else { return }
+            self.busy = true; self.updateEnabled()
+            self.io.async { [weak self] in
+                do {
+                    let binding = try registry.setup()
+                    DispatchQueue.main.async {
+                        guard let self, self.generation == token else { return }
+                        self.busy = false; self.projectBinding = binding; self.shelfLocation = .project(binding)
+                        self.previewID = nil; self.projectPreview = nil; self.showPreview(false); self.refreshProjectFolder()
+                    }
+                } catch { DispatchQueue.main.async { if let self, self.generation == token { self.busy = false; self.updateEnabled(); self.report(error) } } }
+            }
+        }
+    }
+    @objc private func refreshProjectFolder() {
+        guard case .project(let binding) = shelfLocation, let registry = projectRegistry, !busy else { return }
+        let token = generation
+        busy = true; projectStatus = "Reading project folder…"; updateEnabled()
+        io.async { [weak self] in
+            do {
+                guard try registry.current() == binding else { throw ArtifactStoreError(message: "Shared-folder link changed. Choose the backing again after workspace refresh.") }
+                let listing = try registry.access.listing(binding)
+                DispatchQueue.main.async {
+                    guard let self, self.generation == token, self.shelfLocation == .project(binding) else { return }
+                    self.busy = false; self.projectListing = listing.files
+                    self.projectStatus = listing.truncated ? "Project-backed · Showing at most 1024 files; listing truncated" : "Project-backed · \(listing.files.count) files · \(listing.omitted) omitted"
+                    self.filter()
+                    self.location.toolTip = "Real project files · Name order · \(listing.omitted) hidden, linked or special entries omitted · Refresh is not a peer read receipt."
+                }
+            } catch { DispatchQueue.main.async {
+                guard let self, self.generation == token, self.shelfLocation == .project(binding) else { return }
+                self.busy = false; self.projectListing = []; self.projectStatus = "Unavailable project folder: \(error.localizedDescription)"; self.filter()
+            } }
+        }
+    }
+    private func copyProjectReference(mailboxOnly: Bool) {
+        guard let binding = projectBinding, let registry = projectRegistry, !busy else { return }
+        let token = generation, pasteboard = pathPasteboard, count = pathPasteboard.changeCount
+        busy = true; updateEnabled()
+        io.async { [weak self] in
+            do {
+                guard try registry.current() == binding else { throw ArtifactStoreError(message: "Shared-folder link changed; refresh before copying.") }
+                let reference = try registry.access.validatedReference(binding)
+                DispatchQueue.main.async {
+                    guard let self, self.generation == token else { return }
+                    self.busy = false; self.updateEnabled()
+                    guard pasteboard.changeCount == count else { self.location.stringValue = "Clipboard changed; copy again"; return }
+                    pasteboard.clearContents()
+                    let copied = pasteboard.setString(mailboxOnly ? binding.mailbox.path : reference, forType: .string)
+                    self.location.stringValue = copied ? "\(mailboxOnly ? "Project mailbox path" : "Collaboration reference") copied · Access must be verified by each agent" : "Reference could not be copied"
+                }
+            } catch { DispatchQueue.main.async { if let self, self.generation == token { self.busy = false; self.updateEnabled(); self.report(error) } } }
+        }
+    }
+    private func removeProjectLink() {
+        guard let binding = projectBinding, let registry = projectRegistry, !busy, let window else { return }
+        let token = generation
+        let alert = NSAlert(); alert.messageText = "Remove this Artifacts link?"
+        alert.informativeText = "Only the link to \(binding.mailbox.path) is removed. All project files stay where they are; this does not revoke other agents’ filesystem access."
+        alert.addButton(withTitle: "Remove link"); alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self, self.generation == token, response == .alertFirstButtonReturn, !self.busy else { return }
+            self.busy = true; self.updateEnabled()
+            self.io.async { [weak self] in
+                do {
+                    try registry.remove(binding)
+                    DispatchQueue.main.async {
+                        guard let self, self.generation == token else { return }
+                        self.busy = false; self.projectBinding = nil; self.projectListing = []; self.projectFiles.files = []
+                        self.shelfLocation = .managed(parent: nil); self.projectPreview = nil; self.projectPreviewURL = nil
+                        self.showPreview(false); self.filter()
+                    }
+                } catch { DispatchQueue.main.async { if let self, self.generation == token { self.busy = false; self.updateEnabled(); self.report(error) } } }
+            }
+        }
+    }
+    private func previewProjectFile(_ file: ArtifactProjectFile) {
+        guard case .project(let binding) = shelfLocation, let registry = projectRegistry, !busy else { return }
+        previewID = nil; projectPreview = file; projectPreviewURL = nil; previewGeneration = UUID()
+        let token = previewGeneration, workspace = generation
+        showPreview(false); showPreview(true); backButton.isHidden = false; empty.isHidden = true
+        previewText.string = "Reading project file…"; previewScroll.isHidden = false
+        location.stringValue = "Project-backed · Read snapshot · \(ByteCountFormatter.string(fromByteCount: file.byteCount, countStyle: .file))"
+        let ext = (file.name as NSString).pathExtension.lowercased()
+        io.async { [weak self] in
+            do {
+                guard try registry.current() == binding else { throw ArtifactStoreError(message: "The shared-folder link changed.") }
+                let textTypes = ["md", "markdown", "txt", "json", "csv", "log", "tex", "bib", "swift", "m", "h", "py", "ts", "js", "html", "css", "yaml", "yml", "toml", "xml", "rs"]
+                let isText = textTypes.contains(ext), isImage = file.name.isArtifactImageName, isPDF = ext == "pdf"
+                if !isText && (isImage || isPDF) && file.byteCount > 32 * 1024 * 1024 { throw ArtifactStoreError(message: "Preview is limited to 32 MiB. The project file was not changed.") }
+                let bytes = try registry.access.read(file, binding: binding, limit: isText ? 524_288 : ((isImage || isPDF) ? 32 * 1024 * 1024 : 1))
+                var text = isText ? String(decoding: bytes, as: UTF8.self) : "No preview for this project file."
+                if isText && file.byteCount > Int64(bytes.count) { text += "\n\n[Preview truncated at 512 KiB]" }
+                var image: NSImage?
+                if isImage, let source = CGImageSourceCreateWithData(bytes as CFData, nil),
+                   let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1024] as CFDictionary) {
+                    image = NSImage(cgImage: thumb, size: NSSize(width: thumb.width, height: thumb.height))
+                }
+                let document = isPDF ? PDFDocument(data: bytes) : nil
+                DispatchQueue.main.async {
+                    guard let self, self.generation == workspace, self.previewGeneration == token, self.projectPreview == file else { return }
+                    self.projectPreviewURL = binding.mailbox.appendingPathComponent(file.name)
+                    self.previewText.string = text; self.previewSource = isText ? text : nil
+                    self.previewFormat = ["md", "markdown"].contains(ext) ? "markdown" : nil
+                    self.previewScroll.isHidden = image != nil || document != nil; self.previewImage.image = image; self.previewImage.isHidden = image == nil
+                    self.pdf.document = document; self.pdf.isHidden = document == nil
+                    if self.previewFormat == "markdown" { self.showingRenderedPreview = true; self.showReadablePreview(source: text, format: "markdown") }
+                    self.updatePreviewModeControl()
+                }
+            } catch { DispatchQueue.main.async {
+                guard let self, self.generation == workspace, self.previewGeneration == token else { return }
+                self.previewText.string = "Unavailable project file: \(error.localizedDescription)"; self.updateEnabled()
+            } }
+        }
+    }
+
     @objc private func importFiles() {
+        guard shelfLocation.isManaged, !busy else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false; panel.canChooseFiles = true
         panel.allowsMultipleSelection = true; panel.allowsOtherFileTypes = true
@@ -1163,6 +1445,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         }
     }
     @objc private func createFolder() {
+        guard shelfLocation.isManaged, !busy else { return }
         let parent = folderID
         askName(title: "New folder", value: "") { [weak self] name, favorite in
             self?.perform { _ = try $0.createFolder(name: name, parent: parent, favorite: favorite) }
@@ -1190,6 +1473,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         }
     }
     @objc private func referenceSelection() {
+        if !shelfLocation.isManaged { if let url = projectPreviewURL, !busy { onReferencePaths?([url.path]) }; return }
         let ids = previewID.map { [$0] } ?? selection.filter { !$0.isFolder }.map(\.id)
         guard !ids.isEmpty else { return }
         let paths = ids.compactMap { dragURLs[$0]?.path }
@@ -1233,6 +1517,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         }
     }
     @objc private func reveal() {
+        if !shelfLocation.isManaged { if let url = projectPreviewURL, !busy { NSWorkspace.shared.activateFileViewerSelecting([url]) }; return }
         let ids = previewID.map { [$0] } ?? selection.filter { !$0.isFolder }.map(\.id)
         perform { store in
             let urls = try store.referenceURLs(for: ids)
@@ -1245,7 +1530,7 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
         if path != nil {
             if selection.count == 1 {
                 let entry = selection[0]
-                let item = menu.addItem(withTitle: "Copy path", action: #selector(copyPath(_:)), keyEquivalent: "")
+                let item = menu.addItem(withTitle: entry.isFolder ? "Copy read-only view path" : "Copy path", action: #selector(copyPath(_:)), keyEquivalent: "")
                 item.target = self; item.isEnabled = !busy
                 item.representedObject = ArtifactCopyPathTarget(id: entry.id, generation: generation)
                 item.toolTip = entry.isFolder ? "Copy a stable live folder reference (read only). For non-GUI imports, use tools/artifacts-import with this path and the workspace; never write into the view." : "Copy the managed file’s absolute path, not its original location."
@@ -1265,7 +1550,11 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
             }
             let moveItem = menu.addItem(withTitle: "Move to", action: nil, keyEquivalent: ""); moveItem.submenu = move
             menu.addItem(.separator()); add("Remove", #selector(removeSelection))
-        } else { add("Import…", #selector(importFiles)); add("New folder…", #selector(createFolder)) }
+        } else {
+            add("Import…", #selector(importFiles)); add("New folder…", #selector(createFolder))
+            add("New Markdown…", #selector(createMarkdown)); add("New Text…", #selector(createTextDocument))
+            add("Set up shared folder…", #selector(setupProjectFolder))
+        }
         if lastRemoval != nil { add("Undo remove", #selector(undoRemoval)) }
         return menu
     }
@@ -1282,14 +1571,14 @@ final class iTermArtifactsView: NSView, NSSearchFieldDelegate, NSCollectionViewD
     }
     func collectionView(_ collectionView: NSCollectionView, validateDrop draggingInfo: NSDraggingInfo,
                         proposedIndexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>, dropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
-        draggingInfo.draggingSource as? NSCollectionView === collectionView ? [] : .copy
+        !shelfLocation.isManaged || busy || draggingInfo.draggingSource as? NSCollectionView === collectionView ? [] : .copy
     }
     func collectionView(_ collectionView: NSCollectionView, acceptDrop draggingInfo: NSDraggingInfo,
                         indexPath: IndexPath, dropOperation: NSCollectionView.DropOperation) -> Bool { acceptFiles(draggingInfo) }
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { busy || store == nil ? [] : .copy }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { !shelfLocation.isManaged || busy || store == nil ? [] : .copy }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { acceptFiles(sender) }
     private func acceptFiles(_ sender: NSDraggingInfo) -> Bool {
-        guard !busy, store != nil, sender.draggingSource as? NSCollectionView !== collection,
+        guard shelfLocation.isManaged, !busy, store != nil, sender.draggingSource as? NSCollectionView !== collection,
               let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else { return false }
         importURLs(urls); return true
     }

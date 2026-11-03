@@ -559,21 +559,40 @@ final class ArtifactStore {
 
     enum ImportCollisionPolicy { case rename, rejectBatch }
 
+    private enum FileInput {
+        case source(URL)
+        case text(ArtifactTextDocument)
+        var name: String {
+            switch self { case .source(let url): return url.lastPathComponent; case .text(let document): return document.name }
+        }
+    }
+
+    /// Native authoring uses the same payload/index transaction as file import, not an editable snapshot.
+    func createText(_ document: ArtifactTextDocument, parent: UUID?) throws -> ArtifactEntry {
+        let created = try publishFiles([.text(document)], parent: parent, collisionPolicy: .rejectBatch)
+        guard let entry = created.first else { throw fail("Text publication returned no file.") }
+        return entry
+    }
+
     @discardableResult func importFiles(_ urls: [URL], parent: UUID?,
                                         collisionPolicy: ImportCollisionPolicy = .rename) throws -> [ArtifactEntry] {
+        try publishFiles(urls.map { .source($0) }, parent: parent, collisionPolicy: collisionPolicy)
+    }
+
+    private func publishFiles(_ inputs: [FileInput], parent: UUID?, collisionPolicy: ImportCollisionPolicy) throws -> [ArtifactEntry] {
         try locked(write: true) {
             var entries = try read()
             try validateParent(parent, entries: entries)
-            guard !urls.isEmpty, urls.count <= 256, entries.count + urls.count <= maximumEntries else { throw fail("Import up to 256 files at once.") }
+            guard !inputs.isEmpty, inputs.count <= 256, entries.count + inputs.count <= maximumEntries else { throw fail("Import up to 256 files at once.") }
             try prepare()
             var created: [URL] = []
             var imported: [ArtifactEntry] = []
             do {
-                for source in urls {
-                    guard source.isFileURL else { throw fail("Only local files can be imported.") }
-                    let name = try validName(source.lastPathComponent)
-                    guard collisionPolicy != .rejectBatch || name.utf8.elementsEqual(source.lastPathComponent.utf8) else {
-                        throw fail("Filename would be normalized: \(source.lastPathComponent). Rename the source explicitly before importing this batch.")
+                for input in inputs {
+                    if case .source(let source) = input, !source.isFileURL { throw fail("Only local files can be imported.") }
+                    let name = try validName(input.name)
+                    guard collisionPolicy != .rejectBatch || name.utf8.elementsEqual(input.name.utf8) else {
+                        throw fail("Filename would be normalized: \(input.name). Rename the source explicitly before importing this batch.")
                     }
                     if collisionPolicy == .rejectBatch && nameExists(name, parent: parent, entries: entries) {
                         throw fail("Name collision: \(name). The entire batch was rejected; no existing artifact was overwritten or renamed.")
@@ -591,8 +610,18 @@ final class ArtifactStore {
                     try fm.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
                     created.append(folder)
                     let result: (bytes: Int64, digest: String)
-                    do { result = try copyRegularFile(source, to: folder.appendingPathComponent(name)) }
-                    catch { throw fail("Cannot import \(source.path): \(error.localizedDescription)") }
+                    switch input {
+                    case .source(let source):
+                        do { result = try copyRegularFile(source, to: folder.appendingPathComponent(name)) }
+                        catch { throw fail("Cannot import \(source.path): \(error.localizedDescription)") }
+                    case .text(let document):
+                        let output = open(folder.appendingPathComponent(name).path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+                        guard output >= 0 else { throw fail("Could not create the managed text payload.") }
+                        defer { close(output) }
+                        try ArtifactFileBytes.writeVerified(document.data, to: output)
+                        guard fchmod(output, 0o400) == 0 else { throw fail("Could not protect the new managed payload.") }
+                        result = (Int64(document.data.count), document.digest)
+                    }
                     let entry = ArtifactEntry(id: id, name: unique, parentID: parent, isFolder: false, favorite: false,
                                               added: Date(), byteCount: result.bytes, digest: result.digest, storedName: name)
                     entries.append(entry); imported.append(entry)

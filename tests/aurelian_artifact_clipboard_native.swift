@@ -52,7 +52,7 @@ struct ArtifactClipboardTests {
             let point = item.view.convert(NSPoint(x: item.view.bounds.midX, y: item.view.bounds.midY), to: nil)
             guard let event = NSEvent.mouseEvent(with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0,
                                                 windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1) else { return nil }
-            return collection.menu(for: event)?.items.first(where: { $0.title == "Copy path" })
+            return collection.menu(for: event)?.items.first(where: { $0.title == "Copy path" || $0.title == "Copy read-only view path" })
         }
         clipboard.clearContents(); clipboard.setString("before copy", forType: .string)
         guard let fileCopy = copyItem(query: "inside notes.txt") else { check(false, "file menu has Copy path"); throw TestFailed() }

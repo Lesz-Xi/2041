@@ -8,7 +8,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/2041-import-tests.XXXXXX")
 cleanup() { find -P "$work" -type d -exec chmod u+rwx {} +; rm -rf "$work"; }
 trap cleanup EXIT
 export ARTIFACT_TEST_TEMP_ROOT="$work"
-store_sources=(sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactMaterializer.swift sources/Artifacts/ArtifactLiveFolders.swift sources/Artifacts/ArtifactTeXCompiler.swift)
+store_sources=(sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactTextDocument.swift sources/Artifacts/ArtifactMaterializer.swift sources/Artifacts/ArtifactLiveFolders.swift sources/Artifacts/ArtifactTeXCompiler.swift)
 xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
   "${store_sources[@]}" tools/ArtifactImportCommand.swift -o "$work/artifacts-import"
 xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \

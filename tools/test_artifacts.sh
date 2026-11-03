@@ -9,7 +9,8 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/2041-artifacts.XXXXXX")
 cleanup() { find -P "$work" -type d -exec chmod u+rwx {} +; rm -rf "$work"; }
 trap cleanup EXIT
 export ARTIFACT_TEST_TEMP_ROOT="$work"
-store_sources=(sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactMaterializer.swift sources/Artifacts/ArtifactLiveFolders.swift sources/Artifacts/ArtifactTeXCompiler.swift)
+store_sources=(sources/Artifacts/ArtifactStore.swift sources/Artifacts/ArtifactTextDocument.swift sources/Artifacts/ArtifactMaterializer.swift sources/Artifacts/ArtifactLiveFolders.swift sources/Artifacts/ArtifactTeXCompiler.swift)
+view_sources=(sources/Artifacts/ArtifactProjectFolderAccess.swift sources/Artifacts/ArtifactProjectFolderBindings.swift sources/Artifacts/ArtifactShelfLocation.swift sources/Artifacts/ArtifactTextDraftSheet.swift sources/Artifacts/ArtifactProjectFileTable.swift sources/Artifacts/ArtifactRenderedPreview.swift sources/Artifacts/iTermArtifactsView.swift)
 xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
   "${store_sources[@]}" tests/aurelian_artifact_store_native.swift \
   -o "$work/store-tests"
@@ -22,12 +23,12 @@ xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
   "${store_sources[@]}" tests/aurelian_artifact_live_folders_native.swift -o "$work/live-folder-tests"
 "$work/live-folder-tests"
 xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
-  "${store_sources[@]}" sources/Artifacts/ArtifactRenderedPreview.swift sources/Artifacts/iTermArtifactsView.swift \
+  "${store_sources[@]}" "${view_sources[@]}" \
   tests/aurelian_artifact_view_native.swift -o "$work/view-tests"
 cp sources/Artifacts/Resources/Artifacts*Light.pdf "$work/"
 cp -R sources/Artifacts/Resources/ArtifactPreview "$work/"
 xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library \
-  "${store_sources[@]}" sources/Artifacts/ArtifactRenderedPreview.swift sources/Artifacts/iTermArtifactsView.swift \
+  "${store_sources[@]}" "${view_sources[@]}" \
   tests/aurelian_artifact_clipboard_native.swift -o "$work/clipboard-tests"
 "$work/clipboard-tests"
 if [[ "${1:-}" == "--live-folders-only" ]]; then
