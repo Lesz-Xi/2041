@@ -15,6 +15,7 @@ const CREATE_THEMES = ["light", "dark", "graphite", "carbon"];
 const ATTACHMENT_KINDS = ["image", "file", "folder"];
 const THUMB_PREFIXES = ["data:image/png;base64,", "data:image/jpeg;base64,"];
 const DEFAULT_MAX_TEXT = 32000;
+const ROOM_KINDS = ["checking", "worktree", "clone", "unavailable"];
 function isText(value) {
     return typeof value === "string";
 }
@@ -46,7 +47,19 @@ function sanitizeState(raw) {
             attachments.push(attachment);
         }
     }
+    const template = (source.template && typeof source.template === "object" ? source.template : {});
+    const room = (source.room && typeof source.room === "object" ? source.room : {});
     return {
+        where: source.where === "room" ? "room" : "here",
+        template: {
+            name: isText(template.name) && template.name ? template.name : "Cold review",
+            result: isText(template.result) ? template.result : "",
+        },
+        room: {
+            kind: isText(room.kind) && ROOM_KINDS.includes(room.kind) ? room.kind : "checking",
+            base: isText(room.base) ? room.base : "",
+            reason: isText(room.reason) ? room.reason : "",
+        },
         project: {
             title: isText(project.title) && project.title ? project.title : "Home",
             path: isText(project.path) ? project.path : "",
@@ -67,6 +80,11 @@ function submitBlockedReason(text, state, pending) {
         return "Starting…";
     if (state.busy > 0)
         return state.busy === 1 ? "Copying an attachment…" : `Copying ${state.busy} attachments…`;
+    if (state.where === "room" && state.room.kind === "checking")
+        return "Checking the folder…";
+    // The consequence line says why a folder cannot be a room.
+    if (state.where === "room" && state.room.kind === "unavailable")
+        return "";
     const trimmed = text.trim();
     if (!trimmed)
         return "";
@@ -77,6 +95,21 @@ function submitBlockedReason(text, state, pending) {
 /** What Create will do, said before it is pressed. */
 function consequenceText(state) {
     const where = state.project.title;
+    if (state.where === "room") {
+        const copies = state.attachments.some((a) => a.kind !== "folder") ? " Attachments are copied into the room." : "";
+        switch (state.room.kind) {
+            case "checking":
+                return `Checking ${where}…`;
+            case "unavailable":
+                return state.room.reason || `${where} cannot be a room.`;
+            case "worktree": {
+                const base = state.room.base ? `${state.room.base}’s` : "the";
+                return `${state.agent.title} starts in a new room: a worktree of ${where} on its own branch, from ${base} last commit. Uncommitted changes stay out; your checkout is not touched.${copies}`;
+            }
+            case "clone":
+                return `${state.agent.title} starts in a new room: an instant copy of ${where}. The folder itself is not touched.${copies}`;
+        }
+    }
     if (state.attachments.length === 0) {
         return `${state.agent.title} starts in ${where}, in a new tab.`;
     }
@@ -121,6 +154,7 @@ const CREATE_GLYPHS = {
     close: `<svg ${CREATE_MARK}><line x1="3.4" y1="3.4" x2="8.6" y2="8.6"/><line x1="8.6" y1="3.4" x2="3.4" y2="8.6"/></svg>`,
     file: `<svg ${CREATE_MARK}><path d="M3 1.8 H7 L9 3.8 V10.2 H3 Z"/><line x1="4.4" y1="6" x2="7.6" y2="6"/><line x1="4.4" y1="7.8" x2="7.6" y2="7.8"/></svg>`,
     folder: `<svg ${CREATE_MARK}><path d="M1.55 3.3 h2.7 l0.85 1.15 H10.45 V9.6 H1.55 Z"/></svg>`,
+    door: `<svg ${CREATE_MARK}><path d="M3 10.2 V2.2 H8.6 V10.2"/><line x1="1.8" y1="10.2" x2="10.2" y2="10.2"/><circle cx="7.1" cy="6.4" r="0.35"/></svg>`,
     image: `<svg ${CREATE_MARK}><rect x="1.6" y="2.2" width="8.8" height="7.6" rx="0.6"/><circle cx="4.2" cy="4.8" r="0.9"/><path d="M1.8 8.8 L5 6.2 L7.2 7.8 L8.4 7 L10.2 8.4"/></svg>`,
 };
 function postCreate(message) {
@@ -150,6 +184,9 @@ function createBoot() {
     const attachButton = byId("attach");
     const status = byId("status");
     const submitButton = byId("submit");
+    const whereHere = byId("whereHere");
+    const whereRoom = byId("whereRoom");
+    const whereRoomLabel = byId("whereRoomLabel");
     const consequence = byId("consequence");
     const notice = byId("notice");
     document.querySelectorAll("[data-glyph]").forEach((host) => {
@@ -222,6 +259,10 @@ function createBoot() {
         projectTitle.textContent = state.project.title;
         projectPath.textContent = state.project.path;
         agentTitle.textContent = state.agent.title;
+        const inRoom = state.where === "room";
+        whereHere.setAttribute("aria-pressed", inRoom ? "false" : "true");
+        whereRoom.setAttribute("aria-pressed", inRoom ? "true" : "false");
+        whereRoomLabel.textContent = inRoom ? `Room · ${state.template.name}` : "Room";
         attachmentsHost.replaceChildren(...state.attachments.map(attachmentNode));
         consequence.textContent = consequenceText(state);
         showNotice(localNotice || state.notice);
@@ -269,6 +310,8 @@ function createBoot() {
     projectButton.addEventListener("click", () => postCreate({ action: "pickProject", rect: rectOfElement(projectButton) }));
     agentButton.addEventListener("click", () => postCreate({ action: "pickAgent", rect: rectOfElement(agentButton) }));
     attachButton.addEventListener("click", () => postCreate({ action: "attach" }));
+    whereHere.addEventListener("click", () => postCreate({ action: "setWhere", where: "here" }));
+    whereRoom.addEventListener("click", () => postCreate({ action: "pickTemplate", rect: rectOfElement(whereRoom) }));
     submitButton.addEventListener("click", () => submit());
     window.AurelianCreate = {
         setAppearance(appearance) {

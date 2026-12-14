@@ -990,3 +990,49 @@ html.reordering [data-reorder].dragging {
     animation: none !important;
   }
 }
+
+/* ── Rooms (plan Phase 2): copies where an agent works apart ─────────────
+   One mark says the room's state: a filled waiting dot when a tab needs you
+   (the pigment's one job), a ring while a tab works, a small dot otherwise.
+   The aside says "needs you" or "finding"; nothing else is coloured. */
+.row.room .room-mark {
+  flex: 0 0 var(--sb-mark);
+  width: var(--sb-mark);
+  height: var(--sb-mark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.row.room .room-mark::before {
+  content: "";
+  display: block;
+  width: calc(5px * var(--sb-zoom));
+  height: calc(5px * var(--sb-zoom));
+  border-radius: 50%;
+  background: var(--sb-ink-tertiary);
+}
+.row.room .room-mark.waiting::before {
+  width: calc(7px * var(--sb-zoom));
+  height: calc(7px * var(--sb-zoom));
+  background: var(--sb-waiting);
+}
+.row.room .room-mark.working::before {
+  width: calc(7px * var(--sb-zoom));
+  height: calc(7px * var(--sb-zoom));
+  box-sizing: border-box;
+  background: transparent;
+  border: 1px solid var(--sb-ink-secondary);
+}
+.row.room .room-aside {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-xs);
+}
+.row.room .room-aside svg {
+  width: var(--sb-mark);
+  height: var(--sb-mark);
+}

@@ -264,7 +264,7 @@ A keeps "away from here" visible at a glance and suits cold reviews that span pr
 |---|---|---|---|
 | 0 | **Decided: drop the placeholder.** It is not reverted in place: in `~/Developer/Aurelian_v2` its Engine→Create hunks (30 of 59 uncommitted hunks in the four sidebar files) are interleaved with other unfinished work, so a file-level revert would lose that work. Phase 1 removes the dead Engine facet from `main` itself; when that checkout's branch is committed, leave its Create/Engine hunks out (`git add -p`) or resolve them in Phase 1's favour. The unmerged Artifacts branch is not a dependency of any phase here. | — | recorded |
 | 1 | **Built 2026-12-15 (see §7.1).** Create, *Here* only: brief page, draft store, paste/drop/attach, launch adapters, ⇧⌘N. Spike first: tws/claude/codex each read two images and a PDF by path. | 0 | spike log; native tests for the draft store (limits, names, collisions, cleanup); page test for the bridge; manual: acceptance steps 1–2 with *Here* |
-| 2 | Rooms: registry, worktree/clone/here factory, sidebar shelf + drag, lifecycle, cold-review template, Create → Room. Spike first: APFS clone time and size on a large research folder. | 1 | factory tests in a temp repo (clean/dirty archive, branch kept, `.context` kept); reorder test (extend `tests/aurelian_sidebar_*`); acceptance 1–3 |
+| 2 | **Built 2026-12-15 (see §7.2).** Rooms: registry, worktree/clone/here factory, sidebar shelf + drag, lifecycle, cold-review template, Create → Room. Spike first: APFS clone time and size on a large research folder. | 1 | factory tests in a temp repo (clean/dirty archive, branch kept, `.context` kept); reorder test (extend `tests/aurelian_sidebar_*`); acceptance 1–3 |
 | 3 | Settings page and registry; quick menu reduced. Independent of 1–2: can run in a parallel workspace. | 0 | parity test: every old menu key present in the registry; settings set/validate tests; acceptance 4 |
 | 4 | Agent control: CLI, then MCP adapter with per-session tokens. | 2 | token scope tests (other project refused); idempotent create; no destructive verbs exposed |
 
@@ -293,10 +293,35 @@ Built in this worktree, uncommitted. What changed from the plan, and why:
 
 **Environment, outside this change:** the four committed Swift frameworks were rebuilt for Swift 6.4.2, so they show as modified. The build guard `last-xcode-version` (Xcode 26.6) was stamped for each verification build and restored after it. A real `make paranoid-deps` needs the five submodules initialised and a Rust toolchain on PATH; neither is present here or in the main checkout.
 
+### 7.2 Phase 2 as built (2026-12-15)
+
+Built on `Lesz-Xi/2041-rooms`, uncommitted. What changed from §4, and why:
+
+- **Two kinds, not three.** A room is a **worktree** (git folder) or a **clone** (plain folder). The plan's *here* kind is the brief's existing *Here*, which makes no room; a third room kind would have been the same thing under two names.
+- **A worktree starts from the last commit**, on its own branch `room/<slug>`. Uncommitted changes stay out and the checkout is never touched; the brief says so before Create is pressed. A brief written for a subfolder opens the room at the same subfolder.
+- **A clone** is an APFS `clonefile` copy, on the home volume only and at most 100,000 entries; anything else is refused with the reason, and *Here* stays available.
+- **`.context/` ignores itself** (`.context/.gitignore` holding `*`). The plan's shared `info/exclude` needed a write into the repository and a confirmation per repository; this needs neither and never shows in `git status`.
+- **No row before the copy exists, and no Retry.** The room is registered only once it is made; if making it fails, the brief stays open with the reason and anything half-made is taken back. A row that can be in error was more surface for no gain at this size.
+- **Archive keeps everything that matters, instead of a 6-second Undo.** It refuses while a tab is open in the room; moves `.context/` to `<app support>/Rooms/Archive/<id>/` first; asks before removing a worktree with changes ("Archive Anyway"); puts a clone in the Trash; never deletes the branch. Findings, branch and Trash are the undo.
+- **Templates are files Chief can edit:** Markdown in `<app support>/RoomTemplates/` (Cold review → `review.md`, Audit → `audit.md`, Research → `notes.md`, Blank), seeded once, with an optional first line `<!-- result: name.md -->`. The brief's Room menu has *Edit Templates…*.
+- **Finished** means the template's result file exists and was written after the room was made (a copied-in old file does not count), or Chief marked it. A row's mark, in order: *needs you* (a tab in it is waiting, with the agent's line), *working* (a tab is open), *finished*, idle.
+- **A room's tabs are the room's.** A tab working inside a room is filed under the room's row, in every window, and left out of Projects and Recents, so the Operator facet does not list room agents either. Clicking the row goes to its tab (this window first), or opens a terminal there.
+- **Native owns the trust boundary.** The page asks; native checks every message (a known section, a known room id, a bounded list of distinct ids). git runs by argv with a fixed environment and a timeout, never through a shell; the brief is written to the room's `.context/prompt.md`, never into argv.
+
+**Proof:**
+- `tests/aurelian_rooms_native.swift`: 61 checks in temporary repositories and folders (templates seeded and edited; worktree from the last commit with the checkout untouched; subfolder rooms; unique slugs and branches; refusals: an unborn repository, the home folder, the disk, a missing or too-large folder; archive clean, dirty until forced, branch and finding kept; store order, round trip, and an unreadable file set aside; a finding counted only when written in the room). Not covered: `.context` moved back when a worktree removal fails after the move.
+- `tests/aurelian_rooms_test.mjs`: 15 (the sidebar's Rooms section booted in a fake DOM: placement, empty state, the +, marks, click and menus, shape checks, drag order; and the native contracts for filing, menu, archive, reorder and the project file). `tests/aurelian_create_test.mjs` gains Room mode (now 28). All 223 Node tests pass; the Create (62) and Library native suites still pass.
+- `make Development`: BUILD SUCCEEDED, 88.9 MB binary (not a stub), `iTermRoomsStore` and `iTermRoomActions` in it; no warnings from the new code.
+- The dev build launched in its own suite and ran cleanly; its files were removed after.
+
+**Not yet proven:** making, opening, finishing and archiving a room in the running app (UI scripting is blocked here, as in Phase 1); and the plan's spike, clone time and size on a large research folder, was not run. The 100,000-entry limit stands in for it until it is.
+
+**Known gaps, kept for later:** the room row does not show as selected when the active tab is in it; Operator's *You* row is absent while the active tab is in a room.
+
 ## 8. Chief's decisions
 
 Decided 2026-12-15: **Sidebar way A** (Rooms as their own section, between Projects and Recents); the **Create brief** and the **Settings page** as sketched; **Geist + Geist Mono**; the **three-look Theme row**; **sentence-case group labels**; the **palette icon** for Appearance.
 
 Also decided 2026-12-15: the name **Rooms**; **Plugins moves into Settings**; the uncommitted **Create placeholder is dropped** (handled as in Phase 0, never by reverting another session's files); rooms live in **`~/2041/Rooms/`**.
 
-Nothing is open. Next: Phase 1 on its own branch off `main`, on Chief's go.
+Nothing is open. Phase 1 is PR #24; Phase 2 is built on `Lesz-Xi/2041-rooms` (§7.2), stacked on it.

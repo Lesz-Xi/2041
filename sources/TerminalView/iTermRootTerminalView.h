@@ -186,6 +186,9 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 - (void)toggleWorkspaceCreateWithProjects:(NSArray<NSDictionary<NSString *, NSString *> *> *)projects
                              activeFolder:(nullable NSString *)activeFolder;
 - (void)hideWorkspaceCreate;
+// Shows the brief in Room mode (the sidebar's Rooms +); an open one switches to it.
+- (void)showWorkspaceCreateForRoomWithProjects:(NSArray<NSDictionary<NSString *, NSString *> *> *)projects
+                                  activeFolder:(nullable NSString *)activeFolder;
 
 // Expand the sidecar (if collapsed), switch it to Web mode, and spawn a new
 // blank browser tab inside it. Called by the workspace rail's "+ Browser"

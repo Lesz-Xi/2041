@@ -3927,6 +3927,10 @@
 		A6F1CRE00000000000000107 /* iTermCreateBriefView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000007 /* iTermCreateBriefView.swift */; };
 		A6F1CRE00000000000000108 /* iTermCreateBriefStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000008 /* iTermCreateBriefStore.swift */; };
 		A6F1CRE00000000000000109 /* iTermCreateLaunchCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000009 /* iTermCreateLaunchCommand.swift */; };
+		A6F1RMS00000000000000101 /* iTermRoomTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000001 /* iTermRoomTemplates.swift */; };
+		A6F1RMS00000000000000102 /* iTermRoomsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000002 /* iTermRoomsStore.swift */; };
+		A6F1RMS00000000000000103 /* iTermRoomFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000003 /* iTermRoomFactory.swift */; };
+		A6F1RMS00000000000000104 /* iTermRoomActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000004 /* iTermRoomActions.swift */; };
 		A6F1LES0000000000000017 /* circular.png in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000007 /* circular.png */; };
 		A6CBB9042E0A823D00B2CCCB /* enter-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */; };
 		A6CBB9052E0A823D00B2CCCB /* exit-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9032E0A823D00B2CCCB /* exit-distraction-removal.js */; };
@@ -5753,6 +5757,10 @@
 		A6F1CRE00000000000000007 /* iTermCreateBriefView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Create/iTermCreateBriefView.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CRE00000000000000008 /* iTermCreateBriefStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Create/iTermCreateBriefStore.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CRE00000000000000009 /* iTermCreateLaunchCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Create/iTermCreateLaunchCommand.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1RMS00000000000000001 /* iTermRoomTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomTemplates.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1RMS00000000000000002 /* iTermRoomsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomsStore.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1RMS00000000000000003 /* iTermRoomFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomFactory.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1RMS00000000000000004 /* iTermRoomActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomActions.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000007 /* circular.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "sources/Browser/Sidebar/circular.png"; sourceTree = SOURCE_ROOT; };
 		0071478CE7978AC6B38C5DF7 /* iTermWorkgroupSessionMode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iTermWorkgroupSessionMode.swift; sourceTree = "<group>"; };
 		00885D5646181ED6CFE9A2DE /* SetTabStatusTrigger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SetTabStatusTrigger.swift; sourceTree = "<group>"; };
@@ -13821,8 +13829,20 @@
 			children = (
 				A6F1LES0000000000000043 /* iTermAurelianProjectsModel.h */,
 				A6F1LES0000000000000041 /* iTermAurelianProjectsModel.m */,
+				A6F1RMS00000000000000021 /* Rooms */,
 			);
 			name = Aurelian;
+			sourceTree = "<group>";
+		};
+		A6F1RMS00000000000000021 /* Rooms */ = {
+			isa = PBXGroup;
+			children = (
+				A6F1RMS00000000000000001 /* iTermRoomTemplates.swift */,
+				A6F1RMS00000000000000002 /* iTermRoomsStore.swift */,
+				A6F1RMS00000000000000003 /* iTermRoomFactory.swift */,
+				A6F1RMS00000000000000004 /* iTermRoomActions.swift */,
+			);
+			name = Rooms;
 			sourceTree = "<group>";
 		};
 		A6B14FFB2F9855E6006C7417 /* Swipe */ = {
@@ -20605,6 +20625,10 @@
 				A6F1CRE00000000000000107 /* iTermCreateBriefView.swift in Sources */,
 				A6F1CRE00000000000000108 /* iTermCreateBriefStore.swift in Sources */,
 				A6F1CRE00000000000000109 /* iTermCreateLaunchCommand.swift in Sources */,
+				A6F1RMS00000000000000101 /* iTermRoomTemplates.swift in Sources */,
+				A6F1RMS00000000000000102 /* iTermRoomsStore.swift in Sources */,
+				A6F1RMS00000000000000103 /* iTermRoomFactory.swift in Sources */,
+				A6F1RMS00000000000000104 /* iTermRoomActions.swift in Sources */,
 				A6A3CE172E3844CC00710B09 /* TerminalWindowSizeHelper.swift in Sources */,
 				A6A4867220B67AB800493302 /* PointerPreferencesViewController.m in Sources */,
 				A67C44E8211E24F6004EDB1C /* PSMMinimalTabStyle.m in Sources */,

@@ -1591,6 +1591,7 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
         @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
         @"zoom": @(iTermWorkspaceChromeScale()),
         @"hairlines": @(iTermWorkspaceChromeShowsHairlines()),
+        @"rooms": self.sidebarRoomItems ?: @[],
         @"createOpen": @([self.delegate respondsToSelector:@selector(workspaceRailViewCreateVisible:)] &&
                          [self.delegate workspaceRailViewCreateVisible:self]),
     };
@@ -1627,7 +1628,9 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
 - (void)handleSidebarReorderMessage:(NSDictionary *)msg {
     static const NSUInteger kMaxReorderIdentifiers = 500;
     NSString *section = [msg[@"section"] isKindOfClass:NSString.class] ? msg[@"section"] : @"";
-    if (![section isEqualToString:@"projects"] && ![section isEqualToString:@"recents"]) {
+    if (![section isEqualToString:@"projects"] &&
+        ![section isEqualToString:@"recents"] &&
+        ![section isEqualToString:@"rooms"]) {
         return;
     }
     NSArray *ids = [msg[@"ids"] isKindOfClass:NSArray.class] ? msg[@"ids"] : nil;
@@ -1752,6 +1755,12 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     if ([action isEqualToString:@"openSearch"]) {
         if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestSearch:)]) {
             [self.delegate workspaceRailViewDidRequestSearch:self];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"newRoom"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestNewRoom:)]) {
+            [self.delegate workspaceRailViewDidRequestNewRoom:self];
         }
         return;
     }

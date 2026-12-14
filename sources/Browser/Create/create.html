@@ -38,6 +38,16 @@
           </div>
           <div class="composer-bar-end">
             <span id="status" class="composer-status" role="status"></span>
+            <div id="where" class="where" role="group" aria-label="Where it runs">
+              <button id="whereHere" class="where-part" type="button" aria-pressed="true"
+                      title="Run it here, in the folder itself">Here</button>
+              <button id="whereRoom" class="where-part" type="button" aria-pressed="false" aria-haspopup="menu"
+                      title="Run it in a room: a copy of its own">
+                <span class="control-glyph" data-glyph="door" aria-hidden="true"></span>
+                <span id="whereRoomLabel">Room</span>
+                <span class="control-glyph" data-glyph="chevron" aria-hidden="true"></span>
+              </button>
+            </div>
             <button id="submit" class="control control--primary" type="button" disabled>
               <span>Create</span>
               <span class="control-key" aria-hidden="true">⌘↵</span>

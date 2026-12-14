@@ -12462,6 +12462,15 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     [self.workspaceRailIconStrip reload];
 }
 
+- (void)showWorkspaceCreateForRoomWithProjects:(NSArray<NSDictionary<NSString *, NSString *> *> *)projects
+                                  activeFolder:(NSString *)activeFolder {
+    if (!_workspaceCreateVisible) {
+        [self showWorkspaceCreateWithProjects:projects activeFolder:activeFolder];
+    }
+    [_workspaceCreateView presetRoom];
+    [_workspaceCreateView focusPage];
+}
+
 - (void)hideWorkspaceCreate {
     if (!_workspaceCreateVisible) {
         return;
