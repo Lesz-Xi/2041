@@ -88,6 +88,14 @@
 // The Library's Resume: go to the arc's tab when one has it open, else resume
 // it in a new tab. `path` is a checked session file in the sessions folder.
 - (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestResumeArcAtPath:(NSString *)path;
+// Create: the agent's command as set in 2041 (nil for its plain name), and a
+// sealed brief to start in a new tab. `command` is complete and quoted;
+// `directory` exists. `agent` is tws, claude or codex.
+- (nullable NSString *)rootTerminalView:(iTermRootTerminalView *)sender commandForBriefAgent:(NSString *)agent;
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+   didSubmitBriefCommand:(NSString *)command
+             inDirectory:(NSString *)directory
+                   agent:(NSString *)agent;
 - (NSString *)rootTerminalViewCurrentTabSubtitle;
 - (id<PSMPUAFontProvider>)rootTerminalViewPUAFontProvider;
 @optional
@@ -169,6 +177,15 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
                                 activeArc:(nullable NSString *)activeArc
                                  liveArcs:(NSArray<NSString *> *)liveArcs;
 - (void)hideWorkspaceLibrary;
+
+// Create (the rail's Create row, ⇧⌘N): the brief, right of the rail in its own
+// child window, as the Library is; the two never show at once. `projects` are
+// {title, path} for the registered projects; `activeFolder` is the active
+// tab's. Esc, Create again, or selecting a terminal tab closes it.
+@property(nonatomic, readonly) BOOL workspaceCreateVisible;
+- (void)toggleWorkspaceCreateWithProjects:(NSArray<NSDictionary<NSString *, NSString *> *> *)projects
+                             activeFolder:(nullable NSString *)activeFolder;
+- (void)hideWorkspaceCreate;
 
 // Expand the sidecar (if collapsed), switch it to Web mode, and spawn a new
 // blank browser tab inside it. Called by the workspace rail's "+ Browser"

@@ -1,6 +1,6 @@
 /**
  * Aurelian Sidebar TypeScript surface (Hara / japanese-design).
- * Identity + Workspace / Operator / Engine facets, then the matching index.
+ * Create (opens the brief), the Workspace / Operator facets, then the matching index.
  * Native owns menus, popovers, persistence, Open Quickly, and Settings.
  *
  * Bridge: inbound  window.AurelianSidebar.setState(state)
@@ -12,7 +12,7 @@
 type SidebarTheme = "light" | "dark" | "graphite" | "carbon";
 type NodeKindFilter = "all" | "shell" | "agent";
 type ProjectKind = "local" | "github" | "quickstart";
-type RailFacet = "workspace" | "operator" | "engine";
+type RailFacet = "workspace" | "operator";
 type RailDestination = "index" | "plugins";
 
 interface PrimaryAction {
@@ -44,13 +44,6 @@ interface OperatorRow {
   attention?: boolean;
   active?: boolean;
   color?: string;
-}
-
-interface EngineRow {
-  id: string;
-  title: string;
-  subtitle?: string;
-  connected?: boolean;
 }
 
 interface ProjectRow {
@@ -92,7 +85,6 @@ interface SidebarState {
   projects: ProjectRow[];
   unfiled: TerminalNodeRow[];
   operators?: OperatorRow[];
-  engines?: EngineRow[];
   plugins?: PluginRow[];
   mcpConnections?: McpConnectionRow[];
   mcpInventoryIssue?: string;
@@ -102,6 +94,8 @@ interface SidebarState {
   zoom?: number;
   // Draw the structural rules (the Hairlines switch); off by default.
   hairlines?: boolean;
+  // The Create brief is open: its row in the rail shows pressed.
+  createOpen?: boolean;
 }
 
 interface SidebarMessage {
@@ -138,7 +132,7 @@ const GLYPHS: Record<string, string> = {
   github: `<svg ${MARK}><circle cx="3.8" cy="2.75" r="1.1"/><circle cx="3.8" cy="9.25" r="1.1"/><circle cx="8.55" cy="6" r="1.1"/><line x1="3.8" y1="3.85" x2="3.8" y2="8.15"/><path d="M3.8 6 C3.8 7.05 4.75 6.75 5.55 6.65 C6.85 6.5 7.55 6.35 7.6 6.15"/></svg>`,
   workspace: `<svg ${MARK}><rect x="1.85" y="1.85" width="3.35" height="3.35" rx="0.5"/><rect x="6.8" y="1.85" width="3.35" height="3.35" rx="0.5"/><rect x="1.85" y="6.8" width="3.35" height="3.35" rx="0.5"/><rect x="6.8" y="6.8" width="3.35" height="3.35" rx="0.5"/></svg>`,
   operator: `<svg ${MARK}><circle cx="6" cy="4.05" r="1.65"/><path d="M2.75 10.05 C3.05 8.25 4.3 7.35 6 7.35 S8.95 8.25 9.25 10.05"/></svg>`,
-  engine: `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z"/></svg>`,
+  create: `<svg ${MARK}><rect x="1.85" y="1.85" width="8.3" height="8.3" rx="1.35"/><line x1="6" y1="3.85" x2="6" y2="8.15"/><line x1="3.85" y1="6" x2="8.15" y2="6"/></svg>`,
   plugins: `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M237.66,66.34a8,8,0,0,0-11.32,0L192,100.69,155.31,64l34.35-34.34a8,8,0,1,0-11.32-11.32L144,52.69,117.66,26.34a8,8,0,0,0-11.32,11.32L112.69,44l-53,53a40,40,0,0,0,0,56.57l15.71,15.71L26.34,218.34a8,8,0,0,0,11.32,11.32l49.09-49.09,15.71,15.71a40,40,0,0,0,56.57,0l53-53,6.34,6.35a8,8,0,0,0,11.32-11.32L203.31,112l34.35-34.34A8,8,0,0,0,237.66,66.34ZM147.72,185a24,24,0,0,1-33.95,0L71,142.23a24,24,0,0,1,0-33.95l53-53L200.69,132Z"/></svg>`,
 };
 
@@ -378,7 +372,6 @@ let current: SidebarState = {
   projects: [],
   unfiled: [],
   operators: [],
-  engines: [],
   plugins: [],
   mcpConnections: [],
   mcpInventoryIssue: "",
@@ -428,11 +421,6 @@ function allNodes(): TerminalNodeRow[] {
 function operatorRows(): OperatorRow[] {
   if (current.operators && current.operators.length) return current.operators;
   return allNodes().filter((row) => row.kind === "agent");
-}
-
-function engineRows(): EngineRow[] {
-  if (current.engines && current.engines.length) return current.engines;
-  return [];
 }
 
 function renameKey(section: RenameSection, id: string): string {
@@ -1020,13 +1008,19 @@ function wireReorder(): void {
 function renderFacets(): void {
   const facet = activeFacet();
   const onPlugins = localDestination === "plugins";
+  // While the brief is open it is what is in front: only Create shows pressed.
+  const briefOpen = current.createOpen === true;
   document.querySelectorAll(".facet").forEach((btn) => {
-    const on = !onPlugins && (btn as HTMLElement).dataset.facet === facet;
+    const on = !onPlugins && !briefOpen && (btn as HTMLElement).dataset.facet === facet;
     btn.setAttribute("aria-selected", on ? "true" : "false");
   });
   const pluginsDest = document.getElementById("pluginsDest");
   if (pluginsDest) {
-    pluginsDest.setAttribute("aria-pressed", onPlugins ? "true" : "false");
+    pluginsDest.setAttribute("aria-pressed", onPlugins && !briefOpen ? "true" : "false");
+  }
+  const createAction = document.getElementById("createAction");
+  if (createAction) {
+    createAction.setAttribute("aria-pressed", current.createOpen ? "true" : "false");
   }
   const newFolder = document.getElementById("newFolder");
   if (newFolder) {
@@ -1121,7 +1115,7 @@ function renderWorkspaceIndex(scroll: HTMLElement): void {
 function renderPluginsIndex(scroll: HTMLElement): void {
   const connections = el("div", "section mcp-section");
   const heading = el("div", "mcp-heading");
-  heading.appendChild(makeEyebrow("MCP Connections"));
+  heading.appendChild(makeEyebrow("MCP connections"));
   const refresh = el("button", "mcp-refresh");
   refresh.type = "button";
   refresh.textContent = "Refresh";
@@ -1175,7 +1169,7 @@ function renderPluginsIndex(scroll: HTMLElement): void {
   scroll.appendChild(connections);
 
   const integrations = el("div", "section integration-section");
-  integrations.appendChild(makeEyebrow("TUI Integrations"));
+  integrations.appendChild(makeEyebrow("TUI integrations"));
   const pinterest = el("div", "row mcp-row");
   const pinterestMarker = el("span", "marker");
   pinterestMarker.innerHTML = GLYPHS.plugins;
@@ -1198,7 +1192,7 @@ function renderPluginsIndex(scroll: HTMLElement): void {
   scroll.appendChild(integrations);
 
   const section = el("div", "section script-section");
-  section.appendChild(makeEyebrow("Script Plugins"));
+  section.appendChild(makeEyebrow("Script plugins"));
   scroll.appendChild(section);
   const plugins = current.plugins || [];
   if (!plugins.length) {
@@ -1256,46 +1250,6 @@ function renderOperatorIndex(scroll: HTMLElement): void {
   }
 }
 
-function renderEngineIndex(scroll: HTMLElement): void {
-  const section = el("div", "section");
-  const eye = el("div", "eyebrow");
-  const title = el("span", "title");
-  title.textContent = "Engines";
-  eye.appendChild(title);
-  section.appendChild(eye);
-  scroll.appendChild(section);
-  const engines = engineRows();
-  if (!engines.length) {
-    const hint = el("div", "empty-hint");
-    hint.textContent = "No engines connected.";
-    section.appendChild(hint);
-    return;
-  }
-  for (const engine of engines) {
-    const node = el("div", "row");
-    node.title = engine.connected ? "Jump to live session" : "Launch in this workspace";
-    const marker = el("span", engine.connected ? "marker live active" : "marker");
-    marker.innerHTML = GLYPHS.dotsNine;
-    node.appendChild(marker);
-    const text = el("div", "rtext");
-    const name = el("div", "rtitle");
-    name.textContent = engine.title || "";
-    text.appendChild(name);
-    if (engine.subtitle) {
-      const sub = el("div", "rsub");
-      fillSubtitle(sub, engine.subtitle);
-      subtitleObserver.observe(sub);
-      text.appendChild(sub);
-    }
-    node.appendChild(text);
-    const meta = el("span", "meta");
-    meta.textContent = engine.connected ? "on" : "idle";
-    node.appendChild(meta);
-    node.addEventListener("click", () => post({ action: "engineClick", id: engine.id }));
-    scroll.appendChild(node);
-  }
-}
-
 function renderScroll(): void {
   const scroll = document.getElementById("scroll");
   if (!scroll) return;
@@ -1309,8 +1263,6 @@ function renderScroll(): void {
   const facet = activeFacet();
   if (facet === "operator") {
     renderOperatorIndex(scroll);
-  } else if (facet === "engine") {
-    renderEngineIndex(scroll);
   } else {
     renderWorkspaceIndex(scroll);
   }
@@ -1368,11 +1320,18 @@ function wireChrome(): void {
     }
     btn.addEventListener("click", () => {
       const facet = (btn as HTMLElement).dataset.facet;
-      if (facet === "workspace" || facet === "operator" || facet === "engine") {
+      if (facet === "workspace" || facet === "operator") {
         setFacet(facet);
       }
     });
   });
+  const createAction = document.getElementById("createAction");
+  if (createAction) {
+    const host = createAction.querySelector("[data-glyph]");
+    if (host && GLYPHS.create) host.innerHTML = GLYPHS.create;
+    // Opens the brief in the well. Native owns it, and ⇧⌘N.
+    createAction.addEventListener("click", () => post({ action: "openCreate" }));
+  }
   const pluginsDest = document.getElementById("pluginsDest");
   if (pluginsDest) {
     const host = pluginsDest.querySelector("[data-glyph]");
@@ -1383,7 +1342,6 @@ function wireChrome(): void {
     if (event.target && (event.target as HTMLElement).tagName === "INPUT") return;
     if (event.key === "1") setFacet("workspace");
     if (event.key === "2") setFacet("operator");
-    if (event.key === "3") setFacet("engine");
     if (event.key === "4") setDestination("plugins");
   });
 }
@@ -1399,7 +1357,7 @@ function setState(state: SidebarState): void {
     lastAppliedStateRevision = revision;
   }
   const facet: RailFacet =
-    state.facet === "operator" || state.facet === "engine" || state.facet === "workspace"
+    state.facet === "operator" || state.facet === "workspace"
       ? state.facet
       : localFacet;
   localFacet = facet;
@@ -1415,7 +1373,6 @@ function setState(state: SidebarState): void {
     projects: Array.isArray(state.projects) ? state.projects : [],
     unfiled: Array.isArray(state.unfiled) ? state.unfiled : [],
     operators: Array.isArray(state.operators) ? state.operators : [],
-    engines: Array.isArray(state.engines) ? state.engines : [],
     plugins: Array.isArray(state.plugins) ? state.plugins : [],
     mcpConnections: Array.isArray(state.mcpConnections) ? state.mcpConnections : [],
     mcpInventoryIssue: typeof state.mcpInventoryIssue === "string" ? state.mcpInventoryIssue : "",
@@ -1424,6 +1381,7 @@ function setState(state: SidebarState): void {
     emptyProjectsHint: state.emptyProjectsHint || "",
     zoom: typeof state.zoom === "number" && Number.isFinite(state.zoom) ? state.zoom : 1,
     hairlines: state.hairlines === true,
+    createOpen: state.createOpen === true,
   };
   if (activeRename && !stateContainsActiveRename(current)) {
     activeRename = null;

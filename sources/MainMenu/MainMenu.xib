@@ -172,6 +172,11 @@
                                     <action selector="newSessionAlternate:" target="201" id="OR1-bT-pP2"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="New Brief…" keyEquivalent="N" identifier="New Brief" id="Brf-Nw-Q7a">
+                                <connections>
+                                    <action selector="toggleWorkspaceCreate:" target="-1" id="Brf-Ac-Q7b"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="New Tab with Current Profile" keyEquivalent="T" identifier="New Tab with Current Profile" id="1302">
                                 <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
                                 <connections>

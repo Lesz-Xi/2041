@@ -53,7 +53,7 @@ body {
   display: none;
 }
 
-/* ── Top rail: identity + Workspace / Operator / Engine ─────── */
+/* ── Top rail: Create, the Workspace / Operator facets, Plugins ─ */
 #toprail {
   flex: 0 0 auto;
   padding: 0 8px 6px;
@@ -214,6 +214,21 @@ body {
 .destination[aria-pressed="true"] .glyph {
   color: var(--sb-ink);
 }
+/* Create opens the brief: a verb above the facets, its key in mono (data). */
+.destination.create {
+  margin-top: 0;
+}
+.destination .label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.destination .shortcut {
+  flex: 0 0 auto;
+  font-family: var(--sb-mono);
+  font-size: var(--sb-size-xs);
+  font-weight: var(--sb-row-weight);
+  color: var(--sb-ink-muted);
+}
 .facet[aria-selected="true"] .glyph {
   color: var(--sb-ink);
 }
@@ -360,18 +375,19 @@ body {
   border-top: 0.5px solid var(--sb-rule);
 }
 
-/* Section label only ("Projects", "Unfiled") — not a project identity row */
+/* Section label only ("Projects", "Recents") — not a project identity row.
+   Sentence case in the UI face: rank comes from place and tone, not capitals. */
 .eyebrow {
   display: flex;
   align-items: center;
   height: 22px;
   padding: 0 8px;
-  color: var(--sb-ink-muted);
-  font-family: var(--sb-mono);
+  color: var(--sb-ink-secondary);
+  font-family: var(--sb-font);
   font-size: var(--sb-eyebrow-size);
   font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .eyebrow .title {
   flex: 1 1 auto;

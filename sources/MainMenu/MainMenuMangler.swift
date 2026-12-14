@@ -42,6 +42,8 @@ class MainMenuMangler: NSObject {
         "New Window with Current Profile": "plus.app",
         "New Tab": "plus.rectangle.on.folder",
         "New Tab Next to Current Tab": "arrow.forward.folder.fill",
+        // Create's brief: the rail's Create glyph.
+        "New Brief": "plus.square",
         "New Tab with Current Profile": "plus.rectangle.on.folder.fill",
         "Duplicate Tab": "document.on.document",
         "Duplicate Window": "document.on.document.fill",

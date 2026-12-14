@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-hairlines="off">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <title>Create</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="create.css" />
+  </head>
+  <body>
+    <main id="create" class="create" aria-label="Create a brief">
+      <header class="create-head">
+        <button id="project" class="create-project" type="button" aria-haspopup="menu"
+                title="Where the brief runs">
+          <span id="projectTitle" class="create-project-title"></span>
+          <span class="create-project-chevron" data-glyph="chevron" aria-hidden="true"></span>
+        </button>
+        <p id="projectPath" class="create-path"></p>
+      </header>
+      <section id="composer" class="composer" aria-label="The brief">
+        <textarea id="text" class="composer-text" rows="3" spellcheck="true"
+                  placeholder="What should the agent do? Paste or drop screenshots, files and folders."
+                  aria-label="Brief"></textarea>
+        <div id="attachments" class="attachments" aria-label="Attachments"></div>
+        <div class="composer-bar">
+          <div class="composer-bar-start">
+            <button id="agent" class="control" type="button" aria-haspopup="menu" title="Which agent runs the brief">
+              <span id="agentTitle"></span>
+              <span class="control-glyph" data-glyph="chevron" aria-hidden="true"></span>
+            </button>
+            <button id="attach" class="control" type="button" title="Attach files or folders">
+              <span class="control-glyph" data-glyph="plus" aria-hidden="true"></span>
+              <span>Attach</span>
+            </button>
+          </div>
+          <div class="composer-bar-end">
+            <span id="status" class="composer-status" role="status"></span>
+            <button id="submit" class="control control--primary" type="button" disabled>
+              <span>Create</span>
+              <span class="control-key" aria-hidden="true">⌘↵</span>
+            </button>
+          </div>
+        </div>
+      </section>
+      <p id="consequence" class="create-consequence"></p>
+      <p id="notice" class="create-notice" role="alert" hidden></p>
+    </main>
+    <script src="create.js"></script>
+  </body>
+</html>

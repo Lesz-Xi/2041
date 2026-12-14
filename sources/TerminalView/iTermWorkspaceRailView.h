@@ -79,7 +79,7 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
                     path:(NSString *)path
              isDirectory:(BOOL)isDirectory;
 
-// ── Projects sidebar (identity + Workspace / Operator / Engine) ──
+// ── Projects sidebar (Create, then the Workspace / Operator facets) ──
 // Collapse toggle in the sidebar top bar (mirrors ⌘B).
 - (void)workspaceRailViewDidRequestCollapse:(iTermWorkspaceRailView *)railView;
 // The identity row was clicked (workspace switcher).
@@ -87,6 +87,9 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
 // Search trigger — present Open Quickly.
 - (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView;
 - (void)workspaceRailViewDidRequestToggleFiles:(iTermWorkspaceRailView *)railView;
+// The Create row: open or close the brief. Its row shows pressed while it is open.
+- (void)workspaceRailViewDidRequestCreate:(iTermWorkspaceRailView *)railView;
+- (BOOL)workspaceRailViewCreateVisible:(iTermWorkspaceRailView *)railView;
 // Legacy Profile click (opens Preferences). Kept so older call sites compile.
 - (void)workspaceRailViewDidRequestProfileClick:(iTermWorkspaceRailView *)railView;
 // A Project or Terminal-node row was clicked. section is @"project" | @"node".

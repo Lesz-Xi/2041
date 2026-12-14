@@ -683,7 +683,7 @@ test("Pinterest is a separate TUI integration, not an MCP or a connection claim"
   assert.equal(scroll.children.length, 3);
   const [mcp, integrations, scripts] = scroll.children;
   assert.equal(mcp.children.some((child) => child.children?.[1]?.children?.[0]?.textContent === "Pinterest"), false);
-  assert.equal(integrations.children[0].children[0].textContent, "TUI Integrations");
+  assert.equal(integrations.children[0].children[0].textContent, "TUI integrations");
   const row = integrations.children[1];
   assert.equal(row.tagName, "DIV");
   assert.equal(row.children[1].children[0].textContent, "Pinterest");
@@ -693,7 +693,7 @@ test("Pinterest is a separate TUI integration, not an MCP or a connection claim"
   assert.doesNotMatch(JSON.stringify(integrations), /connected|authorized|enabled|APP_SECRET|access_token/);
   row.dispatch("click");
   assert.equal(messages.length, 0);
-  assert.equal(scripts.children[0].children[0].textContent, "Script Plugins");
+  assert.equal(scripts.children[0].children[0].textContent, "Script plugins");
 });
 
 test("MCP setup and config errors are explicit, not a false connected status", () => {

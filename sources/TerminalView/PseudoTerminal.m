@@ -7459,8 +7459,9 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         [_workspaceController noteTabSelected:tab];
         [self updateWorkspaceRail];
         [_contentView restoreWorkspaceSidecarFromExpandedModeForTerminalTabSelection];
-        // Choosing a terminal tab means looking at it: the Library steps aside.
+        // Choosing a terminal tab means looking at it: the Library and the brief step aside.
         [_contentView hideWorkspaceLibrary];
+        [_contentView hideWorkspaceCreate];
         [self focusCurrentSessionAfterWorkspaceChromeToggle];
     }
     [tab didSelectTab];
@@ -10779,6 +10780,52 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
                                           liveArcs:[self workspaceLibraryLiveArcs]];
 }
 
+// Create: the rail's Create row, the icon strip and ⇧⌘N open the brief on the
+// active tab's folder, or close it.
+- (IBAction)toggleWorkspaceCreate:(id)sender {
+    (void)sender;
+    NSMutableArray<NSDictionary<NSString *, NSString *> *> *projects = [NSMutableArray array];
+    for (iTermAurelianProject *project in [iTermAurelianProjectsModel sharedInstance].orderedProjects) {
+        if (project.path.length) {
+            [projects addObject:@{ @"title": project.displayTitle ?: @"", @"path": project.path }];
+        }
+    }
+    [_contentView toggleWorkspaceCreateWithProjects:projects
+                                       activeFolder:self.currentSession.currentLocalWorkingDirectory];
+}
+
+- (void)workspaceRailViewDidRequestCreate:(iTermWorkspaceRailView *)railView {
+    (void)railView;
+    [self toggleWorkspaceCreate:nil];
+}
+
+- (BOOL)workspaceRailViewCreateVisible:(iTermWorkspaceRailView *)railView {
+    (void)railView;
+    return _contentView.workspaceCreateVisible;
+}
+
+- (NSString *)rootTerminalView:(iTermRootTerminalView *)sender commandForBriefAgent:(NSString *)agent {
+    (void)sender;
+    return [self workspaceRailCommandForAgentIdentifier:agent];
+}
+
+// A sealed brief: a new tab in its folder runs the agent on it, filed under the
+// project when the folder is one.
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+   didSubmitBriefCommand:(NSString *)command
+             inDirectory:(NSString *)directory
+                   agent:(NSString *)agent {
+    (void)sender;
+    if (!command.length || !directory.length) {
+        return;
+    }
+    iTermAurelianProject *project = [[iTermAurelianProjectsModel sharedInstance] projectForPath:directory];
+    if (project.identifier.length) {
+        self.pendingNewTabProjectIdentifier = project.identifier;
+    }
+    [self workspaceRailLaunchInDirectory:directory command:command agentIdentifier:agent];
+}
+
 // The session file a Twin-Sparrow tab announces (OSC 1337 SetUserVar), or nil.
 + (NSString *)workspaceLibraryArcOfSession:(PTYSession *)session {
     id announced = [session.variablesScope valueForVariableName:@"user.twinSparrowSession"];
@@ -12107,6 +12154,14 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 }
 
 - (void)workspaceRailLaunchInDirectory:(NSString *)directory command:(NSString *)command {
+    [self workspaceRailLaunchInDirectory:directory command:command agentIdentifier:nil];
+}
+
+// `agentIdentifier` names the agent the tab runs (a brief knows it); nil means
+// the last agent launched from the rail, as before.
+- (void)workspaceRailLaunchInDirectory:(NSString *)directory
+                               command:(NSString *)command
+                       agentIdentifier:(NSString *)agentIdentifier {
     Profile *profile = [[ProfileModel sharedInstance] defaultBookmark];
     if (!profile) {
         DLog(@"Workspace rail: no default profile; ignoring launch.");
@@ -12158,7 +12213,8 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
             PTYTab *newTab = [strongSelf tabForSession:newSession];
             newTab.aurelianLaunchKind = command.length ? @"agent" : @"shell";
             if (command.length) {
-                NSString *agentID = [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
+                NSString *agentID = agentIdentifier.length ? agentIdentifier
+                    : [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
                 if (agentID.length) {
                     newTab.aurelianAgentID = agentID;
                 }
