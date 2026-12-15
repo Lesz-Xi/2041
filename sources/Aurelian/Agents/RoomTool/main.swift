@@ -6,6 +6,7 @@
 //  for a room, list its project's rooms, read a finding, or mark a room
 //  finished. It reads the tab's socket and token from its environment
 //  (iTermRoomAgentWire), sends one request, and prints the reply.
+//  `2041-room mcp` serves the same four as MCP tools (RoomToolMCP).
 //
 //  Exit status: 0 done, 2 usage, 3 not in a 2041 tab, 4 refused by 2041,
 //  5 2041 could not be reached.
@@ -20,6 +21,7 @@ enum RoomTool {
            2041-room list [--json]
            2041-room read ROOM_ID FILE [--json]
            2041-room finish ROOM_ID [--json]
+           2041-room mcp      (the same, as MCP tools over stdio)
 
     Makes rooms in this tab's project only. --request-id makes a retry safe:
     the same id returns the same room. Archive and delete stay with Chief.
@@ -46,6 +48,10 @@ enum RoomTool {
             print(usage)
             exit(Exit.done.rawValue)
         }
+        if verb == "mcp" {
+            guard words.isEmpty else { fail("mcp takes no arguments\n" + usage, .usage) }
+            RoomToolMCP.serve(environment: environment)
+        }
 
         let op: iTermRoomAgentWire.Op
         var args: [String: Any] = [:]
@@ -65,20 +71,16 @@ enum RoomTool {
             guard let title = options["--title"] else {
                 fail("new needs --title\n" + usage, .usage)
             }
-            args["title"] = title
-            args["requestId"] = options["--request-id"] ?? UUID().uuidString
-            args["template"] = options["--template"]
-            if let folder = options["--folder"] {
-                args["folder"] = URL(fileURLWithPath: folder).standardizedFileURL.path
-            }
+            var brief = options["--brief"]
             if let path = options["--brief-file"] {
                 guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
                     fail("could not read \(path) as UTF-8 text", .usage)
                 }
-                args["brief"] = text
-            } else if let text = options["--brief"] {
-                args["brief"] = text
+                brief = text
             }
+            args = RoomToolCore.createArguments(title: title, template: options["--template"], folder: options["--folder"],
+                                                brief: brief, requestID: options["--request-id"],
+                                                directory: FileManager.default.currentDirectoryPath)
         case "list":
             guard words.isEmpty else { fail("list takes no arguments\n" + usage, .usage) }
             op = .listRooms
@@ -94,23 +96,18 @@ enum RoomTool {
             fail("unknown command \(verb)\n" + usage, .usage)
         }
 
-        guard let token = environment[iTermRoomAgentWire.tokenVariable], !token.isEmpty,
-              let socket = environment[iTermRoomAgentWire.socketVariable], !socket.isEmpty else {
-            fail("this is not a 2041 tab that may make rooms (no \(iTermRoomAgentWire.tokenVariable)). "
-                 + "Turn on Settings › Agents › “Let agents make rooms”, then open a new tab in a project.", .notInTab)
-        }
         let reply: [String: Any]
         do {
-            reply = try iTermRoomAgentWire.send(iTermRoomAgentWire.request(id: UUID().uuidString, token: token, op: op, arguments: args),
-                                                socketPath: socket)
-        } catch let failure as iTermRoomAgentWire.Failure {
-            fail(failure.message, .unreachable)
+            reply = try RoomToolCore.call(op, args, environment: environment)
+        } catch RoomToolCore.CallError.notInTab {
+            fail(RoomToolCore.notInTabMessage, .notInTab)
+        } catch RoomToolCore.CallError.unreachable(let message) {
+            fail(message, .unreachable)
         } catch {
             fail(error.localizedDescription, .unreachable)
         }
         guard reply["ok"] as? Bool == true, let result = reply["result"] as? [String: Any] else {
-            let error = reply["error"] as? [String: Any]
-            fail("\(error?["code"] as? String ?? "failed"): \(error?["message"] as? String ?? "2041 refused the request.")", .refused)
+            fail(RoomToolCore.refusal(reply), .refused)
         }
         if json {
             let data = (try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])) ?? Data()

@@ -89,6 +89,15 @@ Chief keeps everything with consequences beyond that:
    - Tools: `create_room`, `list_rooms`, `read_room_context`, `finish_room`.
    - The agent's CLI starts it from inside the tab, so it inherits the token.
    - Settings › Agents shows the configuration to copy. 2041 doesn't edit an agent's own config files.
+   - *As built (step 2):* "inherits the token" holds only where the agent passes its environment to the MCP servers it starts. Checked against the agents on this Mac:
+
+     | Agent | Passes the tab's variables to an MCP server | Setup |
+     |---|---|---|
+     | Claude Code 2.1.347 | Yes: a probe server started by `claude mcp list` saw both | Settings copies `claude mcp add --scope user 2041-rooms -- '<tool>' mcp`. `claude mcp list` connects to it. |
+     | Codex 0.177.4 | Only a short list, plus those its config's `env_vars` names | Settings copies a `[mcp_servers."2041-rooms"]` block with `env_vars = ["AURELIAN_ROOM_TOKEN", "AURELIAN_ROOM_SOCKET"]`. `codex mcp get` reads both, but no Codex session has run it yet. |
+     | Twin-Sparrow | No: its MCP client starts servers with the SDK's default environment (HOME, LOGNAME, PATH, SHELL, TERM, USER) | Needs a change in Twin-Sparrow to pass the two variables. Until then, its agents use `$AURELIAN_ROOM_TOOL`. |
+
+     Without the token, each tool answers with an error that says how to get one, rather than leaving a broken server. No setup writes the token anywhere: only the variables' names.
 
 ## 7. Observability
 
@@ -142,4 +151,27 @@ Chief keeps everything with consequences beyond that:
 **Acceptance (§8).**
 - 1–6: covered by the native test.
 - 7: covered as follows. Log lines and error messages are tested. Arrangements are covered by the contract test only (see §4.3).
-- 8: belongs to step 2.
+- 8: covered by the native test (step 2).
+
+## 11. Step 2, as built (2026-12-15)
+
+**Files.**
+- `sources/Aurelian/Agents/RoomTool/RoomToolMCP.swift`: `2041-room mcp`.
+  - JSON-RPC 2.0 over stdio, one message per line.
+  - `initialize` answers protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05. A client asking for any other version gets the newest.
+  - `tools/list` gives the four tools. Each tool's schema is its verb's arguments, with `additionalProperties: false`.
+  - `tools/call`: 2041's refusals come back as tool errors (`isError`) with their reason. An unknown tool or method is a JSON-RPC error.
+  - A file read returns its text as it is. From 2025-06-18 on, a result also comes as `structuredContent`.
+- `sources/Aurelian/Agents/RoomTool/RoomToolCore.swift`: shared by the command line and MCP. It builds `create_room`'s arguments (a relative folder is read from where the tool runs) and sends each request with the tab's token. A room made through either way is therefore made by the same request.
+- Settings › Agents: "MCP in Claude Code" and "MCP in Codex", each copying its setup (§6.3). They are shown only when the build has the tool.
+
+**Tests.**
+- `tests/aurelian_room_agent_native.swift`, 30 more checks (176 in all):
+  - The handshake, and the four tools exactly.
+  - Each schema equals its verb's arguments.
+  - The same request id through the command line and then MCP gives one room, made once. A deliberate break of this failed 5 checks.
+  - Refusals come back as tool errors, and there is no archive tool.
+  - Without the token, a tool error says how to get one.
+  - The built binary run over stdio: replies in order, a parse error for a line that isn't JSON, nothing else on stdout.
+- `tests/aurelian_room_agent_test.mjs`: 2 more (11 in all).
+- Claude Code's own client connects to `2041-room mcp` (`claude mcp list`, run with a temporary config).

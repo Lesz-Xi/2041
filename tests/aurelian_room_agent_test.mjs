@@ -153,8 +153,9 @@ test("the 2041-room tool is its own target, copied into the app beside ShellLaun
   assert.match(target[0], /productType = "com\.apple\.product-type\.tool";/);
   const sources = target[0].match(/(\w+) \/\* Sources \*\/,/)[1];
   const phase = project.match(new RegExp(`${sources} /\\* Sources \\*/ = \\{[\\s\\S]*?files = \\(([\\s\\S]*?)\\);`))[1];
-  assert.deepEqual([...phase.matchAll(/\/\* (\S+) in Sources \*\//g)].map((m) => m[1]), ["main.swift", "iTermRoomAgentWire.swift"],
-    "the tool is the wire and a main: nothing of the app's");
+  assert.deepEqual([...phase.matchAll(/\/\* (\S+) in Sources \*\//g)].map((m) => m[1]),
+    ["main.swift", "RoomToolCore.swift", "RoomToolMCP.swift", "iTermRoomAgentWire.swift"],
+    "the tool is the wire, its two faces and what they share: nothing of the app's");
   const executables = project.match(/\/\* CopyFiles \*\/ = \{\s*isa = PBXCopyFilesBuildPhase;\s*buildActionMask = \d+;\s*dstPath = "";\s*dstSubfolderSpec = 6;\s*files = \(([\s\S]*?)\);/g)
     .find((phase) => phase.includes("ShellLauncher in CopyFiles"));
   assert.match(executables, /\/\* 2041-room in CopyFiles \*\//);
@@ -174,7 +175,7 @@ test("the 2041-room tool is its own target, copied into the app beside ShellLaun
   for (const name of AGENTS) {
     assert.equal(appSources.split(`/* ${name} in Sources */,`).length - 1, 1, `${name} compiled once into the app`);
   }
-  assert.doesNotMatch(appSources, /main\.swift in Sources/, "the tool's main is not the app's");
+  assert.doesNotMatch(appSources, /main\.swift in Sources|RoomToolCore\.swift|RoomToolMCP\.swift/, "the tool's files are not the app's");
 });
 
 test("the native test compiles every Agents file it tests", () => {
@@ -184,4 +185,47 @@ test("the native test compiles every Agents file it tests", () => {
     assert.ok(header.includes(`sources/Aurelian/Agents/${name}`), `${name} is in the run command`);
   }
   assert.ok(header.includes("sources/Aurelian/Agents/RoomTool/main.swift"), "and the tool it runs");
+  for (const name of ["RoomToolCore.swift", "RoomToolMCP.swift"]) {
+    assert.equal(header.split(`sources/Aurelian/Agents/RoomTool/${name}`).length - 1, 2, `${name}: in the tool and in the test`);
+  }
+});
+
+// ── Step 2: MCP ───────────────────────────────────────────────────────────
+
+test("2041-room mcp: the same four verbs as tools, through the command line's own request", () => {
+  const mcp = read("sources/Aurelian/Agents/RoomTool/RoomToolMCP.swift");
+  const names = [...mcp.slice(mcp.indexOf("static let tools"), mcp.indexOf("private static func object"))
+    .matchAll(/"name": iTermRoomAgentWire\.Op\.(\w+)\.rawValue/g)].map((m) => m[1]);
+  assert.deepEqual(names, ["createRoom", "listRooms", "readRoomContext", "finishRoom"], "exactly the four, named by the wire");
+  assert.match(mcp, /"additionalProperties": false/);
+  assert.match(mcp, /RoomToolCore\.createArguments\(/, "create_room's arguments are built as the command line builds them");
+  assert.match(mcp, /RoomToolCore\.call\(op, arguments, environment: environment\)/, "and sent the same way");
+  assert.doesNotMatch(mcp, /case "[a-z_]*(archive|delete)/, "no method archives or deletes");
+  const main = read("sources/Aurelian/Agents/RoomTool/main.swift");
+  assert.match(main, /args = RoomToolCore\.createArguments\(/);
+  assert.match(main, /reply = try RoomToolCore\.call\(op, args, environment: environment\)/);
+  assert.match(main, /if verb == "mcp" \{[\s\S]*?RoomToolMCP\.serve\(environment: environment\)/);
+  assert.match(mcp, /FileHandle\.standardOutput\.write\(data \+ Data\("\\n"\.utf8\)\)/, "one line per reply on stdout");
+  assert.doesNotMatch(mcp.slice(mcp.indexOf("static func serve")), /print\(/, "nothing else on stdout");
+});
+
+test("Settings › Agents copies each agent's MCP setup, naming the token's variable, never its value", () => {
+  const server = read("sources/Aurelian/Agents/iTermRoomAgentServer.swift");
+  const claude = server.slice(server.indexOf("static func claudeCodeCommand"), server.indexOf("static func codexConfig"));
+  assert.match(claude, /"claude mcp add --scope user 2041-rooms -- '/);
+  assert.match(claude, /' mcp"/);
+  const codex = server.slice(server.indexOf("static func codexConfig"), server.indexOf("// MARK: - Projects"));
+  assert.match(codex, /\[mcp_servers\."2041-rooms"\]/);
+  assert.match(codex, /args = \["mcp"\]/);
+  assert.match(codex, /env_vars = \["\\\(iTermRoomAgentWire\.tokenVariable\)", "\\\(iTermRoomAgentWire\.socketVariable\)"\]/,
+    "Codex passes only the variables its config names");
+  for (const helper of [claude, codex]) {
+    assert.doesNotMatch(helper, /issue\(|service\.|token:/, "a setup line never carries a token");
+  }
+  const controller = read("sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift");
+  assert.match(controller, /\] \+ agentRoomsMCPRows\(section: section\)/);
+  const rows = controller.slice(controller.indexOf("private func agentRoomsMCPRows"), controller.indexOf("private static func copy"));
+  assert.match(rows, /guard let tool = iTermRoomAgentServer\.toolPath else \{\s*return \[\]/, "shown only when the build has the tool");
+  assert.match(rows, /key: "agents\.roomsClaudeCode"[\s\S]*?control: \.action\("Copy Command"\)[\s\S]*?claudeCodeCommand\(tool: tool\)/);
+  assert.match(rows, /key: "agents\.roomsCodex"[\s\S]*?control: \.action\("Copy Config"\)[\s\S]*?codexConfig\(tool: tool\)/);
 });

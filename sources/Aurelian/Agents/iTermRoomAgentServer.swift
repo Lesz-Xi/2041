@@ -121,7 +121,7 @@ final class iTermRoomAgentServer: NSObject {
         let token = service.issue(projectPath: project.path, projectTitle: project.title, label: label)
         var environment = [iTermRoomAgentWire.tokenVariable: token,
                            iTermRoomAgentWire.socketVariable: Self.socketPath]
-        if let tool = Bundle.main.path(forAuxiliaryExecutable: "2041-room") {
+        if let tool = Self.toolPath {
             environment[iTermRoomAgentWire.toolVariable] = tool
         }
         changed()
@@ -139,6 +139,33 @@ final class iTermRoomAgentServer: NSObject {
     func revoke(token: String) {
         service.revoke(token: token)
         changed()
+    }
+
+    // MARK: - The tool, and MCP (step 2)
+
+    /// 2041-room in this app (Contents/MacOS), or nil in a build without it.
+    static var toolPath: String? {
+        return Bundle.main.path(forAuxiliaryExecutable: "2041-room")
+    }
+
+    /// The command that gives Claude Code the room tools. Claude Code passes
+    /// its environment to an MCP server it starts, so the tab's token reaches
+    /// `2041-room mcp` as it is; nothing secret is written to its config.
+    static func claudeCodeCommand(tool: String) -> String {
+        return "claude mcp add --scope user 2041-rooms -- '\(tool.replacingOccurrences(of: "'", with: "'\\''"))' mcp"
+    }
+
+    /// Codex's lines for ~/.codex/config.toml. Codex passes an MCP server only
+    /// a short list of variables and those its `env_vars` names: these name
+    /// the two the tools need, by name, so the token itself is never written.
+    static func codexConfig(tool: String) -> String {
+        let escaped = tool.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        return """
+        [mcp_servers."2041-rooms"]
+        command = "\(escaped)"
+        args = ["mcp"]
+        env_vars = ["\(iTermRoomAgentWire.tokenVariable)", "\(iTermRoomAgentWire.socketVariable)"]
+        """
     }
 
     // MARK: - Projects

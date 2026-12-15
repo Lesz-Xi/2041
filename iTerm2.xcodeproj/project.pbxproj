@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A6F1AGT00000000000000204 /* RoomToolCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000008 /* RoomToolCore.swift */; };
+		A6F1AGT00000000000000205 /* RoomToolMCP.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000009 /* RoomToolMCP.swift */; };
 		A6F1AGT00000000000000101 /* iTermRoomAgentWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000001 /* iTermRoomAgentWire.swift */; };
 		A6F1AGT00000000000000102 /* iTermRoomAgentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000002 /* iTermRoomAgentService.swift */; };
 		A6F1AGT00000000000000103 /* iTermRoomAgentSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000003 /* iTermRoomAgentSocket.swift */; };
@@ -5760,6 +5762,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A6F1AGT00000000000000008 /* RoomToolCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/RoomTool/RoomToolCore.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1AGT00000000000000009 /* RoomToolMCP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/RoomTool/RoomToolMCP.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1AGT00000000000000001 /* iTermRoomAgentWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/iTermRoomAgentWire.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1AGT00000000000000002 /* iTermRoomAgentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/iTermRoomAgentService.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1AGT00000000000000003 /* iTermRoomAgentSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/iTermRoomAgentSocket.swift"; sourceTree = SOURCE_ROOT; };
@@ -9993,6 +9997,8 @@
 			isa = PBXGroup;
 			children = (
 				A6F1AGT00000000000000006 /* main.swift */,
+				A6F1AGT00000000000000008 /* RoomToolCore.swift */,
+				A6F1AGT00000000000000009 /* RoomToolMCP.swift */,
 			);
 			name = RoomTool;
 			sourceTree = "<group>";
@@ -20272,6 +20278,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A6F1AGT00000000000000201 /* main.swift in Sources */,
+				A6F1AGT00000000000000204 /* RoomToolCore.swift in Sources */,
+				A6F1AGT00000000000000205 /* RoomToolMCP.swift in Sources */,
 				A6F1AGT00000000000000202 /* iTermRoomAgentWire.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
