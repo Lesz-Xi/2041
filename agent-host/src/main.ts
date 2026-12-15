@@ -8,6 +8,7 @@
 
 import { TwinSparrowSession } from "./sessions/twin-sparrow.ts";
 import { Host, type SessionFactory } from "./host.ts";
+import { CodexSession } from "./sessions/codex.ts";
 import { JsonLineReader, toLine } from "./jsonl.ts";
 
 // The Claude Agent SDK is a dependency (npm ci in agent-host); Twin-Sparrow
@@ -27,6 +28,9 @@ const factory: SessionFactory = (command, context) => {
   };
   if (command.agent === "twin-sparrow") {
     return new TwinSparrowSession(options, context);
+  }
+  if (command.agent === "codex") {
+    return new CodexSession(options, context);
   }
   if (!claude) {
     throw new Error("the Claude Agent SDK isn't installed (run npm ci in agent-host)");

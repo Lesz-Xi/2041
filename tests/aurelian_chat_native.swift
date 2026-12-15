@@ -116,8 +116,21 @@ struct ChatNativeTest {
         check(!iTermChatAgents.claude(path: "/c", statusJSON: "not json").signedIn, "an answer that isn't JSON is not signed in")
         check(!iTermChatAgents.claude(path: "/c", statusJSON: nil).signedIn, "no answer is not signed in")
         check(iTermChatAgents.claude(path: "/c", statusJSON: #"{"loggedIn": true, "authMethod": ""}"#).how == nil, "empty fields say nothing")
-        // A test binary carries no Agent SDK: only Twin-Sparrow can chat.
-        check(iTermChatStore.availableAgents() == ["twin-sparrow"], "without the SDK, Twin-Sparrow only")
+        // What `codex login status` says, on stderr, kept as signed in and how.
+        let codex = iTermChatAgents.codex(path: "/usr/local/bin/codex", statusText: "Logged in using ChatGPT")
+        check(codex.signedIn && codex.how == "ChatGPT" && codex.path == "/usr/local/bin/codex", "Codex signed in, with how")
+        check(iTermChatAgents.codex(path: "/c", statusText: "WARNING: proceeding\nLogged in using an API key").how == "an API key",
+              "a warning before the answer doesn't hide it")
+        check(!iTermChatAgents.codex(path: "/c", statusText: "Not logged in").signedIn, "Codex not signed in")
+        check(!iTermChatAgents.codex(path: "/c", statusText: nil).signedIn, "no answer is not signed in")
+        check(!iTermChatAgents.codex(path: "/c", statusText: "Logged in as someone@example.com").signedIn,
+              "a line with an address in it says nothing")
+        check(iTermChatAgents.codex(path: nil, statusText: "Logged in using ChatGPT").path == nil, "Codex not installed")
+        // A test binary carries no Agent SDK: never Claude; Codex when it's installed.
+        let available = iTermChatStore.availableAgents()
+        check(available.first == "twin-sparrow" && !available.contains("claude"), "without the SDK, no Claude")
+        check(available.contains("codex") == iTermChatAgents.isInstalled("codex"), "Codex when it's installed")
+        check(!iTermChatAgents.isInstalled("no-such-agent-\(UUID().uuidString)"), "not installed is not installed")
     }
 
     // MARK: - The record
@@ -143,6 +156,10 @@ struct ChatNativeTest {
         record.resume = "/Users/me/.twin-sparrow/sessions/one.jsonl"
         check(iTermChatStore.save(record), "saved")
         check(iTermChatStore.load(id)?.resume == record.resume, "the agent's token for continuing is kept")
+        check(record.model == nil, "the agent's own model unless a chat asks")
+        record.model = "gpt-6.1-terra"
+        check(iTermChatStore.save(record) && iTermChatStore.load(id)?.model == "gpt-6.1-terra", "a chat's model is kept")
+        check(iTermChatStore.createChat(inDirectory: "/tmp", agent: "codex") != nil, "Codex is a chat agent")
 
         check(iTermChatStore.createChat(inDirectory: "relative/path", agent: "claude") == nil, "a folder must be absolute")
         check(iTermChatStore.createChat(inDirectory: "/tmp", agent: "shell") == nil, "only a known agent")
@@ -167,6 +184,9 @@ struct ChatNativeTest {
         check(tamper { $0["agent"] = "bash" } == nil, "an unknown agent doesn't load")
         check(tamper { $0["cwd"] = "~/x" } == nil, "a relative folder doesn't load")
         check(tamper { $0["created"] = "yesterday" } == nil, "a malformed date doesn't load")
+        check(tamper { $0["model"] = "gpt-6.1-terra\n--yolo" } == nil, "a model that isn't a model's name doesn't load")
+        check(tamper { $0["model"] = "claude-opus-5-5" } != nil, "a model's name loads")
+        check(tamper { $0["model"] = "gpt-6.1-terra\n" } == nil, "not even a line break at its end")
         let mismatched = UUID().uuidString
         if let data = try? Data(contentsOf: file) {
             try? data.write(to: directory.appendingPathComponent("\(mismatched).json"))

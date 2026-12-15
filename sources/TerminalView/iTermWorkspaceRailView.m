@@ -522,6 +522,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     NSDictionary<NSString *, NSDictionary *> *known = @{
         @"twin-sparrow": @{ @"id": @"twin-sparrow", @"label": @"Twin-Sparrow", @"iconResource": @"cherries-light", @"symbol": @"chevron.left.forwardslash.chevron.right" },
         @"claude": @{ @"id": @"claude", @"label": @"Claude", @"iconResource": @"clude", @"symbol": @"hexagon" },
+        @"codex": @{ @"id": @"codex", @"label": @"Codex", @"iconResource": @"codex", @"symbol": @"cube" },
     };
     NSString *last = [[iTermUserDefaults userDefaults] stringForKey:@"NoSyncAurelianChatLastAgent"];
     NSMutableArray<NSDictionary *> *agents = [NSMutableArray array];

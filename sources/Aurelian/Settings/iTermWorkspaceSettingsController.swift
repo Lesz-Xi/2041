@@ -317,44 +317,55 @@ final class iTermWorkspaceSettingsController: NSObject {
     }
 
     /// The agents a chat can use (Phase 4): installed or not, where, and for
-    /// Claude whether it is signed in, as each CLI says.
+    /// Claude and Codex whether each is signed in, as its CLI says.
     private func chatAgentRows() -> [iTermSettingsRow] {
         let agents = iTermChatAgents.shared
         agents.refresh()
         let section = "In a chat"
-        var rows: [iTermSettingsRow] = []
         let twinSparrowMeta: String
         switch agents.twinSparrow {
         case .unknown, .checking: twinSparrowMeta = "Checking…"
         case .known(let path): twinSparrowMeta = path.map(Self.abbreviated) ?? "Not found"
         }
-        rows.append(iTermSettingsRow(key: "agents.chat.twin-sparrow", page: "agents", section: section, title: "Twin-Sparrow",
+        var rows = [iTermSettingsRow(key: "agents.chat.twin-sparrow", page: "agents", section: section, title: "Twin-Sparrow",
                                      detail: "A chat runs tws with Sumi’s gate, which asks before commands and file changes. It signs in with /login in its own terminal.",
-                                     control: .info, meta: twinSparrowMeta))
-        guard iTermChatStore.availableAgents().contains("claude") else {
+                                     control: .info, meta: twinSparrowMeta)]
+        if iTermChatStore.availableAgents().contains("claude") {
+            rows.append(Self.chatAgentSignInRow(agents.claude, key: "agents.chat.claude", section: section, title: "Claude",
+                                                notFound: "Install Claude Code: a chat runs the claude it finds on your PATH.",
+                                                signIn: "claude auth login"))
+        } else {
             rows.append(iTermSettingsRow(key: "agents.chat.claude", page: "agents", section: section, title: "Claude",
                                          detail: "This build doesn’t carry Claude’s Agent SDK. Install it (cd agent-host && npm ci) and build again.",
                                          control: .info, meta: "Not in this build"))
-            return rows
         }
-        switch agents.claude {
-        case .unknown, .checking:
-            rows.append(iTermSettingsRow(key: "agents.chat.claude", page: "agents", section: section, title: "Claude",
-                                         detail: "Runs the claude you installed, signed in as you.", control: .info, meta: "Checking…"))
-        case .known(let claude) where claude.path == nil:
-            rows.append(iTermSettingsRow(key: "agents.chat.claude", page: "agents", section: section, title: "Claude",
-                                         detail: "Install Claude Code: a chat runs the claude it finds on your PATH.", control: .info, meta: "Not found"))
-        case .known(let claude) where claude.signedIn:
-            rows.append(iTermSettingsRow(key: "agents.chat.claude", page: "agents", section: section, title: "Claude",
-                                         detail: "Runs \(Self.abbreviated(claude.path ?? "claude")), signed in as you. Sumi never reads its sign-in.",
-                                         control: .info, meta: claude.how.map { "Signed in · \($0)" } ?? "Signed in"))
-        case .known(let claude):
-            rows.append(iTermSettingsRow(key: "agents.chat.claude", page: "agents", section: section, title: "Claude",
-                                         detail: "Runs \(Self.abbreviated(claude.path ?? "claude")). Sign In opens a terminal with claude auth login typed; press Return.",
-                                         control: .action("Sign In…"), meta: "Not signed in",
-                                         perform: { Self.typeInNewTerminal("claude auth login") }))
-        }
+        rows.append(Self.chatAgentSignInRow(agents.codex, key: "agents.chat.codex", section: section, title: "Codex",
+                                            notFound: "Install Codex: a chat runs the codex it finds on your PATH, and asks before commands and file changes.",
+                                            signIn: "codex login"))
         return rows
+    }
+
+    /// An agent that signs in with its own CLI: where it is, whether it is
+    /// signed in, and a terminal with its sign-in typed when it isn't.
+    private static func chatAgentSignInRow(_ state: iTermChatAgents.State<iTermChatAgents.Agent>, key: String, section: String,
+                                           title: String, notFound: String, signIn: String) -> iTermSettingsRow {
+        switch state {
+        case .unknown, .checking:
+            return iTermSettingsRow(key: key, page: "agents", section: section, title: title,
+                                    detail: "Runs the \(title.lowercased()) you installed, signed in as you.", control: .info, meta: "Checking…")
+        case .known(let agent) where agent.path == nil:
+            return iTermSettingsRow(key: key, page: "agents", section: section, title: title,
+                                    detail: notFound, control: .info, meta: "Not found")
+        case .known(let agent) where agent.signedIn:
+            return iTermSettingsRow(key: key, page: "agents", section: section, title: title,
+                                    detail: "Runs \(abbreviated(agent.path ?? title.lowercased())), signed in as you. Sumi never reads its sign-in.",
+                                    control: .info, meta: agent.how.map { "Signed in · \($0)" } ?? "Signed in")
+        case .known(let agent):
+            return iTermSettingsRow(key: key, page: "agents", section: section, title: title,
+                                    detail: "Runs \(abbreviated(agent.path ?? title.lowercased())). Sign In opens a terminal with \(signIn) typed; press Return.",
+                                    control: .action("Sign In…"), meta: "Not signed in",
+                                    perform: { typeInNewTerminal(signIn) })
+        }
     }
 
     /// A terminal tab in the home folder with `command` typed, not run.

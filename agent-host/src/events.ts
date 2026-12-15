@@ -4,7 +4,7 @@
  * can ask of it. One JSON object per line, in both directions.
  */
 
-export type AgentId = "twin-sparrow" | "claude";
+export type AgentId = "twin-sparrow" | "claude" | "codex";
 
 export type ToolKind = "read" | "search" | "edit" | "shell" | "web" | "mcp" | "agent" | "other";
 
@@ -30,10 +30,10 @@ export type HostEvent =
       type: "session.started";
       session: string;
       agent: AgentId;
-      /** The agent's own id for this session (Twin-Sparrow's session id, Claude's session_id). */
+      /** The agent's own id for this session (Twin-Sparrow's session id, Claude's session_id, Codex's thread id). */
       agentSession: string | null;
       /** What session.start's `resume` takes to continue this conversation later
-       *  (Twin-Sparrow's session file, Claude's session id); null when it can't. */
+       *  (Twin-Sparrow's session file, Claude's session id, Codex's thread id); null when it can't. */
       resume: string | null;
       model: string | null;
       cwd: string | null;
@@ -125,7 +125,7 @@ export type HostCommand =
   | { type: "history"; session: string }
   | { type: "session.stop"; session: string };
 
-const AGENTS: readonly AgentId[] = ["twin-sparrow", "claude"];
+const AGENTS: readonly AgentId[] = ["twin-sparrow", "claude", "codex"];
 const DECISIONS: readonly PermissionDecision[] = ["once", "project", "deny"];
 const MAX_TEXT = 1_000_000;
 

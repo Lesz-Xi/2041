@@ -1,0 +1,30 @@
+{"type":"session.started","session":"s1","agent":"codex","agentSession":"01a27a10-edb0-7401-b88f-7d3b8078773e","resume":"01a27a10-edb0-7401-b88f-7d3b8078773e","model":"gpt-6.1-terra","cwd":"/tmp/sumi-scratch"}
+{"type":"turn.started","session":"s1"}
+{"type":"text.delta","session":"s1","text":"I"}
+{"type":"text.delta","session":"s1","text":"’ll"}
+{"type":"text.delta","session":"s1","text":" list"}
+{"type":"text.delta","session":"s1","text":" the"}
+{"type":"text.delta","session":"s1","text":" folder"}
+{"type":"text.delta","session":"s1","text":","}
+{"type":"text.delta","session":"s1","text":" create"}
+{"type":"text.delta","session":"s1","text":" `"}
+{"type":"text.delta","session":"s1","text":"notes"}
+{"type":"text.delta","session":"s1","text":".txt"}
+{"type":"text.delta","session":"s1","text":"`,"}
+{"type":"text.delta","session":"s1","text":" and"}
+{"type":"text.delta","session":"s1","text":" identify"}
+{"type":"text.delta","session":"s1","text":" the"}
+{"type":"text.delta","session":"s1","text":" likely"}
+{"type":"text.delta","session":"s1","text":" to"}
+{"type":"text.delta","session":"s1","text":"-do"}
+{"type":"text.delta","session":"s1","text":" list"}
+{"type":"text.delta","session":"s1","text":"."}
+{"type":"tool.started","session":"s1","id":"exec-ef8c1b18-2d99-4a1d-8e2e-e57c33c8e665","kind":"read","name":"shell","title":"Listed","target":".","parent":null}
+{"type":"permission.requested","session":"s1","id":"0","tool":"shell","kind":"shell","command":"ls","path":null,"reason":null,"canRemember":false}
+{"type":"tool.finished","session":"s1","id":"exec-ef8c1b18-2d99-4a1d-8e2e-e57c33c8e665","ok":true,"summary":"README.md","output":{"text":"README.md\nplan.md\n","length":18,"truncated":false}}
+{"type":"tool.started","session":"s1","id":"exec-23dbe067-5592-4782-a4fa-b53ede5a45f0","kind":"shell","name":"shell","title":"Ran","target":"printf hello > notes.txt","parent":null}
+{"type":"permission.requested","session":"s1","id":"1","tool":"shell","kind":"shell","command":"printf hello > notes.txt","path":null,"reason":null,"canRemember":false}
+{"type":"tool.finished","session":"s1","id":"exec-23dbe067-5592-4782-a4fa-b53ede5a45f0","ok":false,"summary":"Not allowed","output":{"text":"Not allowed","length":11,"truncated":false}}
+{"type":"turn.finished","session":"s1","ok":false,"stopReason":"interrupted","error":"Stopped.","usage":{"inputTokens":19991,"outputTokens":59,"cacheReadTokens":11904,"cacheWriteTokens":0,"costUsd":null},"changed":[],"ran":[]}
+{"type":"history","session":"s1","entries":[{"at":1797344259000,"event":{"type":"turn.started","session":"s1","request":"Use the shell to run `ls` in this folder. Then create a file named notes.txt containing the single word hello. Finally, tell me in one short sentence which file looks like a to-do list, and why."}},{"at":1797344263358,"event":{"type":"text.delta","session":"s1","text":"I’ll list the folder, create `notes.txt`, and identify the likely to-do list."}},{"at":1797344264421,"event":{"type":"tool.started","session":"s1","id":"exec-ef8c1b18-2d99-4a1d-8e2e-e57c33c8e665","kind":"read","name":"shell","title":"Listed","target":".","parent":null}},{"at":1797344264498,"event":{"type":"tool.finished","session":"s1","id":"exec-ef8c1b18-2d99-4a1d-8e2e-e57c33c8e665","ok":true,"summary":"README.md","output":{"text":"README.md\nplan.md\n","length":18,"truncated":false}}},{"at":1797344266257,"event":{"type":"tool.started","session":"s1","id":"exec-23dbe067-5592-4782-a4fa-b53ede5a45f0","kind":"shell","name":"shell","title":"Ran","target":"printf hello > notes.txt","parent":null}},{"at":1797344266311,"event":{"type":"tool.finished","session":"s1","id":"exec-23dbe067-5592-4782-a4fa-b53ede5a45f0","ok":false,"summary":"Not allowed","output":{"text":"Not allowed","length":11,"truncated":false}}},{"at":1797344266000,"event":{"type":"turn.finished","session":"s1","ok":false,"stopReason":"interrupted","error":"Stopped.","usage":null,"changed":[],"ran":[]}}]}
+{"type":"session.ended","session":"s1","reason":"exit 0"}
