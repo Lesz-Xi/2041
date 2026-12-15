@@ -139,7 +139,7 @@ final class RoomToolMCP {
             "protocolVersion": version,
             "capabilities": ["tools": ["listChanged": false]],
             "serverInfo": ["name": Self.serverName, "version": String(iTermRoomAgentWire.version)],
-            "instructions": "2041's rooms for this tab's project: make one to work in apart, list them, read a room's finding, mark one finished. Archiving and deleting stay with Chief.",
+            "instructions": "Sumi's rooms for this tab's project: make one to work in apart, list them, read a room's finding, mark one finished. Archiving and deleting stay with Chief.",
         ]
     }
 

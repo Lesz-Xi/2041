@@ -113,7 +113,7 @@ function consequenceText(state) {
     if (state.attachments.length === 0) {
         return `${state.agent.title} starts in ${where}, in a new tab.`;
     }
-    return `${state.agent.title} starts in ${where}, in a new tab. Attachments are copies kept by 2041; folders are read in place.`;
+    return `${state.agent.title} starts in ${where}, in a new tab. Attachments are copies kept by Sumi; folders are read in place.`;
 }
 /** The detail beside an attachment's name, as native gave it. */
 function attachmentLabel(attachment) {

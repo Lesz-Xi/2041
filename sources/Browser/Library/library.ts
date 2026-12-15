@@ -165,7 +165,7 @@ function statusText(state: IndexState): string {
     case "unreadable":
       return `The library index could not be read: ${state.reason}`;
     case "newer":
-      return "This library index was written by a newer Twin-Sparrow. Update 2041 to read it.";
+      return "This library index was written by a newer Twin-Sparrow. Update Sumi to read it.";
     case "corrupt":
       return "The library index is damaged. Run “twin-sparrow library index” to rebuild it.";
     case "ready":

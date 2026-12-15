@@ -78,9 +78,9 @@ final class iTermRoomActions: NSObject {
         let detail: String
         switch room.kind {
         case .worktree:
-            detail = "Its worktree is removed. The branch \(room.branch ?? "") stays, and its .context folder (its finding and attachments) is kept in 2041’s archive."
+            detail = "Its worktree is removed. The branch \(room.branch ?? "") stays, and its .context folder (its finding and attachments) is kept in Sumi’s archive."
         case .clone:
-            detail = "The copy goes to the Trash. Its .context folder (its finding and attachments) is kept in 2041’s archive. The original folder is not touched."
+            detail = "The copy goes to the Trash. Its .context folder (its finding and attachments) is kept in Sumi’s archive. The original folder is not touched."
         }
         present(message: "Archive “\(room.title)”?", detail: detail, buttons: ["Archive", "Cancel"], window: window) { choice in
             guard choice == 0 else { return }
@@ -123,7 +123,7 @@ final class iTermRoomActions: NSObject {
     /// What archiving would lose, said before it is lost: uncommitted changes,
     /// and files git ignores (a worktree's removal deletes those silently).
     static func confirmation(for room: iTermRoom, changed: [String], ignored: [String]) -> (String, String) {
-        let kept = "Its .context folder (its finding and attachments) is kept in 2041’s archive."
+        let kept = "Its .context folder (its finding and attachments) is kept in Sumi’s archive."
         let branch = room.branch ?? ""
         switch (changed.isEmpty, ignored.isEmpty) {
         case (false, true):

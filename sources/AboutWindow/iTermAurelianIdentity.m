@@ -20,7 +20,7 @@ static NSString *const kDescription = @"A workspace terminal for long-running ag
 
 + (NSString *)appName {
     NSString *name = [self info][@"CFBundleName"];
-    return [name isKindOfClass:NSString.class] && name.length ? name : @"2O41";
+    return [name isKindOfClass:NSString.class] && name.length ? name : @"Sumi";
 }
 
 + (nullable NSString *)commit {

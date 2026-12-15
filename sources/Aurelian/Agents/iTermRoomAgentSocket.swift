@@ -68,7 +68,7 @@ final class iTermRoomAgentSocketServer {
                 throw iTermRoomAgentWire.Failure(.failed, "\(path) exists and is not a socket.")
             }
             guard !Self.isAnswering(path) else {
-                throw iTermRoomAgentWire.Failure(.failed, "Another 2041 is already answering at \(path).")
+                throw iTermRoomAgentWire.Failure(.failed, "Another Sumi is already answering at \(path).")
             }
             unlink(path)
         }
@@ -142,7 +142,7 @@ final class iTermRoomAgentSocketServer {
         }
         guard slots.wait(timeout: .now()) == .success else {
             iTermRoomAgentWire.setTimeout(connection, 1)
-            _ = iTermRoomAgentWire.writeAll(connection, iTermRoomAgentWire.failure(id: "", .init(.rateLimited, "2041 is busy with other requests. Try again in a moment.")))
+            _ = iTermRoomAgentWire.writeAll(connection, iTermRoomAgentWire.failure(id: "", .init(.rateLimited, "Sumi is busy with other requests. Try again in a moment.")))
             close(connection)
             return
         }

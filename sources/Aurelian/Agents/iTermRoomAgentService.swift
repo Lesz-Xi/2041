@@ -129,7 +129,7 @@ final class iTermRoomAgentService {
                 lock.unlock()
                 guard let grant else {
                     log("Rooms agent: refused \(request.op.rawValue): no such token")
-                    return iTermRoomAgentWire.failure(id: request.id, .init(.unauthorized, "This token is not 2041's, or its tab has closed."))
+                    return iTermRoomAgentWire.failure(id: request.id, .init(.unauthorized, "This token is not Sumi's, or its tab has closed."))
                 }
                 let outcome: Result<[String: Any], iTermRoomAgentWire.Failure>
                 switch request.op {
