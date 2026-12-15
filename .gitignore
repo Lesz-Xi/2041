@@ -76,3 +76,5 @@ emoji-sequences.txt
 
 # Design Lab web-panel toolchain
 sources/Browser/DesignLab/app/node_modules/
+# The agent host's dependencies (npm ci in agent-host/).
+agent-host/node_modules/

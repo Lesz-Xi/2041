@@ -1,0 +1,22 @@
+/** One running agent conversation, whichever agent it is. */
+
+import type { HostEvent, PermissionDecision } from "../events.ts";
+
+export interface AgentSession {
+  /** Send what the user wrote. During a turn it waits for that turn to end. */
+  prompt(text: string): void;
+  /** Stop the turn in progress (esc). */
+  abort(): void;
+  /** Answer a permission.requested event. */
+  answer(id: string, decision: PermissionDecision, note?: string): void;
+  /** A tool's full output, kept here so it never fills the transcript. */
+  output(id: string): string | null;
+  /** End the conversation and its process. */
+  stop(): void;
+}
+
+export interface SessionContext {
+  emit(event: HostEvent): void;
+  /** Diagnostics for the host's log (stderr), never shown as chat. */
+  log(message: string): void;
+}

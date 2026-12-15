@@ -32,6 +32,12 @@ jobs:
       - name: Run Sidebar, restoration and build-contract regressions
         run: node --test tests/aurelian_*_test.mjs
 
+      - name: Check the agent host's TypeScript
+        working-directory: agent-host
+        run: |
+          npm ci --no-audit --no-fund
+          npx tsc -p tsconfig.json
+
       - name: Check strict TypeScript and generated JavaScript
         run: |
           npm exec --yes --package=typescript@5.9.2 -- tsc -p sources/Browser/Sidebar/tsconfig.json --noEmit

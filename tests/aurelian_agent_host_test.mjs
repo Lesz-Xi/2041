@@ -1,0 +1,421 @@
+// The agent host (plan 2026-12-15-chat-mode, Phase 2): recorded agent turns
+// replay to the same events, the event model holds its shape, the host routes
+// commands, and the Twin-Sparrow gate asks before commands and file changes.
+// Imports the host's TypeScript directly (Node strips the types), so nothing
+// needs installing; it never starts an agent.
+// Run: node --test tests/aurelian_agent_host_test.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const here = (path) => new URL(`../agent-host/${path}`, import.meta.url);
+const lines = (path) =>
+  readFileSync(here(path), "utf8")
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((l) => JSON.parse(l));
+
+const { ClaudeNormalizer } = await import(here("src/normalize/claude.ts"));
+const { TwinSparrowNormalizer, isUnanswerableDialog, PERMISSION_TITLE } = await import(here("src/normalize/twin-sparrow.ts"));
+const { parseCommand, previewOutput, firstLine } = await import(here("src/events.ts"));
+const { describeTool } = await import(here("src/tools.ts"));
+const { Host } = await import(here("src/host.ts"));
+const { agentEnvironment, isSessionMarker } = await import(here("src/sessions/environment.ts"));
+const { JsonLineReader } = await import(here("src/jsonl.ts"));
+
+function replay(normalizer, entries) {
+  return entries.flatMap((entry) => normalizer.accept(entry));
+}
+
+const types = (events) => events.map((e) => e.type);
+const only = (events, type) => events.filter((e) => e.type === type);
+
+// ── Recorded turns replay exactly ─────────────────────────────────────────
+
+for (const [name, make] of [
+  ["claude", () => new ClaudeNormalizer("s1")],
+  ["twin-sparrow-usage-limit", () => new TwinSparrowNormalizer("s1", "/tmp/sumi-scratch")],
+  ["twin-sparrow-prompt-refused", () => new TwinSparrowNormalizer("s1", "/tmp/sumi-scratch")],
+]) {
+  test(`the recorded ${name} turn replays to the events it gave live`, () => {
+    assert.deepEqual(replay(make(), lines(`fixtures/${name}.jsonl`)), lines(`fixtures/${name}.events.jsonl`));
+  });
+}
+
+test("Claude, live: text, thinking, a shell step and a permission, in one turn", () => {
+  const events = lines("fixtures/claude.events.jsonl");
+  assert.equal(events[0].type, "turn.started");
+  const [started] = only(events, "session.started");
+  assert.equal(started.agent, "claude");
+  assert.equal(started.model, "claude-opus-5-5");
+  assert.ok(only(events, "text.delta").map((e) => e.text).join("").includes("plan.md"));
+  assert.ok(only(events, "thinking.delta").length > 0);
+  assert.equal(only(events, "thinking.done").length, 1);
+  const shell = only(events, "tool.started").filter((e) => e.kind === "shell");
+  assert.deepEqual(shell.map((e) => e.target)[0], "ls");
+  const [permission] = only(events, "permission.requested");
+  assert.equal(permission.tool, "Write");
+  assert.equal(permission.kind, "edit");
+  assert.equal(permission.path, "/tmp/sumi-scratch/notes.txt");
+  assert.equal(permission.canRemember, true, "Claude can remember a rule");
+  const [finished] = only(events, "turn.finished");
+  assert.equal(finished.ok, true);
+  assert.deepEqual(finished.changed, ["/tmp/sumi-scratch/notes.txt"]);
+  assert.equal(finished.ran[0], "ls");
+  assert.ok(finished.usage.outputTokens > 0);
+  assert.equal(types(events).at(-1), "session.ended");
+});
+
+test("Twin-Sparrow, live: the gate asks, the step runs, and a failed turn says why", () => {
+  const events = lines("fixtures/twin-sparrow-usage-limit.events.jsonl");
+  assert.deepEqual(types(events), [
+    "session.started",
+    "turn.started",
+    "tool.started",
+    "permission.requested",
+    "tool.updated",
+    "tool.finished",
+    "turn.finished",
+    "session.ended",
+  ]);
+  const [permission] = only(events, "permission.requested");
+  assert.equal(permission.command, "ls");
+  assert.equal(permission.canRemember, false, "Twin-Sparrow keeps no allow-list");
+  const [finished] = only(events, "turn.finished");
+  assert.equal(finished.ok, false);
+  assert.match(finished.error, /usage limit/);
+  assert.deepEqual(finished.ran, ["ls"], "the receipt still says what ran");
+  const [error] = only(lines("fixtures/twin-sparrow-prompt-refused.events.jsonl"), "error");
+  assert.match(error.message, /^prompt: No API key found/);
+});
+
+test("Twin-Sparrow text and thinking (constructed from its documented stream events)", () => {
+  // Built from packages/ai/src/types.ts AssistantMessageEvent, not recorded:
+  // the recording's model reached its usage limit before answering.
+  const n = new TwinSparrowNormalizer("s1", "/w");
+  const at = (t, line) => ({ kind: "rpc", at: t, line });
+  const events = replay(n, [
+    at(0, { type: "agent_start" }),
+    at(10, { type: "message_update", assistantMessageEvent: { type: "thinking_start", contentIndex: 0 } }),
+    at(20, { type: "message_update", assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: "Look first." } }),
+    at(910, { type: "message_update", assistantMessageEvent: { type: "thinking_end", contentIndex: 0, content: "Look first." } }),
+    at(920, { type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 1, delta: "plan.md is " } }),
+    at(930, { type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 1, delta: "the list." } }),
+    at(940, { type: "message_end", message: { role: "assistant", stopReason: "stop", usage: { input: 5, output: 7, cacheRead: 1, cacheWrite: 0, cost: { total: 0.01 } } } }),
+    at(950, { type: "agent_end" }),
+  ]);
+  assert.deepEqual(types(events), ["turn.started", "thinking.delta", "thinking.done", "text.delta", "text.delta", "turn.finished"]);
+  assert.equal(only(events, "thinking.done")[0].ms, 900);
+  const [finished] = only(events, "turn.finished");
+  assert.equal(finished.ok, true);
+  assert.deepEqual(finished.usage, { inputTokens: 5, outputTokens: 7, cacheReadTokens: 1, cacheWriteTokens: 0, costUsd: 0.01 });
+});
+
+test("a Twin-Sparrow that exits mid-turn ends the turn, then the session", () => {
+  const n = new TwinSparrowNormalizer("s1", "/w");
+  const events = replay(n, [
+    { kind: "rpc", at: 0, line: { type: "agent_start" } },
+    { kind: "exit", at: 5, reason: "exit 1" },
+  ]);
+  assert.deepEqual(types(events), ["turn.started", "turn.finished", "session.ended"]);
+  assert.equal(events[1].ok, false);
+  assert.match(events[1].error, /exit 1/);
+});
+
+test("only another extension's dialog is answered as cancelled", () => {
+  assert.equal(isUnanswerableDialog({ type: "extension_ui_request", id: "a", method: "select", title: "Pick", options: [] }), "a");
+  assert.equal(isUnanswerableDialog({ type: "extension_ui_request", id: "b", method: "confirm", title: "Other", message: "?" }), "b");
+  assert.equal(isUnanswerableDialog({ type: "extension_ui_request", id: "c", method: "confirm", title: PERMISSION_TITLE, message: "{}" }), null);
+  assert.equal(isUnanswerableDialog({ type: "extension_ui_request", id: "d", method: "notify", message: "hi" }), null);
+  assert.equal(isUnanswerableDialog({ type: "agent_start" }), null);
+});
+
+test("a second Claude prompt during a turn starts its own turn after the first", () => {
+  const n = new ClaudeNormalizer("s1");
+  const events = replay(n, [
+    { kind: "prompt", text: "one", at: 0 },
+    { kind: "prompt", text: "two", at: 1 },
+    { kind: "sdk", at: 2, message: { type: "result", subtype: "success", is_error: false, stop_reason: "end_turn" } },
+    { kind: "sdk", at: 3, message: { type: "result", subtype: "error_max_turns", is_error: true } },
+  ]);
+  assert.deepEqual(types(events), ["turn.started", "turn.finished", "turn.started", "turn.finished"]);
+  assert.equal(events[3].ok, false);
+  assert.match(events[3].error, /error_max_turns/);
+});
+
+// ── The event model ───────────────────────────────────────────────────────
+
+test("commands from the app are held to their shape", () => {
+  assert.deepEqual(parseCommand({ type: "session.start", session: "a", agent: "claude", cwd: "/w" }), {
+    type: "session.start",
+    session: "a",
+    agent: "claude",
+    cwd: "/w",
+  });
+  assert.equal(parseCommand({ type: "session.start", session: "a", agent: "claude", cwd: "relative" }), null);
+  assert.equal(parseCommand({ type: "session.start", session: "a", agent: "codex", cwd: "/w" }), null);
+  assert.equal(parseCommand({ type: "permission.answer", session: "a", id: "p", decision: "always" }), null);
+  assert.deepEqual(parseCommand({ type: "permission.answer", session: "a", id: "p", decision: "deny", note: "not that" }), {
+    type: "permission.answer",
+    session: "a",
+    id: "p",
+    decision: "deny",
+    note: "not that",
+  });
+  assert.equal(parseCommand({ type: "prompt", session: "a", text: "" }), null);
+  assert.equal(parseCommand({ type: "prompt", text: "hi" }), null, "every command names its conversation");
+  assert.equal(parseCommand("prompt"), null);
+});
+
+test("a tool's preview is 12 lines or 2,000 characters; its summary one line", () => {
+  const long = Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n");
+  const preview = previewOutput(long);
+  assert.equal(preview.text.split("\n").length, 12);
+  assert.equal(preview.truncated, true);
+  assert.equal(preview.length, long.length);
+  assert.equal(previewOutput("x".repeat(5000)).text.length, 2000);
+  assert.equal(firstLine("\n\n  first  \nsecond"), "first");
+});
+
+test("tool calls read as plain lines, from either agent", () => {
+  const cases = [
+    ["bash", { command: "ls -la" }, "shell", "Ran", "ls -la"],
+    ["Bash", { command: "make", description: "Build" }, "shell", "Ran", "make"],
+    ["read", { path: "a.md" }, "read", "Read", "a.md"],
+    ["Read", { file_path: "/w/a.md" }, "read", "Read", "/w/a.md"],
+    ["Grep", { pattern: "TODO", path: "src" }, "search", "Searched for", "TODO in src"],
+    ["write", { path: "n.txt", content: "secret" }, "edit", "Wrote", "n.txt"],
+    ["Edit", { file_path: "/w/a.ts" }, "edit", "Edited", "/w/a.ts"],
+    ["WebFetch", { url: "https://example.com/a?b" }, "web", "Fetched", "example.com"],
+    ["WebSearch", { query: "sumi ink" }, "web", "Searched the web for", "sumi ink"],
+    ["Task", { description: "check the licence" }, "agent", "Asked an agent to", "check the licence"],
+    ["mcp__exa__web_search_exa", { query: "x" }, "mcp", "Used", "exa · web_search_exa"],
+    ["TodoWrite", { todos: [] }, "other", "TodoWrite", null],
+  ];
+  for (const [name, input, kind, title, target] of cases) {
+    const line = describeTool(name, input);
+    assert.deepEqual([line.kind, line.title, line.target], [kind, title, target], name);
+  }
+  assert.equal(describeTool("write", { path: "n.txt" }).changes, "n.txt");
+  assert.equal(describeTool("bash", { command: "ls" }).runs, "ls");
+});
+
+test("JSON lines arrive whole, however they are chunked; a bad line is set aside", () => {
+  const values = [];
+  const bad = [];
+  const reader = new JsonLineReader((v) => values.push(v), (l) => bad.push(l));
+  reader.push('{"a":1}\n{"b"');
+  reader.push(':2}\nnot json\n\n{"c":3}');
+  reader.end();
+  assert.deepEqual(values, [{ a: 1 }, { b: 2 }, { c: 3 }]);
+  assert.deepEqual(bad, ["not json"]);
+});
+
+// ── The host ──────────────────────────────────────────────────────────────
+
+function fakeHost() {
+  const events = [];
+  const calls = [];
+  const contexts = new Map();
+  const host = new Host(
+    (command, context) => {
+      contexts.set(command.session, context);
+      calls.push(["start", command.session, command.agent]);
+      return {
+        prompt: (text) => calls.push(["prompt", command.session, text]),
+        abort: () => calls.push(["abort", command.session]),
+        answer: (id, decision, note) => calls.push(["answer", command.session, id, decision, note]),
+        output: (id) => (id === "t1" ? "full output" : null),
+        stop: () => calls.push(["stop", command.session]),
+      };
+    },
+    (event) => events.push(event),
+    () => {},
+  );
+  return { host, events, calls, contexts };
+}
+
+test("the host routes each command to its conversation", () => {
+  const { host, events, calls } = fakeHost();
+  host.handleLine(JSON.stringify({ type: "session.start", session: "a", agent: "twin-sparrow", cwd: "/w" }));
+  host.handleLine(JSON.stringify({ type: "prompt", session: "a", text: "hello" }));
+  host.handleLine(JSON.stringify({ type: "permission.answer", session: "a", id: "p1", decision: "once" }));
+  host.handleLine(JSON.stringify({ type: "abort", session: "a" }));
+  host.handleLine(JSON.stringify({ type: "tool.output", session: "a", id: "t1" }));
+  host.handleLine(JSON.stringify({ type: "session.stop", session: "a" }));
+  assert.deepEqual(calls, [
+    ["start", "a", "twin-sparrow"],
+    ["prompt", "a", "hello"],
+    ["answer", "a", "p1", "once", undefined],
+    ["abort", "a"],
+    ["stop", "a"],
+  ]);
+  assert.deepEqual(events, [{ type: "tool.output", session: "a", id: "t1", text: "full output" }]);
+});
+
+test("the host says what went wrong, and never throws", () => {
+  const { host, events } = fakeHost();
+  host.handleLine("not json");
+  host.handleLine(JSON.stringify({ type: "prompt", session: "nobody", text: "hi" }));
+  host.handleLine(JSON.stringify({ type: "launch", session: "a" }));
+  host.handleLine(JSON.stringify({ type: "session.start", session: "a", agent: "claude", cwd: "/w" }));
+  host.handleLine(JSON.stringify({ type: "session.start", session: "a", agent: "claude", cwd: "/w" }));
+  assert.deepEqual(
+    events.map((e) => [e.type, e.session]),
+    [
+      ["error", null],
+      ["error", "nobody"],
+      ["error", null],
+      ["error", "a"],
+    ],
+  );
+  assert.match(events[3].message, /already running/);
+});
+
+test("an ended conversation is forgotten, so its id can start again", () => {
+  const { host, events, calls, contexts } = fakeHost();
+  host.handle({ type: "session.start", session: "a", agent: "claude", cwd: "/w" });
+  contexts.get("a").emit({ type: "session.ended", session: "a", reason: "exit 0" });
+  host.handle({ type: "prompt", session: "a", text: "still there?" });
+  host.handle({ type: "session.start", session: "a", agent: "claude", cwd: "/w" });
+  assert.equal(events[0].type, "session.ended");
+  assert.equal(events[1].type, "error");
+  assert.deepEqual(calls.filter((c) => c[0] === "start").length, 2);
+});
+
+// ── What the agents are given ─────────────────────────────────────────────
+
+test("agents don't inherit the markers of the session that started the host", () => {
+  const env = agentEnvironment({
+    PATH: "/bin",
+    HOME: "/Users/me",
+    CLAUDECODE: "1",
+    CLAUDE_CODE_SESSION_ID: "x",
+    CLAUDE_CODE_MESSAGING_SOCKET: "/tmp/s",
+    CLAUDE_CODE_MESSAGING_TOKEN: "t",
+    CLAUDE_CODE_CHILD_SESSION: "1",
+    CLAUDE_CODE_ENTRYPOINT: "sdk-ts",
+    ANTHROPIC_MODEL: "claude-opus-5-5",
+    AWS_REGION: "us-east-1",
+  });
+  assert.deepEqual(Object.keys(env).sort(), ["ANTHROPIC_MODEL", "AWS_REGION", "HOME", "PATH"]);
+  assert.equal(isSessionMarker("CLAUDE_CODE_ENABLE_TASKS"), false, "settings stay");
+});
+
+test("the gate asks before commands and file changes, shows no contents, and fails closed", async () => {
+  const { default: gate } = await import(here("twin-sparrow/sumi-permissions.ts"));
+  const make = () => {
+    const handlers = [];
+    gate({ on: (event, handler) => handlers.push([event, handler]) });
+    return handlers;
+  };
+  const handlers = make();
+  assert.equal(handlers.length, 1);
+  assert.equal(handlers[0][0], "tool_call");
+  const handler = handlers[0][1];
+  const asked = [];
+  const ctx = (answer) => ({ ui: { confirm: async (title, message) => (asked.push([title, JSON.parse(message)]), answer) } });
+
+  assert.equal(await handler({ toolName: "read", toolCallId: "r", input: { path: "a" } }, ctx(false)), undefined, "reading never asks");
+  assert.equal(asked.length, 0);
+  assert.equal(await handler({ toolName: "bash", toolCallId: "b", input: { command: "rm -rf x" } }, ctx(true)), undefined);
+  assert.deepEqual(asked.at(-1), ["sumi.permission", { tool: "bash", toolCallId: "b", input: { command: "rm -rf x" } }]);
+  const blocked = await handler({ toolName: "write", toolCallId: "w", input: { path: "n.txt", content: "SECRET" } }, ctx(false));
+  assert.equal(blocked.block, true);
+  assert.deepEqual(asked.at(-1)[1].input, { path: "n.txt" }, "the question carries the path, not the file");
+
+  process.env.SUMI_PERMISSIONS = "auto";
+  try {
+    assert.equal(make().length, 0, "auto mode asks nothing");
+  } finally {
+    delete process.env.SUMI_PERMISSIONS;
+  }
+});
+
+test("fixtures hold nothing private about the Mac they were recorded on", () => {
+  for (const name of ["claude", "twin-sparrow-usage-limit", "twin-sparrow-prompt-refused"]) {
+    for (const suffix of [".jsonl", ".events.jsonl"]) {
+      const text = readFileSync(here(`fixtures/${name}${suffix}`), "utf8");
+      assert.doesNotMatch(text, /\/Users\/(?!me\b)|\/private\/var|\/var\/folders|sk-ant|Bearer |AWS_/, `${name}${suffix}`);
+    }
+  }
+});
+
+// ── The host process, end to end, with a stand-in Twin-Sparrow ────────────
+
+test("the host process runs a turn: start, ask, answer, finish, stop", { timeout: 30_000 }, async () => {
+  const { spawn } = await import("node:child_process");
+  const { tmpdir } = await import("node:os");
+  const fake = new URL("../agent-host/test-support/fake-twin-sparrow.mjs", import.meta.url).pathname;
+  const host = spawn(process.execPath, [new URL("../agent-host/src/main.ts", import.meta.url).pathname], {
+    env: { ...process.env, SUMI_TWIN_SPARROW: fake, CLAUDECODE: "1", CLAUDE_CODE_MESSAGING_TOKEN: "parent-token" },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  const events = [];
+  let stderr = "";
+  host.stdin.on("error", () => {}); // A host that already exited mustn't take the test with it.
+  host.stderr.setEncoding("utf8");
+  host.stderr.on("data", (chunk) => (stderr += chunk));
+  const waiters = [];
+  let buffer = "";
+  host.stdout.setEncoding("utf8");
+  host.stdout.on("data", (chunk) => {
+    buffer += chunk;
+    let newline;
+    while ((newline = buffer.indexOf("\n")) !== -1) {
+      const event = JSON.parse(buffer.slice(0, newline));
+      buffer = buffer.slice(newline + 1);
+      events.push(event);
+      for (const waiter of [...waiters]) {
+        if (waiter.type === event.type) {
+          waiters.splice(waiters.indexOf(waiter), 1);
+          waiter.resolve(event);
+        }
+      }
+    }
+  });
+  const next = (type) =>
+    new Promise((resolve, reject) => {
+      const seen = events.find((e) => e.type === type && !e.taken);
+      if (seen) {
+        seen.taken = true;
+        resolve(seen);
+        return;
+      }
+      const timer = setTimeout(() => reject(new Error(`no ${type} within 10 s; got ${events.map((e) => e.type)}; ${stderr}`)), 10_000);
+      waiters.push({ type, resolve: (e) => (clearTimeout(timer), (e.taken = true), resolve(e)) });
+    });
+  const send = (command) => host.stdin.write(`${JSON.stringify(command)}\n`);
+  try {
+    send({ type: "session.start", session: "c1", agent: "twin-sparrow", cwd: tmpdir() });
+    const started = await next("session.started");
+    assert.equal(started.model, "fake/model-1");
+    send({ type: "prompt", session: "c1", text: "say hi" });
+    const permission = await next("permission.requested");
+    assert.equal(permission.command, "echo hi");
+    send({ type: "permission.answer", session: "c1", id: permission.id, decision: "once" });
+    const finished = await next("turn.finished");
+    assert.equal(finished.ok, true);
+    assert.deepEqual(finished.ran, ["echo hi"]);
+    assert.equal(events.filter((e) => e.type === "text.delta").map((e) => e.text).join(""), "It said hi.");
+    send({ type: "tool.output", session: "c1", id: "t1" });
+    assert.equal((await next("tool.output")).text, "hi\n");
+    send({ type: "session.stop", session: "c1" });
+    await next("session.ended");
+  } finally {
+    // Close stdin and wait for the host, but never for ever: it may have
+    // exited already, or be stuck.
+    if (host.exitCode === null && host.signalCode === null) {
+      const exited = new Promise((resolve) => host.once("exit", resolve));
+      host.stdin.end();
+      await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
+      if (host.exitCode === null && host.signalCode === null) {
+        host.kill("SIGKILL");
+      }
+    }
+  }
+  assert.match(stderr, /"argv":\["--mode","rpc","-e","[^"]*twin-sparrow\/sumi-permissions\.ts"\]/, "the gate is loaded");
+  assert.match(stderr, /"CLAUDECODE":null,"token":null,"host":"1"/, "no parent-session markers reach the agent");
+  assert.match(stderr, /"type":"extension_ui_response","id":"d2","cancelled":true/, "another extension's dialog is cancelled");
+  assert.match(stderr, /"type":"extension_ui_response","id":"d1","confirmed":true/, "the answer reaches the gate");
+});
