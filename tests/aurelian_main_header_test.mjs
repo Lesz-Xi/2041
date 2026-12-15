@@ -190,6 +190,15 @@ test("edge toggles are the same thin glyph, mirrored, in ink that reads on the c
   assert.match(root, /button\.panelOnLeadingEdge = NO;/);
   assert.match(root, /toggle\.panelOnLeadingEdge = YES;/);
   assert.doesNotMatch(root, /panelOpenProgress|setPanelOpen/);
-  // In the header the sidecar toggle stays while the sidecar is open.
-  assert.match(root, /self\.workspaceSidecarToggleButton\.hidden = _workspaceDesignLabBackFaceActive;\s*self\.workspaceSidecarToggleButton\.frame = NSMakeRect\(0, 0, buttonWidth, buttonHeight\);/);
+  // One sidecar toggle, never two: while the sidecar shows its own hide button
+  // (in the window's top-right corner, where the header's toggle was), the
+  // header's steps aside; during a file preview the sidecar hides its button
+  // and the header's stays, so the sidecar can always be closed.
+  assert.match(root, /self\.workspaceSidecarToggleButton\.hidden = \(_workspaceDesignLabBackFaceActive \|\|\s*\[self workspaceSidecarShowsItsOwnHideButton\]\);\s*self\.workspaceSidecarToggleButton\.frame = NSMakeRect\(0, 0, buttonWidth, buttonHeight\);/);
+  assert.match(root, /- \(BOOL\)workspaceSidecarShowsItsOwnHideButton \{\s*return \(self\.shouldShowWorkspaceSidecar &&\s*self\.workspaceSidecarView != nil &&\s*!\[self\.workspaceSidecarView filePreviewActive\]\);/);
+  assert.match(root, /_toggleButton\.hidden = previewing;/, "the sidecar's own button hides exactly while previewing");
+  // Each change to the preview re-lays the header, so the swap is immediate.
+  const notified = root.match(/\[self\.delegate workspaceSidecarViewDidChangeFilePreview:self\];/g) ?? [];
+  assert.equal(notified.length, 5, "show, show again, hide, a mode switch away, and the document chip");
+  assert.match(root, /- \(void\)workspaceSidecarViewDidChangeFilePreview:\(iTermWorkspaceSidecarView \*\)sidecarView \{\s*\[self layoutWorkspaceSidecar\];/);
 });
