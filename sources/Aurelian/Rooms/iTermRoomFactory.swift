@@ -270,7 +270,7 @@ final class iTermRoomFactory {
         // rooms.json is a file anyone can edit, and archiving removes and
         // trashes folders: only a folder inside the rooms folder is touched.
         guard isInsideRoomsRoot(room.path) else {
-            throw iTermRoomFailure.unavailable("This room’s folder is not in 2041’s rooms folder, so 2041 will not remove it.")
+            throw iTermRoomFailure.unavailable("This room’s folder is not in Sumi’s rooms folder, so Sumi will not remove it.")
         }
         if room.kind == .worktree, !force, fileManager.fileExists(atPath: room.path) {
             guard let status = git(["-C", room.path, "status", "--porcelain=v1", "-z", "--ignored"], timeout: 60,

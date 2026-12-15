@@ -21,7 +21,7 @@ enum RoomToolCore {
     }
 
     static let notInTabMessage =
-        "This is not a 2041 tab that may make rooms (no \(iTermRoomAgentWire.tokenVariable)). "
+        "This is not a Sumi tab that may make rooms (no \(iTermRoomAgentWire.tokenVariable)). "
         + "Turn on Settings › Agents › “Let agents make rooms”, then open a new tab in a project."
 
     /// create_room's arguments. A relative folder is read from `directory`
@@ -59,6 +59,6 @@ enum RoomToolCore {
     /// "code: message" from a refusal.
     static func refusal(_ reply: [String: Any]) -> String {
         let error = reply["error"] as? [String: Any]
-        return "\(error?["code"] as? String ?? "failed"): \(error?["message"] as? String ?? "2041 refused the request.")"
+        return "\(error?["code"] as? String ?? "failed"): \(error?["message"] as? String ?? "Sumi refused the request.")"
     }
 }

@@ -107,7 +107,7 @@ enum iTermRoomAgentWire {
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
         try withSocketAddress(socketPath) { address, length in
             guard connect(fd, address, length) == 0 else {
-                throw Failure(.unavailable, "2041 is not listening at \(socketPath): \(String(cString: strerror(errno))). Is “Let agents make rooms” on?")
+                throw Failure(.unavailable, "Sumi is not listening at \(socketPath): \(String(cString: strerror(errno))). Is “Let agents make rooms” on?")
             }
         }
         setTimeout(fd, timeout)
@@ -117,7 +117,7 @@ enum iTermRoomAgentWire {
         shutdown(fd, SHUT_WR)
         guard let reply = readAll(fd, limit: maxReplyBytes),
               let object = (try? JSONSerialization.jsonObject(with: reply)) as? [String: Any] else {
-            throw Failure(.failed, "2041 sent no readable reply.")
+            throw Failure(.failed, "Sumi sent no readable reply.")
         }
         return object
     }

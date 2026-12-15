@@ -15,10 +15,10 @@
         <customObject id="2Vu-IH-16w" customClass="ColorsMenuItemView"/>
         <menu title="MainMenu" systemMenu="main" id="29" userLabel="MainMenu">
             <items>
-                <menuItem title="2O41" id="56">
-                    <menu key="submenu" title="2O41" systemMenu="apple" id="57">
+                <menuItem title="Sumi" id="56">
+                    <menu key="submenu" title="Sumi" systemMenu="apple" id="57">
                         <items>
-                            <menuItem title="About 2O41" identifier="About Aurelian" id="233">
+                            <menuItem title="About Sumi" identifier="About Aurelian" id="233">
                                 <connections>
                                     <action selector="showAbout:" target="201" id="509"/>
                                 </connections>
@@ -72,7 +72,7 @@
                             <menuItem isSeparatorItem="YES" id="144">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Hide 2O41" keyEquivalent="h" identifier="Hide Aurelian" id="134">
+                            <menuItem title="Hide Sumi" keyEquivalent="h" identifier="Hide Aurelian" id="134">
                                 <connections>
                                     <action selector="hide:" target="-2" id="152"/>
                                 </connections>
@@ -98,7 +98,7 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="1176"/>
-                            <menuItem title="Make 2O41 Default Term" keyEquivalent="\" identifier="Make Aurelian Default Term" id="1470">
+                            <menuItem title="Make Sumi Default Term" keyEquivalent="\" identifier="Make Aurelian Default Term" id="1470">
                                 <modifierMask key="keyEquivalentModifierMask" shift="YES" control="YES" command="YES"/>
                                 <connections>
                                     <action selector="makeDefaultTerminal:" target="201" id="1472"/>
@@ -139,7 +139,7 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="1469"/>
-                            <menuItem title="Quit 2O41" keyEquivalent="q" identifier="Quit Aurelian" id="136">
+                            <menuItem title="Quit Sumi" keyEquivalent="q" identifier="Quit Aurelian" id="136">
                                 <connections>
                                     <action selector="terminate:" target="-1" id="532"/>
                                 </connections>
@@ -2045,7 +2045,7 @@ CQ
                 <menuItem title="Help" id="103">
                     <menu key="submenu" title="Help" id="106">
                         <items>
-                            <menuItem title="2O41 Help" keyEquivalent="?" identifier="Aurelian Help" id="111">
+                            <menuItem title="Sumi Help" keyEquivalent="?" identifier="Aurelian Help" id="111">
                                 <connections>
                                     <action selector="showHelp:" target="201" id="hFO-6H-VeJ"/>
                                 </connections>

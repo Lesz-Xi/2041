@@ -118,11 +118,11 @@ final class iTermWorkspaceSettingsController: NSObject {
             iTermSettingsPage(id: "general", group: "You", title: "General",
                               detail: "What a new brief starts with.", glyph: "sliders"),
             iTermSettingsPage(id: "appearance", group: "You", title: "Appearance",
-                              detail: "How 2041 looks: the window, the sidebar, its scale and its lines.", glyph: "palette"),
+                              detail: "How Sumi looks: the window, the sidebar, its scale and its lines.", glyph: "palette"),
             iTermSettingsPage(id: "terminal", group: "You", title: "Terminal",
                               detail: "The terminal’s colours, font, cursor and scrolling.", glyph: "terminal"),
             iTermSettingsPage(id: "keyboard", group: "You", title: "Keyboard",
-                              detail: "2041’s shortcuts, as the menus have them.", glyph: "keyboard"),
+                              detail: "Sumi’s shortcuts, as the menus have them.", glyph: "keyboard"),
             iTermSettingsPage(id: "create", group: "Work", title: "Create",
                               detail: "The brief: what it can hold, and where it keeps its copies.", glyph: "create"),
             iTermSettingsPage(id: "rooms", group: "Work", title: "Rooms",
@@ -138,7 +138,7 @@ final class iTermWorkspaceSettingsController: NSObject {
                                          glyph: "prompt"))
         }
         out.append(iTermSettingsPage(id: "advanced", group: "More", title: "Advanced",
-                                     detail: "iTerm2’s own settings, and 2041’s files.", glyph: "dots"))
+                                     detail: "iTerm2’s own settings, and Sumi’s files.", glyph: "dots"))
         return out
     }
 
@@ -246,7 +246,7 @@ final class iTermWorkspaceSettingsController: NSObject {
         }
         for top in menu.items {
             if let submenu = top.submenu {
-                walk(submenu, name: top === menu.items.first ? "2041" : submenu.title)
+                walk(submenu, name: top === menu.items.first ? "Sumi" : submenu.title)
             }
         }
         return Self.shortcutIdentifiers.compactMap { id in
@@ -273,7 +273,7 @@ final class iTermWorkspaceSettingsController: NSObject {
         let days = Int((iTermCreateBriefStore.abandonedDraftAge / 86_400).rounded())
         return [
             iTermSettingsRow(key: "create.attachments", page: "create", title: "Attachments",
-                             detail: "Copies kept by 2041, never in the project. Folders are read in place.",
+                             detail: "Copies kept by Sumi, never in the project. Folders are read in place.",
                              control: .info,
                              meta: "\(limits.maxItems) items · \(size(limits.maxFileBytes)) a file · \(size(limits.maxTotalBytes)) a brief"),
             iTermSettingsRow(key: "create.length", page: "create", title: "Length",
@@ -339,7 +339,7 @@ final class iTermWorkspaceSettingsController: NSObject {
         }
         return [
             iTermSettingsRow(key: "agents.roomsClaudeCode", page: "agents", section: section, title: "MCP in Claude Code",
-                             detail: "The four as tools, for Claude Code started in a 2041 tab. Copies the command to run once.",
+                             detail: "The four as tools, for Claude Code started in a Sumi tab. Copies the command to run once.",
                              control: .action("Copy Command"),
                              perform: { Self.copy(iTermRoomAgentServer.claudeCodeCommand(tool: tool)) }),
             iTermSettingsRow(key: "agents.roomsCodex", page: "agents", section: section, title: "MCP in Codex",
@@ -548,10 +548,10 @@ final class iTermWorkspaceSettingsController: NSObject {
         let support = Self.supportFolder()
         return [
             iTermSettingsRow(key: "advanced.iterm2", page: "advanced", title: "iTerm2 Settings",
-                             detail: "The settings 2041 inherits: profiles, keys, and all it doesn’t show here.",
+                             detail: "The settings Sumi inherits: profiles, keys, and all it doesn’t show here.",
                              control: .action("Open…"),
                              perform: { (NSApp.delegate as? iTermApplicationDelegate)?.showPrefWindow(nil) }),
-            iTermSettingsRow(key: "advanced.files", page: "advanced", title: "2041’s files",
+            iTermSettingsRow(key: "advanced.files", page: "advanced", title: "Sumi’s files",
                              detail: "Briefs, the rooms list, room templates and archived findings.",
                              control: .action("Reveal in Finder"), meta: Self.abbreviated(support.path),
                              perform: { Self.reveal(support) }),

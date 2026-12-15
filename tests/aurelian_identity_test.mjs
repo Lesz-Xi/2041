@@ -19,7 +19,7 @@ const makefile = read("Makefile");
 const identity = read("sources/AboutWindow/iTermAurelianIdentity.m");
 const project = read("iTerm2.xcodeproj/project.pbxproj");
 
-const appMenu = menu.slice(menu.indexOf('<menu key="submenu" title="2O41" systemMenu="apple"'),
+const appMenu = menu.slice(menu.indexOf('<menu key="submenu" title="Sumi" systemMenu="apple"'),
                            menu.indexOf('<menuItem title="Shell"'));
 
 test("the app menu has no updater and no tip of the day", () => {

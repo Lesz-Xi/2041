@@ -684,7 +684,7 @@ struct AgentTest {
         }
         let ninth = (try? Wire.send(request, socketPath: path, timeout: 3)) ?? [:]
         check(seen.value - busyStart == iTermRoomAgentSocketServer.maxConnections && code(ninth) == "rate_limited",
-              "the ninth connection at once is told 2041 is busy")
+              "the ninth connection at once is told Sumi is busy")
         blocking.update { $0 = false }
         for _ in 0..<iTermRoomAgentSocketServer.maxConnections {
             gate.signal()

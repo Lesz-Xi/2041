@@ -76,7 +76,7 @@ test("the consequence is said before Create is pressed", () => {
   const base = { project: { title: "Aurelian_v2" }, agent: { title: "Codex" } };
   assert.equal(m.consequenceText(m.sanitizeState(base)), "Codex starts in Aurelian_v2, in a new tab.");
   assert.match(m.consequenceText(m.sanitizeState({ ...base, attachments: [{ id: "a", name: "n", kind: "file" }] })),
-    /copies kept by 2041; folders are read in place\.$/);
+    /copies kept by Sumi; folders are read in place\.$/);
 });
 
 test("keys: ⌘↵ creates, Esc closes, nothing else is taken", () => {
