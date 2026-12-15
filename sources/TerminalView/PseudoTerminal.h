@@ -408,6 +408,9 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 - (IBAction)toggleWorkspaceRailVisibility:(id)sender;
 - (IBAction)toggleWorkspaceFilesTreeVisibility:(id)sender;
 - (IBAction)toggleWorkspaceSidecarVisibility:(id)sender;
+// Opens the brief (Create) on the active tab's folder, or closes it
+// (Shell > New Brief…, ⇧⌘N; the rail's Create row; the icon strip).
+- (IBAction)toggleWorkspaceCreate:(id)sender;
 // Jumps to the session in this window that needs you most: waiting, then
 // failed, then done, each oldest first (View > Jump to Session That Needs You).
 - (IBAction)jumpToSessionNeedingYou:(id)sender;

@@ -153,8 +153,9 @@ static void iTermMcpMergeConfigAtPath(NSString *path,
 
 static NSString *iTermSidebarCurrentFacet(void) {
     NSString *facet = [NSUserDefaults.standardUserDefaults stringForKey:kAurelianRailFacetKey];
+    // Workspace and Operator are the facets; a saved "create" or "engine"
+    // (both retired: Create opens the brief) falls back to Workspace.
     if ([facet isEqualToString:@"operator"] ||
-        [facet isEqualToString:@"create"] ||
         [facet isEqualToString:@"workspace"]) {
         return facet;
     }
@@ -1502,8 +1503,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 - (void)selectSidebarFacet:(NSString *)facet {
     if (![facet isEqualToString:@"workspace"] &&
-        ![facet isEqualToString:@"operator"] &&
-        ![facet isEqualToString:@"create"]) {
+        ![facet isEqualToString:@"operator"]) {
         return;
     }
     [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
@@ -1591,6 +1591,8 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
         @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
         @"zoom": @(iTermWorkspaceChromeScale()),
         @"hairlines": @(iTermWorkspaceChromeShowsHairlines()),
+        @"createOpen": @([self.delegate respondsToSelector:@selector(workspaceRailViewCreateVisible:)] &&
+                         [self.delegate workspaceRailViewCreateVisible:self]),
     };
     if ([content isEqualToDictionary:self.lastPushedSidebarContent]) {
         return;
@@ -1753,6 +1755,12 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
         }
         return;
     }
+    if ([action isEqualToString:@"openCreate"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestCreate:)]) {
+            [self.delegate workspaceRailViewDidRequestCreate:self];
+        }
+        return;
+    }
     if ([action isEqualToString:@"toggleFiles"]) {
         if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestToggleFiles:)]) {
             [self.delegate workspaceRailViewDidRequestToggleFiles:self];
@@ -1762,8 +1770,7 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     if ([action isEqualToString:@"setFacet"]) {
         NSString *facet = [msg[@"facet"] isKindOfClass:NSString.class] ? msg[@"facet"] : @"";
         if ([facet isEqualToString:@"workspace"] ||
-            [facet isEqualToString:@"operator"] ||
-            [facet isEqualToString:@"create"]) {
+            [facet isEqualToString:@"operator"]) {
             [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
             [NSUserDefaults.standardUserDefaults setObject:@"index" forKey:kAurelianRailDestinationKey];
         }

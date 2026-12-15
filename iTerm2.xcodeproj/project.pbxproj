@@ -3918,6 +3918,15 @@
 		A6F1L1B00000000000000015 /* iTermSessionLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1L1B00000000000000005 /* iTermSessionLibraryView.swift */; };
 		A6F1L1B00000000000000016 /* iTermSessionLibraryIndexSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1L1B00000000000000006 /* iTermSessionLibraryIndexSource.swift */; };
 		A6F1L1B00000000000000017 /* iTermSessionLibraryActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1L1B00000000000000007 /* iTermSessionLibraryActions.swift */; };
+		A6F1CRE00000000000000101 /* create.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000001 /* create.html */; };
+		A6F1CRE00000000000000102 /* create.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000002 /* create.css */; };
+		A6F1CRE00000000000000103 /* create.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000003 /* create.js */; };
+		A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000004 /* Geist-Variable.ttf */; };
+		A6F1CRE00000000000000105 /* GeistMono-Variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000005 /* GeistMono-Variable.ttf */; };
+		A6F1CRE00000000000000106 /* Geist-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000006 /* Geist-OFL.txt */; };
+		A6F1CRE00000000000000107 /* iTermCreateBriefView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000007 /* iTermCreateBriefView.swift */; };
+		A6F1CRE00000000000000108 /* iTermCreateBriefStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000008 /* iTermCreateBriefStore.swift */; };
+		A6F1CRE00000000000000109 /* iTermCreateLaunchCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000009 /* iTermCreateLaunchCommand.swift */; };
 		A6F1LES0000000000000017 /* circular.png in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000007 /* circular.png */; };
 		A6CBB9042E0A823D00B2CCCB /* enter-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */; };
 		A6CBB9052E0A823D00B2CCCB /* exit-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9032E0A823D00B2CCCB /* exit-distraction-removal.js */; };
@@ -5735,6 +5744,15 @@
 		A6F1L1B00000000000000005 /* iTermSessionLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Library/iTermSessionLibraryView.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1L1B00000000000000006 /* iTermSessionLibraryIndexSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Library/iTermSessionLibraryIndexSource.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1L1B00000000000000007 /* iTermSessionLibraryActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Library/iTermSessionLibraryActions.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1CRE00000000000000001 /* create.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Create/create.html"; sourceTree = SOURCE_ROOT; };
+		A6F1CRE00000000000000002 /* create.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Create/create.css"; sourceTree = SOURCE_ROOT; };
+		A6F1CRE00000000000000003 /* create.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Create/create.js"; sourceTree = SOURCE_ROOT; };
+		A6F1CRE00000000000000004 /* Geist-Variable.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "sources/Browser/Shared/fonts/Geist-Variable.ttf"; sourceTree = SOURCE_ROOT; };
+		A6F1CRE00000000000000005 /* GeistMono-Variable.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "sources/Browser/Shared/fonts/GeistMono-Variable.ttf"; sourceTree = SOURCE_ROOT; };
+		A6F1CRE00000000000000006 /* Geist-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "sources/Browser/Shared/fonts/Geist-OFL.txt"; sourceTree = SOURCE_ROOT; };
+		A6F1CRE00000000000000007 /* iTermCreateBriefView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Create/iTermCreateBriefView.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1CRE00000000000000008 /* iTermCreateBriefStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Create/iTermCreateBriefStore.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1CRE00000000000000009 /* iTermCreateLaunchCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Create/iTermCreateLaunchCommand.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000007 /* circular.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "sources/Browser/Sidebar/circular.png"; sourceTree = SOURCE_ROOT; };
 		0071478CE7978AC6B38C5DF7 /* iTermWorkgroupSessionMode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iTermWorkgroupSessionMode.swift; sourceTree = "<group>"; };
 		00885D5646181ED6CFE9A2DE /* SetTabStatusTrigger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SetTabStatusTrigger.swift; sourceTree = "<group>"; };
@@ -15649,6 +15667,22 @@
 			name = Library;
 			sourceTree = "<group>";
 		};
+		A6F1CRE00000000000000021 /* Create */ = {
+			isa = PBXGroup;
+			children = (
+				A6F1CRE00000000000000001 /* create.html */,
+				A6F1CRE00000000000000002 /* create.css */,
+				A6F1CRE00000000000000003 /* create.js */,
+				A6F1CRE00000000000000004 /* Geist-Variable.ttf */,
+				A6F1CRE00000000000000005 /* GeistMono-Variable.ttf */,
+				A6F1CRE00000000000000006 /* Geist-OFL.txt */,
+				A6F1CRE00000000000000007 /* iTermCreateBriefView.swift */,
+				A6F1CRE00000000000000008 /* iTermCreateBriefStore.swift */,
+				A6F1CRE00000000000000009 /* iTermCreateLaunchCommand.swift */,
+			);
+			name = Create;
+			sourceTree = "<group>";
+		};
 		A6F1LES0000000000000021 /* Sidebar */ = {
 			isa = PBXGroup;
 			children = (
@@ -17939,6 +17973,12 @@
 				A6F1L1B00000000000000012 /* library.css in Resources */,
 				A6F1L1B00000000000000013 /* library.js in Resources */,
 				A6F1L1B00000000000000014 /* tokens.css in Resources */,
+				A6F1CRE00000000000000101 /* create.html in Resources */,
+				A6F1CRE00000000000000102 /* create.css in Resources */,
+				A6F1CRE00000000000000103 /* create.js in Resources */,
+				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
+				A6F1CRE00000000000000105 /* GeistMono-Variable.ttf in Resources */,
+				A6F1CRE00000000000000106 /* Geist-OFL.txt in Resources */,
 				A6F1LES0000000000000017 /* circular.png in Resources */,
 				A6F31A40295BC61F00C1A51E /* uniE0D0_PowerlineExtraSymbols.pdf in Resources */,
 				A65429A720BE7ECE00CE71B1 /* ScriptIcon.png in Resources */,
@@ -18444,6 +18484,12 @@
 				A6F1L1B00000000000000012 /* library.css in Resources */,
 				A6F1L1B00000000000000013 /* library.js in Resources */,
 				A6F1L1B00000000000000014 /* tokens.css in Resources */,
+				A6F1CRE00000000000000101 /* create.html in Resources */,
+				A6F1CRE00000000000000102 /* create.css in Resources */,
+				A6F1CRE00000000000000103 /* create.js in Resources */,
+				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
+				A6F1CRE00000000000000105 /* GeistMono-Variable.ttf in Resources */,
+				A6F1CRE00000000000000106 /* Geist-OFL.txt in Resources */,
 				A6F1LES0000000000000017 /* circular.png in Resources */,
 				A6D693E92E41446B005E9AFE /* monitor-play.js in Resources */,
 				A61220EB2E106F9800F48E64 /* adblock-css-injection.js in Resources */,
@@ -19496,6 +19542,12 @@
 				A6F1L1B00000000000000012 /* library.css in Resources */,
 				A6F1L1B00000000000000013 /* library.js in Resources */,
 				A6F1L1B00000000000000014 /* tokens.css in Resources */,
+				A6F1CRE00000000000000101 /* create.html in Resources */,
+				A6F1CRE00000000000000102 /* create.css in Resources */,
+				A6F1CRE00000000000000103 /* create.js in Resources */,
+				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
+				A6F1CRE00000000000000105 /* GeistMono-Variable.ttf in Resources */,
+				A6F1CRE00000000000000106 /* Geist-OFL.txt in Resources */,
 				A6F1LES0000000000000017 /* circular.png in Resources */,
 				A6CB24A72C68149100005824 /* it2getvar in Resources */,
 				A68BADFC1E0DD52F00E4BB7B /* Touch Bar Function Keys@2x.png in Resources */,
@@ -20550,6 +20602,9 @@
 				A6F1L1B00000000000000015 /* iTermSessionLibraryView.swift in Sources */,
 				A6F1L1B00000000000000016 /* iTermSessionLibraryIndexSource.swift in Sources */,
 				A6F1L1B00000000000000017 /* iTermSessionLibraryActions.swift in Sources */,
+				A6F1CRE00000000000000107 /* iTermCreateBriefView.swift in Sources */,
+				A6F1CRE00000000000000108 /* iTermCreateBriefStore.swift in Sources */,
+				A6F1CRE00000000000000109 /* iTermCreateLaunchCommand.swift in Sources */,
 				A6A3CE172E3844CC00710B09 /* TerminalWindowSizeHelper.swift in Sources */,
 				A6A4867220B67AB800493302 /* PointerPreferencesViewController.m in Sources */,
 				A67C44E8211E24F6004EDB1C /* PSMMinimalTabStyle.m in Sources */,

@@ -17,6 +17,7 @@
 #import "iTermWorkspaceMainHeaderView.h"
 #import "NSColor+iTerm.h"
 #import "NSEvent+iTerm.h"
+#import "NSFileManager+iTerm.h"
 #import "NSObject+iTerm.h"
 #import "NSTextField+iTerm.h"
 #import "NSView+RecursiveDescription.h"
@@ -383,6 +384,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
     iTermTitlebarOverlayViewDelegate,
     iTermWorkspaceSidecarViewDelegate,
     iTermSessionLibraryViewDelegate,
+    iTermCreateBriefViewDelegate,
     iTermWorkspaceMarkdownPreviewViewDelegate,
     iTermWorkspaceRailIconStripViewDelegate,
     iTermWorkspaceFilesTreeViewDelegate,
@@ -605,10 +607,13 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 @end
 
 // Compact left rail: Obsidian-style full-height icon strip. Destinations are
-// Aurelian's (Workspace / Operator / Create / Plugins), not a tool clone.
+// Aurelian's (Workspace / Operator / Plugins), not a tool clone; Create opens
+// the brief.
 @protocol iTermWorkspaceRailIconStripViewDelegate<NSObject>
 - (void)railIconStripDidRequestExpand:(NSView *)strip;
 - (void)railIconStrip:(NSView *)strip didSelectFacet:(NSString *)facet;
+- (void)railIconStripDidRequestCreate:(NSView *)strip;
+- (BOOL)railIconStripCreateVisible:(NSView *)strip;
 - (void)railIconStripDidSelectPlugins:(NSView *)strip;
 - (void)railIconStripDidRequestFiles:(NSView *)strip;
 - (void)railIconStripDidRequestSettings:(NSView *)strip fromButton:(NSButton *)button;
@@ -698,14 +703,16 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 
     const BOOL light = iTermWorkspaceChromeUsesLightThemeForView(self);
     const BOOL pluginsOn = [self.stripDelegate railIconStripPluginsSelected:self];
+    const BOOL createOn = [self.stripDelegate railIconStripCreateVisible:self];
     NSString *facet = [self.stripDelegate railIconStripSelectedFacet:self] ?: @"workspace";
     NSButton *selectedButton = nil;
-    if (pluginsOn) {
+    if (createOn) {
+        // The brief is what is in front while it is open.
+        selectedButton = _createButton;
+    } else if (pluginsOn) {
         selectedButton = _pluginsButton;
     } else if ([facet isEqualToString:@"operator"]) {
         selectedButton = _operatorButton;
-    } else if ([facet isEqualToString:@"create"]) {
-        selectedButton = _createButton;
     } else {
         selectedButton = _workspaceButton;
     }
@@ -729,11 +736,13 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 
 - (void)reload {
     const BOOL pluginsOn = [self.stripDelegate railIconStripPluginsSelected:self];
+    const BOOL createOn = [self.stripDelegate railIconStripCreateVisible:self];
     NSString *facet = [self.stripDelegate railIconStripSelectedFacet:self] ?: @"workspace";
+    const BOOL facetShown = !pluginsOn && !createOn;
     [self styleButton:_expandButton key:@"expand" selected:NO];
-    [self styleButton:_workspaceButton key:@"workspace" selected:!pluginsOn && [facet isEqualToString:@"workspace"]];
-    [self styleButton:_operatorButton key:@"operator" selected:!pluginsOn && [facet isEqualToString:@"operator"]];
-    [self styleButton:_createButton key:@"create" selected:!pluginsOn && [facet isEqualToString:@"create"]];
+    [self styleButton:_workspaceButton key:@"workspace" selected:facetShown && [facet isEqualToString:@"workspace"]];
+    [self styleButton:_operatorButton key:@"operator" selected:facetShown && [facet isEqualToString:@"operator"]];
+    [self styleButton:_createButton key:@"create" selected:createOn];
     [self styleButton:_pluginsButton key:@"plugins" selected:pluginsOn];
     [self styleButton:_filesButton key:@"files" selected:NO];
     [self styleButton:_settingsButton key:@"settings" selected:NO];
@@ -766,7 +775,7 @@ static NSString *const iTermWorkspaceSidecarMenuActionOpenSourceFolder = @"openS
 }
 
 - (void)create:(id)sender {
-    [self.stripDelegate railIconStrip:self didSelectFacet:@"create"];
+    [self.stripDelegate railIconStripDidRequestCreate:self];
 }
 
 - (void)plugins:(id)sender {
@@ -9729,6 +9738,10 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     iTermSessionLibraryView *_workspaceLibraryView;
     BOOL _workspaceLibraryVisible;
     __weak NSResponder *_workspaceLibraryPreviousFirstResponder;
+    NSPanel *_workspaceCreateWindow;
+    iTermCreateBriefView *_workspaceCreateView;
+    BOOL _workspaceCreateVisible;
+    __weak NSResponder *_workspaceCreatePreviousFirstResponder;
 }
 
 - (NSColor *)workspaceFloatingSidecarToggleGlyphColor {
@@ -10764,6 +10777,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 - (void)workspaceTransparencyDidChange:(NSNotification *)notification {
     [self setWorkspaceBackingColor:iTermWorkspaceMainViewBackgroundColorForView(self, 1)];
     [self updateWorkspaceLibraryAppearance];
+    [self updateWorkspaceCreateAppearance];
     [self layoutWorkspaceTerminalWell];
     [_workspaceMainHeaderView setNeedsDisplay:YES];
     [self.workspaceRailIconStrip setNeedsDisplay:YES];
@@ -10773,6 +10787,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 - (void)workspaceMainViewThemeDidChange:(NSNotification *)notification {
     [self updateWorkspaceMainViewTheme];
     [self updateWorkspaceLibraryAppearance];
+    [self updateWorkspaceCreateAppearance];
     // The Hairlines switch posts this too. The left chrome edge is shown or
     // hidden only when it is laid out, and setNeedsLayout: alone never lays
     // it out here (this view has no -layout of its own).
@@ -11081,6 +11096,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 - (void)shutdown {
     [_workspaceLibraryView stopObservingIndex];
     [self detachWorkspaceLibraryWindow];
+    [self detachWorkspaceCreateWindow];
     [self detachWorkspaceSidecarWindow];
     [self detachWorkspaceMarkdownPreviewWindow];
     [_toolbelt shutdown];
@@ -12041,6 +12057,16 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     [self railIconStripExpandLabeledRail];
 }
 
+- (void)railIconStripDidRequestCreate:(NSView *)strip {
+    (void)strip;
+    [NSApp sendAction:@selector(toggleWorkspaceCreate:) to:nil from:self];
+}
+
+- (BOOL)railIconStripCreateVisible:(NSView *)strip {
+    (void)strip;
+    return _workspaceCreateVisible;
+}
+
 - (void)railIconStripDidSelectPlugins:(NSView *)strip {
     [self.workspaceRailView selectSidebarPlugins];
     [self railIconStripExpandLabeledRail];
@@ -12097,8 +12123,8 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
             ?: [self railStripSymbolNamed:@"internaldrive" description:@"Files"];
     }
     if ([key isEqualToString:@"settings"]) {
-        return [self railStripSymbolNamed:@"circle.lefthalf.filled" description:@"Appearance"]
-            ?: [self railStripSymbolNamed:@"paintpalette" description:@"Appearance"];
+        return [self railStripSymbolNamed:@"paintpalette" description:@"Appearance"]
+            ?: [self railStripSymbolNamed:@"circle.lefthalf.filled" description:@"Appearance"];
     }
     return nil;
 }
@@ -12283,6 +12309,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     if (_workspaceLibraryVisible || !self.window) {
         return;
     }
+    [self hideWorkspaceCreate];
     _workspaceLibraryVisible = YES;
     _workspaceLibraryPreviousFirstResponder = self.window.firstResponder;
     [self workspaceLibraryWindow];
@@ -12395,6 +12422,152 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     [self.delegate rootTerminalView:self didRequestResumeArcAtPath:path];
 }
 
+#pragma mark - Create
+
+// Create (the rail's Create row, ⇧⌘N) is the brief: what an agent should do,
+// what it should read, and where it runs. It is hosted as the Library is, in a
+// child window of its own right of the rail, by the same compositing rule; the
+// two never show at once. The brief's draft (text and attachments) survives
+// closing it, and keyboard focus returns where it was.
+
+- (BOOL)workspaceCreateVisible {
+    return _workspaceCreateVisible;
+}
+
+- (void)toggleWorkspaceCreateWithProjects:(NSArray<NSDictionary<NSString *, NSString *> *> *)projects
+                             activeFolder:(NSString *)activeFolder {
+    if (_workspaceCreateVisible) {
+        [self hideWorkspaceCreate];
+    } else {
+        [self showWorkspaceCreateWithProjects:projects activeFolder:activeFolder];
+    }
+}
+
+- (void)showWorkspaceCreateWithProjects:(NSArray<NSDictionary<NSString *, NSString *> *> *)projects
+                           activeFolder:(NSString *)activeFolder {
+    if (_workspaceCreateVisible || !self.window) {
+        return;
+    }
+    [self hideWorkspaceLibrary];
+    _workspaceCreateVisible = YES;
+    _workspaceCreatePreviousFirstResponder = self.window.firstResponder;
+    [self workspaceCreateWindow];
+    [self updateWorkspaceCreateAppearance];
+    [_workspaceCreateView setProjects:projects ?: @[] activeFolder:activeFolder];
+    [self layoutWorkspaceSidecar];
+    [_workspaceCreateWindow makeKeyWindow];
+    [_workspaceCreateView focusPage];
+    // The rail's Create row and the icon strip show the brief open.
+    [self.workspaceRailView reloadData];
+    [self.workspaceRailIconStrip reload];
+}
+
+- (void)hideWorkspaceCreate {
+    if (!_workspaceCreateVisible) {
+        return;
+    }
+    _workspaceCreateVisible = NO;
+    [self layoutWorkspaceSidecar];
+    // However it closed (Esc, Create, a sent brief, a tab chosen), say so.
+    [self.workspaceRailView reloadData];
+    [self.workspaceRailIconStrip reload];
+    NSResponder *previous = _workspaceCreatePreviousFirstResponder;
+    _workspaceCreatePreviousFirstResponder = nil;
+    if (self.window.isVisible) {
+        [self.window makeKeyWindow];
+        if ([previous isKindOfClass:NSView.class] && ((NSView *)previous).window == self.window) {
+            [self.window makeFirstResponder:previous];
+        }
+    }
+}
+
+- (NSWindow *)workspaceCreateWindow {
+    if (_workspaceCreateWindow) {
+        return _workspaceCreateWindow;
+    }
+    NSString *briefs = [[[NSFileManager defaultManager] applicationSupportDirectory] stringByAppendingPathComponent:@"Briefs"];
+    _workspaceCreateView = [[iTermCreateBriefView alloc] initWithFrame:NSMakeRect(0, 0, 640, 480) briefsFolder:briefs];
+    _workspaceCreateView.delegate = self;
+    // The sidecar's panel class: borderless, and menu shortcuts still reach
+    // the terminal window while the brief is key.
+    NSPanel *panel = [[iTermWorkspaceSidecarPanel alloc] initWithContentRect:NSMakeRect(0, 0, 640, 480)
+                                                                   styleMask:NSWindowStyleMaskBorderless
+                                                                     backing:NSBackingStoreBuffered
+                                                                       defer:YES];
+    panel.releasedWhenClosed = NO;
+    panel.hidesOnDeactivate = NO;
+    panel.floatingPanel = NO;
+    panel.becomesKeyOnlyIfNeeded = YES;
+    panel.hasShadow = NO;
+    panel.contentView = _workspaceCreateView;
+    _workspaceCreateView.frame = ((NSView *)panel.contentView).bounds;
+    _workspaceCreateView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    _workspaceCreateWindow = panel;
+    return panel;
+}
+
+// The Library's ground and theme, so the brief reads as the same surface.
+- (void)updateWorkspaceCreateAppearance {
+    if (!_workspaceCreateWindow) {
+        return;
+    }
+    _workspaceCreateWindow.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
+    _workspaceCreateWindow.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
+    NSString *chromeTheme = iTermWorkspaceChromeCurrentTheme();
+    NSString *theme = iTermWorkspaceThemeIsPaired(chromeTheme) ? chromeTheme
+        : (iTermWorkspaceChromeUsesLightThemeForView(self) ? @"light" : @"dark");
+    [_workspaceCreateView setPageTheme:theme
+                                  zoom:iTermWorkspaceChromeScale()
+                             hairlines:iTermWorkspaceChromeShowsHairlines()
+                            laneHeight:[self workspaceMainHeaderHeight]];
+}
+
+- (void)layoutWorkspaceCreate {
+    NSWindow *parentWindow = self.window;
+    if (!_workspaceCreateVisible || !parentWindow) {
+        [self detachWorkspaceCreateWindow];
+        return;
+    }
+    NSWindow *panel = [self workspaceCreateWindow];
+    // The Library's frame: right of the rail, full height, with the same
+    // one-pixel seam cover.
+    const CGFloat seamCoverWidth = 1.0 / MAX(1, parentWindow.backingScaleFactor);
+    const NSRect localRect = NSMakeRect([self workspaceRailWidth],
+                                        0,
+                                        [self workspaceSidecarExpandedWidth] + seamCoverWidth,
+                                        NSHeight(self.bounds));
+    const NSRect screenRect = [parentWindow convertRectToScreen:[self convertRect:localRect toView:nil]];
+    [panel setFrame:screenRect display:YES];
+    if (panel.parentWindow != parentWindow) {
+        [self detachWorkspaceCreateWindow];
+        [parentWindow addChildWindow:panel ordered:NSWindowAbove];
+    }
+    [panel orderFront:nil];
+}
+
+- (void)detachWorkspaceCreateWindow {
+    if (_workspaceCreateWindow.parentWindow) {
+        [_workspaceCreateWindow.parentWindow removeChildWindow:_workspaceCreateWindow];
+    }
+    [_workspaceCreateWindow orderOut:nil];
+}
+
+- (void)createBriefViewDidRequestClose:(iTermCreateBriefView *)view {
+    [self hideWorkspaceCreate];
+}
+
+- (NSString *)createBriefView:(iTermCreateBriefView *)view commandForAgent:(NSString *)agent {
+    return [self.delegate rootTerminalView:self commandForBriefAgent:agent];
+}
+
+- (void)createBriefView:(iTermCreateBriefView *)view
+       didSubmitCommand:(NSString *)command
+            inDirectory:(NSString *)directory
+                  agent:(NSString *)agent {
+    [self hideWorkspaceCreate];
+    [self.delegate rootTerminalView:self didSubmitBriefCommand:command inDirectory:directory agent:agent];
+}
+
 // An expanded sidecar replaces everything right of the rail; it does not cover
 // it. With Transparency its panel is see-through, so what it replaces must not
 // draw at all, or the terminal's text and the Files panel show through it.
@@ -12412,9 +12585,9 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 - (void)layoutWorkspaceSidecar {
     const CGFloat sidecarWidth = [self workspaceSidecarWidth];
     NSWindow *parentWindow = self.window;
-    // The Library takes the expanded sidecar's place; the sidecar steps out
-    // untouched while it shows and returns as it was.
-    const BOOL libraryShowing = _workspaceLibraryVisible && parentWindow != nil;
+    // The Library, or Create, takes the expanded sidecar's place; the sidecar
+    // steps out untouched while one shows and returns as it was.
+    const BOOL libraryShowing = (_workspaceLibraryVisible || _workspaceCreateVisible) && parentWindow != nil;
     [self setWorkspaceColumnReplacedByExpandedSidecar:((self.workspaceSidecarExpanded &&
                                                         sidecarWidth > 0 &&
                                                         !_workspaceDesignLabBackFaceActive &&
@@ -12470,6 +12643,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
         [panel orderFront:nil];
     }
     [self layoutWorkspaceLibrary];
+    [self layoutWorkspaceCreate];
 
     // The tab-bar height getter never returns 0, so gate the chrome offset on
     // actual visibility — with the top tab cards retired, an unguarded offset

@@ -1,7 +1,25 @@
 /* 2041 web tokens: the one source of ink, fills, type and spacing for the
-   sidebar and the Library, so the two read as one surface in every theme.
+   sidebar, the Library and Create, so they read as one surface in every theme.
    Native code sets data-theme (light, dark, graphite, carbon) and
    data-hairlines on <html>; the native rail and panels paint the ground. */
+
+/* Geist and Geist Mono (v1.10.0, variable weight), bundled beside this file.
+   SIL Open Font License 1.1: Geist-OFL.txt ships with them. Local files, so
+   they block for the moment they take rather than flashing a fallback. */
+@font-face {
+  font-family: "Geist";
+  src: url("Geist-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("GeistMono-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
 
 /* Structural rules (between sections) draw in --sb-rule, clear unless the
    workspace Hairlines switch is on. A rule keeps its own space either way, so
@@ -40,17 +58,18 @@ html[data-hairlines="on"] {
   --sb-live: rgba(20, 20, 20, 0.72);
   --sb-accent-bar: rgba(20, 20, 20, 0.55);
 
-  --sb-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+  --sb-font: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
     system-ui, sans-serif;
-  --sb-mono: ui-monospace, "SF Mono", Menlo, monospace;
-  /* Design Lab chrome: 13 regular titles, 12 dim descriptions, 9px tracked
-     mono eyebrows, 10px mono paths. Weight 400 at rest; 500 when selected.
-     --sb-zoom is App zoom (native chrome scale). */
+  /* Mono is for data (paths, counts, sizes, shortcuts), never for labels. */
+  --sb-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  /* Design Lab chrome: 13 regular titles, 12 dim descriptions, 12px
+     sentence-case section labels, 10px mono paths. Weight 400 at rest; 500
+     when selected. --sb-zoom is App zoom (native chrome scale). */
   --sb-zoom: 1;
   --sb-size: calc(13px * var(--sb-zoom));
   --sb-size-sm: calc(12px * var(--sb-zoom));
   --sb-size-xs: calc(10px * var(--sb-zoom));
-  --sb-eyebrow-size: calc(9px * var(--sb-zoom));
+  --sb-eyebrow-size: calc(12px * var(--sb-zoom));
   --sb-title-weight: 400;
   --sb-row-weight: 400;
   --sb-strong-weight: 500;

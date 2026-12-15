@@ -1,0 +1,320 @@
+/* 2041 Create: the brief (plan 2026-12-15, Phase 1). Ink, type and fills come
+   from tokens.css; the native panel paints the ground, so the page draws none.
+   One composer: the brief, what it should read, and how it runs. Lines are
+   hairlines; the one filled control is Create. */
+
+html {
+  /* The ink of text set on ink (the Create button): the ground's own tone. */
+  --create-on-ink: #1b1b19;
+  --create-radius: calc(4px * var(--sb-zoom));
+  --create-hairline-strong: rgba(221, 220, 218, 0.16);
+}
+html[data-theme="light"] {
+  --create-on-ink: #ffffff;
+  --create-hairline-strong: rgba(27, 27, 26, 0.16);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  color: var(--sb-ink);
+  font-family: var(--sb-font);
+  font-size: var(--sb-size);
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.create {
+  height: 100%;
+  overflow-y: auto;
+  padding: calc(var(--create-lane, 0px) + 12vh) 72px 48px;
+}
+
+.create::-webkit-scrollbar {
+  width: 3px;
+}
+.create::-webkit-scrollbar-track {
+  background: transparent;
+}
+.create::-webkit-scrollbar-thumb {
+  background: var(--sb-scrollbar);
+  border-radius: 2px;
+}
+
+.create-head,
+.composer,
+.create-consequence,
+.create-notice {
+  max-width: calc(720px * var(--sb-zoom));
+}
+
+/* The project is the title: where the brief runs. Speaking volume, regular. */
+.create-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--create-radius);
+  background: transparent;
+  color: var(--sb-ink);
+  font: inherit;
+  font-size: calc(40px * var(--sb-zoom));
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.create-project:hover {
+  background: var(--sb-hover);
+}
+.create-project:focus-visible,
+.control:focus-visible,
+.attachment-remove:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--create-hairline-strong);
+}
+.create-project-chevron {
+  display: inline-flex;
+  width: calc(14px * var(--sb-zoom));
+  height: calc(14px * var(--sb-zoom));
+  color: var(--sb-ink-muted);
+}
+.create-project-chevron svg {
+  width: 100%;
+  height: 100%;
+}
+
+.create-path {
+  margin: 8px 0 28px;
+  color: var(--sb-ink-secondary);
+  font-family: var(--sb-mono);
+  font-size: var(--sb-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* One composer, drawn by one hairline. A drop over it shows as a firmer line. */
+.composer {
+  border: 1px solid var(--create-hairline-strong);
+  border-radius: calc(8px * var(--sb-zoom));
+}
+.composer.is-dropping {
+  border-color: var(--sb-ink-secondary);
+}
+
+.composer-text {
+  display: block;
+  width: 100%;
+  min-height: calc(96px * var(--sb-zoom));
+  max-height: 46vh;
+  margin: 0;
+  padding: 18px 20px 6px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--sb-ink);
+  font: inherit;
+  font-size: calc(16px * var(--sb-zoom));
+  line-height: 1.65;
+  caret-color: var(--sb-ink);
+}
+.composer-text::placeholder {
+  color: var(--sb-ink-muted);
+}
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 20px 18px;
+}
+.attachments:empty {
+  display: none;
+}
+
+/* A picture shows itself; anything else is a line with its name. */
+.attachment-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: calc(132px * var(--sb-zoom));
+}
+.attachment-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(86px * var(--sb-zoom));
+  border: 1px solid var(--create-hairline-strong);
+  border-radius: var(--create-radius);
+  background: var(--sb-field-bg);
+  overflow: hidden;
+  color: var(--sb-ink-muted);
+}
+.attachment-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.attachment-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--sb-size-sm);
+}
+.attachment-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment-detail {
+  flex: 0 0 auto;
+  color: var(--sb-ink-muted);
+  font-family: var(--sb-mono);
+  font-size: var(--sb-size-xs);
+}
+.attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  height: calc(32px * var(--sb-zoom));
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--create-hairline-strong);
+  border-radius: var(--create-radius);
+  font-size: var(--sb-size-sm);
+}
+.attachment-chip .attachment-name {
+  max-width: calc(260px * var(--sb-zoom));
+}
+.attachment-glyph {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: var(--sb-mark);
+  height: var(--sb-mark);
+  color: var(--sb-ink-secondary);
+}
+.attachment-glyph svg,
+.control-glyph svg,
+.attachment-remove svg {
+  width: 100%;
+  height: 100%;
+}
+.attachment-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: calc(18px * var(--sb-zoom));
+  height: calc(18px * var(--sb-zoom));
+  padding: 3px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sb-ink-muted);
+}
+.attachment-remove:hover {
+  background: var(--sb-hover);
+  color: var(--sb-ink);
+}
+.attachment-card .attachment-remove {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+}
+
+.composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--sb-hairline);
+}
+.composer-bar-start,
+.composer-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.composer-status {
+  color: var(--sb-ink-muted);
+  font-size: var(--sb-size-sm);
+}
+
+/* Controls: square, the height of a line, drawn by a hairline. */
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: calc(30px * var(--sb-zoom));
+  padding: 0 11px;
+  border: 1px solid var(--create-hairline-strong);
+  border-radius: var(--create-radius);
+  background: transparent;
+  color: var(--sb-ink);
+  font: inherit;
+  font-size: calc(12.5px * var(--sb-zoom));
+  white-space: nowrap;
+}
+.control:hover {
+  background: var(--sb-hover);
+}
+.control-glyph {
+  display: inline-flex;
+  width: calc(11px * var(--sb-zoom));
+  height: calc(11px * var(--sb-zoom));
+  color: var(--sb-ink-secondary);
+}
+.control--primary {
+  border-color: transparent;
+  background: var(--sb-ink);
+  color: var(--create-on-ink);
+  font-weight: 500;
+}
+.control--primary:hover {
+  background: var(--sb-ink);
+  opacity: 0.88;
+}
+.control--primary:disabled {
+  opacity: 0.35;
+}
+.control-key {
+  font-family: var(--sb-mono);
+  font-size: var(--sb-size-xs);
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.create-consequence {
+  margin: 12px 0 0;
+  color: var(--sb-ink-secondary);
+  font-size: var(--sb-size-sm);
+}
+.create-consequence code {
+  color: var(--sb-ink);
+  font-family: var(--sb-mono);
+  font-size: var(--sb-size-xs);
+}
+
+.create-notice {
+  margin: 8px 0 0;
+  color: var(--sb-ink);
+  font-size: var(--sb-size-sm);
+}

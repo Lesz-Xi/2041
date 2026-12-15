@@ -359,6 +359,57 @@ typedef NS_ENUM(int, iTermShouldHaveTitleSeparator) {
 - (NSString *)workspaceSidecarWorkspaceNameForDirectory:(NSString *)directory;
 @end
 
+#pragma mark - Launch command line
+
+// A tab's command line is not read by a shell. iTerm2 expands it as an
+// interpolated string (backslash escapes are unescaped, and \( ) runs an
+// expression), then splits it with -componentsInShellCommand, which treats a
+// backslash inside single quotes as an escape, as no POSIX shell does. POSIX
+// quoting nested inside it falls out of step: a folder or file name holding a
+// quote or a backslash could break the command or run part of it. So the
+// command line is a constant, the folder, the command and the shell travel in
+// the environment, which nothing parses, and the shell reads each once.
+static NSString *const iTermWorkspaceLaunchDirectoryVariable = @"AURELIAN_LAUNCH_DIRECTORY";
+static NSString *const iTermWorkspaceLaunchCommandVariable = @"AURELIAN_LAUNCH_COMMAND";
+static NSString *const iTermWorkspaceLaunchShellVariable = @"AURELIAN_LAUNCH_SHELL";
+
+// The user's shell, when its path is plain enough to stand on the command line
+// unquoted; otherwise zsh, macOS's own.
+static NSString *iTermWorkspaceLaunchShell(void) {
+    NSString *shell = [NSProcessInfo processInfo].environment[@"SHELL"];
+    NSCharacterSet *plain = [NSCharacterSet characterSetWithCharactersInString:
+                             @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+"];
+    if (![shell hasPrefix:@"/"] || [shell rangeOfCharacterFromSet:plain.invertedSet].location != NSNotFound) {
+        return @"/bin/zsh";
+    }
+    return shell;
+}
+
+// The command line for a tab that starts in `directory`, runs `command` (shell
+// text, quoted once for a POSIX shell) when there is one, and then leaves an
+// interactive login shell. `*environment` gets the variables the line reads.
+static NSString *iTermWorkspaceLaunchCommandLine(NSString *directory, NSString *command, NSDictionary **environment) {
+    NSString *shell = iTermWorkspaceLaunchShell();
+    NSMutableDictionary *variables = [NSMutableDictionary dictionary];
+    variables[iTermWorkspaceLaunchDirectoryVariable] = directory ?: NSHomeDirectory();
+    variables[iTermWorkspaceLaunchShellVariable] = shell;
+    NSString *script;
+    if (command.length) {
+        variables[iTermWorkspaceLaunchCommandVariable] = command;
+        script = @"cd \"$AURELIAN_LAUNCH_DIRECTORY\" && eval \"$AURELIAN_LAUNCH_COMMAND\"; "
+                 @"exec env -u AURELIAN_LAUNCH_DIRECTORY -u AURELIAN_LAUNCH_COMMAND -u AURELIAN_LAUNCH_SHELL "
+                 @"\"$AURELIAN_LAUNCH_SHELL\" -l -i";
+    } else {
+        script = @"cd \"$AURELIAN_LAUNCH_DIRECTORY\" && "
+                 @"exec env -u AURELIAN_LAUNCH_DIRECTORY -u AURELIAN_LAUNCH_SHELL \"$AURELIAN_LAUNCH_SHELL\" -l -i";
+    }
+    if (environment) {
+        *environment = variables;
+    }
+    // No quote, backslash or user text: it reads the same to iTerm2 and to a shell.
+    return [NSString stringWithFormat:@"%@ -l -i -c '%@'", shell, script];
+}
+
 @implementation PseudoTerminal {
     ////////////////////////////////////////////////////////////////////////////
     // Aurelian Console: live watcher for <workspace>/.aurelian/ledger so a
@@ -7459,8 +7510,9 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         [_workspaceController noteTabSelected:tab];
         [self updateWorkspaceRail];
         [_contentView restoreWorkspaceSidecarFromExpandedModeForTerminalTabSelection];
-        // Choosing a terminal tab means looking at it: the Library steps aside.
+        // Choosing a terminal tab means looking at it: the Library and the brief step aside.
         [_contentView hideWorkspaceLibrary];
+        [_contentView hideWorkspaceCreate];
         [self focusCurrentSessionAfterWorkspaceChromeToggle];
     }
     [tab didSelectTab];
@@ -10779,6 +10831,52 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
                                           liveArcs:[self workspaceLibraryLiveArcs]];
 }
 
+// Create: the rail's Create row, the icon strip and ⇧⌘N open the brief on the
+// active tab's folder, or close it.
+- (IBAction)toggleWorkspaceCreate:(id)sender {
+    (void)sender;
+    NSMutableArray<NSDictionary<NSString *, NSString *> *> *projects = [NSMutableArray array];
+    for (iTermAurelianProject *project in [iTermAurelianProjectsModel sharedInstance].orderedProjects) {
+        if (project.path.length) {
+            [projects addObject:@{ @"title": project.displayTitle ?: @"", @"path": project.path }];
+        }
+    }
+    [_contentView toggleWorkspaceCreateWithProjects:projects
+                                       activeFolder:self.currentSession.currentLocalWorkingDirectory];
+}
+
+- (void)workspaceRailViewDidRequestCreate:(iTermWorkspaceRailView *)railView {
+    (void)railView;
+    [self toggleWorkspaceCreate:nil];
+}
+
+- (BOOL)workspaceRailViewCreateVisible:(iTermWorkspaceRailView *)railView {
+    (void)railView;
+    return _contentView.workspaceCreateVisible;
+}
+
+- (NSString *)rootTerminalView:(iTermRootTerminalView *)sender commandForBriefAgent:(NSString *)agent {
+    (void)sender;
+    return [self workspaceRailCommandForAgentIdentifier:agent];
+}
+
+// A sealed brief: a new tab in its folder runs the agent on it, filed under the
+// project when the folder is one.
+- (void)rootTerminalView:(iTermRootTerminalView *)sender
+   didSubmitBriefCommand:(NSString *)command
+             inDirectory:(NSString *)directory
+                   agent:(NSString *)agent {
+    (void)sender;
+    if (!command.length || !directory.length) {
+        return;
+    }
+    iTermAurelianProject *project = [[iTermAurelianProjectsModel sharedInstance] projectForPath:directory];
+    if (project.identifier.length) {
+        self.pendingNewTabProjectIdentifier = project.identifier;
+    }
+    [self workspaceRailLaunchInDirectory:directory command:command agentIdentifier:agent];
+}
+
 // The session file a Twin-Sparrow tab announces (OSC 1337 SetUserVar), or nil.
 + (NSString *)workspaceLibraryArcOfSession:(PTYSession *)session {
     id announced = [session.variablesScope valueForVariableName:@"user.twinSparrowSession"];
@@ -11630,17 +11728,12 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
         return NO;
     }
 
-    NSString *shell = [NSProcessInfo processInfo].environment[@"SHELL"] ?: @"/bin/zsh";
-    NSString *inner = [NSString stringWithFormat:@"cd %@ && exec %@ -l -i",
-                       [self workspaceRailShellQuoted:directory],
-                       [self workspaceRailShellQuoted:shell]];
-    NSString *command = [NSString stringWithFormat:@"%@ -l -i -c %@",
-                         [self workspaceRailShellQuoted:shell],
-                         [self workspaceRailShellQuoted:inner]];
+    NSDictionary *launchEnvironment = nil;
+    NSString *command = iTermWorkspaceLaunchCommandLine(directory, nil, &launchEnvironment);
     __weak __typeof(self) weakSelf = self;
     PTYSession *created = [self createTabWithProfile:profile
                                         withCommand:command
-                                        environment:nil
+                                        environment:launchEnvironment
                                            tabIndex:index
                                   previousDirectory:directory
                                              parent:sourceSession
@@ -12107,6 +12200,16 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 }
 
 - (void)workspaceRailLaunchInDirectory:(NSString *)directory command:(NSString *)command {
+    [self workspaceRailLaunchInDirectory:directory command:command agentIdentifier:nil];
+}
+
+// `agentIdentifier` names the agent the tab runs (a brief knows it); nil means
+// the last agent launched from the rail, as before. `command` is shell text,
+// quoted once; it never enters the tab's command line (see
+// iTermWorkspaceLaunchCommandLine).
+- (void)workspaceRailLaunchInDirectory:(NSString *)directory
+                               command:(NSString *)command
+                       agentIdentifier:(NSString *)agentIdentifier {
     Profile *profile = [[ProfileModel sharedInstance] defaultBookmark];
     if (!profile) {
         DLog(@"Workspace rail: no default profile; ignoring launch.");
@@ -12115,35 +12218,16 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     if (command.length) {
         profile = [self workspaceRailAgentProfileByEnablingMouseReporting:profile];
     }
-    NSString *shell = [NSProcessInfo processInfo].environment[@"SHELL"] ?: @"/bin/zsh";
     NSString *dir = directory.length ? directory : (self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory());
-    NSString *wrapped = nil;
-    if (command.length) {
-        // Keep the handoff in the single script passed to `-c`. Session launch
-        // parses `wrapped` directly into argv; a semicolon outside that quoted
-        // script would only become an unused positional argument, so the agent
-        // could exit without ever reaching the fallback shell.
-        NSString *inner = [NSString stringWithFormat:@"cd %@ && %@; exec %@ -l -i",
-                           [self workspaceRailShellQuoted:dir],
-                           command,
-                           [self workspaceRailShellQuoted:shell]];
-        wrapped = [NSString stringWithFormat:@"%@ -l -i -c %@",
-                   [self workspaceRailShellQuoted:shell],
-                   [self workspaceRailShellQuoted:inner]];
-    } else if (dir.length) {
-        // Interactive shell rooted in the chosen directory.
-        NSString *inner = [NSString stringWithFormat:@"cd %@ && exec %@ -l -i",
-                           [self workspaceRailShellQuoted:dir],
-                           shell];
-        wrapped = [NSString stringWithFormat:@"%@ -l -i -c %@",
-                   shell,
-                   [self workspaceRailShellQuoted:inner]];
-    }
+    // The agent's command (or none: an interactive shell in the folder) runs
+    // from the environment, and the fallback shell follows it either way.
+    NSDictionary *launchEnvironment = nil;
+    NSString *wrapped = iTermWorkspaceLaunchCommandLine(dir, command, &launchEnvironment);
 
     __weak __typeof(self) weakSelf = self;
     [self createTabWithProfile:profile
                    withCommand:wrapped
-                   environment:nil
+                   environment:launchEnvironment
                       tabIndex:nil
              previousDirectory:dir
                         parent:self.currentSession
@@ -12158,7 +12242,8 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
             PTYTab *newTab = [strongSelf tabForSession:newSession];
             newTab.aurelianLaunchKind = command.length ? @"agent" : @"shell";
             if (command.length) {
-                NSString *agentID = [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
+                NSString *agentID = agentIdentifier.length ? agentIdentifier
+                    : [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
                 if (agentID.length) {
                     newTab.aurelianAgentID = agentID;
                 }
