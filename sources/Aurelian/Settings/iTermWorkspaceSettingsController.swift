@@ -152,13 +152,13 @@ final class iTermWorkspaceSettingsController: NSObject {
 
     private func generalRows() -> [iTermSettingsRow] {
         let briefAgents = iTermCreateAgent.allCases.map { iTermSettingsOption(value: $0.rawValue, title: $0.title) }
-        let current = iTermCreateAgent(rawValue: UserDefaults.standard.string(forKey: Self.briefAgentDefaultsKey) ?? "") ?? .twinSparrow
+        let current = iTermCreateAgent(rawValue: iTermUserDefaults.userDefaults().string(forKey: Self.briefAgentDefaultsKey) ?? "") ?? .twinSparrow
         return [
             iTermSettingsRow(key: "general.agent", page: "general", title: "Agent for a brief",
                              detail: "Who a brief goes to. The brief remembers the last one you chose.",
                              control: .choice(briefAgents), value: current.rawValue,
                              set: { value in
-                                 UserDefaults.standard.set(value as? String, forKey: Self.briefAgentDefaultsKey)
+                                 iTermUserDefaults.userDefaults().set(value as? String, forKey: Self.briefAgentDefaultsKey)
                                  NotificationCenter.default.post(name: Self.briefAgentDidChangeNotification, object: nil)
                              }),
         ]
@@ -360,13 +360,13 @@ final class iTermWorkspaceSettingsController: NSObject {
                                         ? "Starts in a new tab; a brief follows it. Empty runs \(agent.id)."
                                         : "Starts in a new tab from the sidebar. Empty runs \(agent.id).",
                                     control: .text(placeholder: agent.id, maxLength: Self.agentCommandMaxLength),
-                                    value: UserDefaults.standard.string(forKey: key) ?? "",
+                                    value: iTermUserDefaults.userDefaults().string(forKey: key) ?? "",
                                     set: { value in
                                         let command = (value as? String) ?? ""
                                         if command.isEmpty {
-                                            UserDefaults.standard.removeObject(forKey: key)
+                                            iTermUserDefaults.userDefaults().removeObject(forKey: key)
                                         } else {
-                                            UserDefaults.standard.set(command, forKey: key)
+                                            iTermUserDefaults.userDefaults().set(command, forKey: key)
                                         }
                                     })
         }

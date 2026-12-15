@@ -36,7 +36,7 @@ final class iTermSessionLibraryIndexSource: NSObject {
     /// Twin-Sparrow's agent folder unless the NoSyncAurelianTwinSparrowAgentDir
     /// default names another (as Twin-Sparrow's own TWIN-SPARROW_CODING_AGENT_DIR does).
     @objc static func defaultIndexURL() -> URL {
-        let override = UserDefaults.standard.string(forKey: "NoSyncAurelianTwinSparrowAgentDir") ?? ""
+        let override = iTermUserDefaults.userDefaults().string(forKey: "NoSyncAurelianTwinSparrowAgentDir") ?? ""
         let agentDir = override.isEmpty
             ? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".twin-sparrow/agent")
             : URL(fileURLWithPath: (override as NSString).expandingTildeInPath)

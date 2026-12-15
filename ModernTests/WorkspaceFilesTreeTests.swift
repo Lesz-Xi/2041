@@ -12,7 +12,7 @@ final class WorkspaceFilesTreeTests: XCTestCase {
 
     override func tearDown() {
         try? FileManager.default.removeItem(atPath: root)
-        UserDefaults.standard.removeObject(forKey: "AurelianFilesTreeState.\((root as NSString).standardizingPath)")
+        iTermUserDefaults.userDefaults().removeObject(forKey: "AurelianFilesTreeState.\((root as NSString).standardizingPath)")
         super.tearDown()
     }
 

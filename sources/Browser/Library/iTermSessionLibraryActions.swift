@@ -134,7 +134,7 @@ final class iTermSessionLibraryActions: NSObject {
     @objc func purgeIfDue() {
         queue.async { [weak self] in
             guard let self else { return }
-            let defaults = UserDefaults.standard
+            let defaults = iTermUserDefaults.userDefaults()
             guard Self.purgeIsDue(last: defaults.object(forKey: Self.lastPurgeDefaultsKey) as? Date, now: Date()) else {
                 return
             }
@@ -196,7 +196,7 @@ final class iTermSessionLibraryActions: NSObject {
         }
         var environment = ["PATH": found.path, "HOME": NSHomeDirectory()]
         // The CLI acts on the folder the Library reads, not only the default one.
-        let agentDir = UserDefaults.standard.string(forKey: Self.agentDirDefaultsKey) ?? ""
+        let agentDir = iTermUserDefaults.userDefaults().string(forKey: Self.agentDirDefaultsKey) ?? ""
         if !agentDir.isEmpty {
             environment["TWIN-SPARROW_CODING_AGENT_DIR"] = (agentDir as NSString).expandingTildeInPath
         }
@@ -258,7 +258,7 @@ final class iTermSessionLibraryActions: NSObject {
         }
         let path = marked("aurelian-path").flatMap { $0.isEmpty ? nil : $0 }
             ?? "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-        let override = UserDefaults.standard.string(forKey: Self.cliDefaultsKey) ?? ""
+        let override = iTermUserDefaults.userDefaults().string(forKey: Self.cliDefaultsKey) ?? ""
         let cli = override.isEmpty ? marked("aurelian-cli") ?? "" : (override as NSString).expandingTildeInPath
         guard cli.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: cli) else {
             let tried = override.isEmpty ? "twin-sparrow on your shell's PATH" : cli

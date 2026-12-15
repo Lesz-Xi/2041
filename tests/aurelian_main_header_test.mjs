@@ -59,7 +59,7 @@ test("the header never paints outside its strip", () => {
 });
 
 test("the header is on by default and NoSyncWorkspaceMainHeader = NO hides it", () => {
-  assert.match(root, /- \(BOOL\)workspaceMainHeaderVisible \{\s*NSNumber \*enabled = \[NSUserDefaults\.standardUserDefaults objectForKey:@"NoSyncWorkspaceMainHeader"\];\s*return \(\(enabled == nil \|\| enabled\.boolValue\) &&/);
+  assert.match(root, /- \(BOOL\)workspaceMainHeaderVisible \{\s*NSNumber \*enabled = \[\[iTermUserDefaults userDefaults\] objectForKey:@"NoSyncWorkspaceMainHeader"\];\s*return \(\(enabled == nil \|\| enabled\.boolValue\) &&/);
   assert.doesNotMatch(root + header, /NoSyncWorkspaceMainHeaderDebug/);
 });
 

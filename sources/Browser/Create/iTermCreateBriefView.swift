@@ -154,7 +154,7 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
     @objc init(frame frameRect: NSRect, briefsFolder: String) {
         pageURL = Bundle.main.url(forResource: "create", withExtension: "html")
         store = iTermCreateBriefStore(root: URL(fileURLWithPath: briefsFolder, isDirectory: true))
-        agent = iTermCreateAgent(rawValue: UserDefaults.standard.string(forKey: Self.agentDefaultsKey) ?? "") ?? .twinSparrow
+        agent = iTermCreateAgent(rawValue: iTermUserDefaults.userDefaults().string(forKey: Self.agentDefaultsKey) ?? "") ?? .twinSparrow
         let proxy = iTermCreateBriefMessageProxy()
         let content = WKUserContentController()
         content.add(proxy, name: Self.messageName)
@@ -182,7 +182,7 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
                                                                object: nil,
                                                                queue: .main) { [weak self] _ in
             guard let self else { return }
-            self.agent = iTermCreateAgent(rawValue: UserDefaults.standard.string(forKey: Self.agentDefaultsKey) ?? "") ?? .twinSparrow
+            self.agent = iTermCreateAgent(rawValue: iTermUserDefaults.userDefaults().string(forKey: Self.agentDefaultsKey) ?? "") ?? .twinSparrow
             self.pushState()
         }
         loadPage()
@@ -452,7 +452,7 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
     @objc private func agentMenuItemChosen(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let chosen = iTermCreateAgent(rawValue: raw) else { return }
         agent = chosen
-        UserDefaults.standard.set(chosen.rawValue, forKey: Self.agentDefaultsKey)
+        iTermUserDefaults.userDefaults().set(chosen.rawValue, forKey: Self.agentDefaultsKey)
         pushState()
     }
 

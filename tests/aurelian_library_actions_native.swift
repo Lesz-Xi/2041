@@ -10,10 +10,17 @@
 // or writes ~/.twin-sparrow.
 import Foundation
 
-// Stand-ins for the app: the index's folder, read as the real source reads it, and logging.
+// Stand-ins for the app: its defaults (iTermUserDefaults, which honours -suite;
+// standard here), the index's folder, read as the real source reads it, and logging.
+final class iTermUserDefaults {
+    static func userDefaults() -> UserDefaults {
+        return UserDefaults.standard
+    }
+}
+
 final class iTermSessionLibraryIndexSource {
     static func defaultIndexURL() -> URL {
-        let folder = UserDefaults.standard.string(forKey: "NoSyncAurelianTwinSparrowAgentDir") ?? ""
+        let folder = iTermUserDefaults.userDefaults().string(forKey: "NoSyncAurelianTwinSparrowAgentDir") ?? ""
         return URL(fileURLWithPath: folder).appendingPathComponent("session-library.json")
     }
 }
@@ -84,7 +91,7 @@ struct LibraryActionsTest {
         """, cli)
         try! fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cli)
         // In memory only: nothing lands in a preferences file.
-        UserDefaults.standard.register(defaults: ["NoSyncAurelianTwinSparrowAgentDir": agent, "NoSyncAurelianTwinSparrowCLI": cli])
+        iTermUserDefaults.userDefaults().register(defaults: ["NoSyncAurelianTwinSparrowAgentDir": agent, "NoSyncAurelianTwinSparrowCLI": cli])
 
         // Paths: only <sessions>/<folder>/<file>.jsonl regular files (or the holding folder's, for a restore).
         check(live.hasPrefix("/private/") && A.validatedArcPath(live, held: false) == live, "a session file comes back exactly as sent, /private and all")

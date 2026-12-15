@@ -10547,7 +10547,7 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
         return;
     }
     NSString *currentGUID = self.currentSession.guid ?: @"";
-    NSString *filter = [[NSUserDefaults standardUserDefaults] stringForKey:kAurelianNodesFilterKey] ?: @"all";
+    NSString *filter = [[iTermUserDefaults userDefaults] stringForKey:kAurelianNodesFilterKey] ?: @"all";
 
     NSArray<iTermAurelianProject *> *registeredProjects = [iTermAurelianProjectsModel sharedInstance].orderedProjects;
     NSMutableDictionary<NSString *, NSMutableArray<NSDictionary *> *> *nodeRowsByProjectID = [NSMutableDictionary dictionary];
@@ -11306,7 +11306,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 }
 
 - (NSArray<NSString *> *)workspaceSidebarPinnedSessionGUIDs {
-    NSArray *stored = [[NSUserDefaults standardUserDefaults] stringArrayForKey:kAurelianPinnedSessionGUIDsKey];
+    NSArray *stored = [[iTermUserDefaults userDefaults] stringArrayForKey:kAurelianPinnedSessionGUIDsKey];
     return [stored isKindOfClass:NSArray.class] ? stored : @[];
 }
 
@@ -11327,7 +11327,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     } else {
         return;
     }
-    [[NSUserDefaults standardUserDefaults] setObject:guids forKey:kAurelianPinnedSessionGUIDsKey];
+    [[iTermUserDefaults userDefaults] setObject:guids forKey:kAurelianPinnedSessionGUIDsKey];
     [self updateWorkspaceSidebarLists];
 }
 
@@ -11357,7 +11357,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 // Session GUIDs in the order the user placed Recents rows. Global like the
 // pinned list; rows are keyed by GUID, so a window only matches its own.
 - (NSArray<NSString *> *)workspaceSidebarRecentsOrder {
-    NSArray *stored = [[NSUserDefaults standardUserDefaults] stringArrayForKey:kAurelianRecentsOrderGUIDsKey];
+    NSArray *stored = [[iTermUserDefaults userDefaults] stringArrayForKey:kAurelianRecentsOrderGUIDsKey];
     return stored ?: @[];
 }
 
@@ -11400,7 +11400,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
             [order addObject:guid];
         }
     }
-    [[NSUserDefaults standardUserDefaults] setObject:order.array forKey:kAurelianRecentsOrderGUIDsKey];
+    [[iTermUserDefaults userDefaults] setObject:order.array forKey:kAurelianRecentsOrderGUIDsKey];
     [self updateWorkspaceSidebarLists];
 }
 
@@ -12228,7 +12228,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
     didRequestNodesFilterMenuAtScreenRect:(NSRect)screenRect {
-    NSString *current = [[NSUserDefaults standardUserDefaults] stringForKey:kAurelianNodesFilterKey] ?: @"all";
+    NSString *current = [[iTermUserDefaults userDefaults] stringForKey:kAurelianNodesFilterKey] ?: @"all";
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Filter"];
     NSArray<NSArray<NSString *> *> *options = @[ @[ @"all", @"All" ], @[ @"shell", @"Shell" ], @[ @"agent", @"Agent" ] ];
     for (NSArray<NSString *> *opt in options) {
@@ -12245,7 +12245,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 
 - (void)workspaceSidebarSetNodesFilter:(NSMenuItem *)sender {
     if ([sender.representedObject isKindOfClass:NSString.class]) {
-        [[NSUserDefaults standardUserDefaults] setObject:sender.representedObject forKey:kAurelianNodesFilterKey];
+        [[iTermUserDefaults userDefaults] setObject:sender.representedObject forKey:kAurelianNodesFilterKey];
         [self refreshWorkspaceSidebarListsForAllTerminals];
     }
 }
@@ -12356,7 +12356,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     };
 
     // 1. Last-used shell directory
-    NSString *lastShell = [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastDirShell"];
+    NSString *lastShell = [[iTermUserDefaults userDefaults] stringForKey:@"NoSyncAurelianLaunchLastDirShell"];
     addPath(lastShell, lastShell.lastPathComponent, @"Last");
 
     // 2. Current session cwd
@@ -12399,7 +12399,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     if (!directory.length || [directory isEqualToString:iTermWorkspaceRailChooseFolderPath]) {
         return;
     }
-    [NSUserDefaults.standardUserDefaults setObject:directory forKey:key];
+    [[iTermUserDefaults userDefaults] setObject:directory forKey:key];
 }
 
 - (void)workspaceRailChooseFolderWithCompletion:(void (^)(NSString *path))completion {
@@ -12473,7 +12473,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     NSString *launchedAgent = nil;
     if (command.length) {
         launchedAgent = agentIdentifier.length ? agentIdentifier
-            : [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
+            : [[iTermUserDefaults userDefaults] stringForKey:@"NoSyncAurelianLaunchLastAgent"];
     }
     NSString *roomToken = nil;
     launchEnvironment = iTermWorkspaceLaunchEnvironmentAddingRoomToken(launchEnvironment, dir,
@@ -12500,7 +12500,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
             newTab.aurelianLaunchKind = command.length ? @"agent" : @"shell";
             if (command.length) {
                 NSString *agentID = agentIdentifier.length ? agentIdentifier
-                    : [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
+                    : [[iTermUserDefaults userDefaults] stringForKey:@"NoSyncAurelianLaunchLastAgent"];
                 if (agentID.length) {
                     newTab.aurelianAgentID = agentID;
                 }
@@ -12552,7 +12552,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
         return nil;
     }
     NSString *overrideKey = [NSString stringWithFormat:@"NoSyncAurelianAgentCommand.%@", agentID];
-    NSString *override = [NSUserDefaults.standardUserDefaults stringForKey:overrideKey];
+    NSString *override = [[iTermUserDefaults userDefaults] stringForKey:overrideKey];
     if (override.length) {
         return override;
     }
@@ -12572,7 +12572,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 
 - (void)workspaceRailNewAgent {
     // Fallback one-shot: last agent + current directory.
-    NSString *agentID = [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"] ?: @"grok";
+    NSString *agentID = [[iTermUserDefaults userDefaults] stringForKey:@"NoSyncAurelianLaunchLastAgent"] ?: @"grok";
     NSString *dir = self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory();
     [self workspaceRailView:_contentView.workspaceRailView
 didRequestNewAgentWithIdentifier:agentID
@@ -12610,7 +12610,7 @@ didRequestNewAgentWithIdentifier:(NSString *)agentIdentifier
             return;
         }
         NSString *agentID = agentIdentifier.length ? agentIdentifier : @"grok";
-        [NSUserDefaults.standardUserDefaults setObject:agentID forKey:@"NoSyncAurelianLaunchLastAgent"];
+        [[iTermUserDefaults userDefaults] setObject:agentID forKey:@"NoSyncAurelianLaunchLastAgent"];
         NSString *lastDirKey = [NSString stringWithFormat:@"NoSyncAurelianLaunchLastDirAgent.%@", agentID];
         [self workspaceRailRememberLastDirectory:dir forKey:lastDirKey];
         // Also refresh shell last-dir so Shell list stays warm.
@@ -12618,7 +12618,7 @@ didRequestNewAgentWithIdentifier:(NSString *)agentIdentifier
         NSString *cmd = [self workspaceRailCommandForAgentIdentifier:agentID];
         // Prefer explicit agent command; fall back to legacy single pref.
         if (!cmd.length) {
-            cmd = [NSUserDefaults.standardUserDefaults stringForKey:kAurelianWorkspaceRailAgentCommandKey];
+            cmd = [[iTermUserDefaults userDefaults] stringForKey:kAurelianWorkspaceRailAgentCommandKey];
         }
         if (!cmd.length) {
             cmd = agentID; // last resort: try the id as a binary name
@@ -12755,7 +12755,7 @@ didRequestOpenWorkspaceSidecarPath:path
     if (!target.length || !path.length) {
         return;
     }
-    [NSUserDefaults.standardUserDefaults setObject:target
+    [[iTermUserDefaults userDefaults] setObject:target
                                             forKey:[self workspaceFilesRailOpenTargetKeyForPath:path]];
 }
 

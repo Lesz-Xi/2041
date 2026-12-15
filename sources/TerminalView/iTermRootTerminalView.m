@@ -139,7 +139,7 @@ static BOOL iTermWorkspaceChromeThemeIsValid(NSString *theme) {
 }
 
 static NSString *iTermWorkspaceChromeCurrentTheme(void) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
+    NSString *theme = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     if (iTermWorkspaceChromeThemeIsValid(theme)) {
         return theme;
     }
@@ -9843,9 +9843,9 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     self = [super initWithFrame:frameRect color:color];
     if (self) {
         _delegate = delegate;
-        const CGFloat storedWorkspaceRailWidth = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceRailWidthPreferenceKey];
+        const CGFloat storedWorkspaceRailWidth = [[iTermUserDefaults userDefaults] doubleForKey:iTermWorkspaceRailWidthPreferenceKey];
         _workspaceRailPreferredWidth = storedWorkspaceRailWidth > 0 ? storedWorkspaceRailWidth : kWorkspaceRailDefaultWidth;
-        const CGFloat storedFilesWidth = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceFilesTreeWidthPreferenceKey];
+        const CGFloat storedFilesWidth = [[iTermUserDefaults userDefaults] doubleForKey:iTermWorkspaceFilesTreeWidthPreferenceKey];
         _workspaceFilesTreePreferredWidth = storedFilesWidth > 0 ? storedFilesWidth : kWorkspaceFilesTreeDefaultWidth;
         _workspaceSidecarPreferredWidth = kWorkspaceSidecarDefaultWidth;
         _workspaceSidecarRestoreWidth = kWorkspaceSidecarDefaultWidth;
@@ -10197,7 +10197,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     }
     if (_workspaceFilesTreeResizing) {
         _workspaceFilesTreeResizing = NO;
-        [NSUserDefaults.standardUserDefaults setDouble:[self workspaceFilesTreeWidth]
+        [[iTermUserDefaults userDefaults] setDouble:[self workspaceFilesTreeWidth]
                                                 forKey:iTermWorkspaceFilesTreeWidthPreferenceKey];
         [self endLiveWorkspaceChromeReservation];
         [self layoutSubviews];
@@ -11398,7 +11398,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
 }
 
 - (void)persistWorkspaceRailPreferredWidth {
-    [NSUserDefaults.standardUserDefaults setDouble:[self workspaceRailWidth]
+    [[iTermUserDefaults userDefaults] setDouble:[self workspaceRailWidth]
                                             forKey:iTermWorkspaceRailWidthPreferenceKey];
 }
 
@@ -11546,7 +11546,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 // On by default. NoSyncWorkspaceMainHeader = NO hides it; it is read on every
 // layout, so flipping it takes effect at the next relayout.
 - (BOOL)workspaceMainHeaderVisible {
-    NSNumber *enabled = [NSUserDefaults.standardUserDefaults objectForKey:@"NoSyncWorkspaceMainHeader"];
+    NSNumber *enabled = [[iTermUserDefaults userDefaults] objectForKey:@"NoSyncWorkspaceMainHeader"];
     return ((enabled == nil || enabled.boolValue) &&
             [self workspaceRailOwnsTabBarNavigation] &&
             !_workspaceDesignLabBackFaceActive &&

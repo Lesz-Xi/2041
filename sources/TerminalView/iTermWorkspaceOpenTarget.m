@@ -4,6 +4,7 @@
 //
 
 #import "iTermWorkspaceOpenTarget.h"
+#import "iTermUserDefaults.h"
 
 iTermWorkspaceOpenTarget const iTermWorkspaceOpenTargetFinder = @"finder";
 iTermWorkspaceOpenTarget const iTermWorkspaceOpenTargetXcode = @"xcode";
@@ -27,7 +28,7 @@ BOOL iTermWorkspaceOpenTargetIsKnown(NSString *value) {
 }
 
 iTermWorkspaceOpenTarget iTermWorkspaceOpenTargetCurrent(void) {
-    NSString *stored = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceOpenTargetPreferenceKey];
+    NSString *stored = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceOpenTargetPreferenceKey];
     return iTermWorkspaceOpenTargetIsKnown(stored) ? stored : iTermWorkspaceOpenTargetPreview;
 }
 
@@ -36,7 +37,7 @@ void iTermWorkspaceOpenTargetSetCurrent(iTermWorkspaceOpenTarget target) {
         [target isEqualToString:iTermWorkspaceOpenTargetCurrent()]) {
         return;
     }
-    [NSUserDefaults.standardUserDefaults setObject:target forKey:iTermWorkspaceOpenTargetPreferenceKey];
+    [[iTermUserDefaults userDefaults] setObject:target forKey:iTermWorkspaceOpenTargetPreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceOpenTargetDidChangeNotification object:nil];
 }
 

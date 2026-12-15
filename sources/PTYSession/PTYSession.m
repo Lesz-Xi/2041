@@ -267,7 +267,7 @@ static BOOL iTermWorkspaceMainViewThemeIsLight(void) {
 }
 
 static NSString *iTermWorkspaceCurrentCursorStyle(void) {
-    NSString *style = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceCursorStylePreferenceKey];
+    NSString *style = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceCursorStylePreferenceKey];
     if ([style isEqualToString:iTermWorkspaceCursorStyleBar] ||
         [style isEqualToString:iTermWorkspaceCursorStyleBlock] ||
         [style isEqualToString:iTermWorkspaceCursorStyleUnderline]) {
@@ -13122,7 +13122,7 @@ typedef NS_ENUM(NSUInteger, PTYSessionTmuxReport) {
     if (self.isBrowserSession) {
         return;
     }
-    NSString *family = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceTerminalFontPreferenceKey];
+    NSString *family = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceTerminalFontPreferenceKey];
     if (!family.length) {
         family = iTermWorkspaceTerminalFontMenlo;
     }

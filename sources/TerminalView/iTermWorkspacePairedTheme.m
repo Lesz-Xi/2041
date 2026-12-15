@@ -6,6 +6,7 @@
 #import "iTermWorkspacePairedTheme.h"
 
 #import "DebugLogging.h"
+#import "iTermUserDefaults.h"
 
 NSString *const iTermWorkspacePairedThemeGraphite = @"graphite";
 NSString *const iTermWorkspacePairedThemeCarbon = @"carbon";
@@ -123,7 +124,7 @@ NSString *iTermWorkspaceMainViewThemeForAppearance(NSString * _Nullable appearan
 }
 
 NSString *iTermWorkspaceMainViewThemeChoice(void) {
-    NSString *stored = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceMainViewThemeKey];
+    NSString *stored = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceMainViewThemeKey];
     return iTermWorkspaceMainViewThemeIsExplicit(stored) ? stored : iTermWorkspaceMainViewThemeMatchAppearance;
 }
 
@@ -134,6 +135,6 @@ NSString *iTermWorkspaceMainViewResolvedTheme(void) {
     }
     NSAppearanceName look = [NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua,
                                                                                             NSAppearanceNameDarkAqua ]];
-    return iTermWorkspaceMainViewThemeForAppearance([NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceAppearanceThemeKey],
+    return iTermWorkspaceMainViewThemeForAppearance([[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceAppearanceThemeKey],
                                                     [look isEqualToString:NSAppearanceNameDarkAqua]);
 }

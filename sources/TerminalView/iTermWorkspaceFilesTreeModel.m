@@ -8,6 +8,7 @@
 
 #import <AppKit/AppKit.h>
 #import <CoreServices/CoreServices.h>
+#import "iTermUserDefaults.h"
 
 @implementation iTermWorkspaceFilesNode
 
@@ -100,13 +101,13 @@ static NSString *const kAurelianFilesTreeStatePrefix = @"AurelianFilesTreeState.
         @"selected": _selectedPath ?: @"",
         @"scroll": @(_scrollOffset)
     };
-    [NSUserDefaults.standardUserDefaults setObject:state forKey:key];
+    [[iTermUserDefaults userDefaults] setObject:state forKey:key];
 }
 
 - (void)loadUIStateForRoot:(NSString *)root {
     [_expandedPaths removeAllObjects];
     NSString *key = [self stateDefaultsKeyForRoot:root];
-    NSDictionary *state = key ? [NSUserDefaults.standardUserDefaults objectForKey:key] : nil;
+    NSDictionary *state = key ? [[iTermUserDefaults userDefaults] objectForKey:key] : nil;
     if ([state isKindOfClass:NSDictionary.class]) {
         NSArray *expanded = state[@"expanded"];
         if ([expanded isKindOfClass:NSArray.class]) {
