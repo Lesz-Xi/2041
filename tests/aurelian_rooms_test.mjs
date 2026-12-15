@@ -49,6 +49,7 @@ class FakeElement {
   }
   appendChild(child) { this.children.push(child); return child; }
   replaceChildren() { this.children = []; }
+  querySelector() { return null; }
   querySelectorAll() { return []; }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
@@ -59,10 +60,13 @@ class FakeElement {
   select() {}
 }
 
-function loadSidebar() {
+// Rooms is a row of the top rail (Phase 5b): its list opens under it, and its
+// + asks for a new room. The page opens it here, as a click on the row would.
+function loadSidebar({ open = true } = {}) {
   const messages = [];
   const documentListeners = new Map();
   const scroll = new FakeElement("div");
+  const rail = Object.fromEntries(["roomsToggle", "newRoom", "roomsCount", "roomsEmber"].map((id) => [id, new FakeElement("div")]));
   scroll.scrollTop = 0;
   scroll.rect = { left: 0, top: 0, width: 240, height: 800, bottom: 800 };
   const document = {
@@ -73,7 +77,7 @@ function loadSidebar() {
     },
     createElement: (tagName) => new FakeElement(tagName),
     createTextNode: (text) => ({ nodeType: 3, textContent: text }),
-    getElementById: (id) => (id === "scroll" ? scroll : null),
+    getElementById: (id) => (id === "scroll" ? scroll : rail[id] ?? null),
     querySelectorAll: () => [],
   };
   const window = { webkit: { messageHandlers: { sidebar: { postMessage: (m) => messages.push(JSON.parse(JSON.stringify(m))) } } } };
@@ -87,11 +91,12 @@ function loadSidebar() {
     clearTimeout: () => {},
   });
   vm.runInContext(read("sources/Browser/Sidebar/sidebar.js"), context, { filename: "sidebar.js" });
+  if (open) rail.roomsToggle.dispatch("click");
   messages.length = 0;
   const fire = (type, event) => {
     for (const listener of documentListeners.get(type) ?? []) listener(event);
   };
-  return { context, scroll, messages, fire };
+  return { context, scroll, messages, fire, rail };
 }
 
 function state(overrides = {}) {
@@ -116,29 +121,31 @@ function sectionLabels(scroll) {
 }
 
 function roomsSection(scroll) {
-  return scroll.children[sectionLabels(scroll).indexOf("Rooms")];
+  return scroll.children.find((section) => section.className === "section rooms-list");
 }
 
 const roomRowsOf = (scroll) => roomsSection(scroll).children.filter((c) => String(c.className).startsWith("row room"));
 const textOf = (node) => [node.textContent, ...(node.children ?? []).map(textOf)].join("");
 
-test("Rooms sits between Projects and Recents, and says so when it is empty", () => {
+test("Rooms opens under its row, above Projects and Today, and says so when it is empty", () => {
+  // Phase 5b (canvas n1250f7): Rooms is a row of the top rail, its list folded
+  // until that row opens it; the row is its heading. Recents went with the facets.
+  const closed = loadSidebar({ open: false });
+  closed.context.window.AurelianSidebar.setState(state());
+  assert.equal(roomsSection(closed.scroll), undefined, "folded at first");
   const { context, scroll } = loadSidebar();
   context.window.AurelianSidebar.setState(state());
-  const labels = sectionLabels(scroll).filter(Boolean);
-  assert.ok(labels.indexOf("Rooms") > labels.indexOf("Projects"), labels.join(", "));
-  assert.ok(labels.indexOf("Rooms") < labels.indexOf("Recents"), labels.join(", "));
+  assert.equal(scroll.children[0], roomsSection(scroll), "first, under the top rail");
+  assert.deepEqual(sectionLabels(scroll).filter(Boolean), ["Projects", "Today"]);
   const section = roomsSection(scroll);
   assert.equal(section.children.find((c) => c.className === "empty-hint")?.textContent, "No rooms yet.");
 });
 
-test("the Rooms header's + asks for a new room, and only that", () => {
-  const { context, scroll, messages } = loadSidebar();
+test("the Rooms row's + asks for a new room, and only that", () => {
+  const { context, messages, rail } = loadSidebar();
   context.window.AurelianSidebar.setState(state());
-  const eyebrow = roomsSection(scroll).children.find((c) => c.className === "eyebrow");
-  const add = eyebrow.children.find((c) => c.className === "filter");
-  assert.equal(add.getAttribute("aria-label"), "New room");
-  add.dispatch("click");
+  assert.match(read("sources/Browser/Sidebar/sidebar.html"), /id="newRoom" title="New room" aria-label="New room"/);
+  rail.newRoom.dispatch("click");
   assert.deepEqual(messages, [{ action: "newRoom" }]);
 });
 
@@ -234,7 +241,7 @@ test("a room's tabs are the room's: kept out of projects and Recents, and read i
   assert.match(lists, /if \(\[rooms roomIdentifierContainingPath:cwd\]\) \{\s*continue;\s*\}/);
   assert.ok(lists.indexOf("roomIdentifierContainingPath:cwd") < lists.indexOf("BOOL live = !session.exited;"),
     "filed before the row is built");
-  assert.match(lists, /rail\.sidebarRoomItems = \[rooms sidebarRowsWithSessionStates:\[PseudoTerminal workspaceRoomSessionStates\]\];\s*\[rail setSidebarProjectItems:/);
+  assert.match(lists, /rail\.sidebarRoomItems = \[rooms sidebarRowsWithSessionStates:\[PseudoTerminal workspaceRoomSessionStates\]\];\s*rail\.sidebarThreadItems = [^;]*;\s*\[rail setSidebarProjectItems:/);
   const states = method(pt, "+ (NSDictionary<NSString *, NSDictionary *> *)workspaceRoomSessionStates {");
   assert.match(states, /\[\[iTermController sharedInstance\] terminals\]/, "every window, not this one");
   assert.match(states, /workspaceSidebarAddAttentionToRow:attention guid:session\.guid live:live/);
