@@ -85,7 +85,14 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         // Everything is inlined by the template.
     }
 
+    /// The page is going: its tab closed, or it navigated elsewhere. The
+    /// conversation stops once no page has shown it for a moment.
     func resetState() {
+        guard attached else {
+            return
+        }
+        attached = false
+        iTermAgentHost.shared.detach(chatID)
     }
 
     // MARK: - Messages from the page

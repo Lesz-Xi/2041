@@ -342,3 +342,23 @@ test("found live: a Chat tab reads as a chat in its folder in the sidebar", () =
   const ready = handler.slice(handler.indexOf("private func ready()"), handler.indexOf("private func startIfNeeded()"));
   assert.match(ready, /terminal\?\.updateWorkspaceSidebarLists\(\)/);
 });
+
+test("found live: closing a Sumi page lets go of its agent and its watcher", () => {
+  // -[PTYSession terminate] tore a browser down only when -isBrowserSession,
+  // which 2041 retired (always NO): a closed chat kept its agent running and
+  // a closed document kept watching its file, until the app quit.
+  const session = read("sources/PTYSession/PTYSession.m");
+  const terminate = session.slice(session.indexOf("- (void)terminate {"), session.indexOf("if ([[self textview] isFindingCursor])"));
+  assert.match(terminate, /\[self terminateBrowser\];/);
+  assert.doesNotMatch(terminate, /if \(self\.isBrowserSession\)/);
+  const vc = read("sources/Browser/Core/iTermBrowserViewController.swift");
+  assert.match(vc, /func terminate\(\) \{[^}]*browserManager\.pageWillClose\(\)/);
+  const manager = read("sources/Browser/Core/iTermBrowserManager.swift");
+  assert.match(
+    manager,
+    /func pageWillClose\(\) \{\s+localPageManager\.resetAllHandlerState\(\)\s+localPageManager\.unregisterAllMessageHandlers\(webView: webView, except: nil\)/,
+  );
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /func resetState\(\) \{\s+guard attached else \{\s+return\s+\}\s+attached = false\s+iTermAgentHost\.shared\.detach\(chatID\)/);
+  assert.match(read("sources/Browser/Document/iTermBrowserDocumentPageHandler.swift"), /func resetState\(\) \{\s+watcher = nil/);
+});

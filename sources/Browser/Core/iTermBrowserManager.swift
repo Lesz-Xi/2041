@@ -636,6 +636,12 @@ class iTermBrowserManager: NSObject, WKURLSchemeHandler, WKScriptMessageHandler 
         loadURL(url, continuation: nil)
     }
 
+    /// The session is closing: every page handler resets and is dropped.
+    func pageWillClose() {
+        localPageManager.resetAllHandlerState()
+        localPageManager.unregisterAllMessageHandlers(webView: webView, except: nil)
+    }
+
     func loadURL(_ url: URL, continuation: CheckedContinuation<Void, Error>?) {
         if let continuation {
             navigationState.willLoadURL(url, continuation: continuation)
