@@ -551,6 +551,8 @@ static void iTermWorkspaceLaunchSettleRoomToken(NSString *token, PTYSession *ses
     iTermPasswordManagerWindowController *_passwordManagerWindowController;
 
     BOOL _windowWasJustCreated;
+    // Which shortcut a sidebar rename was committed for: ⌘T's chat or New Tab.
+    BOOL _sidebarRenameWantsChat;
 
     iTermSessionFactory *_sessionFactory;
     BOOL _openingPopupWindow;
@@ -1790,16 +1792,25 @@ didRequestAttachFilesPath:(NSString *)path {
     [self openSumiPageTabWithURLString:urlString];
 }
 
-// A tab showing one of Sumi's own pages (a document, a chat): a browser
-// session that needs no plugin and shows no toolbar, after the current tab.
-- (void)openSumiPageTabWithURLString:(NSString *)urlString {
+// The profile of a tab showing one of Sumi's own pages (a document, a chat):
+// a browser session that needs no plugin and shows no toolbar.
++ (Profile *)sumiPageProfileForURLString:(NSString *)urlString {
     Profile *base = [[ProfileModel sharedInstance] defaultBrowserProfileCreatingIfNeeded];
     if (!base || ![iTermSumiPages isSumiPageURLString:urlString]) {
-        return;
+        return nil;
     }
     MutableProfile *profile = [[base mutableCopy] autorelease];
     profile[KEY_CUSTOM_COMMAND] = kProfilePreferenceCommandTypeBrowserValue;
     profile[KEY_INITIAL_URL] = urlString;
+    return profile;
+}
+
+// A tab showing one of Sumi's own pages, after the current tab.
+- (void)openSumiPageTabWithURLString:(NSString *)urlString {
+    Profile *profile = [PseudoTerminal sumiPageProfileForURLString:urlString];
+    if (!profile) {
+        return;
+    }
     const NSUInteger current = self.currentTab ? [self.tabs indexOfObject:self.currentTab] : NSNotFound;
     NSNumber *index = current == NSNotFound ? nil : @(current + 1);
     [self createTabWithProfile:profile
@@ -1823,6 +1834,37 @@ didRequestAttachFilesPath:(NSString *)path {
         return;
     }
     [self openSumiPageTabWithURLString:urlString];
+}
+
++ (void)openChatInNewWindowInDirectory:(NSString *)directory agent:(NSString *)agent {
+    NSString *dir = directory.length ? directory : NSHomeDirectory();
+    NSString *chatID = [iTermChatStore createChatInDirectory:dir agent:agent];
+    Profile *profile = chatID ? [PseudoTerminal sumiPageProfileForURLString:[iTermSumiPages chatURLStringForID:chatID]] : nil;
+    if (!profile) {
+        DLog(@"Couldn't create a chat in %@", dir);
+        return;
+    }
+    [iTermSessionLauncher launchBookmark:profile inTerminal:nil respectTabbingMode:NO completion:nil];
+}
+
+- (NSString *)directoryForNewChat {
+    PTYSession *session = self.currentSession;
+    NSString *chatID = session ? [self workspaceChatIDForSession:session] : nil;
+    NSString *chatDirectory = chatID.length ? [iTermChatStore directoryForChatID:chatID] : nil;
+    if (chatDirectory.length) {
+        return chatDirectory;
+    }
+    NSString *projectID = self.currentTab.projectIdentifier;
+    iTermAurelianProject *project = projectID.length
+        ? [[iTermAurelianProjectsModel sharedInstance] projectForIdentifier:projectID]
+        : nil;
+    NSString *candidate = project.path ?: session.currentLocalWorkingDirectory;
+    NSString *directory = [[candidate stringByExpandingTildeInPath] stringByStandardizingPath];
+    BOOL isDirectory = NO;
+    if (directory.isAbsolutePath && [[NSFileManager defaultManager] fileExistsAtPath:directory isDirectory:&isDirectory] && isDirectory) {
+        return directory;
+    }
+    return NSHomeDirectory();
 }
 
 // A shell in `directory` with `text` typed at its prompt and not run: the
@@ -12085,6 +12127,12 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 }
 
 - (BOOL)commitActiveSidebarRenameAndRequestNewSessionIfNeeded {
+    _sidebarRenameWantsChat = NO;
+    return [_contentView.workspaceRailView commitActiveSidebarRenameAndRequestNewSession];
+}
+
+- (BOOL)commitActiveSidebarRenameAndRequestNewChatIfNeeded {
+    _sidebarRenameWantsChat = YES;
     return [_contentView.workspaceRailView commitActiveSidebarRenameAndRequestNewSession];
 }
 
@@ -12164,7 +12212,12 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     [NSApp activateIgnoringOtherApps:YES];
     [[iTermController sharedInstance] setCurrentTerminal:self];
     iTermApplicationDelegate *applicationDelegate = [iTermApplication.sharedApplication delegate];
-    [applicationDelegate newSession:nil];
+    if (_sidebarRenameWantsChat) {
+        _sidebarRenameWantsChat = NO;
+        [applicationDelegate newChat:nil];
+    } else {
+        [applicationDelegate newSession:nil];
+    }
     [self scheduleWorkspaceSidebarListsRefresh];
 }
 

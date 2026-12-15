@@ -408,6 +408,8 @@ static NSModalResponse iTermCompareRenderingRunModal(id self, SEL _cmd) {
     if (@available(macOS 26.0, *)) {
         [[iTermMainMenuMangler instance] setIcons];
     }
+    // What ⌘T opens: a chat unless Settings › General says terminals.
+    [iTermNewTabKind applyToMenu:[NSApp mainMenu]];
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
@@ -2587,6 +2589,22 @@ static iTermKeyEventReplayer *gReplayer;
         return;
     }
     [self newTabAtIndex:nil];
+}
+
+// A chat in the current tab's folder, with the agent last chosen (plan
+// 2026-12-15-chat-mode, Phase 5a). With no window, a window of its own.
+- (IBAction)newChat:(id)sender {
+    PseudoTerminal *term = [[iTermController sharedInstance] currentTerminal];
+    if ([term commitActiveSidebarRenameAndRequestNewChatIfNeeded]) {
+        // As for New Tab: the rail commits its draft, then re-enters here.
+        return;
+    }
+    NSString *agent = [iTermNewTabKind agentForNewChat];
+    if (term) {
+        [term openChatTabInDirectory:[term directoryForNewChat] agent:agent];
+        return;
+    }
+    [PseudoTerminal openChatInNewWindowInDirectory:NSHomeDirectory() agent:agent];
 }
 
 - (BOOL)alternateNewSessionShouldOpenAtEnd {

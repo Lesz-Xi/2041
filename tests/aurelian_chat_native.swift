@@ -3,6 +3,7 @@
 //   sources/Browser/Document/iTermSumiPages.swift \
 //   sources/Browser/Chat/iTermChatStore.swift \
 //   sources/Browser/Chat/iTermChatAgents.swift \
+//   sources/Browser/Chat/iTermNewTabKind.swift \
 //   tests/aurelian_chat_native.swift -o /tmp/aurelian-chat-test \
 //   && /tmp/aurelian-chat-test
 //
@@ -11,10 +12,26 @@
 // its record says where an agent runs, so a tampered one must not load; and a
 // command a page asks to have typed is typed, never run, so no line break may
 // reach the terminal.
-import Foundation
+import AppKit
 
-// The two iTerm2 helpers the store uses, for a build without the app.
+// The iTerm2 helpers the store and the new-tab setting use, for a build
+// without the app.
 func DLog(_ message: @autoclosure () -> String) {}
+
+/// Defaults held in memory, so the test writes nothing to ~/Library/Preferences.
+final class MemoryDefaults: UserDefaults {
+    private var values: [String: Any] = [:]
+    override func object(forKey key: String) -> Any? { values[key] }
+    override func string(forKey key: String) -> String? { values[key] as? String }
+    override func set(_ value: Any?, forKey key: String) { values[key] = value }
+    override func removeObject(forKey key: String) { values[key] = nil }
+}
+
+let testDefaults: UserDefaults = MemoryDefaults(suiteName: nil)!
+
+final class iTermUserDefaults {
+    static func userDefaults() -> UserDefaults { testDefaults }
+}
 
 extension FileManager {
     func applicationSupportDirectory() -> String? { nil }
@@ -39,6 +56,7 @@ struct ChatNativeTest {
         commands()
         store()
         agents()
+        newTabs()
         print("\(passes) passed, \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -131,6 +149,76 @@ struct ChatNativeTest {
         check(available.first == "twin-sparrow" && !available.contains("claude"), "without the SDK, no Claude")
         check(available.contains("codex") == iTermChatAgents.isInstalled("codex"), "Codex when it's installed")
         check(!iTermChatAgents.isInstalled("no-such-agent-\(UUID().uuidString)"), "not installed is not installed")
+    }
+
+    // MARK: - What ⌘T opens (Phase 5a)
+
+    static func newTabs() {
+        check(iTermNewTabKind.opensChats, "⌘T opens a chat until Settings says otherwise")
+        let chats = iTermNewTabKind.shortcuts(opensChats: true)
+        let terminals = iTermNewTabKind.shortcuts(opensChats: false)
+        check(chats["New Chat"] == .init(key: "t", modifiers: [.command]), "chat: ⌘T is New Chat")
+        check(chats["New Tab"] == .init(key: "t", modifiers: [.command, .shift]), "chat: ⇧⌘T is a terminal")
+        check(chats["New Tab with Current Profile"] == iTermNewTabKind.Shortcut.unbound && chats["Undo Close"] == iTermNewTabKind.Shortcut.unbound,
+              "chat: ⇧⌘T is only the terminal's, not Undo Close's (Chief, 2026-12-16)")
+        check(terminals["New Tab"] == .init(key: "t", modifiers: [.command]), "terminal: ⌘T is New Tab again")
+        check(terminals["New Chat"] == iTermNewTabKind.Shortcut.unbound && terminals["Undo Close"] == .init(key: "t", modifiers: [.command, .shift])
+              && terminals["New Tab with Current Profile"] == iTermNewTabKind.Shortcut.unbound,
+              "terminal: ⇧⌘T reopens a closed tab, as it did")
+        for table in [chats, terminals] {
+            let used = table.values.filter { !$0.key.isEmpty }.map { "\($0.key)\($0.modifiers.rawValue)" }
+            check(Set(used).count == used.count, "no two items share a shortcut")
+            check(table["New Tab Next to Current Tab"]?.modifiers == table["New Tab"].map { $0.modifiers.union(.option) },
+                  "New Tab's alternate stays one ⌥ from it")
+        }
+
+        // Applied to a menu like the Shell menu, by identifier, starting from
+        // the keys MainMenu.xib gives it. Found live: New Tab took "t" while it
+        // still had ⌘ alone, which for a moment was New Chat's ⌘T, and AppKit
+        // blanked its key.
+        let shell = NSMenu(title: "Shell")
+        let xib: [(String, String, NSEvent.ModifierFlags)] = [
+            ("New Chat", "", []), ("New Tab", "t", [.command]), ("New Tab Next to Current Tab", "t", [.command, .option]),
+            ("New Tab with Current Profile", "T", [.command]), ("Undo Close", "T", [.command]), ("Close", "w", [.command]),
+        ]
+        for (id, key, modifiers) in xib {
+            let item = NSMenuItem(title: id, action: nil, keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers
+            item.identifier = NSUserInterfaceItemIdentifier(id)
+            shell.addItem(item)
+        }
+        func keys(_ id: String) -> String {
+            guard let item = shell.item(withTitle: id) else { return "missing" }
+            return "\(item.keyEquivalent)/\(item.keyEquivalentModifierMask.rawValue)"
+        }
+        let top = NSMenu(title: "Main")
+        top.addItem(NSMenuItem(title: "Shell", action: nil, keyEquivalent: ""))
+        top.items[0].submenu = shell
+        iTermNewTabKind.apply(to: top)
+        let command = NSEvent.ModifierFlags.command.rawValue, shift = NSEvent.ModifierFlags.shift.rawValue
+        check(keys("New Chat") == "t/\(command)", "chat: New Chat has ⌘T (\(keys("New Chat")))")
+        check(keys("New Tab") == "t/\(command | shift)", "chat: New Tab has ⇧⌘T (\(keys("New Tab")))")
+        check(keys("New Tab with Current Profile") == "/0" && keys("Undo Close") == "/0", "chat: neither of the xib's ⇧⌘T items keeps it")
+        check(shell.item(withTitle: "Close")?.keyEquivalent == "w", "other items keep theirs")
+        testDefaults.set("terminal", forKey: iTermNewTabKind.defaultsKey)
+        check(!iTermNewTabKind.opensChats, "set back to terminals")
+        iTermNewTabKind.apply(to: top)
+        check(keys("New Chat") == "/0" && keys("New Tab") == "t/\(command)" && keys("Undo Close") == "t/\(command | shift)",
+              "terminal: ⌘T a terminal and ⇧⌘T Undo Close (\(keys("New Tab")), \(keys("Undo Close")))")
+        testDefaults.removeObject(forKey: iTermNewTabKind.defaultsKey)
+        iTermNewTabKind.apply(to: top)
+        check(keys("New Chat") == "t/\(command)" && keys("New Tab") == "t/\(command | shift)", "and to chats again")
+        testDefaults.removeObject(forKey: iTermNewTabKind.defaultsKey)
+
+        // The agent: the last chosen while this build can run it.
+        check(iTermNewTabKind.agentForNewChat() == "twin-sparrow", "Twin-Sparrow first")
+        testDefaults.set("claude", forKey: "NoSyncAurelianChatLastAgent")
+        check(iTermNewTabKind.agentForNewChat() == "twin-sparrow", "not Claude in a build without its SDK")
+        if iTermChatStore.availableAgents().contains("codex") {
+            testDefaults.set("codex", forKey: "NoSyncAurelianChatLastAgent")
+            check(iTermNewTabKind.agentForNewChat() == "codex", "the last chosen, when it can run")
+        }
+        testDefaults.removeObject(forKey: "NoSyncAurelianChatLastAgent")
     }
 
     // MARK: - The record

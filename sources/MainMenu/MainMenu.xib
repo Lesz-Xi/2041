@@ -161,6 +161,11 @@
                                     <action selector="newWindowWithSameProfile:" target="201" id="oHG-Sj-1ym"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="New Chat" identifier="New Chat" id="Cht-Nw-T5a">
+                                <connections>
+                                    <action selector="newChat:" target="201" id="Cht-Ac-T5b"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="New Tab" keyEquivalent="t" identifier="New Tab" id="867">
                                 <connections>
                                     <action selector="newSession:" target="201" id="871"/>

@@ -40,6 +40,8 @@ class MainMenuMangler: NSObject {
         // Shell menu
         "New Window": "plus",
         "New Window with Current Profile": "plus.app",
+        // A chat (plan 2026-12-15-chat-mode): the rail's Chat glyph.
+        "New Chat": "bubble.left",
         "New Tab": "plus.rectangle.on.folder",
         "New Tab Next to Current Tab": "arrow.forward.folder.fill",
         // Create's brief: the rail's Create glyph.
