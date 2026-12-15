@@ -96,8 +96,19 @@ final class iTermCreateBriefStore {
     let root: URL
     let limits: iTermCreateBriefLimits
     private let fileManager: FileManager
-    private(set) var draftID: String
+    /// The draft this store is writing. It is open (`openDrafts`) for as long
+    /// as the store holds it, whichever window the store belongs to.
+    private(set) var draftID: String {
+        didSet {
+            Self.openDrafts.replace(oldValue, with: draftID)
+        }
+    }
     private(set) var attachments: [iTermCreateBriefAttachment] = []
+
+    /// Every draft a store in this process holds now. Pruning never removes
+    /// one, however old: a brief can stay open in one window for days while
+    /// another window opens Create.
+    static let openDrafts = iTermCreateOpenDrafts()
 
     init(root: URL,
          limits: iTermCreateBriefLimits = .standard,
@@ -107,7 +118,12 @@ final class iTermCreateBriefStore {
         self.limits = limits
         self.fileManager = fileManager
         draftID = UUID().uuidString
+        Self.openDrafts.insert(draftID)
         Self.pruneAbandonedDrafts(in: self.root, olderThan: Self.abandonedDraftAge, now: now, fileManager: fileManager)
+    }
+
+    deinit {
+        Self.openDrafts.remove(draftID)
     }
 
     var draftFolder: URL {
@@ -338,6 +354,10 @@ final class iTermCreateBriefStore {
 
     /// Removes drafts (folders named by a UUID, with no record) older than
     /// `age`. Sealed briefs and anything else in the folder are left alone.
+    /// Removes drafts (folders named by a UUID, with no record) left alone
+    /// longer than `age`: not open in any store of this process, and nothing in
+    /// them changed since. A folder's own date moves only when an entry is
+    /// added to it directly, so the newest date anywhere inside it is used.
     static func pruneAbandonedDrafts(in root: URL, olderThan age: TimeInterval, now: Date, fileManager: FileManager) {
         guard let entries = try? fileManager.contentsOfDirectory(at: root,
                                                                  includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey],
@@ -346,14 +366,63 @@ final class iTermCreateBriefStore {
         }
         for entry in entries {
             guard UUID(uuidString: entry.lastPathComponent) != nil,
-                  let values = try? entry.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey]),
+                  !openDrafts.contains(entry.lastPathComponent),
+                  let values = try? entry.resourceValues(forKeys: [.isDirectoryKey]),
                   values.isDirectory == true,
                   !fileManager.fileExists(atPath: entry.appendingPathComponent(recordFileName).path),
-                  let modified = values.contentModificationDate,
+                  let modified = newestModification(in: entry, fileManager: fileManager),
                   now.timeIntervalSince(modified) > age else {
                 continue
             }
             try? fileManager.removeItem(at: entry)
         }
+    }
+
+    /// The newest modification date of a folder and everything in it. A draft
+    /// holds at most a few copied files, so the walk is short.
+    static func newestModification(in folder: URL, fileManager: FileManager) -> Date? {
+        var newest = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        guard let walk = fileManager.enumerator(at: folder, includingPropertiesForKeys: keys, options: []) else {
+            return newest
+        }
+        for case let item as URL in walk {
+            if let date = (try? item.resourceValues(forKeys: Set(keys)))?.contentModificationDate,
+               newest.map({ date > $0 }) ?? true {
+                newest = date
+            }
+        }
+        return newest
+    }
+}
+
+/// The drafts open now, across every window's store; thread-safe.
+final class iTermCreateOpenDrafts {
+    private let lock = NSLock()
+    private var ids = Set<String>()
+
+    func insert(_ id: String) {
+        lock.lock()
+        ids.insert(id)
+        lock.unlock()
+    }
+
+    func remove(_ id: String) {
+        lock.lock()
+        ids.remove(id)
+        lock.unlock()
+    }
+
+    func replace(_ old: String, with new: String) {
+        lock.lock()
+        ids.remove(old)
+        ids.insert(new)
+        lock.unlock()
+    }
+
+    func contains(_ id: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return ids.contains(id)
     }
 }

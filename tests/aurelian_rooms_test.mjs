@@ -295,3 +295,59 @@ test("the Rooms code is compiled once, in a Rooms group", () => {
   }
   assert.match(project, /A6F1RMS00000000000000021 \/\* Rooms \*\/ = \{\s*isa = PBXGroup;/);
 });
+
+// ── Audit follow-ups (2026-12-15) ─────────────────────────────────────────
+
+test("archiving names what it would lose: uncommitted changes and files git ignores", () => {
+  const actions = read("sources/Aurelian/Rooms/iTermRoomActions.swift");
+  const factory = read("sources/Aurelian/Rooms/iTermRoomFactory.swift");
+  assert.match(factory, /case needsConfirmation\(changed: \[String\], ignored: \[String\]\)/);
+  assert.doesNotMatch(factory, /case dirty\b/, "one result for every loss, so forcing past one never hides the other");
+  assert.match(factory, /"status", "--porcelain=v1", "-z", "--ignored"\]/);
+  assert.match(factory, /archiveRisks\(statusZ: status\.raw, context: context\)/, "the untrimmed output: a first status code can begin with a space");
+  assert.match(actions, /case \.success\(\.needsConfirmation\(let changed, let ignored\)\):/);
+  assert.match(actions, /has files git ignores\./);
+  assert.match(actions, /Archiving deletes them with the worktree: \\\(listed\(ignored\)\)\./);
+  assert.match(actions, /has uncommitted changes and files git ignores\./);
+  assert.match(actions, /return more > 0 \? "\\\(shown\) and \\\(more\) more" : shown/);
+});
+
+test("archiving removes only a folder inside the rooms folder", () => {
+  const factory = read("sources/Aurelian/Rooms/iTermRoomFactory.swift");
+  const archive = factory.slice(factory.indexOf("func archive(_ room: iTermRoom"), factory.indexOf("static func archiveRisks("));
+  const guardAt = archive.indexOf("guard isInsideRoomsRoot(room.path) else {");
+  assert.ok(guardAt > 0, "the check is in archive");
+  for (const later of ["git([\"-C\", room.path, \"status\"", "moveItem(at: context", "\"worktree\", \"remove\"", "trashItem("]) {
+    assert.ok(archive.indexOf(later) > guardAt, `checked before ${later}`);
+  }
+  assert.match(factory, /resolvingSymlinksInPath\(\)\.path, rootResolved\)/, "a link is followed before it is trusted");
+});
+
+test("2041's folders have one owner that is never nil", () => {
+  const actions = read("sources/Aurelian/Rooms/iTermRoomActions.swift");
+  assert.match(actions, /if let path = FileManager\.default\.applicationSupportDirectory\(\), !path\.isEmpty \{/);
+  assert.match(actions, /\.appendingPathComponent\("2041-support", isDirectory: true\)/);
+  assert.match(actions, /@objc\(iTermAurelianFolders\)/);
+  // The only direct caller in 2041's own code is that owner.
+  for (const path of ["sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift",
+    "sources/Browser/Create/iTermCreateBriefStore.swift", "sources/Aurelian/Rooms/iTermRoomsStore.swift",
+    "sources/Aurelian/Rooms/iTermRoomFactory.swift"]) {
+    assert.doesNotMatch(read(path), /applicationSupportDirectory\(\)/, path);
+  }
+  const root = read("sources/TerminalView/iTermRootTerminalView.m");
+  assert.match(root, /NSString \*briefs = \[iTermAurelianFolders briefs\];/);
+  assert.doesNotMatch(root, /\[\[NSFileManager defaultManager\] applicationSupportDirectory\] stringByAppendingPathComponent:@"Briefs"\]/);
+  assert.match(read("sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift"), /return iTermRooms\.supportFolder/);
+});
+
+test("closing a window takes every panel with it", () => {
+  const root = read("sources/TerminalView/iTermRootTerminalView.m");
+  const start = root.indexOf("- (void)shutdown {");
+  const shutdown = root.slice(start, root.indexOf("\n}\n", start));
+  // Every panel hosted in a child window of its own is detached here.
+  const panels = [...root.matchAll(/^- \(void\)(detachWorkspace\w+Window) \{/gm)].map((m) => m[1]);
+  assert.ok(panels.includes("detachWorkspaceSettingsWindow") && panels.length >= 5, panels.join(", "));
+  for (const detach of panels) {
+    assert.match(shutdown, new RegExp(`\\[self ${detach}\\];`), `shutdown calls ${detach}`);
+  }
+});

@@ -66,8 +66,12 @@ enum iTermRoomFailure: Error, Equatable {
 final class iTermRoomFactory {
     enum ArchiveResult: Equatable {
         case archived
-        /// A worktree with uncommitted changes, left as it was.
-        case dirty
+        /// A worktree left as it was, because removing it would lose these:
+        /// `changed`, what git status reports (uncommitted or untracked), and
+        /// `ignored`, what git ignores (removing a worktree deletes those too,
+        /// silently). The room's .context is kept either way, and .DS_Store is
+        /// not worth asking about. Paths are relative to the room.
+        case needsConfirmation(changed: [String], ignored: [String])
     }
 
     let roomsRoot: URL
@@ -263,15 +267,24 @@ final class iTermRoomFactory {
     /// the Trash. A worktree with uncommitted changes is left as it is and
     /// reported, unless `force`. Any failure puts .context back.
     func archive(_ room: iTermRoom, archiveRoot: URL, force: Bool) throws -> ArchiveResult {
+        // rooms.json is a file anyone can edit, and archiving removes and
+        // trashes folders: only a folder inside the rooms folder is touched.
+        guard isInsideRoomsRoot(room.path) else {
+            throw iTermRoomFailure.unavailable("This room’s folder is not in 2041’s rooms folder, so 2041 will not remove it.")
+        }
         if room.kind == .worktree, !force, fileManager.fileExists(atPath: room.path) {
-            guard let status = git(["-C", room.path, "status", "--porcelain"], timeout: 60, extraEnvironment: ["GIT_OPTIONAL_LOCKS": "0"]) else {
+            guard let status = git(["-C", room.path, "status", "--porcelain=v1", "-z", "--ignored"], timeout: 60,
+                                   extraEnvironment: ["GIT_OPTIONAL_LOCKS": "0"]) else {
                 throw iTermRoomFailure.gitFailed("git could not be run.")
             }
             guard status.status == 0 else {
                 throw iTermRoomFailure.gitFailed(Self.firstLine(status.errorText) ?? "exit \(status.status)")
             }
-            if !status.text.isEmpty {
-                return .dirty
+            // A room made for a subfolder keeps its .context there.
+            let context = room.contextPath.hasPrefix(room.path + "/") ? String(room.contextPath.dropFirst(room.path.count + 1)) : ".context"
+            let (changed, ignored) = Self.archiveRisks(statusZ: status.raw, context: context)
+            if !changed.isEmpty || !ignored.isEmpty {
+                return .needsConfirmation(changed: changed, ignored: ignored)
             }
         }
         let context = URL(fileURLWithPath: room.contextPath, isDirectory: true)
@@ -320,6 +333,51 @@ final class iTermRoomFactory {
             }
         }
         return .archived
+    }
+
+    /// What `git status --porcelain=v1 -z --ignored` says archiving would
+    /// lose: changed or untracked paths, and ignored ones. A rename's or
+    /// copy's second path (its origin) is skipped; the room's `context` folder
+    /// (relative to the room) and .DS_Store files are not listed.
+    static func archiveRisks(statusZ: String, context: String = ".context") -> (changed: [String], ignored: [String]) {
+        var changed: [String] = []
+        var ignored: [String] = []
+        var entries = statusZ.split(separator: "\0", omittingEmptySubsequences: true).map(String.init).makeIterator()
+        while let entry = entries.next() {
+            guard entry.count > 3 else { continue }
+            let code = entry.prefix(2)
+            let path = String(entry.dropFirst(3))
+            if code.first == "R" || code.first == "C" {
+                _ = entries.next()
+            }
+            if path == context || path.hasPrefix(context + "/") || (path as NSString).lastPathComponent == ".DS_Store" {
+                continue
+            }
+            if code == "!!" {
+                ignored.append(path)
+            } else {
+                changed.append(path)
+            }
+        }
+        return (changed, ignored)
+    }
+
+    /// Whether `path` is strictly inside the rooms folder, as written and with
+    /// symlinks resolved (a room's folder could be a link to anywhere).
+    func isInsideRoomsRoot(_ path: String) -> Bool {
+        func inside(_ candidate: String, _ root: String) -> Bool {
+            return candidate.hasPrefix(root + "/") && candidate.count > root.count + 1
+        }
+        let rootAsWritten = roomsRoot.standardizedFileURL.path
+        let rootResolved = roomsRoot.standardizedFileURL.resolvingSymlinksInPath().path
+        let asWritten = URL(fileURLWithPath: path).standardizedFileURL.path
+        guard path.hasPrefix("/"), inside(asWritten, rootAsWritten) || inside(asWritten, rootResolved) else {
+            return false
+        }
+        guard fileManager.fileExists(atPath: asWritten) else {
+            return true
+        }
+        return inside(URL(fileURLWithPath: asWritten).resolvingSymlinksInPath().path, rootResolved)
     }
 
     // MARK: - Names
@@ -423,10 +481,12 @@ final class iTermRoomFactory {
         let status: Int32
         /// Standard output, trimmed.
         let text: String
+        /// Standard output as git wrote it: what -z and porcelain formats need,
+        /// whose first field can begin with a space.
+        let raw: String
         let errorText: String
     }
 
-    /// Runs git by argv (never a shell), both pipes drained, stopped after `timeout`.
     /// Where git and its hooks find their tools (git-lfs, node, python…): the
     /// app's own PATH, then the usual package folders, then the system's. A
     /// hook that cannot find its tool fails, and with it the room.
@@ -442,6 +502,7 @@ final class iTermRoomFactory {
         return out.joined(separator: ":")
     }
 
+    /// Runs git by argv (never a shell), both pipes drained, stopped after `timeout`.
     func git(_ arguments: [String], timeout: TimeInterval, extraEnvironment: [String: String] = [:]) -> GitResult? {
         let process = Process()
         process.executableURL = gitURL
@@ -487,8 +548,10 @@ final class iTermRoomFactory {
         process.waitUntilExit()
         lock.lock()
         defer { lock.unlock() }
+        let output = String(decoding: stdout, as: UTF8.self)
         return GitResult(status: process.terminationStatus,
-                         text: String(decoding: stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines),
+                         text: output.trimmingCharacters(in: .whitespacesAndNewlines),
+                         raw: output,
                          errorText: String(decoding: stderr, as: UTF8.self))
     }
 }

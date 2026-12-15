@@ -11106,6 +11106,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [_workspaceLibraryView stopObservingIndex];
     [self detachWorkspaceLibraryWindow];
     [self detachWorkspaceCreateWindow];
+    [self detachWorkspaceSettingsWindow];
     [self detachWorkspaceSidecarWindow];
     [self detachWorkspaceMarkdownPreviewWindow];
     [_toolbelt shutdown];
@@ -12509,7 +12510,8 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     if (_workspaceCreateWindow) {
         return _workspaceCreateWindow;
     }
-    NSString *briefs = [[[NSFileManager defaultManager] applicationSupportDirectory] stringByAppendingPathComponent:@"Briefs"];
+    // Never nil: Application Support may be impossible to make (the app has warned).
+    NSString *briefs = [iTermAurelianFolders briefs];
     _workspaceCreateView = [[iTermCreateBriefView alloc] initWithFrame:NSMakeRect(0, 0, 640, 480) briefsFolder:briefs];
     _workspaceCreateView.delegate = self;
     // The sidecar's panel class: borderless, and menu shortcuts still reach

@@ -362,6 +362,18 @@ Built on `Lesz-Xi/2041-settings`, stacked on Rooms, uncommitted. What changed fr
 
 **Not yet proven:** opening Settings and using each page in the running app (UI scripting is blocked here, as in Phases 1 and 2). That pass is Chief's: `make run`, then ⌘,.
 
+### 7.4 Audit follow-ups (2026-12-15, after merging)
+
+The pre-merge audit's minor findings. Each was reproduced or shown in the code first, and each fix has a test that fails without it.
+
+| Finding | What was wrong | Fix |
+|---|---|---|
+| Archive and ignored files | `git status --porcelain` does not list ignored files, and `git worktree remove` deletes them without `--force`. Reproduced: a room's `.env` and `dist/` went silently. | Archive reads `git status --porcelain=v1 -z --ignored` and, before removing anything, names what would be lost: uncommitted changes, files git ignores, or both. The room's own `.context` is kept and not listed, and neither is `.DS_Store`. Found while testing: the git runner trimmed its output, which cut a leading-space status code. `-z` parsing now reads git's output as written. |
+| Archive's paths | Archive trusted `room.path` from `rooms.json`, a file anyone can edit, before removing or trashing it. | Only a folder strictly inside `~/2041/Rooms`, as written and with links resolved, is touched. A path outside, a `..` escape, a link pointing out and the rooms folder itself are all refused. |
+| Draft pruning | A draft's age was its folder's date, which moves only when an entry is added to it directly. Nothing told pruning that another window still held a draft. | Drafts held by a store anywhere in the process are never pruned. Any other draft's age is the newest date anywhere inside it. |
+| Application Support | `applicationSupportDirectory` returns nil when the folder can't be made. Settings and the brief's folder would have crashed on it. | One owner, `iTermRooms.supportFolder`, falls back to a folder of 2041's own in the temporary folder. Objective-C reaches it through `iTermAurelianFolders`. |
+| Window close | `shutdown` detached the Library and the brief, but not Settings. | It detaches every child-window panel; a test derives the list of panels from the source. |
+
 ## 8. Chief's decisions
 
 Decided 2026-12-15: **Sidebar way A** (Rooms as their own section, between Projects and Recents); the **Create brief** and the **Settings page** as sketched; **Geist + Geist Mono**; the **three-look Theme row**; **sentence-case group labels**; the **palette icon** for Appearance.

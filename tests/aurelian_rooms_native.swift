@@ -210,7 +210,8 @@ struct RoomsTest {
         check(try run(["branch", "--list", "room/cold-review-plan"], in: repo).contains("room/cold-review-plan"), "its branch stays")
         check(!(try run(["worktree", "list"], in: repo)).contains("cold-review-plan\n"), "git no longer lists it")
         try Data("changed by the agent\n".utf8).write(to: URL(fileURLWithPath: inside.path + "/docs/spec.md"))
-        check(try factory.archive(inside, archiveRoot: archive, force: false) == .dirty, "uncommitted changes stop an archive")
+        check(try factory.archive(inside, archiveRoot: archive, force: false) == .needsConfirmation(changed: ["docs/spec.md"], ignored: []),
+              "uncommitted changes stop an archive, by name")
         check(fm.fileExists(atPath: inside.contextPath + "/.gitignore") && fm.fileExists(atPath: inside.path), "and nothing moved")
         check(try factory.archive(inside, archiveRoot: archive, force: true) == .archived && !fm.fileExists(atPath: inside.path), "unless forced")
 
@@ -267,6 +268,59 @@ struct RoomsTest {
         check(!search.contains("relative"), "a relative folder is left out")
         check(search.components(separatedBy: ":").count == Set(search.components(separatedBy: ":")).count, "each folder once")
         check(iTermRoomFactory.gitSearchPath(inherited: nil).hasPrefix("/opt/homebrew/bin"), "with no PATH, the usual folders")
+
+        // Audit 2026-12-15. Files git ignores are named before archiving would
+        // delete them; .context is kept and .DS_Store is not worth asking about.
+        try Data("dist/\n.env\n".utf8).write(to: repo.appendingPathComponent(".gitignore"))
+        try run(["add", ".gitignore"], in: repo)
+        try run(["commit", "-q", "-m", "ignore build output"], in: repo)
+        let built = try factory.makeRoom(folder: repo.path, projectTitle: "Project One", title: "Build", template: audit)
+        try fm.createDirectory(at: URL(fileURLWithPath: built.path + "/dist"), withIntermediateDirectories: true)
+        try Data("bundle".utf8).write(to: URL(fileURLWithPath: built.path + "/dist/out.js"))
+        try Data("SECRET=1".utf8).write(to: URL(fileURLWithPath: built.path + "/.env"))
+        try Data("x".utf8).write(to: URL(fileURLWithPath: built.path + "/.DS_Store"))
+        try Data("verdict".utf8).write(to: URL(fileURLWithPath: built.contextPath + "/review.md"))
+        let risky = try factory.archive(built, archiveRoot: archive, force: false)
+        check(risky == .needsConfirmation(changed: [], ignored: [".env", "dist/"]), "files git ignores are named first")
+        check(fm.fileExists(atPath: built.path + "/.env") && fm.fileExists(atPath: built.contextPath + "/review.md"), "and nothing is touched")
+        try Data("notes".utf8).write(to: URL(fileURLWithPath: built.path + "/notes.txt"))
+        check(try factory.archive(built, archiveRoot: archive, force: false) == .needsConfirmation(changed: ["notes.txt"], ignored: [".env", "dist/"]),
+              "an untracked file is a change, named with the ignored ones")
+        check(try factory.archive(built, archiveRoot: archive, force: true) == .archived && !fm.fileExists(atPath: built.path), "confirmed, it archives")
+        check((try? String(contentsOfFile: archive.path + "/\(built.id)/context/review.md", encoding: .utf8)) == "verdict", "with its finding kept")
+
+        let parsed = iTermRoomFactory.archiveRisks(statusZ: " M a.txt\0R  new.txt\0old.txt\0?? b c.txt\0!! dist/\0!! .context/\0?? sub/.DS_Store\0")
+        check(parsed.changed == ["a.txt", "new.txt", "b c.txt"] && parsed.ignored == ["dist/"],
+              "status: a rename's origin skipped, spaces kept, .context and .DS_Store left out")
+        let sub = iTermRoomFactory.archiveRisks(statusZ: "!! docs/.context/\0!! .context-notes\0", context: "docs/.context")
+        check(sub.ignored == [".context-notes"], "a subfolder room's own .context is left out, and only it")
+
+        // Archiving only ever removes a folder inside the rooms folder:
+        // rooms.json can be edited, and a room's folder can be a link.
+        let outside = temp.appendingPathComponent("not a room", isDirectory: true)
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        try Data("mine".utf8).write(to: outside.appendingPathComponent("keep.txt"))
+        let forged = { (path: String, kind: iTermRoom.Kind) in
+            iTermRoom(id: UUID().uuidString, title: "Forged", template: "Blank", resultFile: nil, kind: kind,
+                      path: path, workPath: path, sourcePath: path, repositoryPath: repo.path,
+                      branch: nil, base: nil, projectTitle: "X", createdAt: Date())
+        }
+        let link = roomsRoot.appendingPathComponent("notes/linked", isDirectory: true)
+        try fm.createSymbolicLink(at: link, withDestinationURL: outside)
+        for (path, label) in [(outside.path, "a folder outside"),
+                              (roomsRoot.path + "/notes/../../../not a room", "a path that climbs out"),
+                              (link.path, "a link inside pointing out"),
+                              (roomsRoot.path, "the rooms folder itself")] {
+            var refused = false
+            do {
+                _ = try factory.archive(forged(path, .clone), archiveRoot: archive, force: true)
+            } catch iTermRoomFailure.unavailable {
+                refused = true
+            }
+            check(refused, "\(label) is not archived")
+        }
+        check((try? String(contentsOf: outside.appendingPathComponent("keep.txt"), encoding: .utf8)) == "mine", "and what it pointed at is untouched")
+        check(factory.isInsideRoomsRoot(roomsRoot.path + "/notes/research-race-2"), "a room's own folder is inside")
     }
 
     static func throwsUnavailable(_ body: () throws -> Void) -> Bool {
