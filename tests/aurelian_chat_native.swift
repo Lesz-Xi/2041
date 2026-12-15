@@ -4,6 +4,7 @@
 //   sources/Browser/Chat/iTermChatStore.swift \
 //   sources/Browser/Chat/iTermChatAgents.swift \
 //   sources/Browser/Chat/iTermNewTabKind.swift \
+//   sources/Browser/Chat/iTermOutsideThreads.swift \
 //   tests/aurelian_chat_native.swift -o /tmp/aurelian-chat-test \
 //   && /tmp/aurelian-chat-test
 //
@@ -33,6 +34,16 @@ final class iTermUserDefaults {
     static func userDefaults() -> UserDefaults { testDefaults }
 }
 
+/// The host bridge, as iTermOutsideThreads uses it: what it was asked, kept.
+@MainActor
+final class iTermAgentHost {
+    static let shared = iTermAgentHost()
+    var sent: [[String: Any]] = []
+    var attached: [String] = []
+    func attach(_ session: String, page: ObjectIdentifier, listener: @escaping ([String: Any]) -> Void) { attached.append(session) }
+    func send(_ command: [String: Any]) -> Bool { sent.append(command); return true }
+}
+
 extension FileManager {
     func applicationSupportDirectory() -> String? { nil }
 }
@@ -51,12 +62,14 @@ struct ChatNativeTest {
         }
     }
 
+    @MainActor
     static func main() {
         addresses()
         commands()
         store()
         agents()
         newTabs()
+        outsideThreads()
         print("\(passes) passed, \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -219,6 +232,58 @@ struct ChatNativeTest {
             check(iTermNewTabKind.agentForNewChat() == "codex", "the last chosen, when it can run")
         }
         testDefaults.removeObject(forKey: "NoSyncAurelianChatLastAgent")
+    }
+
+    // MARK: - Threads started outside Sumi (Phase 5c)
+
+    @MainActor
+    static func outsideThreads() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("aurelian-outside-test-\(UUID().uuidString)", isDirectory: true)
+        iTermChatStore.directoryOverride = directory
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            iTermChatStore.directoryOverride = nil
+        }
+        let threads = iTermOutsideThreads()
+        threads.refreshIfStale()
+        check(iTermAgentHost.shared.attached == [iTermOutsideThreads.channel], "it listens on its own channel")
+        let asked = iTermAgentHost.shared.sent.compactMap { $0["agent"] as? String }
+        check(asked == iTermChatStore.availableAgents() && iTermAgentHost.shared.sent.allSatisfy { $0["type"] as? String == "threads.list" },
+              "it asks every agent this build can run")
+        threads.refreshIfStale()
+        check(iTermAgentHost.shared.sent.count == asked.count, "and not again within a minute")
+
+        // What the host sends, held to its shape.
+        check(iTermOutsideThreads.isResume("/Users/me/.twin-sparrow/agent/sessions/--p--/s.jsonl", agent: "twin-sparrow"), "a Twin-Sparrow session file")
+        check(!iTermOutsideThreads.isResume("/etc/passwd", agent: "twin-sparrow"), "only a session file")
+        check(!iTermOutsideThreads.isResume("/a/../b.jsonl", agent: "twin-sparrow"), "no way out of a folder")
+        check(iTermOutsideThreads.isResume("01a27a17-828d-7240-b5c9-270b20bb5dcb", agent: "codex"), "a Codex thread id")
+        check(!iTermOutsideThreads.isResume("--yolo", agent: "claude") && !iTermOutsideThreads.isResume("a b", agent: "claude"), "an id is an id")
+        threads.receive(["type": "threads", "session": iTermOutsideThreads.channel, "agent": "codex", "entries": [
+            ["resume": "t-new", "title": "Which file\nis the plan?", "cwd": "/p", "updated": 2_000],
+            ["resume": "t-old", "title": "", "cwd": "/p", "updated": 1_000],
+            ["resume": "t-bad", "title": "relative", "cwd": "p", "updated": 1_000],
+            ["resume": "--flag", "title": "not an id", "cwd": "/p", "updated": 1_000],
+            "not an entry",
+        ] as [Any], "error": NSNull()])
+        threads.receive(["type": "threads", "agent": "gemini", "entries": [["resume": "x", "cwd": "/p", "updated": 1]]])
+        check(threads.entries["codex"]?.map(\.resume) == ["t-new", "t-old"] && threads.entries["gemini"] == nil, "only good entries, from known agents")
+        check(threads.entries["codex"]?.first?.title == "Which file" && threads.entries["codex"]?.last?.title == "Untitled", "titles on one line")
+
+        // A session a chat already continues isn't listed again.
+        let rows = threads.threadRows(excludingChats: [["agent": "codex", "resume": "t-old"], ["agent": "claude", "resume": "t-new"]])
+        check(rows.map { $0["id"] as? String } == ["codex|t-new"] && rows.first?["outside"] as? Bool == true, "listed once: here, or as its chat")
+
+        // Opening one continues it in a chat that resumes it; opening it again finds that chat.
+        guard let chat = threads.chatID(forThreadID: "codex|t-new"), let record = iTermChatStore.load(chat) else {
+            check(false, "an outside thread opens as a chat")
+            return
+        }
+        check(record.agent == "codex" && record.resume == "t-new" && record.cwd == "/p" && record.title == "Which file", "the chat resumes it, in its folder, by its title")
+        check(record.updated == Date(timeIntervalSince1970: 2), "and keeps its time until it does more")
+        check(threads.chatID(forThreadID: "codex|t-new") == chat, "the same session opens the same chat")
+        check(threads.chatID(forThreadID: "codex|nothing") == nil, "an unknown thread opens nothing")
     }
 
     // MARK: - The record

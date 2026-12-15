@@ -10,6 +10,7 @@ import { TwinSparrowSession } from "./sessions/twin-sparrow.ts";
 import { Host, type SessionFactory } from "./host.ts";
 import { CodexSession } from "./sessions/codex.ts";
 import { JsonLineReader, toLine } from "./jsonl.ts";
+import { listThreads } from "./threads.ts";
 
 // The Claude Agent SDK is a dependency (npm ci in agent-host); Twin-Sparrow
 // needs nothing installed. Loaded here, a missing SDK fails Claude's
@@ -42,6 +43,7 @@ const host = new Host(
   factory,
   (event) => process.stdout.write(toLine(event)),
   (message) => process.stderr.write(`${message}\n`),
+  listThreads,
 );
 
 const commands = new JsonLineReader(

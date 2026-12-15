@@ -87,6 +87,9 @@ interface ThreadRow {
   projectId?: string;
   attentionState?: string;
   attentionReason?: string;
+  /** An agent's own session, not yet a chat (Phase 5c): opening it continues it in one. */
+  outside?: boolean;
+  agent?: string;
 }
 
 /** A page of Settings, as the index lists it (iTermWorkspaceSettingsController). */
@@ -1103,15 +1106,22 @@ function sanitizeThread(raw: unknown): ThreadRow | null {
     projectId: typeof t.projectId === "string" && t.projectId ? t.projectId : undefined,
     attentionState: typeof t.attentionState === "string" ? t.attentionState : undefined,
     attentionReason: typeof t.attentionReason === "string" ? t.attentionReason : undefined,
+    outside: t.outside === true,
+    agent: typeof t.agent === "string" ? t.agent : undefined,
   };
 }
+
+const AGENT_NAMES: Record<string, string> = { "twin-sparrow": "Twin-Sparrow", claude: "Claude", codex: "Codex" };
 
 function threadRows(): ThreadRow[] {
   return current.threads ?? [];
 }
 
+/** A project's chats and agents' sessions, newest first. */
 function projectThreads(projectId: string): ThreadRow[] {
-  return threadRows().filter((thread) => thread.projectId === projectId);
+  return threadRows()
+    .filter((thread) => thread.projectId === projectId)
+    .sort((a, b) => b.updated - a.updated);
 }
 
 /** A thread as the attention helpers read rows. */
@@ -1149,7 +1159,7 @@ function ago(ms: number, now: number = Date.now()): string {
 
 /** A thread's row: the ember while it waits on you, the mark turning while it works, its title and its time. */
 function makeThreadRow(thread: ThreadRow, nested = false): HTMLElement {
-  const node = el("div", `row thread${thread.active ? " active" : ""}${nested ? " nested" : ""}${thread.open ? " open" : ""}`);
+  const node = el("div", `row thread${thread.active ? " active" : ""}${nested ? " nested" : ""}${thread.open ? " open" : ""}${thread.outside ? " outside" : ""}`);
   node.setAttribute("role", "button");
   node.tabIndex = 0;
   const attention = attentionStateOf(thread.attentionState);
@@ -1164,7 +1174,9 @@ function makeThreadRow(thread: ThreadRow, nested = false): HTMLElement {
   const text = el("div", "rtext");
   const title = el("div", "rtitle");
   title.textContent = thread.title;
-  title.title = thread.subtitle ? `${thread.title}\n${thread.subtitle}` : thread.title;
+  // An agent's own session says whose it is: opening it continues it in a chat.
+  const origin = thread.outside && thread.agent ? `\n${AGENT_NAMES[thread.agent] ?? thread.agent} session · opens as a chat` : "";
+  title.title = `${thread.subtitle ? `${thread.title}\n${thread.subtitle}` : thread.title}${origin}`;
   text.appendChild(title);
   if (attention === "waiting" && thread.attentionReason) {
     const sub = el("div", "rsub reason");
