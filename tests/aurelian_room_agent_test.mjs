@@ -75,7 +75,10 @@ test("a token is never saved: the arrangement's environment leaves it out", () =
 test("off by default; off stops the socket and takes every token back; a tab's goes with it", () => {
   const server = read("sources/Aurelian/Agents/iTermRoomAgentServer.swift");
   assert.match(server, /static let enabledDefaultsKey = "NoSyncAurelianAgentRooms"/);
-  assert.match(server, /UserDefaults\.standard\.bool\(forKey: Self\.enabledDefaultsKey\)/, "unset reads as off");
+  assert.match(server, /Self\.defaults\.bool\(forKey: Self\.enabledDefaultsKey\)/, "unset reads as off");
+  assert.match(server, /private static var defaults: UserDefaults \{\s*return iTermUserDefaults\.userDefaults\(\)/,
+    "iTerm2's defaults, which honour -suite: a dev copy never turns on the installed app's switch");
+  assert.doesNotMatch(server, /UserDefaults\.standard/);
   for (const file of ["sources/Aurelian/Agents/iTermRoomAgentServer.swift", "sources/AppKit/iTermPreferences.m", "sources/iTermApplicationDelegate.m"]) {
     let text = "";
     try { text = read(file); } catch { continue; }

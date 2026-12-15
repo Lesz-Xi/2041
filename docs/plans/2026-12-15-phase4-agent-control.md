@@ -38,6 +38,7 @@ Chief keeps everything with consequences beyond that:
 5. **Reply.** `{"v":1, "id":"<same>", "ok":true, "result":{…}}`, or `{"ok":false, "error":{"code":"…", "message":"…"}}`.
 6. **Error codes.** `unauthorized`, `out_of_scope`, `invalid`, `rate_limited`, `unavailable` (the folder can't be a room), `failed`. Messages are plain sentences and never contain a token.
 7. **Off by default.** Settings › Agents gets a switch, "Let agents make rooms". While it's off, the socket isn't listening and no tokens are issued (decision 1).
+   - *As built:* the switch is kept in iTerm2's own defaults (`iTermUserDefaults`), which honour `-suite`. A dev copy run with `make run` therefore never turns on the installed app's switch. Without `-suite` these are the standard defaults.
 
 ## 4. Tokens
 

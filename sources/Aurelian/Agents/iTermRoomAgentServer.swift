@@ -68,12 +68,19 @@ final class iTermRoomAgentServer: NSObject {
 
     // MARK: - The switch
 
+    /// In iTerm2's own defaults, which honour `-suite`: a dev copy run with
+    /// `make run` keeps its switch to itself instead of turning on the
+    /// installed app's. Without `-suite` they are the standard defaults.
+    private static var defaults: UserDefaults {
+        return iTermUserDefaults.userDefaults()
+    }
+
     @objc var isEnabled: Bool {
-        return UserDefaults.standard.bool(forKey: Self.enabledDefaultsKey)
+        return Self.defaults.bool(forKey: Self.enabledDefaultsKey)
     }
 
     @objc func setEnabled(_ enabled: Bool) {
-        UserDefaults.standard.set(enabled, forKey: Self.enabledDefaultsKey)
+        Self.defaults.set(enabled, forKey: Self.enabledDefaultsKey)
         if enabled {
             _ = start()
         } else {
