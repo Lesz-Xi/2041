@@ -492,21 +492,29 @@ class AsyncFilterDeliveryQueueTests: XCTestCase {
             cumulativeOverflow: 0,
             progress: nil
         )
-        filter2.start()
-
-        let countBeforeDelivery = destination.appendedLines.count
+        // start() does a first pass bounded by wall time, so whether catchUp is
+        // still running when the line arrives would depend on the machine.
+        // Starting without that pass makes the delivery land mid-catchUp every time.
+        filter2.startWithoutFirstPass()
+        XCTAssertEqual(filter2.stateDescriptionForTesting, "catchingUp")
+        XCTAssertEqual(destination.appendedLines.count, 0, "Nothing has run yet")
 
         // Deliver new content during catchUp
         let newLine = screenCharArrayWithDefaultStyle("hello line 100", eol: EOL_HARD)
         let metadata = iTermImmutableMetadataDefault()
         filter2.deliver(newLine, metadata: metadata, lineBufferGeneration: 9999)
+        XCTAssertEqual(filter2.stateDescriptionForTesting, "catchingUp", "The delivery is queued, not processed")
+        XCTAssertEqual(destination.appendedLines.count, 0)
 
         // Process to completion
         filter2.syncProcessToCompletion()
 
-        // Should have processed the delivered line (which matches "hello line 1")
-        XCTAssertGreaterThan(destination.appendedLines.count, countBeforeDelivery,
-                             "Should process queued delivery after catchUp")
+        // catchUp keeps the 11 earlier matches of "hello line 1" (1 and 10-19),
+        // then the queued line, which also matches, comes after them.
+        let shown = destination.appendedLines.map { $0.stringValue }
+        XCTAssertEqual(shown.count, 12, "Should process queued delivery after catchUp")
+        XCTAssertEqual(shown.first, "hello line 1")
+        XCTAssertEqual(shown.last, "hello line 100", "The delivered line comes after catchUp's")
     }
 
     // Test that queued deliveries are cleared on cancel
