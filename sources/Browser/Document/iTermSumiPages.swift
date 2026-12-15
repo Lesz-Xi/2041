@@ -16,6 +16,7 @@ import Foundation
 final class iTermSumiPages: NSObject {
     static let scheme = "iterm2-about"
     static let documentPrefix = "iterm2-about:document?path="
+    static let chatPrefix = "iterm2-about:chat?id="
 
     /// Kept as they are inside the query; everything else is percent-encoded,
     /// so &, =, +, # and spaces in a file name can't change the URL's meaning.
@@ -59,10 +60,56 @@ final class iTermSumiPages: NSObject {
         return documentPath(fromURLString: urlString) != nil
     }
 
-    /// True for every page Sumi serves as its own (today, documents).
+    /// The page of the chat with this id (a UUID), or nil for anything else.
+    @objc(chatURLStringForID:)
+    static func chatURLString(forID id: String) -> String? {
+        guard UUID(uuidString: id) != nil else {
+            return nil
+        }
+        return chatPrefix + id.uppercased()
+    }
+
+    /// The chat a chat page shows; nil for anything that isn't exactly one.
+    @objc(chatIDFromURLString:)
+    static func chatID(fromURLString urlString: String?) -> String? {
+        guard let urlString, urlString.hasPrefix(chatPrefix) else {
+            return nil
+        }
+        var id = Substring(urlString.dropFirst(chatPrefix.count))
+        if let hash = id.firstIndex(of: "#") {
+            id = id[..<hash]
+        }
+        guard let uuid = UUID(uuidString: String(id)), uuid.uuidString == id else {
+            return nil
+        }
+        return uuid.uuidString
+    }
+
+    /// True for every page Sumi serves as its own: documents and chats.
     @objc(isSumiPageURLString:)
     static func isSumiPageURLString(_ urlString: String?) -> Bool {
-        return isDocumentURLString(urlString)
+        return isDocumentURLString(urlString) || chatID(fromURLString: urlString) != nil
+    }
+
+    /// True when a command holds a line break of any kind. "\r\n" is one
+    /// Character in Swift, so this looks at scalars, not characters.
+    static func spansLines(_ command: String) -> Bool {
+        return command.unicodeScalars.contains { CharacterSet.newlines.contains($0) }
+    }
+
+    /// A command a chat page asks to have typed into a terminal (Open in
+    /// terminal): typed, never run. Nil when it spans lines, since a line
+    /// break would run it; otherwise without control characters, which a
+    /// shell's line editor would act on, and trimmed.
+    static func typeableCommand(_ command: String) -> String? {
+        if spansLines(command) {
+            return nil
+        }
+        let kept = command.unicodeScalars.filter { scalar in
+            !(scalar.value < 0x20 || scalar.value == 0x7F || (0x80...0x9F).contains(scalar.value))
+        }
+        let text = String(String.UnicodeScalarView(kept)).trimmingCharacters(in: .whitespaces)
+        return text.isEmpty ? nil : text
     }
 
     /// Files the file tree opens as a Document tab rather than in the sidecar.

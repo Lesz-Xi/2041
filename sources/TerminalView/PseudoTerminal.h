@@ -470,6 +470,13 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 
 #pragma mark - Web
 
+// Sumi's own pages (plan 2026-12-15-chat-mode): a document, a chat, and a
+// terminal opened from a chat with a command typed, not run. `text` may be
+// nil: the terminal opens with nothing typed.
+- (void)openDocumentTabAtPath:(NSString *)path NS_SWIFT_NAME(openDocumentTab(atPath:));
+- (void)openChatTabInDirectory:(NSString *)directory NS_SWIFT_NAME(openChatTab(inDirectory:));
+- (void)openTerminalTabInDirectory:(NSString *)directory typing:(nullable NSString *)text NS_SWIFT_NAME(openTerminalTab(inDirectory:typing:));
+
 // Both still called from PTYSession+Browser.swift's iTermBrowserViewControllerDelegate
 // conformance (requestNewWindowForURL/openNewTabForURL/openNewSplitPaneForURL) — that
 // path is tied to the Profile "Command Type: Browser" flow, out of scope for the

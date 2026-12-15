@@ -189,6 +189,7 @@ export class TwinSparrowNormalizer {
         session: this.session,
         agent: "twin-sparrow",
         agentSession: str(data?.sessionId),
+        resume: str(data?.sessionFile),
         model: id ? (provider ? `${provider}/${id}` : id) : null,
         cwd: this.cwd,
       },

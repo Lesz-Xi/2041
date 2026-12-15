@@ -1,0 +1,156 @@
+// Run from the repo root:
+// xcrun swiftc -swift-version 5 -parse-as-library \
+//   sources/Browser/Document/iTermSumiPages.swift \
+//   sources/Browser/Chat/iTermChatStore.swift \
+//   tests/aurelian_chat_native.swift -o /tmp/aurelian-chat-test \
+//   && /tmp/aurelian-chat-test
+//
+// A Chat tab (plan 2026-12-15-chat-mode, Phase 3), natively: its address lets
+// a page past the browser plugin's gate, so only an exact chat id may pass;
+// its record says where an agent runs, so a tampered one must not load; and a
+// command a page asks to have typed is typed, never run, so no line break may
+// reach the terminal.
+import Foundation
+
+// The two iTerm2 helpers the store uses, for a build without the app.
+func DLog(_ message: @autoclosure () -> String) {}
+
+extension FileManager {
+    func applicationSupportDirectory() -> String? { nil }
+}
+
+@main
+struct ChatNativeTest {
+    static var failures = 0
+    static var passes = 0
+
+    static func check(_ condition: @autoclosure () -> Bool, _ label: String, line: Int = #line) {
+        if condition() {
+            passes += 1
+        } else {
+            failures += 1
+            print("FAIL \(label) (line \(line))")
+        }
+    }
+
+    static func main() {
+        addresses()
+        commands()
+        store()
+        print("\(passes) passed, \(failures) failed")
+        exit(failures == 0 ? 0 : 1)
+    }
+
+    // MARK: - The address
+
+    static func addresses() {
+        let id = UUID().uuidString
+        let url = iTermSumiPages.chatURLString(forID: id)
+        check(url == "iterm2-about:chat?id=\(id)", "a chat's address")
+        check(iTermSumiPages.chatID(fromURLString: url) == id, "round trip")
+        check(iTermSumiPages.chatURLString(forID: id.lowercased()) == url, "an id is written one way")
+        check(iTermSumiPages.chatID(fromURLString: url! + "#turn-3") == id, "a fragment is not part of the id")
+        check(iTermSumiPages.isSumiPageURLString(url), "a chat is a Sumi page")
+        check(iTermSumiPages.chatURLString(forID: "not-a-uuid") == nil, "only a UUID makes an address")
+
+        let nearMisses = [
+            "iterm2-about:chat?id=",
+            "iterm2-about:chat?id=\(id.lowercased())",
+            "iterm2-about:chat?id=\(id)&x=1",
+            "iterm2-about:chat?id=\(id)/../x",
+            "iterm2-about:chat?id= \(id)",
+            "iterm2-about:chat?id=\(id) ",
+            "iterm2-about:chat?id=\(id)?",
+            "iterm2-about:chat?id=\(id)%00",
+            "iterm2-about:chat?ID=\(id)",
+            "iterm2-about:chats?id=\(id)",
+            "ITERM2-ABOUT:chat?id=\(id)",
+            "https://example.com/?iterm2-about:chat?id=\(id)",
+            "x-iterm2-about:chat?id=\(id)",
+            "iterm2-about:document?path=%2Ftmp%2Fa.md&iterm2-about:chat?id=\(id)",
+        ]
+        for miss in nearMisses {
+            check(iTermSumiPages.chatID(fromURLString: miss) == nil, "not a chat: \(miss)")
+        }
+        check(!iTermSumiPages.isSumiPageURLString("iterm2-about:chat?id=\(id)x"), "a near miss isn't a Sumi page")
+        check(!iTermSumiPages.isSumiPageURLString(nil), "nothing isn't a Sumi page")
+    }
+
+    // MARK: - Open in terminal
+
+    static func commands() {
+        check(iTermSumiPages.typeableCommand("ls -la") == "ls -la", "a plain command is typed as it is")
+        check(iTermSumiPages.typeableCommand("  git status  ") == "git status", "trimmed")
+        check(iTermSumiPages.typeableCommand("echo 'café' → ok") == "echo 'café' → ok", "text is kept")
+        let breaks = ["ls\nrm -rf x", "ls\r", "ls\r\nrm x", "\nls", "ls\u{2028}x", "ls\u{2029}x", "ls\u{85}x", "ls\u{0B}x", "ls\u{0C}x"]
+        for command in breaks {
+            check(iTermSumiPages.spansLines(command), "spans lines: \(command.debugDescription)")
+            check(iTermSumiPages.typeableCommand(command) == nil, "never typed: \(command.debugDescription)")
+        }
+        check(!iTermSumiPages.spansLines("ls -la"), "one line")
+        check(iTermSumiPages.typeableCommand("ls\u{1B}[201~; rm x") == "ls[201~; rm x", "an escape can't end a paste or move the cursor")
+        check(iTermSumiPages.typeableCommand("ls\u{03}\u{04}\u{7F}\u{9B}x") == "lsx", "C0, DEL and C1 controls are removed")
+        check(iTermSumiPages.typeableCommand("ls\tx") == "lsx", "a tab would complete; it is removed")
+        check(iTermSumiPages.typeableCommand("") == nil, "nothing to type")
+        check(iTermSumiPages.typeableCommand("\u{07}\u{1B}") == nil, "only controls: nothing to type")
+        for command in breaks + ["a\u{1B}b", "x\u{9B}y"] {
+            let typed = iTermSumiPages.typeableCommand(command) ?? ""
+            check(!typed.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F || (0x80...0x9F).contains($0.value) },
+                  "nothing typed holds a control: \(command.debugDescription)")
+        }
+    }
+
+    // MARK: - The record
+
+    static func store() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("aurelian-chat-test-\(UUID().uuidString)", isDirectory: true)
+        iTermChatStore.directoryOverride = directory
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        guard let id = iTermChatStore.createChat(inDirectory: "/tmp/project", agent: "twin-sparrow") else {
+            check(false, "a chat is created")
+            return
+        }
+        guard var record = iTermChatStore.load(id) else {
+            check(false, "a new chat loads")
+            return
+        }
+        check(record.id == id && record.agent == "twin-sparrow" && record.cwd == "/tmp/project", "as created")
+        check(record.resume == nil, "nothing to resume yet")
+        record.resume = "/Users/me/.twin-sparrow/sessions/one.jsonl"
+        check(iTermChatStore.save(record), "saved")
+        check(iTermChatStore.load(id)?.resume == record.resume, "the agent's token for continuing is kept")
+
+        check(iTermChatStore.createChat(inDirectory: "relative/path", agent: "claude") == nil, "a folder must be absolute")
+        check(iTermChatStore.createChat(inDirectory: "/tmp", agent: "shell") == nil, "only a known agent")
+        check(iTermChatStore.load("../\(id)") == nil, "an id can't name another file")
+        check(iTermChatStore.load(id.lowercased()) == nil, "an id is written one way")
+
+        // A record edited on disk loads only if it still describes a chat.
+        let file = directory.appendingPathComponent("\(id).json")
+        func tamper(_ change: (inout [String: Any]) -> Void) -> iTermChatRecord? {
+            guard let data = try? Data(contentsOf: file),
+                  var json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                return nil
+            }
+            change(&json)
+            let other = UUID().uuidString
+            json["id"] = json["id"] as? String == id ? other : json["id"]
+            let target = directory.appendingPathComponent("\(other).json")
+            try? JSONSerialization.data(withJSONObject: json).write(to: target)
+            return iTermChatStore.load(other)
+        }
+        check(tamper { _ in } != nil, "an untouched copy loads")
+        check(tamper { $0["agent"] = "bash" } == nil, "an unknown agent doesn't load")
+        check(tamper { $0["cwd"] = "~/x" } == nil, "a relative folder doesn't load")
+        check(tamper { $0["created"] = "yesterday" } == nil, "a malformed date doesn't load")
+        let mismatched = UUID().uuidString
+        if let data = try? Data(contentsOf: file) {
+            try? data.write(to: directory.appendingPathComponent("\(mismatched).json"))
+        }
+        check(iTermChatStore.load(mismatched) == nil, "a record under another chat's name doesn't load")
+    }
+}

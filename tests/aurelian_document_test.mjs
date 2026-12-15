@@ -145,8 +145,11 @@ test("the file tree opens Markdown as a Document tab, everything else in the sid
   assert.match(viewed, /openDocumentTabIfMarkdownAtPath:node\.path/);
   const pseudo = read("sources/TerminalView/PseudoTerminal.m");
   const tab = method(pseudo, "- (void)openDocumentTabAtPath:(NSString *)path {");
-  assert.match(tab, /defaultBrowserProfileCreatingIfNeeded/);
-  assert.match(tab, /profile\[KEY_INITIAL_URL\] = urlString;/);
+  assert.match(tab, /\[self openSumiPageTabWithURLString:urlString\];/);
+  const page = method(pseudo, "- (void)openSumiPageTabWithURLString:(NSString *)urlString {");
+  assert.match(page, /defaultBrowserProfileCreatingIfNeeded/);
+  assert.match(page, /isSumiPageURLString:urlString/, "only Sumi's own pages open this way");
+  assert.match(page, /profile\[KEY_INITIAL_URL\] = urlString;/);
   assert.match(tab, /selectTabWithGUID:tab\.stringUniqueIdentifier\];[^]*return;/, "an open document comes forward");
 });
 

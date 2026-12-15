@@ -1,0 +1,470 @@
+/* A Chat tab (docs/plans/2026-12-15-chat-mode.md, §2). Ink, rules and fills
+   from tokens.css, Markdown from sumi-prose.css. The user's words are set in
+   Newsreader; the agent's in the system's sans; the machine's in mono. Square
+   edges throughout. The only colour is the ember, and it means "needs you". */
+
+:root,
+[data-theme="light"] {
+  --chat-ground: #faf9f7;
+  --chat-box: #ffffff;
+  --chat-edge: rgba(20, 20, 20, 0.16);
+}
+[data-theme="dark"],
+[data-theme="graphite"],
+[data-theme="carbon"] {
+  --chat-ground: #161615;
+  --chat-box: rgba(255, 255, 255, 0.035);
+  --chat-edge: rgba(231, 226, 216, 0.16);
+}
+:root {
+  --chat-serif: "Newsreader", "New York", Georgia, serif;
+  color-scheme: light dark;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--chat-ground);
+  color: var(--sb-ink);
+  font: 15px/24px var(--sumi-font);
+  -webkit-font-smoothing: antialiased;
+}
+/* A class's display mustn't bring back what the page hid. */
+[hidden] {
+  display: none !important;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  cursor: default;
+}
+:focus-visible {
+  outline: 1px solid var(--sb-ink);
+  outline-offset: 2px;
+}
+
+.chat {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 36px 28px 200px;
+}
+
+/* ── A new chat: the bloom, and the message box under it ── */
+
+.empty {
+  display: none;
+}
+body.is-empty .chat {
+  padding: 22vh 28px 0;
+}
+body.is-empty .empty {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 28px;
+}
+body.is-empty .dock {
+  position: static;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 28px;
+  background: none;
+  border: 0;
+}
+
+/* ── The dock: the message box, where the conversation keeps it ── */
+
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 28px 16px;
+  background: var(--chat-ground);
+}
+.dock > * {
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.composer {
+  border: 1px solid var(--chat-edge);
+  background: var(--chat-box);
+}
+.composer textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 16px 6px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--sb-ink);
+  font: 17px/26px var(--chat-serif);
+}
+.composer textarea::placeholder {
+  color: var(--sb-ink-muted);
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 6px 6px 16px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--sb-ink-secondary);
+}
+.controls .spacer {
+  flex: 1;
+}
+.controls .agent {
+  color: var(--sb-ink);
+}
+.controls .mode {
+  white-space: nowrap;
+}
+.send {
+  width: 26px;
+  height: 26px;
+  text-align: center;
+  line-height: 26px;
+  background: var(--sb-ink);
+  color: var(--chat-ground);
+}
+.send:disabled {
+  background: var(--sb-field-bg);
+  color: var(--sb-ink-muted);
+}
+.place {
+  margin-top: 8px;
+  font: 11px/16px var(--sumi-mono);
+  color: var(--sb-ink-muted);
+}
+.stopped {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.action {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 22px;
+  border: 1px solid var(--sb-hairline);
+}
+.action:hover {
+  background: var(--sb-hover);
+}
+.notice {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--sb-ink-secondary);
+}
+
+/* ── A turn: the request, the trail, the answer, the receipt ── */
+
+.turn {
+  margin-bottom: 32px;
+}
+.request {
+  padding: 10px 16px;
+  background: var(--sumi-tile);
+  font: 17px/26px var(--chat-serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.queued {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--sb-ink-muted);
+}
+.group {
+  margin-top: 12px;
+}
+.group-summary {
+  display: block;
+  width: 100%;
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--sb-ink-secondary);
+}
+.group-summary::before {
+  content: "›";
+  display: inline-block;
+  width: 14px;
+  margin-right: 8px;
+  text-align: center;
+  color: var(--sb-ink-muted);
+  transition: transform 120ms ease-out;
+}
+.group-summary.is-open::before {
+  transform: rotate(90deg);
+}
+.group-summary:hover {
+  color: var(--sb-ink);
+}
+.lines {
+  margin-top: 2px;
+}
+.line {
+  font-size: 13px;
+  line-height: 22px;
+}
+.line-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  color: var(--sb-ink-secondary);
+}
+.line-mark {
+  flex: none;
+  display: flex;
+  width: 14px;
+  justify-content: center;
+}
+.glyph {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: square;
+  color: var(--sb-ink-muted);
+}
+.line-title {
+  flex: none;
+}
+.line-target {
+  min-width: 0;
+  font: 12px/22px var(--sumi-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.line-summary,
+.line-status {
+  min-width: 0;
+  color: var(--sb-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.line-status {
+  color: var(--sb-ink);
+}
+.step.is-running .line-head,
+.thinking .line-head:has(.is-working) {
+  color: var(--sb-ink);
+}
+.line-output {
+  margin: 4px 0 8px 22px;
+  padding: 8px 12px;
+  max-height: 320px;
+  overflow: auto;
+  background: var(--sumi-tile);
+  font: 12px/18px var(--sumi-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.line-more {
+  margin: 0 0 8px 22px;
+  font-size: 12px;
+  color: var(--sb-ink-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.line-thought {
+  margin: 2px 0 8px 22px;
+  padding-left: 12px;
+  border-left: 1px solid var(--sb-hairline);
+  color: var(--sb-ink-secondary);
+  white-space: pre-wrap;
+}
+.note {
+  padding-left: 22px;
+}
+.note.is-quiet {
+  color: var(--sb-ink-muted);
+}
+.note.is-ink {
+  color: var(--sb-ink);
+}
+.prose {
+  margin-top: 14px;
+}
+.failure {
+  margin-top: 12px;
+  padding-left: 12px;
+  border-left: 2px solid var(--sb-ink);
+  font-size: 13px;
+}
+.receipt {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--sb-ink-secondary);
+}
+.receipt-file {
+  color: var(--sb-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--sb-ink-muted);
+  text-underline-offset: 3px;
+}
+.receipt-file:hover {
+  text-decoration-color: var(--sb-ink);
+}
+.receipt-time {
+  color: var(--sb-ink-muted);
+}
+
+/* ── A question that needs you ── */
+
+.permission {
+  margin-top: 12px;
+  border: 1px solid var(--chat-edge);
+  background: var(--chat-box);
+}
+.permission-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.ember {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--sb-waiting);
+}
+.permission-question {
+  flex: 1;
+  font-weight: 500;
+}
+.permission-terminal {
+  font-size: 12px;
+  color: var(--sb-ink-secondary);
+}
+.permission-terminal:hover {
+  color: var(--sb-ink);
+}
+.permission-what {
+  margin: 0 14px 10px;
+  padding: 8px 12px;
+  background: var(--sumi-tile);
+  font: 12.5px/20px var(--sumi-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.permission-why {
+  margin: 0 14px 10px;
+  font-size: 13px;
+  color: var(--sb-ink-secondary);
+}
+.choices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.choice {
+  border-top: 1px solid var(--sb-hairline);
+}
+.choice-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 14px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.choice-button:hover {
+  background: var(--sb-hover);
+}
+.choice.is-default .choice-button {
+  box-shadow: inset 2px 0 0 var(--sb-ink);
+  background: var(--sb-field-bg);
+}
+.choice-n {
+  width: 10px;
+  font: 12px/20px var(--sumi-mono);
+  color: var(--sb-ink-muted);
+}
+.choice-label {
+  flex: 1;
+}
+.choice-key {
+  font: 11px/20px var(--sumi-mono);
+  color: var(--sb-ink-muted);
+}
+
+/* ── The bloom: still at rest; a ring runs out when it moves ── */
+
+.bloom {
+  display: block;
+  fill: var(--sb-ink);
+  overflow: visible;
+}
+.bloom circle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes sumi-bloom-core {
+  0% { transform: scale(1); }
+  30% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+@keyframes sumi-bloom-dot {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.55); }
+  100% { transform: scale(1); }
+}
+/* Once, when a request is sent: "heard you" (480 ms). */
+.bloom.heard .bloom-core { animation: sumi-bloom-core 480ms ease-out; }
+.bloom.heard .bloom-ring-0 circle { animation: sumi-bloom-dot 240ms ease-out 0ms; }
+.bloom.heard .bloom-ring-1 circle { animation: sumi-bloom-dot 240ms ease-out 80ms; }
+.bloom.heard .bloom-ring-2 circle { animation: sumi-bloom-dot 240ms ease-out 160ms; }
+.bloom.heard .bloom-ring-3 circle { animation: sumi-bloom-dot 240ms ease-out 240ms; }
+/* While an agent works: the same bloom, once every 2.4 s. The live turn is
+   redrawn as it streams, so the page gives each new bloom the clock's phase
+   (--sumi-phase, a negative delay) and the cycle runs on unbroken. */
+@keyframes sumi-bloom-cycle {
+  0% { transform: scale(1); }
+  4% { transform: scale(1.6); }
+  10%,
+  100% { transform: scale(1); }
+}
+.line-mark.is-working .bloom-ring-0 circle {
+  animation: sumi-bloom-cycle 2.4s ease-out infinite;
+  animation-delay: var(--sumi-phase, 0ms);
+}
+.line-mark.is-working .bloom-ring-1 circle {
+  animation: sumi-bloom-cycle 2.4s ease-out infinite;
+  animation-delay: calc(var(--sumi-phase, 0ms) + 80ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bloom *,
+  .group-summary::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--sb-scrollbar);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

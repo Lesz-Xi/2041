@@ -1,0 +1,985 @@
+/**
+ * A Chat tab's page (docs/plans/2026-12-15-chat-mode.md, §2 and Phase 3).
+ *
+ * The real object is the turn: the request in the user's words, the trail of
+ * what the agent did (one line per step while it works, folded to a summary
+ * when it's done), the answer as a document, and a receipt after success.
+ * A permission interrupts the trail where it happens.
+ *
+ * Two parts: SumiChatModel, pure (events in, state out), which the tests run
+ * without a page; and the view, which draws the state and sends the user's
+ * actions to the host.
+ *
+ * Bridge: inbound  window.SumiChat.boot(info), .apply(events), .notice(text), .copied()
+ *         outbound window.webkit.messageHandlers[handler].postMessage({action, sessionSecret, ...})
+ */
+
+declare const SUMI_CHAT_BRIDGE: { handler: string; secret: string };
+declare const SumiMarkdown: { render(source: string): { html: string; images: string[] } };
+declare const SumiBloom: { svg(size: number, label?: string): string };
+
+// ── The model ─────────────────────────────────────────────────────────────
+
+interface ChatPreview {
+  text: string;
+  length: number;
+  truncated: boolean;
+}
+
+interface ChatStep {
+  kind: "step";
+  id: string;
+  toolKind: string;
+  name: string;
+  title: string;
+  target: string | null;
+  status: "running" | "ok" | "failed";
+  summary: string;
+  output: ChatPreview | null;
+  full: string | null;
+  open: boolean;
+}
+
+interface ChatThought {
+  kind: "thinking";
+  text: string;
+  ms: number | null;
+  open: boolean;
+}
+
+interface ChatProse {
+  kind: "prose";
+  text: string;
+}
+
+interface ChatNote {
+  kind: "note";
+  text: string;
+  tone: "quiet" | "ink";
+}
+
+type ChatItem = ChatStep | ChatThought | ChatProse | ChatNote;
+
+interface ChatPermission {
+  id: string;
+  tool: string;
+  toolKind: string;
+  command: string | null;
+  path: string | null;
+  reason: string | null;
+  canRemember: boolean;
+}
+
+interface ChatTurn {
+  request: string;
+  items: ChatItem[];
+  /** 0 until the agent starts it. */
+  startedAt: number;
+  finished: null | { ok: boolean; error: string | null; changed: string[]; ran: string[]; ms: number };
+  permission: ChatPermission | null;
+  /** Groups the user opened (or closed) by hand, by index. */
+  toggled: number[];
+}
+
+interface ChatState {
+  status: "starting" | "ready" | "stopped" | "missing";
+  stoppedReason: string | null;
+  agent: string;
+  model: string | null;
+  cwd: string;
+  folder: string;
+  turns: ChatTurn[];
+  /** Messages written during a turn, sent when it ends. */
+  queued: string[];
+  notice: string | null;
+}
+
+type ChatEvent = { type: string; [key: string]: unknown };
+
+const SumiChatModel = (() => {
+  const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
+  const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+  function preview(v: unknown): ChatPreview | null {
+    if (!v || typeof v !== "object") {
+      return null;
+    }
+    const p = v as { [key: string]: unknown };
+    return typeof p.text === "string" ? { text: p.text, length: num(p.length), truncated: p.truncated === true } : null;
+  }
+
+  function create(): ChatState {
+    return {
+      status: "starting",
+      stoppedReason: null,
+      agent: "Twin-Sparrow",
+      model: null,
+      cwd: "",
+      folder: "",
+      turns: [],
+      queued: [],
+      notice: null,
+    };
+  }
+
+  /** The turn the agent is working on, if any. */
+  function live(state: ChatState): ChatTurn | null {
+    for (let i = state.turns.length - 1; i >= 0; i--) {
+      const turn = state.turns[i];
+      if (turn.startedAt > 0 && !turn.finished) {
+        return turn;
+      }
+    }
+    return null;
+  }
+
+  function isWorking(state: ChatState): boolean {
+    return state.turns.some((t) => !t.finished);
+  }
+
+  /** The user sent something: a turn appears at once, waiting for the agent. */
+  function request(state: ChatState, text: string): void {
+    state.turns.push({ request: text, items: [], startedAt: 0, finished: null, permission: null, toggled: [] });
+  }
+
+  function step(turn: ChatTurn | null, id: string | null): ChatStep | null {
+    if (!turn || !id) {
+      return null;
+    }
+    for (const item of turn.items) {
+      if (item.kind === "step" && item.id === id) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  function anyStep(state: ChatState, id: string | null): ChatStep | null {
+    for (let i = state.turns.length - 1; i >= 0; i--) {
+      const found = step(state.turns[i], id);
+      if (found) {
+        return found;
+      }
+    }
+    return null;
+  }
+
+  function finishTurn(turn: ChatTurn, ok: boolean, error: string | null, changed: string[], ran: string[], now: number): void {
+    for (const item of turn.items) {
+      if (item.kind === "step" && item.status === "running") {
+        item.status = "failed";
+        item.summary = "Stopped";
+      }
+      if (item.kind === "thinking" && item.ms === null) {
+        item.ms = 0;
+      }
+    }
+    turn.permission = null;
+    turn.finished = { ok, error, changed, ran, ms: Math.max(0, now - (turn.startedAt || now)) };
+  }
+
+  /** One event from the host. Returns true when what's drawn changes. */
+  function apply(state: ChatState, event: ChatEvent, now: number): boolean {
+    const turn = live(state);
+    switch (event.type) {
+      case "session.started":
+        state.status = "ready";
+        state.stoppedReason = null;
+        state.model = str(event.model);
+        return true;
+      case "turn.started": {
+        const waiting = state.turns.find((t) => t.startedAt === 0 && !t.finished);
+        if (waiting) {
+          waiting.startedAt = now;
+        } else {
+          state.turns.push({ request: "", items: [], startedAt: now, finished: null, permission: null, toggled: [] });
+        }
+        return true;
+      }
+      case "text.delta": {
+        const text = str(event.text);
+        if (!turn || !text) {
+          return false;
+        }
+        const last = turn.items[turn.items.length - 1];
+        if (last && last.kind === "prose") {
+          last.text += text;
+        } else {
+          turn.items.push({ kind: "prose", text });
+        }
+        return true;
+      }
+      case "thinking.delta": {
+        const text = str(event.text);
+        if (!turn || !text) {
+          return false;
+        }
+        const last = turn.items[turn.items.length - 1];
+        if (last && last.kind === "thinking" && last.ms === null) {
+          last.text += text;
+        } else {
+          turn.items.push({ kind: "thinking", text, ms: null, open: false });
+        }
+        return true;
+      }
+      case "thinking.done": {
+        if (!turn) {
+          return false;
+        }
+        const last = turn.items[turn.items.length - 1];
+        if (last && last.kind === "thinking" && last.ms === null) {
+          last.ms = num(event.ms);
+        } else {
+          turn.items.push({ kind: "thinking", text: "", ms: num(event.ms), open: false });
+        }
+        return true;
+      }
+      case "tool.started": {
+        const id = str(event.id);
+        if (!turn || !id) {
+          return false;
+        }
+        turn.items.push({
+          kind: "step",
+          id,
+          toolKind: str(event.kind) ?? "other",
+          name: str(event.name) ?? "",
+          title: str(event.title) ?? str(event.name) ?? "Tool",
+          target: str(event.target),
+          status: "running",
+          summary: "",
+          output: null,
+          full: null,
+          open: false,
+        });
+        return true;
+      }
+      case "tool.updated": {
+        const found = step(turn, str(event.id));
+        if (!found) {
+          return false;
+        }
+        found.output = preview(event.output) ?? found.output;
+        return true;
+      }
+      case "tool.finished": {
+        const found = anyStep(state, str(event.id));
+        if (!found) {
+          return false;
+        }
+        found.status = event.ok === false ? "failed" : "ok";
+        found.summary = str(event.summary) ?? "";
+        found.output = preview(event.output) ?? found.output;
+        return true;
+      }
+      case "tool.output": {
+        const found = anyStep(state, str(event.id));
+        if (!found) {
+          return false;
+        }
+        found.full = str(event.text) ?? found.output?.text ?? "";
+        found.open = true;
+        return true;
+      }
+      case "permission.requested": {
+        const id = str(event.id);
+        if (!turn || !id) {
+          return false;
+        }
+        turn.permission = {
+          id,
+          tool: str(event.tool) ?? "",
+          toolKind: str(event.kind) ?? "other",
+          command: str(event.command),
+          path: str(event.path),
+          reason: str(event.reason),
+          canRemember: event.canRemember === true,
+        };
+        return true;
+      }
+      case "turn.finished": {
+        if (!turn) {
+          return false;
+        }
+        finishTurn(turn, event.ok === true, str(event.error), strings(event.changed), strings(event.ran), now);
+        return true;
+      }
+      case "error": {
+        const text = str(event.message) ?? "Something went wrong.";
+        const waiting = turn ? null : state.turns.find((t) => t.startedAt === 0 && !t.finished);
+        if (turn) {
+          turn.items.push({ kind: "note", text, tone: "ink" });
+        } else if (waiting) {
+          // The agent refused the request before starting it.
+          waiting.startedAt = now;
+          finishTurn(waiting, false, text, [], [], now);
+          state.queued = state.queued.filter((q) => q !== waiting.request);
+        } else {
+          state.notice = text;
+        }
+        return true;
+      }
+      case "session.ended":
+      case "host.stopped": {
+        // "stopped" and a plain SIGTERM are how an agent ends when asked; anything else is said.
+        const reason = str(event.reason);
+        const said = reason && reason !== "stopped" && reason !== "signal SIGTERM" ? ` (${reason})` : "";
+        state.status = "stopped";
+        state.stoppedReason = event.type === "host.stopped" ? "The agent host stopped." : `The agent stopped${said}.`;
+        // What was waiting goes back to the composer, not into a stopped agent.
+        state.queued = [];
+        for (const t of state.turns) {
+          if (!t.finished) {
+            finishTurn(t, false, state.stoppedReason, [], [], now);
+          }
+        }
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+
+  /** The user answered the question on the card. */
+  function answer(state: ChatState, decision: "once" | "project" | "deny"): string | null {
+    const turn = live(state);
+    const permission = turn?.permission;
+    if (!turn || !permission) {
+      return null;
+    }
+    turn.permission = null;
+    const said =
+      decision === "once" ? "Allowed once" : decision === "project" ? "Always allowed in this project" : "Not allowed";
+    turn.items.push({ kind: "note", text: said, tone: "quiet" });
+    return permission.id;
+  }
+
+  /** Takes back the messages waiting behind the live turn, oldest first. */
+  function unqueue(state: ChatState): string[] {
+    const texts = state.queued;
+    state.queued = [];
+    state.turns = state.turns.filter((t) => !(t.startedAt === 0 && !t.finished && texts.includes(t.request)));
+    return texts;
+  }
+
+  /** Consecutive steps, thoughts and notes form a group; prose ends one. */
+  function groups(turn: ChatTurn): Array<{ index: number; items: ChatItem[] } | ChatProse> {
+    const out: Array<{ index: number; items: ChatItem[] } | ChatProse> = [];
+    let current: { index: number; items: ChatItem[] } | null = null;
+    let count = 0;
+    for (const item of turn.items) {
+      if (item.kind === "prose") {
+        current = null;
+        out.push(item);
+        continue;
+      }
+      if (!current) {
+        current = { index: count++, items: [] };
+        out.push(current);
+      }
+      current.items.push(item);
+    }
+    return out;
+  }
+
+  const PHRASES: { [kind: string]: [string, string] } = {
+    read: ["read", "file"],
+    search: ["searched", "time"],
+    edit: ["changed", "file"],
+    shell: ["ran", "command"],
+    web: ["fetched", "page"],
+    mcp: ["used", "tool"],
+    agent: ["asked", "agent"],
+    other: ["used", "tool"],
+  };
+
+  function seconds(ms: number): string {
+    const s = Math.max(1, Math.round(ms / 1000));
+    if (s < 60) {
+      return `${s} s`;
+    }
+    const m = Math.floor(s / 60);
+    return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
+  }
+
+  /** A folded group in one line: "Read 3 files and ran 2 commands · thought for 9 s". */
+  function summarize(items: ChatItem[]): string {
+    const counts = new Map<string, number>();
+    let thought = 0;
+    let thoughts = 0;
+    for (const item of items) {
+      if (item.kind === "step") {
+        const key = PHRASES[item.toolKind] ? item.toolKind : "other";
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      } else if (item.kind === "thinking") {
+        thoughts += 1;
+        thought += item.ms ?? 0;
+      }
+    }
+    const parts: string[] = [];
+    for (const [kind, n] of counts) {
+      const [verb, noun] = PHRASES[kind];
+      const what = kind === "search" ? (n === 1 ? "once" : `${n} times`) : `${n} ${noun}${n === 1 ? "" : "s"}`;
+      parts.push(`${verb} ${what}`);
+    }
+    let text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "";
+    if (thoughts) {
+      text = text ? `${text} · thought for ${seconds(thought)}` : `Thought for ${seconds(thought)}`;
+    }
+    return text ? text[0].toUpperCase() + text.slice(1) : "Worked";
+  }
+
+  /** The receipt, only after success: what changed, what ran, how long. */
+  function receipt(turn: ChatTurn): null | { changed: string[]; ran: number; ms: number } {
+    const f = turn.finished;
+    if (!f || !f.ok || (!f.changed.length && !f.ran.length)) {
+      return null;
+    }
+    return { changed: f.changed, ran: f.ran.length, ms: f.ms };
+  }
+
+  return { create, apply, request, answer, unqueue, groups, summarize, receipt, seconds, live, isWorking };
+})();
+
+// ── The view ──────────────────────────────────────────────────────────────
+
+interface SumiChatAPI {
+  boot(info: unknown): void;
+  apply(events: unknown): void;
+  notice(text: unknown): void;
+  copied(): void;
+}
+
+type ChatHandlers = { [name: string]: { postMessage(message: unknown): void } | undefined };
+
+function sumiChatView(): void {
+  const byId = <T extends HTMLElement>(id: string): T => {
+    const element = document.getElementById(id);
+    if (!element) {
+      throw new Error(`Chat page is missing #${id}`);
+    }
+    return element as T;
+  };
+  const body = document.body;
+  const turnsEl = byId<HTMLDivElement>("sumi-turns");
+  const markEl = byId<HTMLDivElement>("sumi-mark");
+  const noticeEl = byId<HTMLDivElement>("sumi-notice");
+  const input = byId<HTMLTextAreaElement>("sumi-input");
+  const send = byId<HTMLButtonElement>("sumi-send");
+  const agentEl = byId<HTMLSpanElement>("sumi-agent");
+  const placeEl = byId<HTMLDivElement>("sumi-place");
+  const stoppedEl = byId<HTMLDivElement>("sumi-stopped");
+  const stoppedText = byId<HTMLSpanElement>("sumi-stopped-text");
+  const restart = byId<HTMLButtonElement>("sumi-restart");
+
+  const state = SumiChatModel.create();
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let copyButton: HTMLButtonElement | null = null;
+
+  function post(action: string, extra: { [key: string]: unknown } = {}): void {
+    const handlers = (window as unknown as { webkit?: { messageHandlers?: ChatHandlers } }).webkit?.messageHandlers;
+    handlers?.[SUMI_CHAT_BRIDGE.handler]?.postMessage({ action, sessionSecret: SUMI_CHAT_BRIDGE.secret, ...extra });
+  }
+
+  // Theme: the web view follows the window's appearance.
+  const dark = window.matchMedia("(prefers-color-scheme: dark)");
+  const applyTheme = () => (document.documentElement.dataset.theme = dark.matches ? "dark" : "light");
+  dark.addEventListener("change", applyTheme);
+  applyTheme();
+
+  markEl.innerHTML = SumiBloom.svg(88, "Sumi");
+
+  // ── Drawing ──
+
+  const el = (tag: string, className = "", text = ""): HTMLElement => {
+    const node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text) {
+      node.textContent = text;
+    }
+    return node;
+  };
+
+  const GLYPHS: { [kind: string]: string } = {
+    read: '<path d="M4 2.5h5l3 3v8H4z M9 2.5v3h3"/>',
+    search: '<circle cx="7" cy="7" r="3.5"/><path d="M9.6 9.6 13 13"/>',
+    edit: '<path d="M3 13l1-3 6.5-6.5 2 2L6 12z"/>',
+    shell: '<path d="M3 4.5 6 7.5 3 10.5 M7.5 11h5"/>',
+    web: '<circle cx="8" cy="8" r="5"/><path d="M3 8h10 M8 3c2 2.5 2 7.5 0 10 M8 3c-2 2.5-2 7.5 0 10"/>',
+    mcp: '<path d="M6 3v3 M10 3v3 M4.5 6h7v2.5a3.5 3.5 0 0 1-7 0z M8 12v2"/>',
+    agent: '<circle cx="5.5" cy="8" r="2.5"/><circle cx="10.5" cy="8" r="2.5"/>',
+    other: '<circle cx="8" cy="8" r="1.5"/>',
+  };
+  const glyph = (kind: string): string =>
+    `<svg class="glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${GLYPHS[kind] ?? GLYPHS.other}</svg>`;
+
+  /** A working bloom, in phase with the clock, so a redraw doesn't restart it. */
+  function working(): string {
+    const phase = -Math.round(performance.now() % 2400);
+    return `<span class="line-mark is-working" style="--sumi-phase: ${phase}ms">${SumiBloom.svg(12)}</span>`;
+  }
+
+  function firstLine(text: string, max = 120): string {
+    const line = text.split("\n").find((l) => l.trim()) ?? "";
+    return line.length > max ? `${line.slice(0, max - 1)}…` : line.trim();
+  }
+
+  function drawStep(turn: ChatTurn, item: ChatStep, live: boolean): HTMLElement {
+    const line = el("div", `line step is-${item.status}`);
+    const head = el("button", "line-head");
+    (head as HTMLButtonElement).type = "button";
+    head.innerHTML =
+      item.status === "running" && live ? working() : `<span class="line-mark">${glyph(item.toolKind)}</span>`;
+    head.append(el("span", "line-title", item.title));
+    if (item.target) {
+      head.append(el("code", "line-target", item.target));
+    }
+    if (item.status === "failed") {
+      head.append(el("span", "line-status", item.summary || "Failed"));
+    } else if (item.status === "ok" && item.summary && item.toolKind !== "edit") {
+      head.append(el("span", "line-summary", item.summary));
+    }
+    head.addEventListener("click", () => {
+      item.open = !item.open;
+      redraw(turn);
+    });
+    line.append(head);
+    if (item.open && item.output) {
+      const pre = el("pre", "line-output", item.full ?? item.output.text);
+      line.append(pre);
+      if (item.output.truncated && item.full === null) {
+        const more = el("button", "line-more", `Show all (${item.output.length.toLocaleString()} characters)`);
+        (more as HTMLButtonElement).type = "button";
+        more.addEventListener("click", () => post("toolOutput", { id: item.id }));
+        line.append(more);
+      }
+    }
+    return line;
+  }
+
+  function drawThought(turn: ChatTurn, item: ChatThought, live: boolean): HTMLElement {
+    const line = el("div", "line thinking");
+    const head = el("button", "line-head");
+    (head as HTMLButtonElement).type = "button";
+    const thinking = item.ms === null && live;
+    head.innerHTML = thinking ? working() : `<span class="line-mark">${glyph("other")}</span>`;
+    head.append(el("span", "line-title", thinking ? "Thinking" : `Thought for ${SumiChatModel.seconds(item.ms ?? 0)}`));
+    if (item.text) {
+      head.append(el("span", "line-summary", firstLine(item.text)));
+    }
+    head.addEventListener("click", () => {
+      item.open = !item.open;
+      redraw(turn);
+    });
+    line.append(head);
+    if (item.open && item.text) {
+      line.append(el("div", "line-thought", item.text));
+    }
+    return line;
+  }
+
+  function drawPermission(permission: ChatPermission): HTMLElement {
+    const card = el("div", "permission");
+    card.setAttribute("role", "group");
+    const question =
+      permission.toolKind === "shell" ? "Run this command?" : permission.toolKind === "edit" ? "Change this file?" : `Allow ${permission.tool}?`;
+    const head = el("div", "permission-head");
+    head.append(el("span", "ember"), el("span", "permission-question", question));
+    if (permission.toolKind === "shell" && permission.command) {
+      const terminal = el("button", "permission-terminal", "Open in terminal");
+      (terminal as HTMLButtonElement).type = "button";
+      terminal.addEventListener("click", () => post("openTerminal", { command: permission.command }));
+      head.append(terminal);
+    }
+    card.append(head);
+    const what = permission.command ?? permission.path;
+    if (what) {
+      card.append(el("pre", "permission-what", permission.command ? `$ ${what}` : what));
+    }
+    if (permission.reason) {
+      card.append(el("div", "permission-why", permission.reason));
+    }
+    const choices = el("ol", "choices");
+    choiceList(permission).forEach((choice, i) => {
+      const li = el("li", `choice${i === 0 ? " is-default" : ""}`);
+      const button = el("button", "choice-button");
+      (button as HTMLButtonElement).type = "button";
+      button.append(el("span", "choice-n", String(i + 1)), el("span", "choice-label", choice.label));
+      if (choice.key) {
+        button.append(el("span", "choice-key", choice.key));
+      }
+      button.addEventListener("click", () => decide(choice.decision));
+      li.append(button);
+      choices.append(li);
+    });
+    card.append(choices);
+    return card;
+  }
+
+  function choiceList(permission: ChatPermission): Array<{ decision: "once" | "project" | "deny"; label: string; key: string }> {
+    const list: Array<{ decision: "once" | "project" | "deny"; label: string; key: string }> = [
+      { decision: "once", label: "Allow once", key: "⏎" },
+    ];
+    if (permission.canRemember) {
+      list.push({ decision: "project", label: "Always allow in this project", key: "" });
+    }
+    list.push({ decision: "deny", label: "Don't allow, and say what to do instead", key: "esc" });
+    return list;
+  }
+
+  function drawReceipt(turn: ChatTurn): HTMLElement | null {
+    const r = SumiChatModel.receipt(turn);
+    if (!r) {
+      return null;
+    }
+    const line = el("div", "receipt");
+    if (r.changed.length) {
+      line.append(el("span", "", "Changed "));
+      r.changed.slice(0, 4).forEach((path, i, shown) => {
+        const name = path.split("/").pop() || path;
+        const file = el("button", "receipt-file", name);
+        (file as HTMLButtonElement).type = "button";
+        file.title = path;
+        file.addEventListener("click", () => post("openFile", { path }));
+        line.append(file);
+        if (i < shown.length - 1) {
+          line.append(el("span", "", i === shown.length - 2 && r.changed.length <= 4 ? " and " : ", "));
+        }
+      });
+      if (r.changed.length > 4) {
+        line.append(el("span", "", ` and ${r.changed.length - 4} more`));
+      }
+    }
+    if (r.ran) {
+      line.append(el("span", "", `${r.changed.length ? " · ran" : "Ran"} ${r.ran} command${r.ran === 1 ? "" : "s"}`));
+    }
+    line.append(el("span", "receipt-time", ` · ${SumiChatModel.seconds(r.ms)}`));
+    return line;
+  }
+
+  function drawTurn(turn: ChatTurn): HTMLElement {
+    const article = el("article", "turn");
+    if (turn.request) {
+      article.append(el("div", "request", turn.request));
+    }
+    // A question on the card means the agent waits for the user: nothing works.
+    const live = !turn.finished && turn.startedAt > 0 && !turn.permission;
+    if (!turn.finished && turn.startedAt === 0) {
+      const other = SumiChatModel.live(state);
+      article.append(el("div", "queued", other && other !== turn ? "Queued" : "Starting…"));
+    }
+    for (const part of SumiChatModel.groups(turn)) {
+      if ("kind" in part) {
+        const prose = el("div", "prose sumi-prose");
+        prose.innerHTML = SumiMarkdown.render(part.text).html;
+        decorateCode(prose);
+        article.append(prose);
+        continue;
+      }
+      const group = el("div", "group");
+      const toggled = turn.toggled.includes(part.index);
+      const open = turn.finished ? toggled : !toggled;
+      if (turn.finished) {
+        const summary = el("button", `group-summary${open ? " is-open" : ""}`, SumiChatModel.summarize(part.items));
+        (summary as HTMLButtonElement).type = "button";
+        summary.setAttribute("aria-expanded", String(open));
+        summary.addEventListener("click", () => {
+          turn.toggled = toggled ? turn.toggled.filter((i) => i !== part.index) : [...turn.toggled, part.index];
+          redraw(turn);
+        });
+        group.append(summary);
+      }
+      if (open) {
+        const lines = el("div", "lines");
+        for (const item of part.items) {
+          if (item.kind === "step") {
+            lines.append(drawStep(turn, item, live));
+          } else if (item.kind === "thinking") {
+            lines.append(drawThought(turn, item, live));
+          } else if (item.kind === "note") {
+            lines.append(el("div", `line note is-${item.tone}`, item.text));
+          }
+        }
+        group.append(lines);
+      }
+      article.append(group);
+    }
+    if (turn.permission) {
+      article.append(drawPermission(turn.permission));
+    }
+    if (turn.finished && !turn.finished.ok && turn.finished.error) {
+      article.append(el("div", "failure", turn.finished.error));
+    }
+    const receipt = drawReceipt(turn);
+    if (receipt) {
+      article.append(receipt);
+    }
+    return article;
+  }
+
+  function decorateCode(root: HTMLElement): void {
+    for (const block of Array.from(root.querySelectorAll<HTMLDivElement>(".code"))) {
+      const bar = el("div", "code-bar");
+      const label = block.querySelector(".code-lang");
+      if (label) {
+        bar.append(label);
+      }
+      const copy = el("button", "code-copy", "Copy") as HTMLButtonElement;
+      copy.type = "button";
+      copy.addEventListener("click", () => {
+        copyButton = copy;
+        post("copyText", { text: block.querySelector("code")?.textContent ?? "" });
+      });
+      bar.append(copy);
+      block.prepend(bar);
+    }
+  }
+
+  function nearBottom(): boolean {
+    return window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+  }
+
+  /** Finished turns, as drawn. The live turn is drawn afresh each time. */
+  const drawn = new Map<ChatTurn, HTMLElement>();
+
+  function turnNode(turn: ChatTurn): HTMLElement {
+    const kept = turn.finished ? drawn.get(turn) : undefined;
+    if (kept) {
+      return kept;
+    }
+    const node = drawTurn(turn);
+    if (turn.finished) {
+      drawn.set(turn, node);
+    }
+    return node;
+  }
+
+  /** Draws the state. `changed` is a finished turn the user just opened or closed. */
+  function redraw(changed?: ChatTurn): void {
+    const follow = nearBottom();
+    if (changed) {
+      drawn.delete(changed);
+    }
+    body.classList.toggle("is-empty", state.turns.length === 0);
+    const nodes = state.turns.map(turnNode);
+    // Leaves kept turns where they are, so a selection or a scrolled output survives.
+    const keep = new Set<Element>(nodes);
+    for (const child of Array.from(turnsEl.children)) {
+      if (!keep.has(child)) {
+        child.remove();
+      }
+    }
+    nodes.forEach((node, i) => {
+      if (turnsEl.children[i] !== node) {
+        turnsEl.insertBefore(node, turnsEl.children[i] ?? null);
+      }
+    });
+    for (const turn of drawn.keys()) {
+      if (!state.turns.includes(turn)) {
+        drawn.delete(turn);
+      }
+    }
+    const working = SumiChatModel.isWorking(state);
+    input.placeholder = state.turns.length ? "Reply, or say what to do next" : "What would you like to make?";
+    send.disabled = !input.value.trim() || state.status === "missing";
+    agentEl.textContent = state.model ? `${state.agent} · ${state.model.split("/").pop()}` : state.agent;
+    stoppedEl.hidden = state.status !== "stopped";
+    stoppedText.textContent = state.stoppedReason ?? "The agent stopped.";
+    noticeEl.hidden = !state.notice;
+    noticeEl.textContent = state.notice ?? "";
+    body.classList.toggle("is-working", working);
+    if (follow) {
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+  }
+
+  // ── Actions ──
+
+  function sendNow(text: string): void {
+    SumiChatModel.request(state, text);
+    post("prompt", { text });
+  }
+
+  function submit(): void {
+    const text = input.value.trim();
+    if (!text || state.status === "missing") {
+      return;
+    }
+    input.value = "";
+    resize();
+    state.notice = null;
+    const first = state.turns.length === 0;
+    if (SumiChatModel.isWorking(state)) {
+      // Waits for the turn in progress, then goes as its own turn.
+      state.queued.push(text);
+      SumiChatModel.request(state, text);
+      redraw();
+      return;
+    }
+    if (first && !reducedMotion.matches) {
+      // Heard you: the bloom blooms once, then the conversation takes the page.
+      const bloom = markEl.querySelector(".bloom");
+      bloom?.classList.remove("heard");
+      void (bloom as SVGElement | null)?.getBoundingClientRect();
+      bloom?.classList.add("heard");
+      window.setTimeout(() => {
+        sendNow(text);
+        redraw();
+      }, 280);
+      return;
+    }
+    sendNow(text);
+    redraw();
+  }
+
+  function sendQueued(): void {
+    const text = state.queued.shift();
+    if (text === undefined) {
+      return;
+    }
+    // Its turn is already drawn, waiting; the agent starts it now.
+    post("prompt", { text });
+  }
+
+  function decide(decision: "once" | "project" | "deny"): void {
+    const id = SumiChatModel.answer(state, decision);
+    if (!id) {
+      return;
+    }
+    post("answer", { id, decision });
+    redraw();
+    if (decision === "deny") {
+      input.focus();
+    }
+  }
+
+  function resize(): void {
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, Math.round(window.innerHeight * 0.4))}px`;
+  }
+
+  input.addEventListener("input", () => {
+    resize();
+    send.disabled = !input.value.trim() || state.status === "missing";
+  });
+  send.addEventListener("click", submit);
+  restart.addEventListener("click", () => post("restart"));
+
+  document.addEventListener("keydown", (event) => {
+    const turn = SumiChatModel.live(state);
+    const permission = turn?.permission ?? null;
+    const empty = !input.value.trim();
+    if (permission && empty && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const list = choiceList(permission);
+      const digit = Number(event.key);
+      if (Number.isInteger(digit) && digit >= 1 && digit <= list.length) {
+        event.preventDefault();
+        decide(list[digit - 1].decision);
+        return;
+      }
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        decide("once");
+        return;
+      }
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (permission) {
+        decide("deny");
+      } else if (turn) {
+        post("abort");
+        const waiting = SumiChatModel.unqueue(state);
+        if (waiting.length) {
+          input.value = [...waiting, input.value].filter((t) => t.trim()).join("\n\n");
+          resize();
+          redraw();
+          input.focus();
+        }
+      }
+      return;
+    }
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.target === input) {
+      event.preventDefault();
+      submit();
+    }
+  });
+
+  // Links in answers: in-page anchors scroll; the rest go to the host.
+  turnsEl.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest("a");
+    if (!anchor || !turnsEl.contains(anchor)) {
+      return;
+    }
+    event.preventDefault();
+    const href = anchor.getAttribute("href") ?? "";
+    if (href.startsWith("#")) {
+      turnsEl.querySelector(`[id="${CSS.escape(href.slice(1))}"]`)?.scrollIntoView({ block: "start" });
+    } else if (href) {
+      post("openLink", { href });
+    }
+  });
+
+  // ── The bridge ──
+
+  const api: SumiChatAPI = {
+    boot(info: unknown): void {
+      const i = info && typeof info === "object" ? (info as { [key: string]: unknown }) : {};
+      if (i.state === "missing") {
+        state.status = "missing";
+        state.notice = "This chat isn't there any more.";
+      } else {
+        state.agent = i.agent === "claude" ? "Claude" : "Twin-Sparrow";
+        state.cwd = typeof i.cwd === "string" ? i.cwd : "";
+        state.folder = typeof i.folder === "string" ? i.folder : "";
+        placeEl.textContent = state.folder ? `This Mac · ${state.folder}` : "This Mac";
+        placeEl.title = state.cwd;
+      }
+      redraw();
+      input.focus();
+    },
+    apply(events: unknown): void {
+      if (!Array.isArray(events)) {
+        return;
+      }
+      let changed = false;
+      for (const event of events) {
+        if (event && typeof event === "object" && typeof (event as ChatEvent).type === "string") {
+          const before = SumiChatModel.isWorking(state);
+          if ((event as ChatEvent).type === "tool.output") {
+            drawn.clear();
+          }
+          changed = SumiChatModel.apply(state, event as ChatEvent, Date.now()) || changed;
+          if (before && (event as ChatEvent).type === "turn.finished" && state.queued.length) {
+            sendQueued();
+          }
+        }
+      }
+      if (changed) {
+        redraw();
+      }
+    },
+    notice(text: unknown): void {
+      state.notice = typeof text === "string" ? text : null;
+      redraw();
+    },
+    copied(): void {
+      if (copyButton) {
+        const button = copyButton;
+        button.textContent = "Copied";
+        window.setTimeout(() => (button.textContent = "Copy"), 1200);
+      }
+    },
+  };
+  (window as unknown as { SumiChat: SumiChatAPI }).SumiChat = api;
+  redraw();
+  post("ready");
+}
+
+if (typeof document !== "undefined" && document.getElementById("sumi-chat")) {
+  sumiChatView();
+}

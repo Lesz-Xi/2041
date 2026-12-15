@@ -45,6 +45,20 @@ jobs:
           cmp sources/Browser/Sidebar/sidebar.js "$RUNNER_TEMP/sidebar.js"
           node --check sources/Browser/Sidebar/sidebar.js
 
+      - name: Check Sumi's pages are built from their TypeScript
+        run: |
+          for pair in \
+            sources/Browser/Shared/tsconfig.json:sources/Browser/Shared/sumi-markdown.js \
+            sources/Browser/Shared/tsconfig.bloom.json:sources/Browser/Shared/bloom.js \
+            sources/Browser/Document/tsconfig.json:sources/Browser/Document/document.js \
+            sources/Browser/Chat/tsconfig.json:sources/Browser/Chat/chat.js; do
+            config="${pair%%:*}"
+            built="${pair##*:}"
+            npm exec --yes --package=typescript@5.9.2 -- tsc -p "$config" --outFile "$RUNNER_TEMP/$(basename "$built")"
+            cmp "$built" "$RUNNER_TEMP/$(basename "$built")"
+            node --check "$built"
+          done
+
   python-api-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15

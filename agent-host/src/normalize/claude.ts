@@ -152,6 +152,7 @@ export class ClaudeNormalizer {
           session,
           agent: "claude",
           agentSession: str(message.session_id),
+          resume: str(message.session_id),
           model: str(message.model),
           cwd: str(message.cwd),
         },

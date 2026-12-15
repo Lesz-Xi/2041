@@ -84,7 +84,7 @@ function trimTwinSparrow(line: unknown): unknown {
       const base = pick(l, ["type", "command", "success", "error"]);
       if (l.command === "get_state" && l.success) {
         const data = obj(l.data);
-        base.data = { sessionId: data?.sessionId, model: pick(obj(data?.model), ["provider", "id"]) };
+        base.data = { sessionId: data?.sessionId, sessionFile: data?.sessionFile, model: pick(obj(data?.model), ["provider", "id"]) };
       }
       return base;
     }

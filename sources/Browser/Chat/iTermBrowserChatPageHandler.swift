@@ -1,0 +1,295 @@
+//
+//  iTermBrowserChatPageHandler.swift
+//  iTerm2
+//
+//  Serves a Chat tab (iterm2-about:chat?id=…) and connects it to the agent
+//  host (docs/plans/2026-12-15-chat-mode.md, Phase 3). The page is chat.html
+//  with everything inlined; the host's events reach it as data, batched.
+//
+//  The page can only ask: send what the user wrote, stop the turn, answer a
+//  permission, fetch a tool's full output, open a file or a link, open a
+//  terminal with a command typed, or restart a stopped agent. Every request
+//  carries the page's secret, and each is checked here: a file opens only if
+//  it exists (Markdown as a document, anything else shown in Finder), a link
+//  opens outside unless it is a Markdown file, and a command is typed only
+//  if it is one line, with control characters removed, never run.
+//
+
+import AppKit
+import WebKit
+
+@available(macOS 11.0, *)
+@MainActor
+final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
+    private static let maximumPromptCharacters = 200_000
+    private static let decisions: Set<String> = ["once", "project", "deny"]
+
+    let urlString: String
+    let chatID: String
+    private let secret: String
+    private let nonce: String
+    private weak var webView: iTermBrowserWebView?
+    private var attached = false
+    private var pending: [[String: Any]] = []
+    private var flushScheduled = false
+
+    init?(urlString: String) {
+        guard let chatID = iTermSumiPages.chatID(fromURLString: urlString),
+              let secret = String.makeSecureHexString(),
+              let nonce = String.makeSecureHexString() else {
+            return nil
+        }
+        self.urlString = urlString
+        self.chatID = chatID
+        self.secret = secret
+        self.nonce = nonce
+        super.init()
+    }
+
+    deinit {
+        let chatID = chatID
+        if attached {
+            Task { @MainActor in
+                iTermAgentHost.shared.detach(chatID)
+            }
+        }
+    }
+
+    /// Newsreader, for the user's own words: inlined, so the page fetches nothing.
+    private static let newsreader: String = {
+        guard let url = Bundle.main.url(forResource: "Newsreader", withExtension: "ttf"),
+              let data = try? Data(contentsOf: url) else {
+            return ""
+        }
+        return data.base64EncodedString()
+    }()
+
+    // MARK: - iTermBrowserPageHandler
+
+    func start(urlSchemeTask: WKURLSchemeTask, url: URL) {
+        let html = iTermBrowserTemplateLoader.loadTemplate(
+            named: "chat",
+            type: "html",
+            substitutions: ["NONCE": nonce,
+                            "HANDLER": Self.scriptLiteral(urlString),
+                            "SECRET": Self.scriptLiteral(secret),
+                            "NEWSREADER": Self.newsreader])
+        let data = Data(html.utf8)
+        let response = URLResponse(url: url, mimeType: "text/html", expectedContentLength: data.count, textEncodingName: "utf-8")
+        urlSchemeTask.didReceive(response)
+        urlSchemeTask.didReceive(data)
+        urlSchemeTask.didFinish()
+    }
+
+    func injectJavaScript(into webView: iTermBrowserWebView) {
+        // Everything is inlined by the template.
+    }
+
+    func resetState() {
+    }
+
+    // MARK: - Messages from the page
+
+    func handleMessage(_ message: [String: Any], webView: iTermBrowserWebView) {
+        guard let action = message["action"] as? String,
+              let sessionSecret = message["sessionSecret"] as? String,
+              sessionSecret == secret else {
+            DLog("Chat page: message without the page's secret")
+            return
+        }
+        switch action {
+        case "ready":
+            self.webView = webView
+            ready()
+        case "prompt":
+            if let text = message["text"] as? String,
+               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               text.count <= Self.maximumPromptCharacters {
+                startIfNeeded()
+                iTermAgentHost.shared.send(["type": "prompt", "session": chatID, "text": text])
+            }
+        case "abort":
+            iTermAgentHost.shared.send(["type": "abort", "session": chatID])
+        case "answer":
+            if let id = message["id"] as? String, id.count <= 200,
+               let decision = message["decision"] as? String, Self.decisions.contains(decision) {
+                iTermAgentHost.shared.send(["type": "permission.answer", "session": chatID, "id": id, "decision": decision])
+            }
+        case "toolOutput":
+            if let id = message["id"] as? String, id.count <= 200 {
+                iTermAgentHost.shared.send(["type": "tool.output", "session": chatID, "id": id])
+            }
+        case "openTerminal":
+            if let command = message["command"] as? String {
+                openTerminal(command)
+            }
+        case "openFile":
+            if let path = message["path"] as? String {
+                openFile(path)
+            }
+        case "openLink":
+            if let href = message["href"] as? String {
+                openLink(href)
+            }
+        case "copyText":
+            if let text = message["text"] as? String, text.utf8.count <= 1_000_000 {
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                pasteboard.setString(text, forType: .string)
+                call("copied", argument: true)
+            }
+        case "restart":
+            startIfNeeded()
+        default:
+            DLog("Chat page: unknown action \(action)")
+        }
+    }
+
+    // MARK: - The conversation
+
+    private var record: iTermChatRecord? {
+        iTermChatStore.load(chatID)
+    }
+
+    private func ready() {
+        guard let record else {
+            call("boot", argument: ["state": "missing"])
+            return
+        }
+        if !attached {
+            attached = true
+            iTermAgentHost.shared.attach(chatID) { [weak self] event in
+                self?.receive(event)
+            }
+        }
+        let folder = (record.cwd as NSString).lastPathComponent
+        call("boot", argument: ["state": "ok",
+                                "agent": record.agent,
+                                "cwd": (record.cwd as NSString).abbreviatingWithTildeInPath,
+                                "folder": folder.isEmpty ? record.cwd : folder,
+                                "running": iTermAgentHost.shared.isRunning(chatID)])
+        startIfNeeded()
+    }
+
+    private func startIfNeeded() {
+        guard let record, !iTermAgentHost.shared.isRunning(chatID) else {
+            return
+        }
+        var command: [String: Any] = ["type": "session.start", "session": chatID, "agent": record.agent, "cwd": record.cwd]
+        if let resume = record.resume {
+            command["resume"] = resume
+        }
+        if !iTermAgentHost.shared.send(command) {
+            receive(["type": "host.stopped", "session": chatID, "reason": "The agent host couldn't start."])
+        }
+    }
+
+    private func receive(_ event: [String: Any]) {
+        if event["type"] as? String == "session.started",
+           let resume = event["resume"] as? String,
+           var record, record.resume != resume {
+            record.resume = resume
+            iTermChatStore.save(record)
+        }
+        pending.append(event)
+        guard !flushScheduled else {
+            return
+        }
+        flushScheduled = true
+        // Streamed text arrives a few characters at a time: one call per frame.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else {
+                    return
+                }
+                self.flushScheduled = false
+                let batch = self.pending
+                self.pending = []
+                self.call("apply", argument: batch)
+            }
+        }
+    }
+
+    // MARK: - Files, links and terminals
+
+    private var terminal: PseudoTerminal? {
+        webView?.window?.windowController as? PseudoTerminal
+    }
+
+    private func openFile(_ path: String) {
+        guard path.hasPrefix("/"), path.count <= 4096, !path.contains("\0"),
+              FileManager.default.fileExists(atPath: path) else {
+            return
+        }
+        if iTermSumiPages.isMarkdownPath(path), let terminal {
+            terminal.openDocumentTab(atPath: path)
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+
+    private func openLink(_ href: String) {
+        guard href.count <= 4096 else {
+            return
+        }
+        guard let url = URL(string: href), let scheme = url.scheme?.lowercased() else {
+            // A path, relative to the chat's folder unless it starts at /.
+            var path = href
+            if let cut = path.firstIndex(where: { $0 == "#" || $0 == "?" }) {
+                path = String(path[..<cut])
+            }
+            path = path.removingPercentEncoding ?? path
+            if let record, !path.isEmpty {
+                let absolute = path.hasPrefix("/") ? path : (record.cwd as NSString).appendingPathComponent(path)
+                openFile((absolute as NSString).standardizingPath)
+            }
+            return
+        }
+        switch scheme {
+        case "http", "https", "mailto":
+            NSWorkspace.shared.open(url)
+        case "file":
+            openFile(url.path)
+        default:
+            DLog("Chat page: refusing a link with scheme \(scheme)")
+        }
+    }
+
+    /// A command an agent proposed, typed into a new terminal in the chat's
+    /// folder and left for the user to run. Typed only if it is one line:
+    /// a newline would run it. Otherwise it goes to the clipboard.
+    private func openTerminal(_ command: String) {
+        guard let record, let terminal, command.count <= 10_000 else {
+            return
+        }
+        let typed = iTermSumiPages.typeableCommand(command)
+        terminal.openTerminalTab(inDirectory: record.cwd, typing: typed)
+        if iTermSumiPages.spansLines(command) {
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(command, forType: .string)
+            call("notice", argument: "The command is more than one line, so it's on the clipboard to paste.")
+        }
+    }
+
+    // MARK: - Talking to the page
+
+    private func call(_ function: String, argument: Any) {
+        guard let webView,
+              let data = try? JSONSerialization.data(withJSONObject: argument, options: [.fragmentsAllowed]),
+              let json = String(data: data, encoding: .utf8) else {
+            return
+        }
+        let script = "window.SumiChat && window.SumiChat.\(function)(\(json)); return true;"
+        webView.safelyEvaluateJavaScript(iife(script), contentWorld: .page, completionHandler: nil)
+    }
+
+    /// A JavaScript string literal that is safe inside a <script> element.
+    private static func scriptLiteral(_ value: String) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]),
+              let json = String(data: data, encoding: .utf8) else {
+            return "\"\""
+        }
+        return json.replacingOccurrences(of: "</", with: "<\\/")
+    }
+}

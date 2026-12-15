@@ -453,7 +453,13 @@ test("a tab's command line is a constant; folder and command travel in the envir
   const shell = pt.slice(pt.indexOf("static NSString *iTermWorkspaceLaunchShell(void) {"), start);
   assert.match(shell, /abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\/\._-\+/);
   assert.match(shell, /return @"\/bin\/zsh";/);
-  // Every launch that used to nest quotes goes through it.
-  assert.equal(pt.split("iTermWorkspaceLaunchCommandLine(").length - 1, 3, "defined once, used twice");
+  // Every launch that used to nest quotes goes through it, and so does a
+  // chat's Open in terminal (plan 2026-12-15-chat-mode, Phase 3).
+  assert.equal(pt.split("iTermWorkspaceLaunchCommandLine(").length - 1, 4, "defined once, used three times");
+  assert.match(
+    method(pt, "- (void)openTerminalTabInDirectory:(NSString *)directory typing:(NSString *)text {"),
+    /iTermWorkspaceLaunchCommandLine\(directory, nil, &launchEnvironment\)/,
+    "the chat's terminal runs no command; what it types comes later, unrun",
+  );
   assert.doesNotMatch(pt, /workspaceRailShellQuoted:inner\]/);
 });
