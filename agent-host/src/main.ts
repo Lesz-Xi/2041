@@ -6,14 +6,27 @@
  * SUMI_TWIN_SPARROW and SUMI_CLAUDE override where the agents are found.
  */
 
-import { ClaudeSession } from "./sessions/claude.ts";
 import { TwinSparrowSession } from "./sessions/twin-sparrow.ts";
 import { Host, type SessionFactory } from "./host.ts";
 import { JsonLineReader, toLine } from "./jsonl.ts";
 
+// The Claude Agent SDK is a dependency (npm ci in agent-host); Twin-Sparrow
+// needs nothing installed. Loaded here, a missing SDK fails Claude's
+// conversations with a reason rather than the host.
+const claude = await import("./sessions/claude.ts").catch((error: unknown) => {
+  process.stderr.write(`Claude is unavailable: ${error instanceof Error ? error.message : String(error)}\n`);
+  return null;
+});
+
 const factory: SessionFactory = (command, context) => {
   const options = { session: command.session, cwd: command.cwd, ...(command.model ? { model: command.model } : {}) };
-  return command.agent === "claude" ? new ClaudeSession(options, context) : new TwinSparrowSession(options, context);
+  if (command.agent === "twin-sparrow") {
+    return new TwinSparrowSession(options, context);
+  }
+  if (!claude) {
+    throw new Error("the Claude Agent SDK isn't installed (run npm ci in agent-host)");
+  }
+  return new claude.ClaudeSession(options, context);
 };
 
 const host = new Host(

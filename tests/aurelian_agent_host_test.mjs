@@ -343,7 +343,7 @@ test("fixtures hold nothing private about the Mac they were recorded on", () => 
 
 // ── The host process, end to end, with a stand-in Twin-Sparrow ────────────
 
-test("the host process runs a turn: start, ask, answer, finish, stop", async () => {
+test("the host process runs a turn: start, ask, answer, finish, stop", { timeout: 30_000 }, async () => {
   const { spawn } = await import("node:child_process");
   const { tmpdir } = await import("node:os");
   const fake = new URL("../agent-host/test-support/fake-twin-sparrow.mjs", import.meta.url).pathname;
@@ -353,6 +353,7 @@ test("the host process runs a turn: start, ask, answer, finish, stop", async () 
   });
   const events = [];
   let stderr = "";
+  host.stdin.on("error", () => {}); // A host that already exited mustn't take the test with it.
   host.stderr.setEncoding("utf8");
   host.stderr.on("data", (chunk) => (stderr += chunk));
   const waiters = [];
@@ -402,8 +403,16 @@ test("the host process runs a turn: start, ask, answer, finish, stop", async () 
     send({ type: "session.stop", session: "c1" });
     await next("session.ended");
   } finally {
-    host.stdin.end();
-    await new Promise((resolve) => host.on("exit", resolve));
+    // Close stdin and wait for the host, but never for ever: it may have
+    // exited already, or be stuck.
+    if (host.exitCode === null && host.signalCode === null) {
+      const exited = new Promise((resolve) => host.once("exit", resolve));
+      host.stdin.end();
+      await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
+      if (host.exitCode === null && host.signalCode === null) {
+        host.kill("SIGKILL");
+      }
+    }
   }
   assert.match(stderr, /"argv":\["--mode","rpc","-e","[^"]*twin-sparrow\/sumi-permissions\.ts"\]/, "the gate is loaded");
   assert.match(stderr, /"CLAUDECODE":null,"token":null,"host":"1"/, "no parent-session markers reach the agent");
