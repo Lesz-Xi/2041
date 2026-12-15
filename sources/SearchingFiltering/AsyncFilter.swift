@@ -143,6 +143,11 @@ class FilteringUpdater: HexAddressFormatting {
     }
 
     func didAppendToLineBuffer() {
+        // A search's end is fixed when it begins. A line appended while it is
+        // under way lies past that end: without moving it, the search
+        // completes without the line, which waits for the next append to be
+        // found. (Bounded to a command's range, computedStopAt doesn't move.)
+        stopAt = computedStopAt
         if lastPosition != nil && ![.Searching, .Matched].contains(context.status) {
             // Ensure the next call to update() is able to continue searching even though the last
             // search did not return any results.
