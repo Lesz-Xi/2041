@@ -80,6 +80,20 @@ final class iTermChatStore: NSObject {
         }
     }
 
+    /// The agents a new chat can use in this build, in menu order: Twin-Sparrow
+    /// always; Claude when the app carries its Agent SDK (a build step copies
+    /// it from agent-host/node_modules; docs/plans/2026-12-15-chat-mode.md, Phase 4).
+    @objc static func availableAgents() -> [String] {
+        var agents = ["twin-sparrow"]
+        if let resources = Bundle.main.resourceURL {
+            let sdk = resources.appendingPathComponent("agent-host/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs")
+            if FileManager.default.fileExists(atPath: sdk.path) {
+                agents.append("claude")
+            }
+        }
+        return agents
+    }
+
     /// The folder a chat runs in, or nil when there's no such chat.
     @objc(directoryForChatID:)
     static func directory(forChatID id: String) -> String? {

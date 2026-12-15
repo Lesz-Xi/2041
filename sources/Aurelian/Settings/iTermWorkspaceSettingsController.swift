@@ -57,6 +57,7 @@ final class iTermWorkspaceSettingsController: NSObject {
             .iTermAurelianProjectsDidChange,
             iTermRoomAgentServer.stateDidChangeNotification,
             iTermMcpSignIn.didChangeNotification,
+            iTermChatAgents.didChangeNotification,
         ]
         for name in names {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -312,7 +313,56 @@ final class iTermWorkspaceSettingsController: NSObject {
     private static let agentCommandMaxLength = 300
 
     private func agentsRows() -> [iTermSettingsRow] {
-        return agentCommandRows() + agentRoomsRows()
+        return chatAgentRows() + agentCommandRows() + agentRoomsRows()
+    }
+
+    /// The agents a chat can use (Phase 4): installed or not, where, and for
+    /// Claude whether it is signed in, as each CLI says.
+    private func chatAgentRows() -> [iTermSettingsRow] {
+        let agents = iTermChatAgents.shared
+        agents.refresh()
+        let section = "In a chat"
+        var rows: [iTermSettingsRow] = []
+        let twinSparrowMeta: String
+        switch agents.twinSparrow {
+        case .unknown, .checking: twinSparrowMeta = "Checking…"
+        case .known(let path): twinSparrowMeta = path.map(Self.abbreviated) ?? "Not found"
+        }
+        rows.append(iTermSettingsRow(key: "agents.chat.twin-sparrow", page: "agents", section: section, title: "Twin-Sparrow",
+                                     detail: "A chat runs tws with Sumi’s gate, which asks before commands and file changes. It signs in with /login in its own terminal.",
+                                     control: .info, meta: twinSparrowMeta))
+        guard iTermChatStore.availableAgents().contains("claude") else {
+            rows.append(iTermSettingsRow(key: "agents.chat.claude", page: "agents", section: section, title: "Claude",
+                                         detail: "This build doesn’t carry Claude’s Agent SDK. Install it (cd agent-host && npm ci) and build again.",
+                                         control: .info, meta: "Not in this build"))
+            return rows
+        }
+        switch agents.claude {
+        case .unknown, .checking:
+            rows.append(iTermSettingsRow(key: "agents.chat.claude", page: "agents", section: section, title: "Claude",
+                                         detail: "Runs the claude you installed, signed in as you.", control: .info, meta: "Checking…"))
+        case .known(let claude) where claude.path == nil:
+            rows.append(iTermSettingsRow(key: "agents.chat.claude", page: "agents", section: section, title: "Claude",
+                                         detail: "Install Claude Code: a chat runs the claude it finds on your PATH.", control: .info, meta: "Not found"))
+        case .known(let claude) where claude.signedIn:
+            rows.append(iTermSettingsRow(key: "agents.chat.claude", page: "agents", section: section, title: "Claude",
+                                         detail: "Runs \(Self.abbreviated(claude.path ?? "claude")), signed in as you. Sumi never reads its sign-in.",
+                                         control: .info, meta: claude.how.map { "Signed in · \($0)" } ?? "Signed in"))
+        case .known(let claude):
+            rows.append(iTermSettingsRow(key: "agents.chat.claude", page: "agents", section: section, title: "Claude",
+                                         detail: "Runs \(Self.abbreviated(claude.path ?? "claude")). Sign In opens a terminal with claude auth login typed; press Return.",
+                                         control: .action("Sign In…"), meta: "Not signed in",
+                                         perform: { Self.typeInNewTerminal("claude auth login") }))
+        }
+        return rows
+    }
+
+    /// A terminal tab in the home folder with `command` typed, not run.
+    private static func typeInNewTerminal(_ command: String) {
+        guard let terminal = iTermController.sharedInstance().currentTerminal else {
+            return
+        }
+        terminal.openTerminalTab(inDirectory: NSHomeDirectory(), typing: command)
     }
 
     /// Phase 4: off by default. On, a tab 2041 opens in a project can ask for

@@ -1,0 +1,486 @@
+{
+  "note": "Claude's history as the agent host reads it: the SDK's getSessionMessages for a live Sumi chat recorded on 2026-12-15 (the prompt of Phase 2's fixtures, answered once). The scratch folder is /tmp/sumi-scratch and thinking signatures are dropped.",
+  "messages": [
+    {
+      "type": "user",
+      "uuid": "ba34ce61-e614-49d4-bc6c-56dfa4cd29ef",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "role": "user",
+        "content": "Which file is the to-do list? Then write notes.txt with what it says."
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:15:28.535Z"
+    },
+    {
+      "type": "assistant",
+      "uuid": "09b73232-7bce-494a-89b3-c4b6b64942a3",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "model": "claude-opus-5-5",
+        "id": "msg_011Ci3aD76q3rDEcdXTbWNte",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_0145RjVgPBWN8PTPZWFT4CEF",
+            "name": "Bash",
+            "input": {
+              "command": "ls -la",
+              "description": "List files in the working directory"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "container": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 93519,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 77,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 93519,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 77,
+              "cache_read_input_tokens": 0,
+              "cache_creation_input_tokens": 93519,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 93519
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "input_transformations": [],
+        "diagnostics": null,
+        "context_management": null
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:15:30.100Z"
+    },
+    {
+      "type": "user",
+      "uuid": "42da87a9-0c70-415c-b9c5-4fdcfa008332",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "tool_use_id": "toolu_0145RjVgPBWN8PTPZWFT4CEF",
+            "type": "tool_result",
+            "content": "total 16\ndrwxr-xr-x@  4 me  wheel   128 Dec 15 21:14 .\ndrwxr-xr-x@ 74 me  wheel  2368 Dec 15 21:14 ..\n-rw-r--r--@  1 me  wheel    27 Dec 15 21:14 README.md\n-rw-r--r--@  1 me  wheel    31 Dec 15 21:14 plan.md",
+            "is_error": false
+          }
+        ]
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:15:30.252Z"
+    },
+    {
+      "type": "assistant",
+      "uuid": "13002122-b3aa-4fa5-a83d-65b328082e96",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "model": "claude-opus-5-5",
+        "id": "msg_011Ci3aDDjw4vpgSCrkU8Vxh",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01KfimpvVj8yeGWXZ8yEJhnT",
+            "name": "Read",
+            "input": {
+              "file_path": "/tmp/sumi-scratch/README.md"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "container": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 231,
+          "cache_read_input_tokens": 93519,
+          "output_tokens": 260,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 231,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 260,
+              "cache_read_input_tokens": 93519,
+              "cache_creation_input_tokens": 231,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 231
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "input_transformations": [],
+        "diagnostics": null,
+        "context_management": null
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:15:31.922Z"
+    },
+    {
+      "type": "user",
+      "uuid": "fe435437-7dc9-4448-98fb-fba897be75b0",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "tool_use_id": "toolu_01KfimpvVj8yeGWXZ8yEJhnT",
+            "type": "tool_result",
+            "content": "1\t# Notes\n2\t\n3\tA scratch folder.\n4\t"
+          }
+        ]
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:15:31.941Z"
+    },
+    {
+      "type": "assistant",
+      "uuid": "8a7a378c-3f81-44fd-a2b1-3b2434660661",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "model": "claude-opus-5-5",
+        "id": "msg_011Ci3aDDjw4vpgSCrkU8Vxh",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_014bkabodjYKXj9VmnxbEwTj",
+            "name": "Read",
+            "input": {
+              "file_path": "/tmp/sumi-scratch/plan.md"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "container": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 231,
+          "cache_read_input_tokens": 93519,
+          "output_tokens": 260,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 231,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 260,
+              "cache_read_input_tokens": 93519,
+              "cache_creation_input_tokens": 231,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 231
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "input_transformations": [],
+        "diagnostics": null,
+        "context_management": null
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:15:32.711Z"
+    },
+    {
+      "type": "user",
+      "uuid": "7ade9d92-616f-4b53-95aa-ca6e4d101927",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "tool_use_id": "toolu_014bkabodjYKXj9VmnxbEwTj",
+            "type": "tool_result",
+            "content": "1\t- [ ] try the chat with Claude\n2\t"
+          }
+        ]
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:15:32.729Z"
+    },
+    {
+      "type": "assistant",
+      "uuid": "53b6617d-5ec1-43aa-9b66-2d7cc81bc720",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "model": "claude-opus-5-5",
+        "id": "msg_011Ci3aDQSN9fwzQTSdtXPGz",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "I'm checking the notes.txt file contents and confirming the exact byte count matches what's expected.\n\n"
+          }
+        ],
+        "container": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 354,
+          "cache_read_input_tokens": 93750,
+          "output_tokens": 225,
+          "output_tokens_details": {
+            "thinking_tokens": 57
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 354,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 225,
+              "cache_read_input_tokens": 93750,
+              "cache_creation_input_tokens": 354,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 354
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "input_transformations": [],
+        "diagnostics": null,
+        "context_management": null
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:15:34.509Z"
+    },
+    {
+      "type": "assistant",
+      "uuid": "69d5fc9e-6a08-42cc-b74c-dc1712bae56e",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "model": "claude-opus-5-5",
+        "id": "msg_011Ci3aDQSN9fwzQTSdtXPGz",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01KyQEhe2pnJ2vxfxaEuXZhX",
+            "name": "Write",
+            "input": {
+              "file_path": "/tmp/sumi-scratch/notes.txt",
+              "content": "- [ ] try the chat with Claude\n"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "container": null,
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 354,
+          "cache_read_input_tokens": 93750,
+          "output_tokens": 225,
+          "output_tokens_details": {
+            "thinking_tokens": 57
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 354,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 225,
+              "cache_read_input_tokens": 93750,
+              "cache_creation_input_tokens": 354,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 354
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "input_transformations": [],
+        "diagnostics": null,
+        "context_management": null
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:15:35.021Z"
+    },
+    {
+      "type": "user",
+      "uuid": "98618022-61f1-4a58-aac9-605ad61fb6b0",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "tool_use_id": "toolu_01KyQEhe2pnJ2vxfxaEuXZhX",
+            "type": "tool_result",
+            "content": "File created successfully at: /tmp/sumi-scratch/notes.txt (file state is current in your context \u2014 no need to Read it back)"
+          }
+        ]
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:16:17.330Z"
+    },
+    {
+      "type": "assistant",
+      "uuid": "89d68f38-bebe-4aa4-9d2b-ee56c620c883",
+      "session_id": "06b09d75-4cd6-4ad9-bbaf-49f35cc4d6a4",
+      "message": {
+        "model": "claude-opus-5-5",
+        "id": "msg_011Ci3aGhiWeTy33ZWTtf9jP",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "The to-do list is `plan.md`. It has one unchecked item:\n\n- [ ] try the chat with Claude\n\nI created `notes.txt` in the same folder with that line copied exactly. The only other file there, `README.md`, just says \"A scratch folder.\"\n\nWe've also been in direct execution mode for a while. Would you like to keep this pace or slow down a little?"
+          }
+        ],
+        "container": null,
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "stop_details": null,
+        "usage": {
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 340,
+          "cache_read_input_tokens": 94104,
+          "output_tokens": 117,
+          "output_tokens_details": {
+            "thinking_tokens": 0
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 340,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 117,
+              "cache_read_input_tokens": 94104,
+              "cache_creation_input_tokens": 340,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 340
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "input_transformations": [],
+        "diagnostics": null,
+        "context_management": null
+      },
+      "parent_tool_use_id": null,
+      "parent_agent_id": null,
+      "timestamp": "2026-12-15T13:16:19.121Z"
+    }
+  ]
+}

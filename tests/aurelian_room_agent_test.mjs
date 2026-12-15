@@ -105,7 +105,7 @@ test("a project's token reaches only that project: a stale project id never wide
 
 test("Settings › Agents: the switch, its state, and how an agent asks", () => {
   const controller = read("sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift");
-  assert.match(controller, /return agentCommandRows\(\) \+ agentRoomsRows\(\)/);
+  assert.match(controller, /return chatAgentRows\(\) \+ agentCommandRows\(\) \+ agentRoomsRows\(\)/, "chat agents (Phase 4) come first");
   const rows = controller.slice(controller.indexOf("private func agentRoomsRows()"), controller.indexOf("private func agentCommandRows()"));
   assert.match(rows, /key: "agents\.rooms", page: "agents", section: section, title: "Let agents make rooms"/);
   assert.match(rows, /control: \.toggle, value: server\.isEnabled, meta: server\.stateLine,/);

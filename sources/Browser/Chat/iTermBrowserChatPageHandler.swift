@@ -50,9 +50,10 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
 
     deinit {
         let chatID = chatID
+        let page = ObjectIdentifier(self)
         if attached {
             Task { @MainActor in
-                iTermAgentHost.shared.detach(chatID)
+                iTermAgentHost.shared.detach(chatID, page: page)
             }
         }
     }
@@ -94,7 +95,7 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
             return
         }
         attached = false
-        iTermAgentHost.shared.detach(chatID)
+        iTermAgentHost.shared.detach(chatID, page: ObjectIdentifier(self))
     }
 
     // MARK: - Messages from the page
@@ -177,7 +178,7 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         }
         if !attached {
             attached = true
-            iTermAgentHost.shared.attach(chatID) { [weak self] event in
+            iTermAgentHost.shared.attach(chatID, page: ObjectIdentifier(self)) { [weak self] event in
                 self?.receive(event)
             }
         }
@@ -194,7 +195,12 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         // The sidebar first drew this tab before it was a page at all: now it
         // can say it is a chat, and in which folder.
         terminal?.updateWorkspaceSidebarLists()
-        startIfNeeded()
+        if iTermAgentHost.shared.isRunning(chatID) {
+            // A reloaded or second page draws what came before.
+            requestHistory()
+        } else {
+            startIfNeeded()
+        }
     }
 
     private static func folderExists(_ path: String) -> Bool {
@@ -212,17 +218,25 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         }
         if !iTermAgentHost.shared.send(command) {
             receive(["type": "host.stopped", "session": chatID, "reason": "The agent host couldn't start."])
+            return
         }
+        // A reopened chat draws what came before; a new one gets an empty history.
+        requestHistory()
+    }
+
+    /// Asked for once a conversation is (being) started, not on session.started:
+    /// Claude says that only after the first prompt. The page applies history
+    /// only while it has nothing, so asking twice is harmless.
+    private func requestHistory() {
+        iTermAgentHost.shared.send(["type": "history", "session": chatID])
     }
 
     private func receive(_ event: [String: Any]) {
-        if event["type"] as? String == "session.started" {
-            if let resume = event["resume"] as? String, var record, record.resume != resume {
-                record.resume = resume
-                iTermChatStore.save(record)
-            }
-            // A reopened, reloaded or second page draws what came before.
-            iTermAgentHost.shared.send(["type": "history", "session": chatID])
+        if event["type"] as? String == "session.started",
+           let resume = event["resume"] as? String,
+           var record, record.resume != resume {
+            record.resume = resume
+            iTermChatStore.save(record)
         }
         pending.append(event)
         guard !flushScheduled else {

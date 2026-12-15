@@ -384,7 +384,7 @@ test("found live: closing a Sumi page lets go of its agent and its watcher", () 
     /func pageWillClose\(\) \{\s+localPageManager\.resetAllHandlerState\(\)\s+localPageManager\.unregisterAllMessageHandlers\(webView: webView, except: nil\)/,
   );
   const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
-  assert.match(handler, /func resetState\(\) \{\s+guard attached else \{\s+return\s+\}\s+attached = false\s+iTermAgentHost\.shared\.detach\(chatID\)/);
+  assert.match(handler, /func resetState\(\) \{\s+guard attached else \{\s+return\s+\}\s+attached = false\s+iTermAgentHost\.shared\.detach\(chatID, page: ObjectIdentifier\(self\)\)/);
   assert.match(read("sources/Browser/Document/iTermBrowserDocumentPageHandler.swift"), /func resetState\(\) \{\s+watcher = nil/);
 });
 
@@ -475,9 +475,91 @@ test("its tab says waiting, working, idle or failed, as a terminal agent would",
 
 test("a reopened chat asks for its history; a chat whose folder is gone isn't started", () => {
   const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  // Asked for once a conversation is started, or when a page joins one running:
+  // Claude says session.started only after the first prompt.
+  const start = handler.slice(handler.indexOf("private func startIfNeeded()"), handler.indexOf("private func requestHistory()"));
+  assert.match(start, /receive\(\["type": "host\.stopped"[^]*return\n\s+\}\n[^]*requestHistory\(\)/);
+  const ready = handler.slice(handler.indexOf("private func ready()"), handler.indexOf("private static func folderExists"));
+  assert.match(ready, /if iTermAgentHost\.shared\.isRunning\(chatID\) \{[^}]*requestHistory\(\)\s+\} else \{\s+startIfNeeded\(\)/);
   const receive = handler.slice(handler.indexOf("private func receive("), handler.indexOf("// MARK: - Files, links and terminals"));
-  assert.match(receive, /if event\["type"\] as\? String == "session\.started" \{[^]*iTermAgentHost\.shared\.send\(\["type": "history", "session": chatID\]\)/);
+  assert.doesNotMatch(receive, /"history"/, "not on session.started");
   assert.match(handler, /guard Self\.folderExists\(record\.cwd\) else \{[^}]*"no-folder"/);
   assert.match(handler, /guard let record, Self\.folderExists\(record\.cwd\), !iTermAgentHost\.shared\.isRunning\(chatID\)/);
   assert.match(read("sources/Browser/Chat/chat.ts"), /i\.state === "no-folder"/);
+});
+
+// ── Phase 4a: Claude in a chat ────────────────────────────────────────────
+
+test("a history without times says what a turn did, not how long it took", () => {
+  const M = model();
+  const state = M.create();
+  const at0 = (event) => ({ at: 0, event });
+  M.apply(state, { type: "history", session: "s1", entries: [
+    at0({ type: "turn.started", request: "List the files." }),
+    at0({ type: "tool.started", id: "t1", kind: "shell", name: "Bash", title: "Ran", target: "ls" }),
+    at0({ type: "tool.finished", id: "t1", ok: true, summary: "plan.md", output: { text: "plan.md", length: 7, truncated: false } }),
+    at0({ type: "turn.finished", ok: true, changed: [], ran: ["ls"] }),
+  ] }, 123);
+  assert.equal(state.turns[0].finished.ms, null);
+  assert.deepEqual(plain(M.receipt(state.turns[0])), { changed: [], ran: 1, ms: null });
+  assert.match(read("sources/Browser/Chat/chat.ts"), /if \(r\.ms !== null\) \{\s+line\.append\(el\("span", "receipt-time"/);
+});
+
+test("a new chat asks which agent, of those this build can run", () => {
+  const rail = read("sources/TerminalView/iTermWorkspaceRailView.m");
+  assert.match(rail, /for \(NSString \*agentID in \[iTermChatStore availableAgents\]\)/);
+  assert.match(rail, /case iTermWorkspaceNewMenuPanelChatAgent: return @"Chat with";/);
+  assert.match(rail, /if \(agents\.count == 1\) \{\s+_pendingChatAgent = /, "one agent: straight to its folder");
+  assert.match(rail, /self\.onPickChat\(_pendingChatAgent, path \?: @""\)/);
+  assert.match(read("sources/TerminalView/iTermWorkspaceRailView.h"), /didRequestNewChatWithAgent:\(NSString \*\)agent\s+inDirectory:\(NSString \*\)directory;/);
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  assert.match(pseudo, /- \(void\)openChatTabInDirectory:\(NSString \*\)directory agent:\(NSString \*\)agent \{[^}]*createChatInDirectory:dir agent:agent\]/);
+  const store = read("sources/Browser/Chat/iTermChatStore.swift");
+  assert.match(store, /var agents = \["twin-sparrow"\]/);
+  assert.match(store, /agent-host\/node_modules\/@anthropic-ai\/claude-agent-sdk\/sdk\.mjs/, "Claude only when the app carries its SDK");
+});
+
+test("the app carries Claude's SDK from the local install, never from git", () => {
+  // make stages it (the script phase sandbox can't read the repository); a
+  // plain copy phase puts it where Node looks; without it the build goes on.
+  const stage = read("tools/stage-agent-sdk");
+  assert.match(stage, /cp "\$SDK\/package\.json" "\$SDK\/sdk\.mjs" "\$SDK\/manifest\.json" "\$SDK\/LICENSE\.md" "\$STAGE\/"/);
+  assert.match(stage, /STAGE="agent-host\/bundled\/@anthropic-ai\/claude-agent-sdk"/, "a fixed path, never an empty one");
+  assert.match(stage, /warning: Claude's Agent SDK isn't installed[^\n]*\n\s+exit 0/, "missing, it warns; the build goes on");
+  const make = read("Makefile");
+  assert.match(make, /^Development: check-swift-abi build-identity stage-agent-sdk$/m);
+  assert.match(make, /^Deployment: check-swift-abi build-identity stage-agent-sdk$/m);
+  const project = read("iTerm2.xcodeproj/project.pbxproj");
+  assert.match(project, /dstPath = "agent-host\/node_modules";\n\t\t\tdstSubfolderSpec = 7;\n\t\t\tfiles = \(\n\t\t\t\t\w{24} \/\* @anthropic-ai in Copy Claude's Agent SDK \*\/,/);
+  assert.match(project, /lastKnownFileType = folder; name = "@anthropic-ai"; path = "agent-host\/bundled\/@anthropic-ai";/);
+  assert.match(project, /\w{24} \/\* Copy agent host \*\/,\n\t\t\t\t\w{24} \/\* Copy Claude's Agent SDK \*\/,/);
+  assert.doesNotMatch(project, /PBXShellScriptBuildPhase;[^}]*claude-agent-sdk/, "no script phase that the sandbox would stop");
+  const ignored = read(".gitignore");
+  assert.match(ignored, /^agent-host\/node_modules\/$/m);
+  assert.match(ignored, /^agent-host\/bundled\/@anthropic-ai\/claude-agent-sdk\/$/m, "the SDK (all rights reserved) isn't committed");
+});
+
+test("Settings says which chat agents are ready, and signs Claude in by typing, not running", () => {
+  const settings = read("sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift");
+  assert.match(settings, /return chatAgentRows\(\) \+ agentCommandRows\(\) \+ agentRoomsRows\(\)/);
+  assert.match(settings, /control: \.action\("Sign In…"\), meta: "Not signed in",\s+perform: \{ Self\.typeInNewTerminal\("claude auth login"\) \}/);
+  assert.match(settings, /terminal\.openTerminalTab\(inDirectory: NSHomeDirectory\(\), typing: command\)/);
+  assert.match(settings, /iTermChatAgents\.didChangeNotification/, "a check's answer redraws the page");
+  const agents = read("sources/Browser/Chat/iTermChatAgents.swift");
+  assert.match(agents, /Self\.run\("claude auth status --json"\)/, "asked of the CLI");
+  assert.doesNotMatch(agents.replace(/\/\/[^\n]*/g, ""), /email|\.claude\/|auth\.json/, "keeps no email, reads no file");
+});
+
+test("every page showing a chat hears it; the conversation stops when none does", () => {
+  // Found live: a restored second window on the same chat stayed empty, since
+  // the host bridge kept one listener per chat and the last page took it.
+  const host = read("sources/Browser/Chat/iTermAgentHost.swift");
+  assert.match(host, /private var listeners: \[String: \[ObjectIdentifier: Listener\]\] = \[:\]/);
+  assert.match(host, /listeners\[session, default: \[:\]\]\[page\] = listener/);
+  assert.match(host, /guard let self, self\.listeners\[session\]\?\.isEmpty \?\? true else/);
+  assert.equal((host.match(/for listener in \(listeners\[session\] \?\? \[:\]\)\.values/g) ?? []).length, 2, "events and host.stopped reach every page");
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /attach\(chatID, page: ObjectIdentifier\(self\)\)/);
+  assert.match(handler, /detach\(chatID, page: ObjectIdentifier\(self\)\)/);
+  assert.match(handler, /let page = ObjectIdentifier\(self\)[^}]*detach\(chatID, page: page\)/);
 });

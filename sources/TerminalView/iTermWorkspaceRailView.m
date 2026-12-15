@@ -429,6 +429,7 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
     iTermWorkspaceNewMenuPanelAgentPick,
     iTermWorkspaceNewMenuPanelAgentFolder,
     iTermWorkspaceNewMenuPanelChatFolder,
+    iTermWorkspaceNewMenuPanelChatAgent,
 };
 
 @interface iTermWorkspaceNewMenuView : NSView
@@ -436,7 +437,7 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceNewMenuPanel) {
                       directories:(NSArray<NSDictionary *> *)directories;
 @property(nonatomic, copy) void (^onPickKind)(iTermWorkspaceBranchKind kind);
 @property(nonatomic, copy) void (^onPickShellDirectory)(NSString *directory);
-@property(nonatomic, copy) void (^onPickChatDirectory)(NSString *directory);
+@property(nonatomic, copy) void (^onPickChat)(NSString *agent, NSString *directory);
 @property(nonatomic, copy) void (^onPickAgent)(NSString *agentID, NSString *directory);
 @property(nonatomic, copy) void (^onRequestResize)(NSSize size);
 @end
@@ -467,6 +468,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     iTermWorkspaceNewMenuPanel _panel;
     NSArray<NSDictionary *> *_directories;
     NSString *_pendingAgentID;
+    NSString *_pendingChatAgent;
     NSArray<NSDictionary *> *_rows;
 }
 
@@ -514,6 +516,29 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     return ordered;
 }
 
+// The agents a chat can be with in this build (iTermChatStore knows), the
+// last one chosen first.
+- (NSArray<NSDictionary *> *)chatAgentCatalog {
+    NSDictionary<NSString *, NSDictionary *> *known = @{
+        @"twin-sparrow": @{ @"id": @"twin-sparrow", @"label": @"Twin-Sparrow", @"iconResource": @"cherries-light", @"symbol": @"chevron.left.forwardslash.chevron.right" },
+        @"claude": @{ @"id": @"claude", @"label": @"Claude", @"iconResource": @"clude", @"symbol": @"hexagon" },
+    };
+    NSString *last = [[iTermUserDefaults userDefaults] stringForKey:@"NoSyncAurelianChatLastAgent"];
+    NSMutableArray<NSDictionary *> *agents = [NSMutableArray array];
+    for (NSString *agentID in [iTermChatStore availableAgents]) {
+        NSDictionary *agent = known[agentID];
+        if (!agent) {
+            continue;
+        }
+        if ([agentID isEqualToString:last]) {
+            [agents insertObject:agent atIndex:0];
+        } else {
+            [agents addObject:agent];
+        }
+    }
+    return agents;
+}
+
 - (void)rebuildRows {
     switch (_panel) {
         case iTermWorkspaceNewMenuPanelRoot:
@@ -541,6 +566,20 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
                     @"subtitle": subtitle,
                     @"path": path,
                     @"choose": @(choose),
+                }];
+            }
+            _rows = rows;
+            break;
+        }
+        case iTermWorkspaceNewMenuPanelChatAgent: {
+            NSMutableArray *rows = [NSMutableArray array];
+            for (NSDictionary *agent in [self chatAgentCatalog]) {
+                [rows addObject:@{
+                    @"symbol": agent[@"symbol"],
+                    @"label": agent[@"label"],
+                    @"chatAgent": agent[@"id"],
+                    @"iconResource": agent[@"iconResource"],
+                    @"chevron": @YES,
                 }];
             }
             _rows = rows;
@@ -581,6 +620,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         case iTermWorkspaceNewMenuPanelAgentPick: return @"Agent";
         case iTermWorkspaceNewMenuPanelAgentFolder: return @"Folder";
         case iTermWorkspaceNewMenuPanelChatFolder: return @"Folder";
+        case iTermWorkspaceNewMenuPanelChatAgent: return @"Chat with";
     }
     return @"New";
 }
@@ -740,7 +780,11 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     if (_panel == iTermWorkspaceNewMenuPanelAgentFolder) {
         _panel = iTermWorkspaceNewMenuPanelAgentPick;
         _pendingAgentID = nil;
+    } else if (_panel == iTermWorkspaceNewMenuPanelChatFolder && [self chatAgentCatalog].count > 1) {
+        _panel = iTermWorkspaceNewMenuPanelChatAgent;
+        _pendingChatAgent = nil;
     } else {
+        _pendingChatAgent = nil;
         _panel = iTermWorkspaceNewMenuPanelRoot;
         _pendingAgentID = nil;
     }
@@ -761,7 +805,14 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     switch (_panel) {
         case iTermWorkspaceNewMenuPanelRoot: {
             if ([item[@"chat"] boolValue]) {
-                _panel = iTermWorkspaceNewMenuPanelChatFolder;
+                // Only one agent can chat in this build: straight to its folder.
+                NSArray<NSDictionary *> *agents = [self chatAgentCatalog];
+                if (agents.count == 1) {
+                    _pendingChatAgent = [agents.firstObject[@"id"] copy];
+                    _panel = iTermWorkspaceNewMenuPanelChatFolder;
+                } else {
+                    _panel = iTermWorkspaceNewMenuPanelChatAgent;
+                }
                 [self rebuildRows];
                 return;
             }
@@ -788,10 +839,16 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
             }
             break;
         }
+        case iTermWorkspaceNewMenuPanelChatAgent: {
+            _pendingChatAgent = [item[@"chatAgent"] copy];
+            _panel = iTermWorkspaceNewMenuPanelChatFolder;
+            [self rebuildRows];
+            break;
+        }
         case iTermWorkspaceNewMenuPanelChatFolder: {
             NSString *path = item[@"path"];
-            if (self.onPickChatDirectory) {
-                self.onPickChatDirectory(path ?: @"");
+            if (self.onPickChat && _pendingChatAgent.length) {
+                self.onPickChat(_pendingChatAgent, path ?: @"");
             }
             break;
         }
@@ -2470,14 +2527,14 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
             [strongSelf.delegate workspaceRailView:strongSelf didRequestNewShellInDirectory:directory];
         }
     };
-    menuView.onPickChatDirectory = ^(NSString *directory) {
+    menuView.onPickChat = ^(NSString *agent, NSString *directory) {
         __strong __typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
             return;
         }
         [strongSelf dismissNewMenu];
-        if ([strongSelf.delegate respondsToSelector:@selector(workspaceRailView:didRequestNewChatInDirectory:)]) {
-            [strongSelf.delegate workspaceRailView:strongSelf didRequestNewChatInDirectory:directory];
+        if ([strongSelf.delegate respondsToSelector:@selector(workspaceRailView:didRequestNewChatWithAgent:inDirectory:)]) {
+            [strongSelf.delegate workspaceRailView:strongSelf didRequestNewChatWithAgent:agent inDirectory:directory];
         }
     };
     menuView.onPickAgent = ^(NSString *agentID, NSString *directory) {

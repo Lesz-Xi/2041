@@ -71,7 +71,8 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
     didRequestNewShellInDirectory:(NSString *)directory;
 // A new chat with Twin-Sparrow in `directory` (plan 2026-12-15-chat-mode, Phase 3).
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
-    didRequestNewChatInDirectory:(NSString *)directory;
+    didRequestNewChatWithAgent:(NSString *)agent
+                   inDirectory:(NSString *)directory;
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
     didRequestNewAgentWithIdentifier:(NSString *)agentIdentifier
                          inDirectory:(NSString *)directory;

@@ -3958,9 +3958,11 @@
 		A6F1CHT00000000000000108 /* iTermAgentHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000008 /* iTermAgentHost.swift */; };
 		A6F1CHT00000000000000109 /* iTermChatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000009 /* iTermChatStore.swift */; };
 		A6F1CHT00000000000000110 /* iTermBrowserChatPageHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000010 /* iTermBrowserChatPageHandler.swift */; };
+		A6F1CHT00000000000000114 /* iTermChatAgents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000014 /* iTermChatAgents.swift */; };
 		A6F1CHT00000000000000111 /* src in Copy agent host */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000011 /* src */; };
 		A6F1CHT00000000000000112 /* twin-sparrow in Copy agent host */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000012 /* twin-sparrow */; };
 		A6F1CHT00000000000000113 /* package.json in Copy agent host */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000013 /* package.json */; };
+		A6F1CHT00000000000000115 /* @anthropic-ai in Copy Claude's Agent SDK */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000015 /* @anthropic-ai */; };
 		A6F1RMS00000000000000101 /* iTermRoomTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000001 /* iTermRoomTemplates.swift */; };
 		A6F1RMS00000000000000102 /* iTermRoomsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000002 /* iTermRoomsStore.swift */; };
 		A6F1RMS00000000000000103 /* iTermRoomFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000003 /* iTermRoomFactory.swift */; };
@@ -5796,6 +5798,17 @@
 			name = "Copy agent host";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A6F1CHT00000000000000033 /* Copy Claude's Agent SDK */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "agent-host/node_modules";
+			dstSubfolderSpec = 7;
+			files = (
+				A6F1CHT00000000000000115 /* @anthropic-ai in Copy Claude's Agent SDK */,
+			);
+			name = "Copy Claude's Agent SDK";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -5849,9 +5862,11 @@
 		A6F1CHT00000000000000008 /* iTermAgentHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermAgentHost.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000009 /* iTermChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermChatStore.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000010 /* iTermBrowserChatPageHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermBrowserChatPageHandler.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000014 /* iTermChatAgents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermChatAgents.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000011 /* src */ = {isa = PBXFileReference; lastKnownFileType = folder; name = src; path = "agent-host/src"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000012 /* twin-sparrow */ = {isa = PBXFileReference; lastKnownFileType = folder; name = twin-sparrow; path = "agent-host/twin-sparrow"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000013 /* package.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = package.json; path = "agent-host/package.json"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000015 /* @anthropic-ai */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "@anthropic-ai"; path = "agent-host/bundled/@anthropic-ai"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000001 /* iTermRoomTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomTemplates.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000002 /* iTermRoomsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomsStore.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000003 /* iTermRoomFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomFactory.swift"; sourceTree = SOURCE_ROOT; };
@@ -15884,9 +15899,11 @@
 				A6F1CHT00000000000000008 /* iTermAgentHost.swift */,
 				A6F1CHT00000000000000009 /* iTermChatStore.swift */,
 				A6F1CHT00000000000000010 /* iTermBrowserChatPageHandler.swift */,
+				A6F1CHT00000000000000014 /* iTermChatAgents.swift */,
 				A6F1CHT00000000000000011 /* src */,
 				A6F1CHT00000000000000012 /* twin-sparrow */,
 				A6F1CHT00000000000000013 /* package.json */,
+				A6F1CHT00000000000000015 /* @anthropic-ai */,
 			);
 			name = Chat;
 			sourceTree = "<group>";
@@ -17691,6 +17708,7 @@
 				A6C1FE6E284C1BF200EA8A3B /* Embed Foundation Extensions */,
 				A64BD0CD295FAA67001F3F7E /* CopyFiles */,
 				A6F1CHT00000000000000031 /* Copy agent host */,
+				A6F1CHT00000000000000033 /* Copy Claude's Agent SDK */,
 			);
 			buildRules = (
 			);
@@ -20899,6 +20917,7 @@
 				A6F1CHT00000000000000108 /* iTermAgentHost.swift in Sources */,
 				A6F1CHT00000000000000109 /* iTermChatStore.swift in Sources */,
 				A6F1CHT00000000000000110 /* iTermBrowserChatPageHandler.swift in Sources */,
+				A6F1CHT00000000000000114 /* iTermChatAgents.swift in Sources */,
 				A6F1CRE00000000000000108 /* iTermCreateBriefStore.swift in Sources */,
 				A6F1CRE00000000000000109 /* iTermCreateLaunchCommand.swift in Sources */,
 				A6F1RMS00000000000000101 /* iTermRoomTemplates.swift in Sources */,

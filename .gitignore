@@ -78,3 +78,5 @@ emoji-sequences.txt
 sources/Browser/DesignLab/app/node_modules/
 # The agent host's dependencies (npm ci in agent-host/).
 agent-host/node_modules/
+# Claude's Agent SDK as staged for the app (tools/stage-agent-sdk); never committed.
+agent-host/bundled/@anthropic-ai/claude-agent-sdk/

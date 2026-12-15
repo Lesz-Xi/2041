@@ -11,7 +11,7 @@
  * permission store.
  */
 
-import { query } from "@anthropic-ai/claude-agent-sdk";
+import { getSessionMessages, query } from "@anthropic-ai/claude-agent-sdk";
 import type { CanUseTool, EffortLevel, PermissionResult, PermissionUpdate, Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { homedir } from "node:os";
 import type { PermissionDecision } from "../events.ts";
@@ -144,9 +144,19 @@ export class ClaudeSession implements AgentSession {
   }
 
   history(): void {
-    // Claude's transcript lives in its own session file; reading it is Phase 4.
-    // An empty history leaves a reopened chat as it is, not wrongly empty.
-    this.context.emit({ type: "history", session: this.options.session, entries: [] });
+    // Claude's own code reads its session store; Sumi never opens ~/.claude.
+    const session = this.options.session;
+    const resume = this.options.resume;
+    if (!resume) {
+      this.context.emit({ type: "history", session, entries: [] });
+      return;
+    }
+    getSessionMessages(resume, { dir: this.options.cwd })
+      .then((messages) => this.context.emit({ type: "history", session, entries: this.normalizer.replay(messages) }))
+      .catch((error: unknown) => {
+        this.context.log(`claude: history: ${error instanceof Error ? error.message : String(error)}`);
+        this.context.emit({ type: "history", session, entries: [] });
+      });
   }
 
   stop(): void {
