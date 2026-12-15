@@ -41,8 +41,8 @@ final class iTermAgentHost: NSObject {
     private var process: Process?
     private var input: FileHandle?
     private let readQueue = DispatchQueue(label: "com.aurelian.agent-host.read")
-    private var listeners: [String: Listener] = [:]
-    private var attachments: [String: Int] = [:]
+    /// Every page showing a conversation hears it, keyed by the page.
+    private var listeners: [String: [ObjectIdentifier: Listener]] = [:]
     /// Conversations the current process has started and not ended.
     private var running: Set<String> = []
     /// Each running conversation's session.started, for a page that opens
@@ -63,19 +63,20 @@ final class iTermAgentHost: NSObject {
         started[session]
     }
 
-    func attach(_ session: String, listener: @escaping Listener) {
-        attachments[session, default: 0] += 1
-        listeners[session] = listener
+    /// `page` starts hearing `session`; a second page on the same chat hears it too.
+    func attach(_ session: String, page: ObjectIdentifier, listener: @escaping Listener) {
+        listeners[session, default: [:]][page] = listener
     }
 
-    func detach(_ session: String) {
-        attachments[session, default: 1] -= 1
+    /// `page` stops hearing `session`. The conversation stops once no page has
+    /// shown it for a moment, so a reload or a reopened tab doesn't end it.
+    func detach(_ session: String, page: ObjectIdentifier) {
+        listeners[session]?.removeValue(forKey: page)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, (self.attachments[session] ?? 0) <= 0 else {
+                guard let self, self.listeners[session]?.isEmpty ?? true else {
                     return
                 }
-                self.attachments.removeValue(forKey: session)
                 self.listeners.removeValue(forKey: session)
                 if self.running.contains(session) {
                     _ = self.send(["type": "session.stop", "session": session])
@@ -185,8 +186,10 @@ final class iTermAgentHost: NSObject {
     private func dispatch(_ event: [String: Any]) {
         guard let session = event["session"] as? String else {
             // An error about no conversation in particular: everyone hears it.
-            for listener in listeners.values {
-                listener(event)
+            for pages in listeners.values {
+                for listener in pages.values {
+                    listener(event)
+                }
             }
             return
         }
@@ -199,7 +202,9 @@ final class iTermAgentHost: NSObject {
         default:
             break
         }
-        listeners[session]?(event)
+        for listener in (listeners[session] ?? [:]).values {
+            listener(event)
+        }
     }
 
     private func hostDidExit(_ exited: Process, reason: String) {
@@ -212,7 +217,9 @@ final class iTermAgentHost: NSObject {
         running.removeAll()
         started.removeAll()
         for session in stopped {
-            listeners[session]?(["type": "host.stopped", "session": session, "reason": reason])
+            for listener in (listeners[session] ?? [:]).values {
+                listener(["type": "host.stopped", "session": session, "reason": reason])
+            }
         }
     }
 }

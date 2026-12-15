@@ -474,7 +474,7 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 // terminal opened from a chat with a command typed, not run. `text` may be
 // nil: the terminal opens with nothing typed.
 - (void)openDocumentTabAtPath:(NSString *)path NS_SWIFT_NAME(openDocumentTab(atPath:));
-- (void)openChatTabInDirectory:(NSString *)directory NS_SWIFT_NAME(openChatTab(inDirectory:));
+- (void)openChatTabInDirectory:(NSString *)directory agent:(NSString *)agent NS_SWIFT_NAME(openChatTab(inDirectory:agent:));
 - (void)openTerminalTabInDirectory:(NSString *)directory typing:(nullable NSString *)text NS_SWIFT_NAME(openTerminalTab(inDirectory:typing:));
 // A chat page's state, said as an agent in a terminal says it (OSC 21337):
 // "Waiting", "Working", "Idle" or "Failed", with a one-line detail. Every

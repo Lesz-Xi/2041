@@ -114,11 +114,21 @@ const SumiChatModel = (() => {
                 if (state.turns.length || !Array.isArray(event.entries)) {
                     return false;
                 }
+                let timed = false;
                 for (const entry of event.entries) {
                     const e = entry && typeof entry === "object" ? entry : null;
                     const inner = e?.event && typeof e.event === "object" ? e.event : null;
                     if (inner && typeof inner.type === "string" && inner.type !== "history") {
+                        timed = timed || num(e?.at) > 0;
                         apply(state, inner, num(e?.at) || now);
+                    }
+                }
+                if (!timed) {
+                    // No times kept: a receipt says what was done, not how long it took.
+                    for (const turn of state.turns) {
+                        if (turn.finished) {
+                            turn.finished.ms = null;
+                        }
                     }
                 }
                 return true;
@@ -589,7 +599,9 @@ function sumiChatView() {
         if (r.ran) {
             line.append(el("span", "", `${r.changed.length ? " · ran" : "Ran"} ${r.ran} command${r.ran === 1 ? "" : "s"}`));
         }
-        line.append(el("span", "receipt-time", ` · ${SumiChatModel.seconds(r.ms)}`));
+        if (r.ms !== null) {
+            line.append(el("span", "receipt-time", ` · ${SumiChatModel.seconds(r.ms)}`));
+        }
         return line;
     }
     function drawTurn(turn) {

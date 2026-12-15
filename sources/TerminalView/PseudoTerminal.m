@@ -1811,11 +1811,12 @@ didRequestAttachFilesPath:(NSString *)path {
                     completion:nil];
 }
 
-// A new chat with Twin-Sparrow in `directory` (plan 2026-12-15-chat-mode,
-// Phase 3). The chat's record is saved first, so the page can find its folder.
-- (void)openChatTabInDirectory:(NSString *)directory {
+// A new chat with `agent` ("twin-sparrow" or "claude") in `directory` (plan
+// 2026-12-15-chat-mode, Phases 3 and 4). The chat's record is saved first, so
+// the page can find its folder and agent.
+- (void)openChatTabInDirectory:(NSString *)directory agent:(NSString *)agent {
     NSString *dir = directory.length ? directory : (self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory());
-    NSString *chatID = [iTermChatStore createChatInDirectory:dir agent:@"twin-sparrow"];
+    NSString *chatID = [iTermChatStore createChatInDirectory:dir agent:agent];
     NSString *urlString = chatID ? [iTermSumiPages chatURLStringForID:chatID] : nil;
     if (!urlString) {
         DLog(@"Couldn't create a chat in %@", dir);
@@ -12749,17 +12750,19 @@ didRequestNewShellInDirectory:(NSString *)directory {
 }
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView
-didRequestNewChatInDirectory:(NSString *)directory {
+didRequestNewChatWithAgent:(NSString *)agent
+              inDirectory:(NSString *)directory {
+    [[iTermUserDefaults userDefaults] setObject:agent forKey:@"NoSyncAurelianChatLastAgent"];
     if ([directory isEqualToString:iTermWorkspaceRailChooseFolderPath]) {
         __weak __typeof(self) weakSelf = self;
         [self workspaceRailChooseFolderWithCompletion:^(NSString *path) {
             if (path.length) {
-                [weakSelf openChatTabInDirectory:path];
+                [weakSelf openChatTabInDirectory:path agent:agent];
             }
         }];
         return;
     }
-    [self openChatTabInDirectory:directory];
+    [self openChatTabInDirectory:directory agent:agent];
 }
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView

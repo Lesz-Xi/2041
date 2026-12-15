@@ -10,7 +10,7 @@
  * entries of their own.
  */
 
-import { firstLine, previewOutput, type HostEvent } from "../events.ts";
+import { firstLine, previewOutput, type HistoryEntry, type HostEvent } from "../events.ts";
 import { describeTool } from "../tools.ts";
 import { resultText, TurnLedger } from "./ledger.ts";
 
@@ -115,6 +115,93 @@ export class ClaudeNormalizer {
         return events;
       }
     }
+  }
+
+  /**
+   * A Claude session's messages (the SDK's getSessionMessages) as the events
+   * that would have drawn them. A turn is a user message with words in it; one
+   * carrying only tool results belongs to the turn it answers. Sub-agents'
+   * messages are left out, as they are live. The SDK keeps no times, so every
+   * entry's `at` is 0 and a restored receipt doesn't say how long it took.
+   * Full tool outputs go to the ledger, so a restored step still expands.
+   */
+  replay(messages: unknown[]): HistoryEntry[] {
+    const session = this.session;
+    const out: HistoryEntry[] = [];
+    const turn = new TurnLedger();
+    let open = false;
+    const push = (event: HostEvent): void => {
+      out.push({ at: 0, event });
+    };
+    const finish = (): void => {
+      if (open) {
+        open = false;
+        push({ type: "turn.finished", session, ok: true, stopReason: null, error: null, usage: null, changed: [...turn.changed], ran: [...turn.ran] });
+      }
+    };
+    const begin = (request: string): void => {
+      finish();
+      open = true;
+      turn.startTurn();
+      push({ type: "turn.started", session, request });
+    };
+    for (const value of messages) {
+      const message = obj(value);
+      if (!message || str(message.parent_tool_use_id)) {
+        continue;
+      }
+      const content = obj(message.message)?.content;
+      if (message.type === "user") {
+        const words =
+          typeof content === "string"
+            ? content
+            : blocks(content)
+                .filter((block) => block.type === "text")
+                .map((block) => str(block.text) ?? "")
+                .join("\n");
+        if (words.trim()) {
+          begin(words);
+        }
+        for (const block of blocks(content)) {
+          const id = block.type === "tool_result" ? str(block.tool_use_id) : null;
+          if (!id) {
+            continue;
+          }
+          const text = resultText(block.content);
+          const ok = block.is_error !== true;
+          this.ledger.keepOutput(id, text);
+          push({ type: "tool.finished", session, id, ok, summary: firstLine(text) || (ok ? "Done" : "Failed"), output: previewOutput(text) });
+        }
+      } else if (message.type === "assistant") {
+        if (!open) {
+          begin("");
+        }
+        for (const block of blocks(content)) {
+          if (block.type === "text") {
+            const text = str(block.text);
+            if (text) {
+              push({ type: "text.delta", session, text });
+            }
+          } else if (block.type === "thinking") {
+            const text = str(block.thinking);
+            if (text) {
+              push({ type: "thinking.delta", session, text });
+              push({ type: "thinking.done", session, ms: null });
+            }
+          } else if (block.type === "tool_use") {
+            const id = str(block.id);
+            const name = str(block.name);
+            if (id && name) {
+              const described = describeTool(name, block.input);
+              turn.recordCall(described);
+              push({ type: "tool.started", session, id, kind: described.kind, name, title: described.title, target: described.target, parent: null });
+            }
+          }
+        }
+      }
+    }
+    finish();
+    return out;
   }
 
   private startTurn(): HostEvent[] {

@@ -2,6 +2,7 @@
 // xcrun swiftc -swift-version 5 -parse-as-library \
 //   sources/Browser/Document/iTermSumiPages.swift \
 //   sources/Browser/Chat/iTermChatStore.swift \
+//   sources/Browser/Chat/iTermChatAgents.swift \
 //   tests/aurelian_chat_native.swift -o /tmp/aurelian-chat-test \
 //   && /tmp/aurelian-chat-test
 //
@@ -37,6 +38,7 @@ struct ChatNativeTest {
         addresses()
         commands()
         store()
+        agents()
         print("\(passes) passed, \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
@@ -98,6 +100,24 @@ struct ChatNativeTest {
             check(!typed.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F || (0x80...0x9F).contains($0.value) },
                   "nothing typed holds a control: \(command.debugDescription)")
         }
+    }
+
+    // MARK: - Settings › Agents
+
+    static func agents() {
+        // What `claude auth status --json` says, with the parts Settings must not keep.
+        let signedIn = #"{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "max", "email": "someone@example.com", "orgName": "Org"}"#
+        let claude = iTermChatAgents.claude(path: "/Users/me/.local/bin/claude", statusJSON: signedIn)
+        check(claude.signedIn && claude.how == "claude.ai · max", "signed in, with how")
+        check(!String(describing: claude).contains("example.com") && !String(describing: claude).contains("Org"), "the email and organisation aren't kept")
+        let out = iTermChatAgents.claude(path: "/usr/local/bin/claude", statusJSON: #"{"loggedIn": false}"#)
+        check(!out.signedIn && out.how == nil && out.path == "/usr/local/bin/claude", "installed, not signed in")
+        check(iTermChatAgents.claude(path: nil, statusJSON: signedIn).path == nil, "not installed: nothing else matters")
+        check(!iTermChatAgents.claude(path: "/c", statusJSON: "not json").signedIn, "an answer that isn't JSON is not signed in")
+        check(!iTermChatAgents.claude(path: "/c", statusJSON: nil).signedIn, "no answer is not signed in")
+        check(iTermChatAgents.claude(path: "/c", statusJSON: #"{"loggedIn": true, "authMethod": ""}"#).how == nil, "empty fields say nothing")
+        // A test binary carries no Agent SDK: only Twin-Sparrow can chat.
+        check(iTermChatStore.availableAgents() == ["twin-sparrow"], "without the SDK, Twin-Sparrow only")
     }
 
     // MARK: - The record

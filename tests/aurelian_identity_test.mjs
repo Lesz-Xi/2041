@@ -69,8 +69,9 @@ test("the build is stamped with its commit, read-only, before Xcode runs", () =>
   assert.match(stamp, /git --no-optional-locks rev-parse --short HEAD/);
   assert.match(stamp, /git --no-optional-locks diff --quiet HEAD --/);
   assert.match(stamp, /if cmp -s "\$work" "\$plist"; then/);
-  assert.match(makefile, /^Development: check-swift-abi build-identity$/m);
-  assert.match(makefile, /^Deployment: check-swift-abi build-identity$/m);
+  // Claude's Agent SDK is staged alongside (chat-mode plan, Phase 4).
+  assert.match(makefile, /^Development: check-swift-abi build-identity stage-agent-sdk$/m);
+  assert.match(makefile, /^Deployment: check-swift-abi build-identity stage-agent-sdk$/m);
   assert.match(makefile, /^build-identity:\n\t@tools\/stamp-build-identity$/m);
 });
 

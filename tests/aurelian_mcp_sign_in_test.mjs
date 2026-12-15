@@ -24,7 +24,7 @@ test("each server's row offers what its state allows", () => {
   assert.match(plugins, /signIn\.refreshIfStale\(directory: directory\)/);
   assert.match(plugins, /source\?\.settingsRefreshMcpConnections\(\)\s*signIn\.refresh\(directory: directory\)/, "Refresh refreshes the sign-ins too");
   assert.match(plugins, /a running session picks it up on \/mcp reload/);
-  assert.match(controller, /iTermMcpSignIn\.didChangeNotification,\s*\]/, "the page redraws when a state changes");
+  assert.match(controller, /iTermMcpSignIn\.didChangeNotification,\s*(iTermChatAgents\.didChangeNotification,\s*)?\]/, "the page redraws when a state changes");
 });
 
 test("it runs Twin-Sparrow's CLI, as the Library finds it, with exactly these commands", () => {

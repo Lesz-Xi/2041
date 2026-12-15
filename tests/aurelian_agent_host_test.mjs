@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const here = (path) => new URL(`../agent-host/${path}`, import.meta.url);
+const read = (path) => readFileSync(here(path), "utf8");
 const lines = (path) =>
   readFileSync(here(path), "utf8")
     .split("\n")
@@ -337,7 +338,7 @@ test("the gate asks before commands and file changes, shows no contents, and fai
 
 test("fixtures hold nothing private about the Mac they were recorded on", () => {
   const files = ["claude", "twin-sparrow-usage-limit", "twin-sparrow-prompt-refused"].flatMap((name) => [`${name}.jsonl`, `${name}.events.jsonl`]);
-  for (const file of [...files, "twin-sparrow-history.json"]) {
+  for (const file of [...files, "twin-sparrow-history.json", "claude-history.json"]) {
     const text = readFileSync(here(`fixtures/${file}`), "utf8");
     assert.doesNotMatch(text, /\/Users\/(?!me\b)|\/private\/|\/var\/folders|sk-ant|Bearer |AWS_/, file);
   }
@@ -404,6 +405,72 @@ test("history that can't be read says so; an empty one is empty", () => {
   const failed = historyOf(new TwinSparrowNormalizer("s1", "/w"), { type: "response", command: "get_messages", success: false, error: "no session" });
   assert.deepEqual(failed, [{ type: "error", session: "s1", message: "get_messages: no session" }]);
   assert.deepEqual(parseCommand({ type: "history", session: "a" }), { type: "history", session: "a" });
+});
+
+// Claude's history, as the SDK's getSessionMessages gives it: its own API
+// messages, no times. Constructed to the SDK's SessionMessage type.
+const claudeSession = [
+  { type: "user", uuid: "u1", session_id: "c1", parent_tool_use_id: null, parent_agent_id: null, message: { role: "user", content: "List the files, then write notes.txt." } },
+  {
+    type: "assistant", uuid: "a1", session_id: "c1", parent_tool_use_id: null, parent_agent_id: null,
+    message: { role: "assistant", content: [
+      { type: "thinking", thinking: "Look first." },
+      { type: "tool_use", id: "toolu_1", name: "Bash", input: { command: "ls" } },
+    ] },
+  },
+  { type: "user", uuid: "u2", session_id: "c1", parent_tool_use_id: null, parent_agent_id: null, message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "plan.md\nREADME.md" }] } },
+  { type: "assistant", uuid: "a2", session_id: "c1", parent_tool_use_id: null, parent_agent_id: null, message: { role: "assistant", content: [{ type: "tool_use", id: "toolu_2", name: "Write", input: { file_path: "/w/notes.txt", content: "hi" } }] } },
+  // A sub-agent's message: not drawn, as live.
+  { type: "assistant", uuid: "s1", session_id: "c1", parent_tool_use_id: "toolu_9", parent_agent_id: null, message: { role: "assistant", content: [{ type: "text", text: "sub-agent" }] } },
+  { type: "user", uuid: "u3", session_id: "c1", parent_tool_use_id: null, parent_agent_id: null, message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_2", content: [{ type: "text", text: "File created" }], is_error: false }] } },
+  { type: "assistant", uuid: "a3", session_id: "c1", parent_tool_use_id: null, parent_agent_id: null, message: { role: "assistant", content: [{ type: "text", text: "Done: notes.txt says hi." }] } },
+  { type: "user", uuid: "u4", session_id: "c1", parent_tool_use_id: null, parent_agent_id: null, message: { role: "user", content: [{ type: "text", text: "Thanks" }] } },
+  { type: "assistant", uuid: "a4", session_id: "c1", parent_tool_use_id: null, parent_agent_id: null, message: { role: "assistant", content: [{ type: "text", text: "You're welcome." }] } },
+];
+
+test("Claude's session becomes the turns that drew it, with no times", () => {
+  const normalizer = new ClaudeNormalizer("s1");
+  const entries = normalizer.replay(claudeSession);
+  assert.ok(entries.every((entry) => entry.at === 0), "the SDK keeps no times");
+  const events = entries.map((entry) => entry.event);
+  assert.deepEqual(types(events), [
+    "turn.started", "thinking.delta", "thinking.done", "tool.started", "tool.finished", "tool.started", "tool.finished", "text.delta", "turn.finished",
+    "turn.started", "text.delta", "turn.finished",
+  ]);
+  assert.deepEqual(only(events, "turn.started").map((e) => e.request), ["List the files, then write notes.txt.", "Thanks"]);
+  assert.ok(!events.some((e) => e.type === "text.delta" && e.text === "sub-agent"), "a sub-agent's words stay out");
+  const [first] = only(events, "turn.finished");
+  assert.deepEqual([first.changed, first.ran], [["/w/notes.txt"], ["ls"]], "the receipt");
+  assert.equal(normalizer.output("toolu_1"), "plan.md\nREADME.md", "a restored step still expands");
+  assert.deepEqual(new ClaudeNormalizer("s1").replay([]), []);
+  assert.deepEqual(new ClaudeNormalizer("s1").replay([null, 3, { type: "system" }]), []);
+});
+
+test("a recorded Claude chat comes back as it happened", () => {
+  // getSessionMessages for a live Sumi chat: the Phase 2 prompt, answered once.
+  const recorded = JSON.parse(read("fixtures/claude-history.json")).messages;
+  const normalizer = new ClaudeNormalizer("s1");
+  const events = normalizer.replay(recorded).map((entry) => entry.event);
+  assert.equal(only(events, "turn.started").length, 1, "one turn: tool results don't start turns");
+  assert.equal(only(events, "turn.started")[0].request, "Which file is the to-do list? Then write notes.txt with what it says.");
+  const steps = only(events, "tool.started").map((e) => [e.kind, e.title]);
+  assert.deepEqual(steps, [["shell", "Ran"], ["read", "Read"], ["read", "Read"], ["edit", "Wrote"]]);
+  assert.equal(only(events, "tool.finished").length, 4, "every step has its result");
+  const [finished] = only(events, "turn.finished");
+  assert.deepEqual(finished.changed, ["/tmp/sumi-scratch/notes.txt"]);
+  assert.deepEqual(finished.ran, ["ls -la"]);
+  assert.match(only(events, "text.delta").at(-1).text, /plan\.md/);
+  assert.equal(only(events, "thinking.done")[0].ms, null);
+});
+
+test("Claude's history comes from its own code: Sumi never opens ~/.claude", () => {
+  const session = read("src/sessions/claude.ts");
+  assert.match(session, /getSessionMessages\(resume, \{ dir: this\.options\.cwd \}\)/);
+  // Code, not comments: the comments say what is never read.
+  const code = (text) => text.replace(/\/\*[^]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  for (const file of ["src/sessions/claude.ts", "src/sessions/twin-sparrow.ts", "src/main.ts", "src/host.ts"]) {
+    assert.doesNotMatch(code(read(file)), /\.claude\/|auth\.json|credentials|readFile|node:fs/, `${file} reads no agent's files`);
+  }
 });
 
 // ── The host process, end to end, with a stand-in Twin-Sparrow ────────────

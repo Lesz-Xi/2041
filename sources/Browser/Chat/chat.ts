@@ -78,7 +78,8 @@ interface ChatTurn {
   items: ChatItem[];
   /** 0 until the agent starts it. */
   startedAt: number;
-  finished: null | { ok: boolean; error: string | null; changed: string[]; ran: string[]; ms: number };
+  /** `ms` is null when the agent kept no times (Claude's history). */
+  finished: null | { ok: boolean; error: string | null; changed: string[]; ran: string[]; ms: number | null };
   permission: ChatPermission | null;
   /** Groups the user opened (or closed) by hand, by index. */
   toggled: number[];
@@ -207,11 +208,21 @@ const SumiChatModel = (() => {
         if (state.turns.length || !Array.isArray(event.entries)) {
           return false;
         }
+        let timed = false;
         for (const entry of event.entries as unknown[]) {
           const e = entry && typeof entry === "object" ? (entry as { [key: string]: unknown }) : null;
           const inner = e?.event && typeof e.event === "object" ? (e.event as ChatEvent) : null;
           if (inner && typeof inner.type === "string" && inner.type !== "history") {
+            timed = timed || num(e?.at) > 0;
             apply(state, inner, num(e?.at) || now);
+          }
+        }
+        if (!timed) {
+          // No times kept: a receipt says what was done, not how long it took.
+          for (const turn of state.turns) {
+            if (turn.finished) {
+              turn.finished.ms = null;
+            }
           }
         }
         return true;
@@ -487,7 +498,7 @@ const SumiChatModel = (() => {
   }
 
   /** The receipt, only after success: what changed, what ran, how long. */
-  function receipt(turn: ChatTurn): null | { changed: string[]; ran: number; ms: number } {
+  function receipt(turn: ChatTurn): null | { changed: string[]; ran: number; ms: number | null } {
     const f = turn.finished;
     if (!f || !f.ok || (!f.changed.length && !f.ran.length)) {
       return null;
@@ -713,7 +724,9 @@ function sumiChatView(): void {
     if (r.ran) {
       line.append(el("span", "", `${r.changed.length ? " · ran" : "Ran"} ${r.ran} command${r.ran === 1 ? "" : "s"}`));
     }
-    line.append(el("span", "receipt-time", ` · ${SumiChatModel.seconds(r.ms)}`));
+    if (r.ms !== null) {
+      line.append(el("span", "receipt-time", ` · ${SumiChatModel.seconds(r.ms)}`));
+    }
     return line;
   }
 

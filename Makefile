@@ -122,6 +122,12 @@ check-swift-abi:
 build-identity:
 	@tools/stamp-build-identity
 
+# Claude's Agent SDK for the app's chats, from agent-host/node_modules (npm ci
+# there); never committed. Warns and goes on without it. See tools/stage-agent-sdk.
+.PHONY: stage-agent-sdk
+stage-agent-sdk:
+	@tools/stage-agent-sdk
+
 # Design Lab sidecar web panel (sources/Browser/DesignLab/app).
 # The built aurelian-design-lab.{html,js,css} are committed, so xcodebuild
 # needs no Node toolchain; run this after editing app/src to refresh them.
@@ -298,7 +304,7 @@ install: | Deployment backup-old-iterm
 # stale code and source changes appear to have no effect. This is now asserted
 # automatically by the --built-app step at the end of the recipe, rather than
 # left to a manual ls.
-Development: check-swift-abi build-identity
+Development: check-swift-abi build-identity stage-agent-sdk
 	echo "Using PATH for build: $(PATH)"
 	xcodebuild -project iTerm2.xcodeproj -target iTerm2 -configuration Development -skipPackagePluginValidation $(SIGNING_FLAGS) $(ARCH_FLAGS) SYMROOT="$(BUILD_DIR)" OBJROOT="$(BUILD_DIR)/../Intermediates.noindex" && \
 	chmod -R go+rX $(BUILD_DIR)/Development && \
@@ -314,7 +320,7 @@ Beta:
 # stub is specific to Development's debug-dylib split, which Deployment does not
 # use. Checked anyway: install: copies this bundle straight into /Applications,
 # so a stub reaching it would be shipped, not just run.
-Deployment: check-swift-abi build-identity
+Deployment: check-swift-abi build-identity stage-agent-sdk
 	xcodebuild -scheme iTerm2 -configuration Deployment -destination 'platform=macOS' -skipPackagePluginValidation $(SIGNING_FLAGS) $(ARCH_FLAGS) SYMROOT="$(BUILD_DIR)" ENABLE_ADDRESS_SANITIZER=NO && \
 	chmod -R go+rX $(BUILD_DIR)/Deployment && \
 	tools/check-build-integrity --built-app "$(BUILD_DIR)/Deployment/2O41.app"
