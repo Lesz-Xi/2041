@@ -1723,6 +1723,19 @@ didRequestAttachFilesPath:(NSString *)path {
     [self focusCurrentSessionAfterWorkspaceChromeToggle];
 }
 
+// The file a Document tab shows, or nil for any other session.
+- (NSString *)workspaceDocumentPathForSession:(PTYSession *)session {
+    if (!session.isBrowserSession) {
+        return nil;
+    }
+    if (@available(macOS 11, *)) {
+        NSString *shown = session.view.browserViewController.currentURL.absoluteString ?:
+            [iTermProfilePreferences stringForKey:KEY_INITIAL_URL inProfile:session.profile];
+        return [iTermSumiPages documentPathFromURLString:shown];
+    }
+    return nil;
+}
+
 - (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenDocumentAtPath:(NSString *)path {
     (void)sender;
     [self openDocumentTabAtPath:path];
@@ -1737,19 +1750,12 @@ didRequestAttachFilesPath:(NSString *)path {
     if (!urlString || !wanted) {
         return;
     }
-    if (@available(macOS 11, *)) {
-        for (PTYTab *tab in self.tabs) {
-            for (PTYSession *session in tab.sessions) {
-                if (!session.isBrowserSession) {
-                    continue;
-                }
-                NSString *shown = session.view.browserViewController.currentURL.absoluteString ?:
-                    [iTermProfilePreferences stringForKey:KEY_INITIAL_URL inProfile:session.profile];
-                if ([[iTermSumiPages documentPathFromURLString:shown] isEqualToString:wanted]) {
-                    [self selectTabWithGUID:tab.stringUniqueIdentifier];
-                    tab.activeSession = session;
-                    return;
-                }
+    for (PTYTab *tab in self.tabs) {
+        for (PTYSession *session in tab.sessions) {
+            if ([[self workspaceDocumentPathForSession:session] isEqualToString:wanted]) {
+                [self selectTabWithGUID:tab.stringUniqueIdentifier];
+                tab.activeSession = session;
+                return;
             }
         }
     }
@@ -10654,11 +10660,21 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
             // pane in a split keeps its own marker color in the rail.
             NSColor *sessionTabColor = session.tabColor ?: tab.activeSession.tabColor;
             NSString *engine = [self workspaceSidebarEngineIDForTab:tab session:session];
+            NSString *rowTitle = tab.titleOverride.length ? tab.titleOverride : (session.name ?: @"Session");
+            NSString *rowKind = kind ?: @"shell";
+            // A Document tab reads as its file, in its folder: it has no job,
+            // so "Stopped" and the session's name would say nothing.
+            NSString *documentPath = [self workspaceDocumentPathForSession:session];
+            if (documentPath) {
+                rowTitle = tab.titleOverride.length ? tab.titleOverride : documentPath.lastPathComponent;
+                subtitle = [documentPath.stringByDeletingLastPathComponent stringByAbbreviatingWithTildeInPath];
+                rowKind = @"document";
+            }
             NSMutableDictionary *row = [@{
                 @"id": guid,
-                @"title": tab.titleOverride.length ? tab.titleOverride : (session.name ?: @"Session"),
+                @"title": rowTitle,
                 @"subtitle": subtitle,
-                @"kind": kind ?: @"shell",
+                @"kind": rowKind,
                 @"engine": engine ?: @"shell",
                 @"live": @(live),
                 @"attention": @([self workspaceSidebarSessionHasAttention:guid live:live]),

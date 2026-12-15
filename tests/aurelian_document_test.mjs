@@ -150,6 +150,17 @@ test("the file tree opens Markdown as a Document tab, everything else in the sid
   assert.match(tab, /selectTabWithGUID:tab\.stringUniqueIdentifier\];[^]*return;/, "an open document comes forward");
 });
 
+test("a Document tab reads as its file in the sidebar, not as a blank or stopped session", () => {
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  const which = method(pseudo, "- (NSString *)workspaceDocumentPathForSession:(PTYSession *)session {");
+  assert.match(which, /session\.isBrowserSession/);
+  assert.match(which, /documentPathFromURLString:shown/);
+  assert.match(pseudo, /if \(documentPath\) \{\s+rowTitle = [^;]*documentPath\.lastPathComponent;\s+subtitle = \[documentPath\.stringByDeletingLastPathComponent stringByAbbreviatingWithTildeInPath\];\s+rowKind = @"document";/);
+  assert.match(pseudo, /@"title": rowTitle,\s+@"subtitle": subtitle,\s+@"kind": rowKind,/);
+  const tab = method(pseudo, "- (void)openDocumentTabAtPath:(NSString *)path {");
+  assert.match(tab, /workspaceDocumentPathForSession:session\] isEqualToString:wanted/, "one answer to 'which file is this tab'");
+});
+
 test("a Sumi page needs no plugin, shows no toolbar and can't browse away", () => {
   const session = read("sources/PTYSession/PTYSession.swift");
   assert.match(session, /if !isSumiPage && !iTermBrowserGateway\.browserAllowed\(checkIfNo: true\) \{\s+return false/);
