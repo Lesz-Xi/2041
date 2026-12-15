@@ -145,24 +145,34 @@ final class iTermRoomFactory {
         } catch {
             throw iTermRoomFailure.writeFailed(error.localizedDescription)
         }
-        let slug = uniqueSlug(Self.slug(title, fallback: "room"), in: parent, repository: probe.repository)
-        let destination = parent.appendingPathComponent(slug, isDirectory: true)
+        // The room's folder is reserved first, by an mkdir that fails if it is
+        // there: two windows making rooms of one name at once never share one,
+        // and a failed attempt removes only what it made itself.
+        let (slug, destination) = try reserveDestination(Self.slug(title, fallback: "room"), in: parent, repository: probe.repository)
 
         var workPath = destination.path
         var branch: String?
         switch probe.kind {
         case .worktree:
             guard let repository = probe.repository, let commit = probe.commit else {
+                try? fileManager.removeItem(at: destination)
                 throw iTermRoomFailure.unavailable("The repository could not be read.")
             }
             let name = "room/\(slug)"
-            guard let result = git(["-C", repository, "worktree", "add", "-b", name, destination.path, commit], timeout: gitTimeout) else {
-                throw iTermRoomFailure.gitFailed("git could not be run.")
-            }
-            guard result.status == 0 else {
-                // Nothing was there before; leave nothing half made.
+            let branchWasThere = branchExists(name, repository: repository)
+            // git accepts an empty folder for a new worktree.
+            let result = git(["-C", repository, "worktree", "add", "-b", name, destination.path, commit], timeout: gitTimeout)
+            guard let result, result.status == 0 else {
+                // A hook can fail after the checkout: take back the folder, its
+                // registration, and the branch if this attempt made it.
                 try? fileManager.removeItem(at: destination)
                 _ = git(["-C", repository, "worktree", "prune"], timeout: 30)
+                if !branchWasThere && branchExists(name, repository: repository) {
+                    _ = git(["-C", repository, "branch", "-D", name], timeout: 30)
+                }
+                guard let result else {
+                    throw iTermRoomFailure.gitFailed("git could not be run.")
+                }
                 throw iTermRoomFailure.gitFailed(Self.firstLine(result.errorText) ?? "exit \(result.status)")
             }
             branch = name
@@ -174,8 +184,17 @@ final class iTermRoomFactory {
                 }
             }
         case .clone:
-            if clonefile(folder, destination.path, UInt32(CLONE_NOOWNERCOPY)) != 0 {
+            // clonefile needs a new name: copy beside the reserved folder, then
+            // rename the copy over it (rename replaces an empty folder atomically).
+            let staging = parent.appendingPathComponent(".\(slug).\(UUID().uuidString)", isDirectory: true)
+            if clonefile(folder, staging.path, UInt32(CLONE_NOOWNERCOPY)) != 0 {
                 let reason = String(cString: strerror(errno))
+                try? fileManager.removeItem(at: destination)
+                throw iTermRoomFailure.cloneFailed(reason)
+            }
+            if rename(staging.path, destination.path) != 0 {
+                let reason = String(cString: strerror(errno))
+                try? fileManager.removeItem(at: staging)
                 try? fileManager.removeItem(at: destination)
                 throw iTermRoomFailure.cloneFailed(reason)
             }
@@ -347,15 +366,25 @@ final class iTermRoomFactory {
         return out.isEmpty ? fallback : out
     }
 
-    private func uniqueSlug(_ base: String, in parent: URL, repository: String?) -> String {
-        var candidate = base
-        var n = 2
-        while fileManager.fileExists(atPath: parent.appendingPathComponent(candidate).path) ||
-                branchExists("room/\(candidate)", repository: repository) {
-            candidate = "\(base)-\(n)"
+    /// The first free name, its folder made by this call: mkdir fails if the
+    /// folder is there, so a name another window took a moment ago is skipped.
+    private func reserveDestination(_ base: String, in parent: URL, repository: String?) throws -> (String, URL) {
+        var n = 1
+        while n <= 1000 {
+            let candidate = n == 1 ? base : "\(base)-\(n)"
             n += 1
+            if branchExists("room/\(candidate)", repository: repository) {
+                continue
+            }
+            let destination = parent.appendingPathComponent(candidate, isDirectory: true)
+            if mkdir(destination.path, 0o755) == 0 {
+                return (candidate, destination)
+            }
+            if errno != EEXIST {
+                throw iTermRoomFailure.writeFailed(String(cString: strerror(errno)))
+            }
         }
-        return candidate
+        throw iTermRoomFailure.writeFailed("No free name for the room.")
     }
 
     private func branchExists(_ name: String, repository: String?) -> Bool {
@@ -398,11 +427,26 @@ final class iTermRoomFactory {
     }
 
     /// Runs git by argv (never a shell), both pipes drained, stopped after `timeout`.
+    /// Where git and its hooks find their tools (git-lfs, node, python…): the
+    /// app's own PATH, then the usual package folders, then the system's. A
+    /// hook that cannot find its tool fails, and with it the room.
+    static func gitSearchPath(inherited: String?) -> String {
+        let usual = ["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/opt/local/bin",
+                     "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+        var seen = Set<String>()
+        var out: [String] = []
+        for folder in (inherited ?? "").split(separator: ":").map(String.init) + usual
+        where folder.hasPrefix("/") && seen.insert(folder).inserted {
+            out.append(folder)
+        }
+        return out.joined(separator: ":")
+    }
+
     func git(_ arguments: [String], timeout: TimeInterval, extraEnvironment: [String: String] = [:]) -> GitResult? {
         let process = Process()
         process.executableURL = gitURL
         process.arguments = arguments
-        var environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        var environment = ["PATH": Self.gitSearchPath(inherited: ProcessInfo.processInfo.environment["PATH"]),
                            "HOME": NSHomeDirectory(),
                            "LC_ALL": "C",
                            "GIT_TERMINAL_PROMPT": "0"]

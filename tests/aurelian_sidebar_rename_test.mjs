@@ -493,15 +493,16 @@ test("Project agent exit retains the native terminal and projects stopped state"
     "- (void)workspaceRailLaunchInDirectory:(NSString *)directory command:(NSString *)command {",
     "- (void)workspaceRailNewShell {"
   );
-  assert.match(
-    launch,
-    /@"cd %@ && %@; exec %@ -l -i"[\s\S]*workspaceRailShellQuoted:shell/
-  );
-  assert.match(
-    launch,
-    /wrapped = \[NSString stringWithFormat:@"%@ -l -i -c %@"[\s\S]*workspaceRailShellQuoted:inner/
-  );
-  assert.doesNotMatch(launch, /-c %@; exec/);
+  // The agent runs, then the fallback login shell, inside the one -c script;
+  // the command line is a constant and the values travel in the environment
+  // (audit 2026-12-15: iTerm2's own command-line parsing broke nested quoting).
+  assert.match(launch, /iTermWorkspaceLaunchCommandLine\(dir, command, &launchEnvironment\)/);
+  assert.match(launch, /environment:launchEnvironment/);
+  const builder = source.slice(source.indexOf("static NSString *iTermWorkspaceLaunchCommandLine("),
+                               source.indexOf("@implementation PseudoTerminal {"));
+  assert.match(builder, /eval \\"\$AURELIAN_LAUNCH_COMMAND\\"; "\s*@"exec env -u AURELIAN_LAUNCH_DIRECTORY -u AURELIAN_LAUNCH_COMMAND -u AURELIAN_LAUNCH_SHELL "\s*@"\\"\$AURELIAN_LAUNCH_SHELL\\" -l -i"/);
+  assert.match(builder, /return \[NSString stringWithFormat:@"%@ -l -i -c '%@'", shell, script\];/);
+  assert.doesNotMatch(launch, /workspaceRailShellQuoted:inner/);
 
   const projection = objectiveCMethodSource(
     source,

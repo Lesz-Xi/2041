@@ -280,6 +280,7 @@ Built in this worktree, uncommitted. What changed from the plan, and why:
 - **Agent picker, not agent + model.** Each agent starts on its own default model; a model picker needs each CLI's model list and is deferred.
 - **Geist is the web chrome's face** (sidebar, Library, brief) through `tokens.css`. Native AppKit chrome (header, menus) still uses the system face; registering Geist natively is deferred to the Settings phase, where those surfaces are redone.
 - **The prompt never enters the command line.** It is written to the brief's `prompt.md` and read back with `"$(cat '…')"`; paths are quoted one by one. Tested through a real nested zsh with a hostile brief.
+- **Fixed after the pre-merge audit (2026-12-15).** A tab's command line is not read by a shell: iTerm2 unescapes it as an interpolated string, then splits it treating a backslash inside single quotes as an escape. The launcher's nested POSIX quoting fell out of step with that, so an attachment named `x\'$(cmd)\'.png` ran `cmd` (reproduced with iTerm2's own parsing), and an apostrophe in a file or folder name broke the launch. The launcher now passes a constant command line; the folder, the command and the shell travel in the environment, and the shell reads each once. A brief that begins with `-` gets a leading line break, so an agent never reads it as an option.
 - **Also done:** the dead Engine facet removed (web and native agree on Workspace / Operator; a saved `create` or `engine` falls back to Workspace); section labels in sentence case; the icon strip's Create opens the brief and its Appearance is a palette; Shell › New Brief… has a menu icon.
 
 **Proof:**
@@ -317,6 +318,10 @@ Built on `Lesz-Xi/2041-rooms`, uncommitted. What changed from §4, and why:
 **Not yet proven:** making, opening, finishing and archiving a room in the running app (UI scripting is blocked here, as in Phase 1); and the plan's spike, clone time and size on a large research folder, was not run. The 100,000-entry limit stands in for it until it is.
 
 **Known gaps, kept for later:** the room row does not show as selected when the active tab is in it; Operator's *You* row is absent while the active tab is in a room.
+
+**Fixed after the pre-merge audit (2026-12-15):**
+- git runs with the app's own PATH, then the usual package folders (`/opt/homebrew/bin`, `/usr/local/bin`, …), then the system's. Before, a `git-lfs` post-checkout hook could not find its tool and the room failed, leaving a stray branch.
+- A room's folder is reserved first, by an `mkdir` that fails if it is there. Two windows making rooms of one name at once no longer share it, and a failed attempt removes only what it made: its folder, its worktree registration, and its branch if it created it. A copy is made beside the reserved folder and renamed over it.
 
 ### 7.3 Phase 3 as built (2026-12-15)
 
