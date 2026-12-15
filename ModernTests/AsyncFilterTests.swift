@@ -517,6 +517,45 @@ class AsyncFilterDeliveryQueueTests: XCTestCase {
         XCTAssertEqual(shown.last, "hello line 100", "The delivered line comes after catchUp's")
     }
 
+    // A line delivered while a search is under way is searched in that search.
+    // The search's end was fixed when it began, so the new line, past that end,
+    // went unsearched and the filter completed without it until more output
+    // came. In CI this was "11 is not greater than 11" in
+    // testStateTransitionsWithPendingDeliveries, when its first pass ran past
+    // its time budget and the delivery landed mid-search.
+    func testDeliveryDuringSearchIsSearched() {
+        let width: Int32 = 80
+        let lines = (0..<50).map { "hello line \($0)" }
+        let buffer = createLineBuffer(withLines: lines, width: width)
+        let grid = createGrid(width: width, height: 24)
+        let destination = MockFilterDestination()
+        let filter = AsyncFilter(
+            query: "line 1",
+            lineBuffer: buffer,
+            grid: grid,
+            mode: .smartCaseSensitivity,
+            destination: destination,
+            cadence: 0.001,
+            refining: nil,
+            absLineRange: NSRange(location: 0, length: 0),
+            cumulativeOverflow: 0,
+            progress: nil
+        )
+        defer { filter.cancel() }
+        // The search has begun (its end fixed at the buffer's end) and nothing has run.
+        filter.startWithoutFirstPass()
+        XCTAssertEqual(filter.stateDescriptionForTesting, "searching")
+
+        let newLine = screenCharArrayWithDefaultStyle("hello line 100", eol: EOL_HARD)
+        filter.deliver(newLine, metadata: iTermImmutableMetadataDefault(), lineBufferGeneration: 9999)
+        filter.syncProcessToCompletion()
+
+        // "line 1" matches 1 and 10-19 in the buffer, then the delivered line.
+        let shown = destination.appendedLines.map { $0.stringValue }
+        XCTAssertEqual(shown.count, 12)
+        XCTAssertEqual(shown.last, "hello line 100", "The line delivered mid-search is in the results")
+    }
+
     // Test that queued deliveries are cleared on cancel
     func testQueuedDeliveriesClearedOnCancel() {
         let width: Int32 = 80
