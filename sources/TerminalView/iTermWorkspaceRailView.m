@@ -10,6 +10,7 @@
 #import "NSAppearance+iTerm.h"
 #import "iTermWorkspaceChromeMetrics.h"
 #import "iTermWorkspacePairedTheme.h"
+#import "iTermWorkspaceSettingsAccess.h"
 #import "DebugLogging.h"
 #import "iTerm2SharedARC-Swift.h"
 #import "iTermApplication.h"
@@ -82,7 +83,6 @@ static NSString *const kFilesRailOpenEditorsExpandedKey = @"NoSyncFilesRailOpenE
 static NSString *const kFilesRailChangesExpandedKey = @"NoSyncFilesRailChangesExpanded";
 static NSString *const kFilesRailProjectExpandedKey = @"NoSyncFilesRailProjectExpanded";
 static NSString *const kAurelianRailFacetKey = @"NoSyncAurelianRailFacet";
-static NSString *const kAurelianRailDestinationKey = @"NoSyncAurelianRailDestination";
 static NSString *const kFirecrawlKeychainService = @"dev.twin-sparrow.mcp.firecrawl";
 static NSString *const kFirecrawlKeychainAccount = @"default";
 
@@ -160,14 +160,6 @@ static NSString *iTermSidebarCurrentFacet(void) {
         return facet;
     }
     return @"workspace";
-}
-
-static NSString *iTermSidebarCurrentDestination(void) {
-    NSString *destination = [NSUserDefaults.standardUserDefaults stringForKey:kAurelianRailDestinationKey];
-    if ([destination isEqualToString:@"plugins"]) {
-        return destination;
-    }
-    return @"index";
 }
 
 static void iTermFilesRailSetSectionExpanded(NSString *defaultsKey, BOOL expanded) {
@@ -1118,7 +1110,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 #pragma mark - Rail
 
-@interface iTermWorkspaceRailView () <WKScriptMessageHandler, WKNavigationDelegate>
+@interface iTermWorkspaceRailView () <WKScriptMessageHandler, WKNavigationDelegate, iTermWorkspaceSettingsPluginSource>
 @property(nonatomic, strong) NSWindow *menuHostWindow;
 @property(nonatomic, strong) id menuDismissMonitor;
 @property(nonatomic, strong) WKWebView *filesWebView;
@@ -1407,8 +1399,8 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     self.firecrawlConnectionState = nil;
 }
 
+// Read on demand (Settings › Plugins & MCP) and kept until Refresh or a folder change.
 - (NSArray<NSDictionary *> *)sidebarMcpConnections {
-    if (![self sidebarPluginsSelected]) return @[];
     if (self.mcpConnectionRows) return self.mcpConnectionRows;
 
     NSMutableDictionary<NSString *, NSDictionary *> *entries = [NSMutableDictionary dictionary];
@@ -1507,22 +1499,11 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         return;
     }
     [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
-    [NSUserDefaults.standardUserDefaults setObject:@"index" forKey:kAurelianRailDestinationKey];
-    [self pushSidebarState];
-}
-
-- (void)selectSidebarPlugins {
-    [NSUserDefaults.standardUserDefaults setObject:@"plugins" forKey:kAurelianRailDestinationKey];
-    [self invalidateMcpInventory];
     [self pushSidebarState];
 }
 
 - (NSString *)sidebarSelectedFacet {
     return iTermSidebarCurrentFacet();
-}
-
-- (BOOL)sidebarPluginsSelected {
-    return [iTermSidebarCurrentDestination() isEqualToString:@"plugins"];
 }
 
 // Every tab event (a title, an icon, output starting or stopping) asks for a
@@ -1573,25 +1554,21 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     }
     NSString *workspaceName = self.sidebarWorkspaceName.length ? self.sidebarWorkspaceName
         : (self.sidebarProfileName.length ? self.sidebarProfileName : @"Aurelian");
-    NSArray<NSDictionary *> *mcpConnections = [self sidebarMcpConnections];
     NSDictionary *content = @{
         @"theme": [self filesRailThemeToken],
         @"workspaceName": workspaceName,
         @"profileName": workspaceName,
         @"facet": iTermSidebarCurrentFacet(),
-        @"destination": iTermSidebarCurrentDestination(),
         @"projects": projects,
         @"unfiled": [self sidebarNormalizedItems:self.sidebarUnfiledItems],
         @"operators": [self sidebarDerivedOperators],
-        @"plugins": [self sidebarDerivedPlugins],
-        @"mcpConnections": mcpConnections,
-        @"mcpInventoryIssue": self.mcpInventoryIssue ?: @"",
-        @"mcpDirectoryAvailable": @(self.sidebarMcpDirectory.length > 0),
         @"nodesFilter": self.sidebarNodesFilter ?: @"all",
         @"emptyProjectsHint": self.sidebarEmptyProjectsHint ?: @"Add a project to keep it here.",
         @"zoom": @(iTermWorkspaceChromeScale()),
         @"hairlines": @(iTermWorkspaceChromeShowsHairlines()),
         @"rooms": self.sidebarRoomItems ?: @[],
+        // While Settings is open the sidebar is its index.
+        @"settings": self.sidebarSettings ?: @{},
         @"createOpen": @([self.delegate respondsToSelector:@selector(workspaceRailViewCreateVisible:)] &&
                          [self.delegate workspaceRailViewCreateVisible:self]),
     };
@@ -1781,40 +1758,27 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
         if ([facet isEqualToString:@"workspace"] ||
             [facet isEqualToString:@"operator"]) {
             [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
-            [NSUserDefaults.standardUserDefaults setObject:@"index" forKey:kAurelianRailDestinationKey];
         }
         return;
     }
-    if ([action isEqualToString:@"setDestination"]) {
-        NSString *destination = [msg[@"destination"] isKindOfClass:NSString.class] ? msg[@"destination"] : @"";
-        if ([destination isEqualToString:@"plugins"] || [destination isEqualToString:@"index"]) {
-            [NSUserDefaults.standardUserDefaults setObject:destination forKey:kAurelianRailDestinationKey];
-            if ([destination isEqualToString:@"plugins"]) {
-                [self invalidateMcpInventory];
-                [self pushSidebarState];
-            }
+    if ([action isEqualToString:@"settingsShowPage"]) {
+        // The index asks; the host checks the page is one of Settings' own.
+        NSString *page = [msg[@"page"] isKindOfClass:NSString.class] ? msg[@"page"] : @"";
+        if (page.length && page.length <= 300) {
+            [self.settingsDelegate workspaceRailView:self didRequestSettingsPage:page];
         }
         return;
     }
-    if ([action isEqualToString:@"refreshMcpConnections"]) {
-        [self invalidateMcpInventory];
-        [self pushSidebarState];
+    if ([action isEqualToString:@"settingsSearch"]) {
+        NSString *query = [msg[@"query"] isKindOfClass:NSString.class] ? msg[@"query"] : @"";
+        if (query.length > 200) {
+            query = [query substringToIndex:200];
+        }
+        [self.settingsDelegate workspaceRailView:self didSearchSettings:query];
         return;
     }
-    if ([action isEqualToString:@"mcpConnectionClick"]) {
-        if ([identifier isEqualToString:@"firecrawl"]) {
-            [self editFirecrawlConnection];
-        }
-        return;
-    }
-    if ([action isEqualToString:@"pluginClick"]) {
-        NSString *kind = [msg[@"kind"] isKindOfClass:NSString.class] ? msg[@"kind"] : @"";
-        if ([kind isEqualToString:@"script"] && identifier.length) {
-            [[[[iTermApplication sharedApplication] delegate] scriptsMenuController]
-                launchScriptWithAbsolutePath:identifier
-                                   arguments:@[]
-                          explicitUserAction:YES];
-        }
+    if ([action isEqualToString:@"settingsClose"]) {
+        [self.settingsDelegate workspaceRailViewDidRequestSettingsClose:self];
         return;
     }
     if ([action isEqualToString:@"primaryAction"]) {
@@ -2545,10 +2509,24 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
 
 #pragma mark - Mouse
 
-- (void)mouseDown:(NSEvent *)event {
+- (void)rightMouseDown:(NSEvent *)event {
     const NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     if (NSPointInRect(point, [self settingsButtonFrame])) {
         [self showWorkspaceSettingsMenu];
+        return;
+    }
+    [super rightMouseDown:event];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    const NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    if (NSPointInRect(point, [self settingsButtonFrame])) {
+        if (event.modifierFlags & NSEventModifierFlagControl) {
+            [self showWorkspaceSettingsMenu];
+        } else {
+            // Settings is a place (⌘,); the window's controller opens it.
+            [NSApp sendAction:@selector(showWorkspaceSettings:) to:nil from:self];
+        }
         return;
     }
     if (NSPointInRect(point, [self voiceButtonFrame])) {
@@ -2562,138 +2540,23 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
 
 #pragma mark - Settings
 
-- (NSMenuItem *)workspaceChromeThemeMenuItemWithTitle:(NSString *)title theme:(NSString *)theme {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(workspaceChromeThemeMenuItemDidClick:) keyEquivalent:@""];
-    item.target = self;
-    item.representedObject = theme;
-    item.state = [iTermWorkspaceChromeCurrentTheme() isEqualToString:theme] ? NSControlStateValueOn : NSControlStateValueOff;
-    return item;
-}
-
-- (void)workspaceChromeThemeMenuItemDidClick:(NSMenuItem *)sender {
-    if ([sender.representedObject isKindOfClass:NSString.class]) {
-        iTermWorkspaceChromeSetCurrentTheme(sender.representedObject);
-    }
-}
-
-- (NSMenuItem *)workspaceMainViewThemeMenuItemWithTitle:(NSString *)title theme:(NSString *)theme {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(workspaceMainViewThemeMenuItemDidClick:) keyEquivalent:@""];
-    item.target = self;
-    item.representedObject = theme;
-    // The check shows the choice (Match Appearance, or one theme), not what
-    // Match Appearance resolves to.
-    item.state = [iTermWorkspaceMainViewThemeChoice() isEqualToString:theme] ? NSControlStateValueOn : NSControlStateValueOff;
-    return item;
-}
-
-- (void)workspaceMainViewThemeMenuItemDidClick:(NSMenuItem *)sender {
-    if ([sender.representedObject isKindOfClass:NSString.class]) {
-        iTermWorkspaceMainViewSetCurrentTheme(sender.representedObject);
-    }
-}
-
-// Checked only while the sidebar and the main view both use the theme;
-// choosing either list below afterwards mixes them and clears the check.
-- (NSMenuItem *)workspacePairedThemeMenuItemWithTheme:(NSString *)theme {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:iTermWorkspacePairedThemeTitle(theme)
-                                                  action:@selector(workspacePairedThemeMenuItemDidClick:)
+// The gear's right-click menu: the two settings reached for most, the whole
+// window's look and App zoom. Everything else is in Settings (⌘,).
+- (NSMenuItem *)workspaceLookMenuItemWithLook:(NSString *)look {
+    NSString *title = [look isEqualToString:@"light"] ? @"Light" : iTermWorkspacePairedThemeTitle(look);
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title
+                                                  action:@selector(workspaceLookMenuItemDidClick:)
                                            keyEquivalent:@""];
     item.target = self;
-    item.representedObject = theme;
-    const BOOL wholeWindow = [iTermWorkspaceChromeCurrentTheme() isEqualToString:theme] &&
-                             [iTermWorkspaceMainViewCurrentTheme() isEqualToString:theme];
-    item.state = wholeWindow ? NSControlStateValueOn : NSControlStateValueOff;
+    item.representedObject = look;
+    item.state = [iTermWorkspaceSettingsWindowLook() isEqualToString:look] ? NSControlStateValueOn : NSControlStateValueOff;
     return item;
 }
 
-- (void)workspacePairedThemeMenuItemDidClick:(NSMenuItem *)sender {
+- (void)workspaceLookMenuItemDidClick:(NSMenuItem *)sender {
     if ([sender.representedObject isKindOfClass:NSString.class]) {
-        iTermWorkspaceSetPairedTheme(sender.representedObject);
+        iTermWorkspaceSettingsSetWindowLook(sender.representedObject);
     }
-}
-
-- (NSMenuItem *)workspaceCursorStyleMenuItemWithTitle:(NSString *)title style:(NSString *)style {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:@selector(workspaceCursorStyleMenuItemDidClick:) keyEquivalent:@""];
-    item.target = self;
-    item.representedObject = style;
-    item.state = [iTermWorkspaceCursorStyleCurrent() isEqualToString:style] ? NSControlStateValueOn : NSControlStateValueOff;
-    return item;
-}
-
-- (void)workspaceCursorStyleMenuItemDidClick:(NSMenuItem *)sender {
-    if ([sender.representedObject isKindOfClass:NSString.class]) {
-        iTermWorkspaceSetCurrentCursorStyle(sender.representedObject);
-    }
-}
-
-- (void)workspaceTerminalFontMenuItemDidClick:(NSMenuItem *)sender {
-    if ([sender.representedObject isKindOfClass:NSString.class]) {
-        iTermWorkspaceSetTerminalFontFamily(sender.representedObject);
-    }
-}
-
-- (NSMenuItem *)workspaceTransparencyMenuItem {
-    NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 54)];
-    NSTextField *label = [NSTextField newLabelStyledTextField];
-    label.frame = NSMakeRect(14, 31, 154, 17);
-    label.stringValue = @"Transparency";
-    label.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
-    [view addSubview:label];
-    NSTextField *valueLabel = [NSTextField newLabelStyledTextField];
-    valueLabel.frame = NSMakeRect(206, 31, 42, 17);
-    valueLabel.alignment = NSTextAlignmentRight;
-    valueLabel.stringValue = [NSString stringWithFormat:@"%.0f%%", iTermWorkspaceTransparencyPercent()];
-    valueLabel.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightRegular];
-    valueLabel.textColor = NSColor.secondaryLabelColor;
-    valueLabel.tag = 1;
-    [view addSubview:valueLabel];
-    NSSlider *slider = [[NSSlider alloc] initWithFrame:NSMakeRect(12, 7, 236, 22)];
-    slider.minValue = 0;
-    slider.maxValue = 100;
-    slider.doubleValue = iTermWorkspaceTransparencyPercent();
-    slider.continuous = YES;
-    slider.target = self;
-    slider.action = @selector(workspaceTransparencySliderDidChange:);
-    [view addSubview:slider];
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Transparency" action:nil keyEquivalent:@""];
-    item.view = view;
-    return item;
-}
-
-- (void)workspaceTransparencySliderDidChange:(NSSlider *)sender {
-    iTermWorkspaceSetTransparencyPercent(sender.doubleValue);
-    for (NSView *subview in sender.superview.subviews) {
-        if ([subview isKindOfClass:NSTextField.class] && subview.tag == 1) {
-            ((NSTextField *)subview).stringValue = [NSString stringWithFormat:@"%.0f%%", iTermWorkspaceTransparencyPercent()];
-            break;
-        }
-    }
-}
-
-// One switch: Minimal draws no structural lines unless this is on.
-- (NSMenuItem *)workspaceHairlinesMenuItem {
-    NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 34)];
-    NSTextField *label = [NSTextField newLabelStyledTextField];
-    label.frame = NSMakeRect(14, 9, 154, 17);
-    label.stringValue = @"Hairlines";
-    label.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
-    [view addSubview:label];
-    NSSwitch *toggle = [[NSSwitch alloc] initWithFrame:NSZeroRect];
-    toggle.controlSize = NSControlSizeSmall;
-    [toggle sizeToFit];
-    toggle.frameOrigin = NSMakePoint(248 - NSWidth(toggle.frame), round((34 - NSHeight(toggle.frame)) / 2));
-    toggle.state = iTermWorkspaceChromeShowsHairlines() ? NSControlStateValueOn : NSControlStateValueOff;
-    toggle.target = self;
-    toggle.action = @selector(workspaceHairlinesSwitchDidChange:);
-    toggle.accessibilityLabel = @"Hairlines";
-    [view addSubview:toggle];
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Hairlines" action:nil keyEquivalent:@""];
-    item.view = view;
-    return item;
-}
-
-- (void)workspaceHairlinesSwitchDidChange:(NSSwitch *)sender {
-    iTermWorkspaceSetChromeShowsHairlines(sender.state == NSControlStateValueOn);
 }
 
 - (NSMenuItem *)workspaceChromeZoomMenuItem {
@@ -2734,46 +2597,6 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     }
 }
 
-- (NSMenuItem *)workspaceScrollSpeedMenuItem {
-    NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 54)];
-    NSTextField *label = [NSTextField newLabelStyledTextField];
-    label.frame = NSMakeRect(14, 31, 154, 17);
-    label.stringValue = @"Scroll speed";
-    label.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
-    [view addSubview:label];
-    NSTextField *valueLabel = [NSTextField newLabelStyledTextField];
-    valueLabel.frame = NSMakeRect(190, 31, 58, 17);
-    valueLabel.alignment = NSTextAlignmentRight;
-    valueLabel.stringValue = [NSString stringWithFormat:@"%ld lines", (long)iTermWorkspaceScrollLines()];
-    valueLabel.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightRegular];
-    valueLabel.textColor = NSColor.secondaryLabelColor;
-    valueLabel.tag = 1;
-    [view addSubview:valueLabel];
-    NSSlider *slider = [[NSSlider alloc] initWithFrame:NSMakeRect(12, 7, 236, 22)];
-    slider.minValue = 1;
-    slider.maxValue = 10;
-    slider.integerValue = iTermWorkspaceScrollLines();
-    slider.continuous = YES;
-    slider.target = self;
-    slider.action = @selector(workspaceScrollSpeedSliderDidChange:);
-    [view addSubview:slider];
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Scroll speed" action:nil keyEquivalent:@""];
-    item.view = view;
-    return item;
-}
-
-- (void)workspaceScrollSpeedSliderDidChange:(NSSlider *)sender {
-    const NSInteger lines = (NSInteger)llround(sender.doubleValue);
-    sender.integerValue = lines;
-    iTermWorkspaceSetScrollLines(lines);
-    for (NSView *subview in sender.superview.subviews) {
-        if ([subview isKindOfClass:NSTextField.class] && subview.tag == 1) {
-            ((NSTextField *)subview).stringValue = [NSString stringWithFormat:@"%ld lines", (long)iTermWorkspaceScrollLines()];
-            break;
-        }
-    }
-}
-
 - (NSMenuItem *)workspaceSettingsSectionItemWithTitle:(NSString *)title {
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
     item.enabled = NO;
@@ -2782,57 +2605,18 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
 
 - (NSMenu *)workspaceSettingsMenu {
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Settings"];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Appearance"]];
     [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Theme"]];
-    for (NSString *theme in iTermWorkspacePairedThemeNames()) {
-        [menu addItem:[self workspacePairedThemeMenuItemWithTheme:theme]];
+    for (NSString *look in iTermWorkspaceSettingsWindowLooks()) {
+        [menu addItem:[self workspaceLookMenuItemWithLook:look]];
     }
     [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Sidebar theme"]];
-    [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Auto" theme:iTermWorkspaceChromeThemeAuto]];
-    [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Light" theme:iTermWorkspaceChromeThemeLight]];
-    [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Dark" theme:iTermWorkspaceChromeThemeDark]];
-    [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Material Light" theme:iTermWorkspaceChromeThemeMaterialLight]];
-    [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:@"Material Dark" theme:iTermWorkspaceChromeThemeMaterialDark]];
-    for (NSString *theme in iTermWorkspacePairedThemeNames()) {
-        [menu addItem:[self workspaceChromeThemeMenuItemWithTitle:iTermWorkspacePairedThemeTitle(theme) theme:theme]];
-    }
-    [menu addItem:[self workspaceTransparencyMenuItem]];
     [menu addItem:[self workspaceChromeZoomMenuItem]];
     [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal main view"]];
-    [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Match Appearance" theme:iTermWorkspaceMainViewThemeMatchAppearance]];
-    [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"White" theme:iTermWorkspaceMainViewThemeWhite]];
-    [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Porcelain" theme:iTermWorkspaceMainViewThemePorcelain]];
-    [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Mercury" theme:iTermWorkspaceMainViewThemeMercury]];
-    [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Silver" theme:iTermWorkspaceMainViewThemeSilver]];
-    [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Tungsten" theme:iTermWorkspaceMainViewThemeTungsten]];
-    [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:@"Black" theme:iTermWorkspaceMainViewThemeBlack]];
-    for (NSString *theme in iTermWorkspacePairedThemeNames()) {
-        [menu addItem:[self workspaceMainViewThemeMenuItemWithTitle:iTermWorkspacePairedThemeTitle(theme) theme:theme]];
-    }
-    [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Terminal font"]];
-    NSString *currentFont = iTermWorkspaceTerminalFontFamily();
-    for (NSString *name in iTermWorkspaceTerminalFontChoices()) {
-        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:name
-                                                      action:@selector(workspaceTerminalFontMenuItemDidClick:)
-                                               keyEquivalent:@""];
-        item.target = self;
-        item.representedObject = name;
-        item.state = [currentFont isEqualToString:name] ? NSControlStateValueOn : NSControlStateValueOff;
-        [menu addItem:item];
-    }
-    [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Cursor"]];
-    [menu addItem:[self workspaceCursorStyleMenuItemWithTitle:@"Bar" style:iTermWorkspaceCursorStyleBar]];
-    [menu addItem:[self workspaceCursorStyleMenuItemWithTitle:@"Block" style:iTermWorkspaceCursorStyleBlock]];
-    [menu addItem:[self workspaceCursorStyleMenuItemWithTitle:@"Underline" style:iTermWorkspaceCursorStyleUnderline]];
-    [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceSettingsSectionItemWithTitle:@"Scroll speed"]];
-    [menu addItem:[self workspaceScrollSpeedMenuItem]];
-    [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[self workspaceHairlinesMenuItem]];
+    NSMenuItem *settings = [[NSMenuItem alloc] initWithTitle:@"Settings…"
+                                                      action:@selector(showWorkspaceSettings:)
+                                               keyEquivalent:@","];
+    settings.target = nil;
+    [menu addItem:settings];
     return menu;
 }
 
@@ -2857,4 +2641,161 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
                                                     inView:view];
 }
 
+#pragma mark - Settings (plan 2026-12-15, Phase 3)
+
+- (void)setSidebarSettings:(NSDictionary *)sidebarSettings {
+    if ((!_sidebarSettings && !sidebarSettings) || [_sidebarSettings isEqualToDictionary:sidebarSettings]) {
+        return;
+    }
+    _sidebarSettings = [sidebarSettings copy];
+    [self pushSidebarState];
+}
+
+- (void)focusSidebarSettingsSearch {
+    [self flushSidebarState];
+    [self.window makeFirstResponder:self.filesWebView];
+    [self.filesWebView evaluateJavaScript:@"window.AurelianSidebar && window.AurelianSidebar.focusSettingsSearch()"
+                        completionHandler:nil];
+}
+
+- (NSArray<NSDictionary *> *)settingsMcpConnections {
+    return [self sidebarMcpConnections];
+}
+
+- (NSString *)settingsMcpIssue {
+    [self sidebarMcpConnections];
+    return self.mcpInventoryIssue ?: @"";
+}
+
+- (BOOL)settingsMcpDirectoryAvailable {
+    return self.sidebarMcpDirectory.length > 0;
+}
+
+- (NSArray<NSDictionary *> *)settingsScriptPlugins {
+    return [self sidebarDerivedPlugins];
+}
+
+- (void)settingsRefreshMcpConnections {
+    [self invalidateMcpInventory];
+}
+
+- (void)settingsEditFirecrawlConnection {
+    [self editFirecrawlConnection];
+}
+
+- (void)settingsRunScriptAtPath:(NSString *)path {
+    // Only a script the inventory lists, by its own path.
+    for (NSDictionary *plugin in [self sidebarDerivedPlugins]) {
+        if ([plugin[@"id"] isEqual:path] && [plugin[@"kind"] isEqual:@"script"]) {
+            [[[[iTermApplication sharedApplication] delegate] scriptsMenuController] launchScriptWithAbsolutePath:path
+                                                                                                         arguments:@[]
+                                                                                                explicitUserAction:YES];
+            return;
+        }
+    }
+}
+
 @end
+
+#pragma mark - Settings access (iTermWorkspaceSettingsAccess.h)
+
+// The Settings page reaches the menu's own functions through these, so every
+// value keeps one owner and one set of rules.
+
+NSArray<NSString *> *iTermWorkspaceSettingsAppearanceThemes(void) {
+    return [@[ iTermWorkspaceChromeThemeAuto,
+               iTermWorkspaceChromeThemeLight,
+               iTermWorkspaceChromeThemeDark,
+               iTermWorkspaceChromeThemeMaterialLight,
+               iTermWorkspaceChromeThemeMaterialDark ] arrayByAddingObjectsFromArray:iTermWorkspacePairedThemeNames()];
+}
+
+NSString *iTermWorkspaceSettingsAppearanceTheme(void) {
+    return iTermWorkspaceChromeCurrentTheme();
+}
+
+void iTermWorkspaceSettingsSetAppearanceTheme(NSString *theme) {
+    iTermWorkspaceChromeSetCurrentTheme(theme);
+}
+
+NSArray<NSString *> *iTermWorkspaceSettingsWindowLooks(void) {
+    return [@[ @"light" ] arrayByAddingObjectsFromArray:iTermWorkspacePairedThemeNames()];
+}
+
+// As the menu's check: a look is current only while the sidebar and the
+// terminal both show it.
+NSString *iTermWorkspaceSettingsWindowLook(void) {
+    NSString *appearance = iTermWorkspaceChromeCurrentTheme();
+    NSString *terminal = iTermWorkspaceMainViewCurrentTheme();
+    if ([appearance isEqualToString:iTermWorkspaceChromeThemeMaterialLight] &&
+        [terminal isEqualToString:iTermWorkspaceMainViewThemeWhite]) {
+        return @"light";
+    }
+    if (iTermWorkspaceThemeIsPaired(appearance) && [terminal isEqualToString:appearance]) {
+        return appearance;
+    }
+    return @"";
+}
+
+// Light is Material Light with the terminal matching it (White), set the way a
+// paired theme is: both keys, one change notification.
+void iTermWorkspaceSettingsSetWindowLook(NSString *look) {
+    if (iTermWorkspaceThemeIsPaired(look)) {
+        iTermWorkspaceSetPairedTheme(look);
+        return;
+    }
+    if (![look isEqualToString:@"light"]) {
+        return;
+    }
+    [NSUserDefaults.standardUserDefaults setObject:iTermWorkspaceChromeThemeMaterialLight
+                                            forKey:iTermWorkspaceChromeThemePreferenceKey];
+    [NSUserDefaults.standardUserDefaults setObject:iTermWorkspaceMainViewThemeMatchAppearance
+                                            forKey:iTermWorkspaceMainViewThemePreferenceKey];
+    [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
+}
+
+NSArray<NSString *> *iTermWorkspaceSettingsMainViewThemes(void) {
+    return [@[ iTermWorkspaceMainViewThemeMatchAppearance,
+               iTermWorkspaceMainViewThemeWhite,
+               iTermWorkspaceMainViewThemePorcelain,
+               iTermWorkspaceMainViewThemeMercury,
+               iTermWorkspaceMainViewThemeSilver,
+               iTermWorkspaceMainViewThemeTungsten,
+               iTermWorkspaceMainViewThemeBlack ] arrayByAddingObjectsFromArray:iTermWorkspacePairedThemeNames()];
+}
+
+NSString *iTermWorkspaceSettingsMainViewTheme(void) {
+    return iTermWorkspaceMainViewThemeChoice();
+}
+
+void iTermWorkspaceSettingsSetMainViewTheme(NSString *theme) {
+    iTermWorkspaceMainViewSetCurrentTheme(theme);
+}
+
+NSArray<NSString *> *iTermWorkspaceSettingsTerminalFonts(void) {
+    return iTermWorkspaceTerminalFontChoices();
+}
+
+NSString *iTermWorkspaceSettingsTerminalFont(void) {
+    return iTermWorkspaceTerminalFontFamily();
+}
+
+void iTermWorkspaceSettingsSetTerminalFont(NSString *name) {
+    iTermWorkspaceSetTerminalFontFamily(name);
+}
+
+NSString *iTermWorkspaceSettingsCursorStyle(void) {
+    return iTermWorkspaceCursorStyleCurrent();
+}
+
+void iTermWorkspaceSettingsSetCursorStyle(NSString *style) {
+    iTermWorkspaceSetCurrentCursorStyle(style);
+}
+
+NSInteger iTermWorkspaceSettingsScrollLines(void) {
+    return iTermWorkspaceScrollLines();
+}
+
+void iTermWorkspaceSettingsSetScrollLines(NSInteger lines) {
+    iTermWorkspaceSetScrollLines(lines);
+}

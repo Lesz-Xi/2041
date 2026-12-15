@@ -18,9 +18,8 @@ test("the workspace settings menu has no tab style to choose", () => {
   const rail = read("sources/TerminalView/iTermWorkspaceRailView.m");
   assert.doesNotMatch(rail, /Terminal tab style/);
   assert.doesNotMatch(rail, /TerminalTabStyle|kPreferenceKeyTabStyle|TAB_STYLE_/);
-  // Where the tab styles were, the menu now ends with the Hairlines switch
-  // (tests/aurelian_hairlines_test.mjs).
-  assert.match(fn(rail, "- (NSMenu *)workspaceSettingsMenu {"), /\[menu addItem:\[self workspaceHairlinesMenuItem\]\];\n {4}return menu;/);
+  // Settings has none either (plan 2026-12-15, Phase 3).
+  assert.doesNotMatch(read("sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift"), /tab style|TabStyle/i);
 });
 
 test("Settings > Appearance hides the tab style row", () => {

@@ -32,11 +32,12 @@ test("one rule: every reader of the main view's theme resolves it in one place",
   }
 });
 
-test("the menu offers Match Appearance first and checks the choice", () => {
-  const menu = fn(rail, "- (NSMenu *)workspaceSettingsMenu {");
-  assert.match(menu, /Terminal main view"\]\];\n {4}\[menu addItem:\[self workspaceMainViewThemeMenuItemWithTitle:@"Match Appearance" theme:iTermWorkspaceMainViewThemeMatchAppearance\]\];/);
-  assert.match(fn(rail, "- (NSMenuItem *)workspaceMainViewThemeMenuItemWithTitle:(NSString *)title theme:(NSString *)theme {"),
-    /\[iTermWorkspaceMainViewThemeChoice\(\) isEqualToString:theme\]/);
+test("Settings offers Match Appearance first and shows the choice", () => {
+  // The gear's menu became Settings › Terminal › Colours (plan 2026-12-15, Phase 3).
+  assert.match(fn(rail, "NSArray<NSString *> *iTermWorkspaceSettingsMainViewThemes(void) {"),
+    /return \[@\[ iTermWorkspaceMainViewThemeMatchAppearance,/);
+  assert.match(fn(rail, "NSString *iTermWorkspaceSettingsMainViewTheme(void) {"), /return iTermWorkspaceMainViewThemeChoice\(\);/);
+  assert.match(fn(rail, "void iTermWorkspaceSettingsSetMainViewTheme(NSString *theme) {"), /iTermWorkspaceMainViewSetCurrentTheme\(theme\);/);
   assert.match(fn(rail, "static void iTermWorkspaceMainViewSetCurrentTheme(NSString *theme) {"),
     /\[theme isEqualToString:iTermWorkspaceMainViewThemeMatchAppearance\]/);
   // A whole-window theme leaves the main view following the Appearance.

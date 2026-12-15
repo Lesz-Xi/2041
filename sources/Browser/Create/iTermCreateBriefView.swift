@@ -149,6 +149,7 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
     private var probeGeneration = 0
     /// Confined to `work`, as the store is.
     private let roomFactory = iTermRooms.factory()
+    private var agentObserver: NSObjectProtocol?
 
     @objc init(frame frameRect: NSRect, briefsFolder: String) {
         pageURL = Bundle.main.url(forResource: "create", withExtension: "html")
@@ -176,6 +177,14 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
             self?.call("window.AurelianCreate && window.AurelianCreate.setDropActive(active)", arguments: ["active": active])
         }
         addSubview(webView)
+        // Settings › General can change the agent while the brief is open.
+        agentObserver = NotificationCenter.default.addObserver(forName: iTermWorkspaceSettingsController.briefAgentDidChangeNotification,
+                                                               object: nil,
+                                                               queue: .main) { [weak self] _ in
+            guard let self else { return }
+            self.agent = iTermCreateAgent(rawValue: UserDefaults.standard.string(forKey: Self.agentDefaultsKey) ?? "") ?? .twinSparrow
+            self.pushState()
+        }
         loadPage()
     }
 
@@ -189,6 +198,9 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
     }
 
     deinit {
+        if let agentObserver {
+            NotificationCenter.default.removeObserver(agentObserver)
+        }
         webView.configuration.userContentController.removeScriptMessageHandler(forName: Self.messageName)
     }
 

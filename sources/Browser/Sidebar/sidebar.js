@@ -2,6 +2,8 @@
 /**
  * Aurelian Sidebar TypeScript surface (Hara / japanese-design).
  * Create (opens the brief), the Workspace / Operator facets, then the matching index.
+ * While Settings is open, the rail is its index instead (plan 2026-12-15, Phase 3):
+ * Back to work, the search, and the pages; the page itself is native's, in the well.
  * Native owns menus, popovers, persistence, Open Quickly, and Settings.
  *
  * Bridge: inbound  window.AurelianSidebar.setState(state)
@@ -27,7 +29,6 @@ const GLYPHS = {
     workspace: `<svg ${MARK}><rect x="1.85" y="1.85" width="3.35" height="3.35" rx="0.5"/><rect x="6.8" y="1.85" width="3.35" height="3.35" rx="0.5"/><rect x="1.85" y="6.8" width="3.35" height="3.35" rx="0.5"/><rect x="6.8" y="6.8" width="3.35" height="3.35" rx="0.5"/></svg>`,
     operator: `<svg ${MARK}><circle cx="6" cy="4.05" r="1.65"/><path d="M2.75 10.05 C3.05 8.25 4.3 7.35 6 7.35 S8.95 8.25 9.25 10.05"/></svg>`,
     create: `<svg ${MARK}><rect x="1.85" y="1.85" width="8.3" height="8.3" rx="1.35"/><line x1="6" y1="3.85" x2="6" y2="8.15"/><line x1="3.85" y1="6" x2="8.15" y2="6"/></svg>`,
-    plugins: `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M237.66,66.34a8,8,0,0,0-11.32,0L192,100.69,155.31,64l34.35-34.34a8,8,0,1,0-11.32-11.32L144,52.69,117.66,26.34a8,8,0,0,0-11.32,11.32L112.69,44l-53,53a40,40,0,0,0,0,56.57l15.71,15.71L26.34,218.34a8,8,0,0,0,11.32,11.32l49.09-49.09,15.71,15.71a40,40,0,0,0,56.57,0l53-53,6.34,6.35a8,8,0,0,0,11.32-11.32L203.31,112l34.35-34.34A8,8,0,0,0,237.66,66.34ZM147.72,185a24,24,0,0,1-33.95,0L71,142.23a24,24,0,0,1,0-33.95l53-53L200.69,132Z"/></svg>`,
 };
 // Phosphor Light (MIT, @phosphor-icons/core 2.1.1), 256 grid, filled outlines
 // in currentColor. The three states that need you share the seal; a part that
@@ -232,16 +233,10 @@ let current = {
     projects: [],
     unfiled: [],
     operators: [],
-    plugins: [],
-    mcpConnections: [],
-    mcpInventoryIssue: "",
-    mcpDirectoryAvailable: false,
-    destination: "index",
     nodesFilter: "all",
     zoom: 1,
 };
 let localFacet = "workspace";
-let localDestination = "index";
 let activeRename = null;
 let activeRenameFinisher = null;
 let rendering = false;
@@ -251,20 +246,11 @@ function activeFacet() {
     return localFacet;
 }
 function setFacet(facet) {
-    if (localFacet === facet && localDestination === "index")
+    if (localFacet === facet)
         return;
     localFacet = facet;
-    localDestination = "index";
-    current = { ...current, facet, destination: "index" };
+    current = { ...current, facet };
     post({ action: "setFacet", facet });
-    render();
-}
-function setDestination(destination) {
-    if (localDestination === destination)
-        return;
-    localDestination = destination;
-    current = { ...current, destination };
-    post({ action: "setDestination", destination });
     render();
 }
 function allNodes() {
@@ -827,24 +813,19 @@ function wireReorder() {
 }
 function renderFacets() {
     const facet = activeFacet();
-    const onPlugins = localDestination === "plugins";
     // While the brief is open it is what is in front: only Create shows pressed.
     const briefOpen = current.createOpen === true;
     document.querySelectorAll(".facet").forEach((btn) => {
-        const on = !onPlugins && !briefOpen && btn.dataset.facet === facet;
+        const on = !briefOpen && btn.dataset.facet === facet;
         btn.setAttribute("aria-selected", on ? "true" : "false");
     });
-    const pluginsDest = document.getElementById("pluginsDest");
-    if (pluginsDest) {
-        pluginsDest.setAttribute("aria-pressed", onPlugins && !briefOpen ? "true" : "false");
-    }
     const createAction = document.getElementById("createAction");
     if (createAction) {
         createAction.setAttribute("aria-pressed", current.createOpen ? "true" : "false");
     }
     const newFolder = document.getElementById("newFolder");
     if (newFolder) {
-        newFolder.hidden = onPlugins || facet !== "workspace";
+        newFolder.hidden = facet !== "workspace";
     }
 }
 /* ── Render ─────────────────────────────────────────────────── */
@@ -1036,120 +1017,137 @@ function renderWorkspaceIndex(scroll) {
         scroll.appendChild(recentsSection);
     }
 }
-function renderPluginsIndex(scroll) {
-    const connections = el("div", "section mcp-section");
-    const heading = el("div", "mcp-heading");
-    heading.appendChild(makeEyebrow("MCP connections"));
-    const refresh = el("button", "mcp-refresh");
-    refresh.type = "button";
-    refresh.textContent = "Refresh";
-    refresh.setAttribute("aria-label", "Refresh MCP configuration inventory");
-    refresh.addEventListener("click", () => post({ action: "refreshMcpConnections" }));
-    heading.appendChild(refresh);
-    connections.appendChild(heading);
-    const note = el("p", "mcp-note");
-    note.textContent = current.mcpDirectoryAvailable
-        ? "User + current directory configuration · /mcp status checks the live session"
-        : "User configuration · /mcp status checks the live session";
-    connections.appendChild(note);
-    if (current.mcpInventoryIssue) {
-        const issue = el("p", "mcp-issue");
-        issue.setAttribute("role", "status");
-        issue.textContent = current.mcpInventoryIssue;
-        connections.appendChild(issue);
-    }
-    for (const connection of current.mcpConnections || []) {
-        const isFirecrawl = connection.id === "firecrawl";
-        const node = el(isFirecrawl ? "button" : "div", "row mcp-row");
-        if (isFirecrawl) {
-            node.setAttribute("type", "button");
-            node.setAttribute("aria-label", "Manage Firecrawl credential");
-            node.addEventListener("click", () => post({ action: "mcpConnectionClick", id: connection.id }));
+/* ── Settings index ─────────────────────────────────────────── */
+const SETTINGS_GROUPS = ["You", "Work", "Projects", "More"];
+const MAX_SETTINGS_QUERY = 200;
+/* The index's marks, from the Settings sketch: 12×12, stroke 0.8. */
+const SETTINGS_GLYPHS = {
+    back: `<svg ${MARK}><path d="M7.2 2.8 L4 6 L7.2 9.2"/></svg>`,
+    find: `<svg ${MARK}><circle cx="5.2" cy="5.2" r="3.2"/><line x1="7.6" y1="7.6" x2="10.2" y2="10.2"/></svg>`,
+    sliders: `<svg ${MARK}><line x1="2" y1="3.5" x2="10" y2="3.5"/><circle cx="4.5" cy="3.5" r="1.2"/><line x1="2" y1="8.5" x2="10" y2="8.5"/><circle cx="7.5" cy="8.5" r="1.2"/></svg>`,
+    palette: `<svg ${MARK}><path d="M6 1.5 C3.4 1.5 1.5 3.4 1.5 5.9 C1.5 8.5 3.5 10.5 6 10.5 C6.7 10.5 7.1 10 7.1 9.4 C7.1 8.9 6.8 8.6 6.8 8.1 C6.8 7.5 7.2 7.1 7.8 7.1 H8.8 C9.8 7.1 10.5 6.4 10.5 5.4 C10.5 3.2 8.5 1.5 6 1.5 Z"/><circle cx="3.8" cy="6.2" r="0.62" fill="currentColor" stroke="none"/><circle cx="4.5" cy="3.9" r="0.62" fill="currentColor" stroke="none"/><circle cx="6.9" cy="3.4" r="0.62" fill="currentColor" stroke="none"/><circle cx="8.7" cy="4.9" r="0.62" fill="currentColor" stroke="none"/></svg>`,
+    terminal: `<svg ${MARK}><rect x="1.4" y="2.2" width="9.2" height="7.6" rx="0.8"/><path d="M3.4 4.8 L5 6 L3.4 7.2"/><line x1="5.8" y1="7.4" x2="8" y2="7.4"/></svg>`,
+    keyboard: `<svg ${MARK}><rect x="1.2" y="3" width="9.6" height="6" rx="0.8"/><line x1="3" y1="7.2" x2="9" y2="7.2"/><line x1="3" y1="5" x2="3.4" y2="5"/><line x1="5" y1="5" x2="5.4" y2="5"/><line x1="7" y1="5" x2="7.4" y2="5"/></svg>`,
+    create: `<svg ${MARK}><rect x="1.85" y="1.85" width="8.3" height="8.3" rx="1"/><line x1="6" y1="3.85" x2="6" y2="8.15"/><line x1="3.85" y1="6" x2="8.15" y2="6"/></svg>`,
+    door: `<svg ${MARK}><path d="M3 10.2 V2.2 H8.6 V10.2"/><line x1="1.8" y1="10.2" x2="10.2" y2="10.2"/><circle cx="7.1" cy="6.4" r="0.35"/></svg>`,
+    person: `<svg ${MARK}><circle cx="6" cy="4.05" r="1.65"/><path d="M2.75 10.05 C3.05 8.25 4.3 7.35 6 7.35 S8.95 8.25 9.25 10.05"/></svg>`,
+    plug: `<svg ${MARK}><path d="M4 1.8 V4 M8 1.8 V4"/><path d="M2.8 4 H9.2 V5.6 A3.2 3.2 0 0 1 2.8 5.6 Z"/><line x1="6" y1="8.8" x2="6" y2="10.4"/></svg>`,
+    prompt: `<svg ${MARK}><path d="M2.35 3.15 L5.65 6 L2.35 8.85"/><line x1="6.15" y1="9.15" x2="10.15" y2="9.15"/></svg>`,
+    dots: `<svg ${MARK}><circle cx="3" cy="6" r="0.5"/><circle cx="6" cy="6" r="0.5"/><circle cx="9" cy="6" r="0.5"/></svg>`,
+};
+/** The search keeps its text and focus across native's pushes: one field, kept. */
+let settingsSearchInput = null;
+function settingsOpen() {
+    return current.settings?.open === true;
+}
+function sanitizeSettingsIndex(raw) {
+    if (!raw || typeof raw !== "object")
+        return undefined;
+    const index = raw;
+    if (index.open !== true)
+        return undefined;
+    const pages = [];
+    if (Array.isArray(index.pages)) {
+        for (const item of index.pages) {
+            if (!item || typeof item !== "object")
+                continue;
+            const page = item;
+            if (typeof page.id !== "string" || !page.id)
+                continue;
+            pages.push({
+                id: page.id,
+                group: typeof page.group === "string" && SETTINGS_GROUPS.includes(page.group) ? page.group : "More",
+                title: typeof page.title === "string" && page.title ? page.title : page.id,
+                glyph: typeof page.glyph === "string" ? page.glyph : "",
+            });
         }
-        const marker = el("span", "marker");
-        marker.innerHTML = GLYPHS.plugins;
-        node.appendChild(marker);
-        const text = el("div", "rtext");
-        const name = el("div", "rtitle");
-        name.textContent = connection.title;
-        text.appendChild(name);
-        const sub = el("div", "rsub");
-        const scope = connection.scope === "directory" ? "This directory"
-            : connection.scope === "user" ? "User-wide" : "Not in MCP config";
-        fillSubtitle(sub, isFirecrawl ? `${scope} · Search + Scrape` : scope);
-        subtitleObserver.observe(sub);
-        text.appendChild(sub);
-        node.appendChild(text);
-        const meta = el("span", "meta");
-        meta.textContent = connection.state === "disabled" ? "disabled"
-            : connection.state === "invalid" ? "invalid"
-                : connection.state === "setup" ? "not listed"
-                    : isFirecrawl && connection.credential === "saved" ? "key saved"
-                        : isFirecrawl && connection.credential === "missing" ? "no saved key"
-                            : isFirecrawl ? "key unavailable" : "listed";
-        node.appendChild(meta);
-        connections.appendChild(node);
     }
-    scroll.appendChild(connections);
-    const integrations = el("div", "section integration-section");
-    integrations.appendChild(makeEyebrow("TUI integrations"));
-    const pinterest = el("div", "row mcp-row");
-    const pinterestMarker = el("span", "marker");
-    pinterestMarker.innerHTML = GLYPHS.plugins;
-    pinterest.appendChild(pinterestMarker);
-    const pinterestText = el("div", "rtext");
-    const pinterestName = el("div", "rtitle");
-    pinterestName.textContent = "Pinterest";
-    pinterestText.appendChild(pinterestName);
-    const pinterestSub = el("div", "rsub");
-    pinterestSub.textContent = "Read-only boards + Pins";
-    pinterestText.appendChild(pinterestSub);
-    pinterest.appendChild(pinterestText);
-    const pinterestMeta = el("span", "meta");
-    pinterestMeta.textContent = "TUI";
-    pinterest.appendChild(pinterestMeta);
-    integrations.appendChild(pinterest);
-    const integrationNote = el("p", "mcp-note");
-    integrationNote.textContent = "Use /pinterest status in Twin-Sparrow for app, account, and read-gate status.";
-    integrations.appendChild(integrationNote);
-    scroll.appendChild(integrations);
-    const section = el("div", "section script-section");
-    section.appendChild(makeEyebrow("Script plugins"));
-    scroll.appendChild(section);
-    const plugins = current.plugins || [];
-    if (!plugins.length) {
-        const hint = el("div", "empty-hint");
-        const lead = el("span", "empty-lead");
-        lead.textContent = "No script plugins installed.";
-        const sub = el("span", "empty-sub");
-        sub.textContent = "Scripts you add appear here.";
-        hint.appendChild(lead);
-        hint.appendChild(sub);
-        section.appendChild(hint);
+    return { open: true, page: typeof index.page === "string" ? index.page : "", pages };
+}
+function settingsSearchField() {
+    if (settingsSearchInput)
+        return settingsSearchInput;
+    const input = el("input", "settings-search-input");
+    input.type = "search";
+    input.placeholder = "Search settings";
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    input.maxLength = MAX_SETTINGS_QUERY;
+    input.setAttribute("aria-label", "Search settings");
+    input.addEventListener("input", () => post({ action: "settingsSearch", query: input.value.slice(0, MAX_SETTINGS_QUERY) }));
+    input.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape")
+            return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (input.value) {
+            input.value = "";
+            post({ action: "settingsSearch", query: "" });
+        }
+        else {
+            post({ action: "settingsClose" });
+        }
+    });
+    settingsSearchInput = input;
+    return input;
+}
+function focusSettingsSearch() {
+    if (!settingsOpen())
         return;
-    }
-    for (const plugin of plugins) {
-        const node = el("div", "row");
-        const marker = el("span", plugin.enabled ? "marker live active" : "marker");
-        marker.innerHTML = GLYPHS.plugins;
-        node.appendChild(marker);
-        const text = el("div", "rtext");
-        const name = el("div", "rtitle");
-        name.textContent = plugin.title || "";
-        text.appendChild(name);
-        if (plugin.subtitle) {
-            const sub = el("div", "rsub");
-            fillSubtitle(sub, plugin.subtitle);
-            subtitleObserver.observe(sub);
-            text.appendChild(sub);
+    const input = settingsSearchField();
+    input.focus();
+    input.select();
+}
+function renderSettingsIndex(scroll) {
+    const index = current.settings;
+    const hadFocus = document.activeElement === settingsSearchInput;
+    const back = el("button", "settings-back");
+    back.setAttribute("type", "button");
+    const backGlyph = el("span", "glyph");
+    backGlyph.innerHTML = SETTINGS_GLYPHS.back;
+    const backLabel = el("span");
+    backLabel.textContent = "Back to work";
+    back.append(backGlyph, backLabel);
+    back.addEventListener("click", () => post({ action: "settingsClose" }));
+    scroll.appendChild(back);
+    const search = el("label", "settings-search");
+    const searchGlyph = el("span", "glyph");
+    searchGlyph.innerHTML = SETTINGS_GLYPHS.find;
+    const key = el("span", "settings-search-key");
+    key.textContent = "⌘F";
+    key.setAttribute("aria-hidden", "true");
+    search.append(searchGlyph, settingsSearchField(), key);
+    scroll.appendChild(search);
+    for (const group of SETTINGS_GROUPS) {
+        const pages = index.pages.filter((page) => page.group === group);
+        if (!pages.length)
+            continue;
+        const section = el("div", "section settings-group");
+        section.appendChild(makeEyebrow(group));
+        for (const page of pages) {
+            const row = el("button", "settings-nav");
+            row.setAttribute("type", "button");
+            const selected = page.id === index.page;
+            row.setAttribute("aria-current", selected ? "page" : "false");
+            const glyph = el("span", "glyph");
+            glyph.innerHTML = SETTINGS_GLYPHS[page.glyph] ?? SETTINGS_GLYPHS.dots;
+            const title = el("span", "settings-nav-title");
+            title.textContent = page.title;
+            if (page.group === "Projects")
+                title.title = page.title;
+            row.append(glyph, title);
+            row.addEventListener("click", () => {
+                // A page chosen ends the search; native shows the page whole.
+                if (settingsSearchInput)
+                    settingsSearchInput.value = "";
+                post({ action: "settingsShowPage", page: page.id });
+            });
+            section.appendChild(row);
         }
-        node.appendChild(text);
-        const meta = el("span", "meta");
-        meta.textContent = plugin.enabled ? "on" : "off";
-        node.appendChild(meta);
-        node.addEventListener("click", () => post({ action: "pluginClick", id: plugin.id, kind: plugin.kind }));
-        scroll.appendChild(node);
+        scroll.appendChild(section);
     }
+    if (hadFocus)
+        settingsSearchInput?.focus();
 }
 function renderOperatorIndex(scroll) {
     const section = el("div", "section");
@@ -1177,8 +1175,8 @@ function renderScroll() {
     scroll.querySelectorAll(".rsub").forEach((node) => subtitleObserver.unobserve(node));
     abandonReorderForRender();
     scroll.replaceChildren();
-    if (localDestination === "plugins") {
-        renderPluginsIndex(scroll);
+    if (settingsOpen()) {
+        renderSettingsIndex(scroll);
         return;
     }
     const facet = activeFacet();
@@ -1199,6 +1197,7 @@ function render() {
             : 1;
         document.documentElement.style.setProperty("--sb-zoom", String(zoom));
         document.documentElement.setAttribute("data-hairlines", current.hairlines ? "on" : "off");
+        document.documentElement.setAttribute("data-settings", settingsOpen() ? "open" : "closed");
         renderFacets();
         renderScroll();
         if (allNodes().length)
@@ -1256,22 +1255,25 @@ function wireChrome() {
         // Opens the brief in the well. Native owns it, and ⇧⌘N.
         createAction.addEventListener("click", () => post({ action: "openCreate" }));
     }
-    const pluginsDest = document.getElementById("pluginsDest");
-    if (pluginsDest) {
-        const host = pluginsDest.querySelector("[data-glyph]");
-        if (host && GLYPHS.plugins)
-            host.innerHTML = GLYPHS.plugins;
-        pluginsDest.addEventListener("click", () => setDestination("plugins"));
-    }
     document.addEventListener("keydown", (event) => {
+        if (settingsOpen()) {
+            // ⌘F finds a setting; Esc goes back to work (the search's own Esc first clears it).
+            if (event.key.toLowerCase() === "f" && event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+                event.preventDefault();
+                focusSettingsSearch();
+            }
+            else if (event.key === "Escape" && event.target !== settingsSearchInput) {
+                event.preventDefault();
+                post({ action: "settingsClose" });
+            }
+            return;
+        }
         if (event.target && event.target.tagName === "INPUT")
             return;
         if (event.key === "1")
             setFacet("workspace");
         if (event.key === "2")
             setFacet("operator");
-        if (event.key === "4")
-            setDestination("plugins");
     });
 }
 function setState(state) {
@@ -1288,29 +1290,26 @@ function setState(state) {
         ? state.facet
         : localFacet;
     localFacet = facet;
-    const destination = state.destination === "plugins" ? "plugins" : "index";
-    localDestination = destination;
     current = {
         theme: sidebarThemeFrom(state.theme),
         workspaceName: state.workspaceName || state.profileName || "Aurelian",
         profileName: state.profileName || "",
         facet,
-        destination,
         primaryActions: Array.isArray(state.primaryActions) ? state.primaryActions : [],
         projects: Array.isArray(state.projects) ? state.projects : [],
         unfiled: Array.isArray(state.unfiled) ? state.unfiled : [],
         operators: Array.isArray(state.operators) ? state.operators : [],
-        plugins: Array.isArray(state.plugins) ? state.plugins : [],
-        mcpConnections: Array.isArray(state.mcpConnections) ? state.mcpConnections : [],
-        mcpInventoryIssue: typeof state.mcpInventoryIssue === "string" ? state.mcpInventoryIssue : "",
-        mcpDirectoryAvailable: state.mcpDirectoryAvailable === true,
         nodesFilter: state.nodesFilter || "all",
         emptyProjectsHint: state.emptyProjectsHint || "",
         zoom: typeof state.zoom === "number" && Number.isFinite(state.zoom) ? state.zoom : 1,
         hairlines: state.hairlines === true,
         createOpen: state.createOpen === true,
         rooms: Array.isArray(state.rooms) ? state.rooms.map(sanitizeRoom).filter((room) => room !== null) : [],
+        settings: sanitizeSettingsIndex(state.settings),
     };
+    // Each time Settings opens, its search starts empty.
+    if (!current.settings && settingsSearchInput)
+        settingsSearchInput.value = "";
     if (activeRename && !stateContainsActiveRename(current)) {
         activeRename = null;
         activeRenameFinisher = null;
@@ -1327,7 +1326,7 @@ function setState(state) {
 function commitActiveRenameAndNewSession() {
     return activeRenameFinisher?.(false, true) ?? false;
 }
-w.AurelianSidebar = { setState, commitActiveRenameAndNewSession };
+w.AurelianSidebar = { setState, commitActiveRenameAndNewSession, focusSettingsSearch };
 wireChrome();
 wireReorder();
 post({ action: "ready" });

@@ -1,0 +1,443 @@
+/* 2041 Settings: the page (plan 2026-12-15, Phase 3), right of the rail while
+   the sidebar shows the index. Ink, type and fills come from tokens.css; the
+   native panel paints the sheet, and the page sets one well into it, a tonal
+   step from the sheet as the terminal's own well is: deeper on a dark theme,
+   brighter on a light one. Type at speaking volume, mono for data only,
+   square controls the height of a line, rows apart by hairlines (when
+   Hairlines is on; the spacing holds without them). */
+
+html {
+  --z: var(--sb-zoom);
+  --settings-well: rgba(0, 0, 0, 0.24);
+  --settings-line: rgba(231, 226, 216, 0.16);
+  --settings-on-ink: #1b1b19;
+  --settings-lane: 46px;
+}
+html[data-theme="light"] {
+  --settings-well: rgba(255, 255, 255, 0.66);
+  --settings-line: rgba(20, 20, 20, 0.16);
+  --settings-on-ink: #ffffff;
+}
+html[data-theme="graphite"] {
+  --settings-line: rgba(221, 220, 218, 0.16);
+}
+html[data-theme="carbon"] {
+  --settings-line: rgba(225, 222, 218, 0.16);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  color: var(--sb-ink);
+  font-family: var(--sb-font);
+  font-size: var(--sb-size);
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--sb-ink);
+  outline-offset: 2px;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* The header lane, as the terminal's: what this place is. */
+.settings-lane {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--settings-lane);
+  padding: 0 calc(6px * var(--z));
+  font-size: calc(13.5px * var(--z));
+}
+
+.settings-well {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(10px * var(--z)) calc(10px * var(--z)) 0;
+  border-radius: calc(8px * var(--z));
+  background: var(--settings-well);
+  overflow-y: auto;
+}
+.settings-well::-webkit-scrollbar {
+  width: 3px;
+}
+.settings-well::-webkit-scrollbar-track {
+  background: transparent;
+}
+.settings-well::-webkit-scrollbar-thumb {
+  background: var(--sb-scrollbar);
+  border-radius: 2px;
+}
+
+.settings-page {
+  max-width: calc(904px * var(--z));
+  padding: calc(56px * var(--z)) calc(72px * var(--z)) calc(72px * var(--z));
+}
+
+/* Speaking volume: regular weight, the title's size is its rank. */
+.page-title {
+  margin: 0;
+  font-size: calc(40px * var(--z));
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.page-detail {
+  margin: calc(8px * var(--z)) 0 calc(30px * var(--z));
+  font-size: calc(14.5px * var(--z));
+  color: var(--sb-ink-secondary);
+}
+
+.section-title {
+  margin: calc(34px * var(--z)) 0 calc(2px * var(--z));
+  font-size: var(--sb-eyebrow-size);
+  font-weight: var(--sb-strong-weight);
+  color: var(--sb-eyebrow);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(48px * var(--z));
+  padding: calc(20px * var(--z)) 0;
+  border-top: 1px solid var(--sb-rule, transparent);
+}
+.section-title + .row,
+.page-detail + .row {
+  border-top-color: transparent;
+}
+
+.row-text {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5px * var(--z));
+  min-width: 0;
+}
+
+.row-title {
+  font-size: calc(14px * var(--z));
+}
+
+.row-detail {
+  max-width: calc(460px * var(--z));
+  font-size: calc(13px * var(--z));
+  line-height: 1.45;
+  color: var(--sb-ink-secondary);
+}
+
+.row-notice {
+  font-size: calc(12.5px * var(--z));
+  color: var(--sb-failed);
+}
+
+.row-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: calc(12px * var(--z));
+}
+
+/* Data: paths, states, sizes, shortcuts. */
+.meta {
+  font-family: var(--sb-mono);
+  font-size: calc(11.5px * var(--z));
+  color: var(--sb-ink-secondary);
+  white-space: nowrap;
+}
+
+/* The whole window's looks, each drawn as itself. */
+.looks {
+  display: flex;
+  gap: calc(14px * var(--z));
+}
+.look {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(7px * var(--z));
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.look-plate {
+  display: flex;
+  gap: calc(6px * var(--z));
+  width: calc(120px * var(--z));
+  height: calc(76px * var(--z));
+  padding: calc(7px * var(--z));
+  border: 1px solid var(--settings-line);
+  border-radius: calc(5px * var(--z));
+}
+.look[aria-pressed="true"] .look-plate {
+  outline: 1.5px solid var(--sb-ink);
+  outline-offset: 2px;
+}
+.look-rail {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4px * var(--z));
+  width: calc(26px * var(--z));
+  padding-top: calc(3px * var(--z));
+}
+.look-sheet {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(4px * var(--z));
+  padding: calc(7px * var(--z));
+  border-radius: calc(3px * var(--z));
+}
+.look-line {
+  height: calc(3px * var(--z));
+  border-radius: 1px;
+  opacity: 0.35;
+}
+.look-line.lead {
+  opacity: 0.55;
+}
+.look-label {
+  font-size: calc(12.5px * var(--z));
+  color: var(--sb-ink-secondary);
+}
+.look[aria-pressed="true"] .look-label {
+  color: var(--sb-ink);
+}
+/* Each tile shows its own look, whatever the current one. */
+.look-light .look-plate { background: #f0efec; }
+.look-light .look-sheet { background: #fbfbfa; }
+.look-light .look-line { background: #1b1b1a; }
+.look-graphite .look-plate { background: #23231f; }
+.look-graphite .look-sheet { background: #1a1a17; }
+.look-graphite .look-line { background: #e2e1de; }
+.look-carbon .look-plate { background: #161410; }
+.look-carbon .look-sheet { background: #23211e; }
+.look-carbon .look-line { background: #dcdbda; }
+
+/* A pop-up: square, the height of a line. */
+.select {
+  position: relative;
+  width: calc(220px * var(--z));
+}
+.select select {
+  width: 100%;
+  height: calc(32px * var(--z));
+  padding: 0 calc(28px * var(--z)) 0 calc(10px * var(--z));
+  border: 1px solid var(--settings-line);
+  border-radius: calc(4px * var(--z));
+  background: transparent;
+  font-size: calc(13px * var(--z));
+  -webkit-appearance: none;
+  appearance: none;
+}
+.select-chevron {
+  position: absolute;
+  top: 50%;
+  right: calc(10px * var(--z));
+  display: flex;
+  width: calc(11px * var(--z));
+  height: calc(11px * var(--z));
+  color: var(--sb-ink-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.select-chevron svg {
+  width: 100%;
+  height: 100%;
+}
+
+.segments {
+  display: inline-flex;
+  border: 1px solid var(--settings-line);
+  border-radius: calc(4px * var(--z));
+  overflow: hidden;
+}
+.segments button {
+  height: calc(30px * var(--z));
+  padding: 0 calc(12px * var(--z));
+  border: 0;
+  background: none;
+  font-size: calc(13px * var(--z));
+  color: var(--sb-ink-secondary);
+}
+.segments button + button {
+  border-left: 1px solid var(--settings-line);
+}
+.segments button[aria-pressed="true"] {
+  background: var(--sb-selected);
+  color: var(--sb-ink);
+}
+
+.swatches {
+  display: flex;
+  gap: calc(9px * var(--z));
+}
+.swatch {
+  width: calc(18px * var(--z));
+  height: calc(18px * var(--z));
+  padding: 0;
+  border: 1px solid var(--settings-line);
+  border-radius: calc(4px * var(--z));
+  background: transparent;
+}
+.swatch.none {
+  background: linear-gradient(135deg, transparent 46%, var(--sb-ink-secondary) 46%, var(--sb-ink-secondary) 54%, transparent 54%);
+}
+.swatch[aria-pressed="true"] {
+  outline: 1.5px solid var(--sb-ink);
+  outline-offset: 2px;
+}
+
+/* A length of ink on a grey track. */
+.slider {
+  display: flex;
+  align-items: center;
+  gap: calc(16px * var(--z));
+}
+.slider input {
+  --fill: 0%;
+  width: calc(200px * var(--z));
+  height: calc(14px * var(--z));
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.slider input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(to right, var(--sb-ink) var(--fill), var(--settings-line) var(--fill));
+}
+.slider input::-webkit-slider-thumb {
+  width: calc(14px * var(--z));
+  height: calc(14px * var(--z));
+  margin-top: calc(-6px * var(--z));
+  border: 1px solid var(--settings-line);
+  border-radius: 50%;
+  background: var(--sb-ink);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.slider-value {
+  width: calc(56px * var(--z));
+  text-align: right;
+}
+
+/* A switch: square, ink when on. */
+.switch {
+  position: relative;
+  width: calc(36px * var(--z));
+  height: calc(20px * var(--z));
+  padding: 0;
+  border: 0;
+  border-radius: calc(5px * var(--z));
+  background: var(--settings-line);
+}
+.switch-knob {
+  position: absolute;
+  top: calc(2px * var(--z));
+  left: calc(2px * var(--z));
+  width: calc(16px * var(--z));
+  height: calc(16px * var(--z));
+  border-radius: calc(3px * var(--z));
+  background: var(--sb-ink-secondary);
+  transition: left 140ms var(--sb-ease);
+}
+.switch[aria-checked="true"] {
+  background: var(--sb-ink);
+}
+.switch[aria-checked="true"] .switch-knob {
+  left: calc(18px * var(--z));
+  background: var(--settings-on-ink);
+}
+
+.text-input {
+  width: calc(280px * var(--z));
+  height: calc(32px * var(--z));
+  padding: 0 calc(10px * var(--z));
+  border: 1px solid var(--settings-line);
+  border-radius: calc(4px * var(--z));
+  background: transparent;
+  font-size: calc(13px * var(--z));
+}
+.text-input.mono {
+  font-family: var(--sb-mono);
+  font-size: calc(12px * var(--z));
+}
+.text-input::placeholder {
+  color: var(--sb-ink-muted);
+}
+.text-input:focus {
+  outline: none;
+  border-color: var(--sb-ink-secondary);
+}
+
+.action-button {
+  height: calc(30px * var(--z));
+  padding: 0 calc(12px * var(--z));
+  border: 1px solid var(--settings-line);
+  border-radius: calc(4px * var(--z));
+  background: transparent;
+  font-size: calc(13px * var(--z));
+  white-space: nowrap;
+}
+.action-button:hover {
+  background: var(--sb-hover);
+}
+.action-button:active {
+  background: var(--sb-pressed);
+}
+
+/* Another page: the row is the way there. */
+.row.link {
+  justify-content: flex-start;
+  gap: calc(6px * var(--z));
+  width: 100%;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  background: none;
+  font-size: calc(14px * var(--z));
+  text-align: left;
+}
+.row.link .link-chevron {
+  display: flex;
+  width: calc(13px * var(--z));
+  height: calc(13px * var(--z));
+  color: var(--sb-ink-secondary);
+}
+.row.link .link-chevron svg {
+  width: 100%;
+  height: 100%;
+}
+
+.empty {
+  margin-top: calc(8px * var(--z));
+  font-size: calc(14px * var(--z));
+  color: var(--sb-ink-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-knob {
+    transition: none;
+  }
+}

@@ -3931,6 +3931,12 @@
 		A6F1RMS00000000000000102 /* iTermRoomsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000002 /* iTermRoomsStore.swift */; };
 		A6F1RMS00000000000000103 /* iTermRoomFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000003 /* iTermRoomFactory.swift */; };
 		A6F1RMS00000000000000104 /* iTermRoomActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000004 /* iTermRoomActions.swift */; };
+		A6F1SET00000000000000101 /* workspace-settings.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1SET00000000000000001 /* workspace-settings.html */; };
+		A6F1SET00000000000000102 /* workspace-settings.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1SET00000000000000002 /* workspace-settings.css */; };
+		A6F1SET00000000000000103 /* workspace-settings.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1SET00000000000000003 /* workspace-settings.js */; };
+		A6F1SET00000000000000104 /* iTermWorkspaceSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1SET00000000000000004 /* iTermWorkspaceSettingsModel.swift */; };
+		A6F1SET00000000000000105 /* iTermWorkspaceSettingsController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1SET00000000000000005 /* iTermWorkspaceSettingsController.swift */; };
+		A6F1SET00000000000000106 /* iTermWorkspaceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1SET00000000000000006 /* iTermWorkspaceSettingsView.swift */; };
 		A6F1LES0000000000000017 /* circular.png in Resources */ = {isa = PBXBuildFile; fileRef = A6F1LES0000000000000007 /* circular.png */; };
 		A6CBB9042E0A823D00B2CCCB /* enter-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9022E0A823D00B2CCCB /* enter-distraction-removal.js */; };
 		A6CBB9052E0A823D00B2CCCB /* exit-distraction-removal.js in Resources */ = {isa = PBXBuildFile; fileRef = A6CBB9032E0A823D00B2CCCB /* exit-distraction-removal.js */; };
@@ -5761,6 +5767,13 @@
 		A6F1RMS00000000000000002 /* iTermRoomsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomsStore.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000003 /* iTermRoomFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomFactory.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000004 /* iTermRoomActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomActions.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1SET00000000000000001 /* workspace-settings.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/WorkspaceSettings/workspace-settings.html"; sourceTree = SOURCE_ROOT; };
+		A6F1SET00000000000000002 /* workspace-settings.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/WorkspaceSettings/workspace-settings.css"; sourceTree = SOURCE_ROOT; };
+		A6F1SET00000000000000003 /* workspace-settings.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/WorkspaceSettings/workspace-settings.js"; sourceTree = SOURCE_ROOT; };
+		A6F1SET00000000000000004 /* iTermWorkspaceSettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Settings/iTermWorkspaceSettingsModel.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1SET00000000000000005 /* iTermWorkspaceSettingsController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1SET00000000000000006 /* iTermWorkspaceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Settings/iTermWorkspaceSettingsView.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1SET00000000000000007 /* iTermWorkspaceSettingsAccess.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "sources/TerminalView/iTermWorkspaceSettingsAccess.h"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000007 /* circular.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "sources/Browser/Sidebar/circular.png"; sourceTree = SOURCE_ROOT; };
 		0071478CE7978AC6B38C5DF7 /* iTermWorkgroupSessionMode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = iTermWorkgroupSessionMode.swift; sourceTree = "<group>"; };
 		00885D5646181ED6CFE9A2DE /* SetTabStatusTrigger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SetTabStatusTrigger.swift; sourceTree = "<group>"; };
@@ -13830,8 +13843,23 @@
 				A6F1LES0000000000000043 /* iTermAurelianProjectsModel.h */,
 				A6F1LES0000000000000041 /* iTermAurelianProjectsModel.m */,
 				A6F1RMS00000000000000021 /* Rooms */,
+				A6F1SET00000000000000021 /* Settings */,
 			);
 			name = Aurelian;
+			sourceTree = "<group>";
+		};
+		A6F1SET00000000000000021 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				A6F1SET00000000000000001 /* workspace-settings.html */,
+				A6F1SET00000000000000002 /* workspace-settings.css */,
+				A6F1SET00000000000000003 /* workspace-settings.js */,
+				A6F1SET00000000000000004 /* iTermWorkspaceSettingsModel.swift */,
+				A6F1SET00000000000000005 /* iTermWorkspaceSettingsController.swift */,
+				A6F1SET00000000000000006 /* iTermWorkspaceSettingsView.swift */,
+				A6F1SET00000000000000007 /* iTermWorkspaceSettingsAccess.h */,
+			);
+			name = Settings;
 			sourceTree = "<group>";
 		};
 		A6F1RMS00000000000000021 /* Rooms */ = {
@@ -17999,6 +18027,9 @@
 				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
 				A6F1CRE00000000000000105 /* GeistMono-Variable.ttf in Resources */,
 				A6F1CRE00000000000000106 /* Geist-OFL.txt in Resources */,
+				A6F1SET00000000000000101 /* workspace-settings.html in Resources */,
+				A6F1SET00000000000000102 /* workspace-settings.css in Resources */,
+				A6F1SET00000000000000103 /* workspace-settings.js in Resources */,
 				A6F1LES0000000000000017 /* circular.png in Resources */,
 				A6F31A40295BC61F00C1A51E /* uniE0D0_PowerlineExtraSymbols.pdf in Resources */,
 				A65429A720BE7ECE00CE71B1 /* ScriptIcon.png in Resources */,
@@ -18510,6 +18541,9 @@
 				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
 				A6F1CRE00000000000000105 /* GeistMono-Variable.ttf in Resources */,
 				A6F1CRE00000000000000106 /* Geist-OFL.txt in Resources */,
+				A6F1SET00000000000000101 /* workspace-settings.html in Resources */,
+				A6F1SET00000000000000102 /* workspace-settings.css in Resources */,
+				A6F1SET00000000000000103 /* workspace-settings.js in Resources */,
 				A6F1LES0000000000000017 /* circular.png in Resources */,
 				A6D693E92E41446B005E9AFE /* monitor-play.js in Resources */,
 				A61220EB2E106F9800F48E64 /* adblock-css-injection.js in Resources */,
@@ -19568,6 +19602,9 @@
 				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
 				A6F1CRE00000000000000105 /* GeistMono-Variable.ttf in Resources */,
 				A6F1CRE00000000000000106 /* Geist-OFL.txt in Resources */,
+				A6F1SET00000000000000101 /* workspace-settings.html in Resources */,
+				A6F1SET00000000000000102 /* workspace-settings.css in Resources */,
+				A6F1SET00000000000000103 /* workspace-settings.js in Resources */,
 				A6F1LES0000000000000017 /* circular.png in Resources */,
 				A6CB24A72C68149100005824 /* it2getvar in Resources */,
 				A68BADFC1E0DD52F00E4BB7B /* Touch Bar Function Keys@2x.png in Resources */,
@@ -20629,6 +20666,9 @@
 				A6F1RMS00000000000000102 /* iTermRoomsStore.swift in Sources */,
 				A6F1RMS00000000000000103 /* iTermRoomFactory.swift in Sources */,
 				A6F1RMS00000000000000104 /* iTermRoomActions.swift in Sources */,
+				A6F1SET00000000000000104 /* iTermWorkspaceSettingsModel.swift in Sources */,
+				A6F1SET00000000000000105 /* iTermWorkspaceSettingsController.swift in Sources */,
+				A6F1SET00000000000000106 /* iTermWorkspaceSettingsView.swift in Sources */,
 				A6A3CE172E3844CC00710B09 /* TerminalWindowSizeHelper.swift in Sources */,
 				A6A4867220B67AB800493302 /* PointerPreferencesViewController.m in Sources */,
 				A67C44E8211E24F6004EDB1C /* PSMMinimalTabStyle.m in Sources */,

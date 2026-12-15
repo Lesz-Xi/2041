@@ -385,6 +385,8 @@ didRequestSaveWorkspaceScript:(NSString *)kind
     iTermWorkspaceSidecarViewDelegate,
     iTermSessionLibraryViewDelegate,
     iTermCreateBriefViewDelegate,
+    iTermWorkspaceSettingsViewDelegate,
+    iTermWorkspaceRailSettingsDelegate,
     iTermWorkspaceMarkdownPreviewViewDelegate,
     iTermWorkspaceRailIconStripViewDelegate,
     iTermWorkspaceFilesTreeViewDelegate,
@@ -9742,6 +9744,11 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     iTermCreateBriefView *_workspaceCreateView;
     BOOL _workspaceCreateVisible;
     __weak NSResponder *_workspaceCreatePreviousFirstResponder;
+    NSPanel *_workspaceSettingsWindow;
+    iTermWorkspaceSettingsView *_workspaceSettingsView;
+    BOOL _workspaceSettingsVisible;
+    NSString *_workspaceSettingsPage;
+    __weak NSResponder *_workspaceSettingsPreviousFirstResponder;
 }
 
 - (NSColor *)workspaceFloatingSidecarToggleGlyphColor {
@@ -10778,6 +10785,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self setWorkspaceBackingColor:iTermWorkspaceMainViewBackgroundColorForView(self, 1)];
     [self updateWorkspaceLibraryAppearance];
     [self updateWorkspaceCreateAppearance];
+    [self updateWorkspaceSettingsAppearance];
     [self layoutWorkspaceTerminalWell];
     [_workspaceMainHeaderView setNeedsDisplay:YES];
     [self.workspaceRailIconStrip setNeedsDisplay:YES];
@@ -10788,6 +10796,7 @@ createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
     [self updateWorkspaceMainViewTheme];
     [self updateWorkspaceLibraryAppearance];
     [self updateWorkspaceCreateAppearance];
+    [self updateWorkspaceSettingsAppearance];
     // The Hairlines switch posts this too. The left chrome edge is shown or
     // hidden only when it is laid out, and setNeedsLayout: alone never lays
     // it out here (this view has no -layout of its own).
@@ -12067,13 +12076,16 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     return _workspaceCreateVisible;
 }
 
+// Plugins and MCP live in Settings (plan 2026-12-15, Phase 3).
 - (void)railIconStripDidSelectPlugins:(NSView *)strip {
-    [self.workspaceRailView selectSidebarPlugins];
-    [self railIconStripExpandLabeledRail];
+    (void)strip;
+    [self showWorkspaceSettingsAtPage:@"plugins"];
 }
 
 - (void)railIconStripDidRequestSettings:(NSView *)strip fromButton:(NSButton *)button {
-    [self.workspaceRailView showWorkspaceSettingsMenuFromView:button];
+    (void)strip;
+    (void)button;
+    [self toggleWorkspaceSettingsAtPage:@"appearance"];
 }
 
 - (void)railIconStripDidRequestFiles:(NSView *)strip {
@@ -12082,7 +12094,8 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
 }
 
 - (BOOL)railIconStripPluginsSelected:(NSView *)strip {
-    return [self.workspaceRailView sidebarPluginsSelected];
+    (void)strip;
+    return _workspaceSettingsVisible && [_workspaceSettingsPage isEqualToString:@"plugins"];
 }
 
 - (NSString *)railIconStripSelectedFacet:(NSView *)strip {
@@ -12310,6 +12323,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
         return;
     }
     [self hideWorkspaceCreate];
+    [self hideWorkspaceSettings];
     _workspaceLibraryVisible = YES;
     _workspaceLibraryPreviousFirstResponder = self.window.firstResponder;
     [self workspaceLibraryWindow];
@@ -12449,6 +12463,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
         return;
     }
     [self hideWorkspaceLibrary];
+    [self hideWorkspaceSettings];
     _workspaceCreateVisible = YES;
     _workspaceCreatePreviousFirstResponder = self.window.firstResponder;
     [self workspaceCreateWindow];
@@ -12577,6 +12592,211 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     [self.delegate rootTerminalView:self didSubmitBriefCommand:command inDirectory:directory agent:agent];
 }
 
+#pragma mark - Settings
+
+// Settings (plan 2026-12-15, Phase 3) is a place, not a menu: the sidebar
+// becomes its index and the page takes the expanded sidecar's place right of
+// the rail, in a child window of its own as the Library and the brief do, by
+// the same compositing rule. The three never show at once. Back to work, Esc,
+// ⌘, again or choosing a tab closes it, and focus returns where it was. Which
+// page shows is decided here and told to both the index and the page.
+
+- (BOOL)workspaceSettingsVisible {
+    return _workspaceSettingsVisible;
+}
+
+- (void)toggleWorkspaceSettingsAtPage:(NSString *)page {
+    if (_workspaceSettingsVisible && (!page.length || [page isEqualToString:_workspaceSettingsPage])) {
+        [self hideWorkspaceSettings];
+    } else {
+        [self showWorkspaceSettingsAtPage:page];
+    }
+}
+
+- (void)showWorkspaceSettingsAtPage:(NSString *)page {
+    if (!self.window) {
+        return;
+    }
+    [self workspaceSettingsWindow];
+    iTermWorkspaceSettingsController *controller = _workspaceSettingsView.controller;
+    NSString *next = @"appearance";
+    if (page.length && [controller hasPage:page]) {
+        next = page;
+    } else if (_workspaceSettingsPage.length && [controller hasPage:_workspaceSettingsPage]) {
+        next = _workspaceSettingsPage;
+    }
+    if (_workspaceSettingsVisible) {
+        [self showWorkspaceSettingsPage:next];
+        return;
+    }
+    [self hideWorkspaceLibrary];
+    [self hideWorkspaceCreate];
+    // The index is the sidebar: from the icon strip, the labeled rail comes back.
+    [self railIconStripExpandLabeledRail];
+    _workspaceSettingsVisible = YES;
+    _workspaceSettingsPreviousFirstResponder = self.window.firstResponder;
+    [self updateWorkspaceSettingsAppearance];
+    [self showWorkspaceSettingsPage:next];
+    [self layoutWorkspaceSidecar];
+    [_workspaceSettingsWindow makeKeyWindow];
+    [_workspaceSettingsView focusPage];
+}
+
+- (void)showWorkspaceSettingsPage:(NSString *)page {
+    _workspaceSettingsPage = [page copy];
+    [_workspaceSettingsView showPage:page];
+    [self updateWorkspaceSettingsIndex];
+    [self.workspaceRailIconStrip reload];
+}
+
+// The sidebar's index: the pages, and the one shown. Nil while closed.
+- (void)updateWorkspaceSettingsIndex {
+    if (!_workspaceSettingsVisible || !_workspaceSettingsView) {
+        self.workspaceRailView.sidebarSettings = nil;
+        return;
+    }
+    self.workspaceRailView.sidebarSettings = @{ @"open": @YES,
+                                                @"page": _workspaceSettingsPage ?: @"",
+                                                @"pages": [_workspaceSettingsView.controller indexPages] };
+}
+
+- (void)hideWorkspaceSettings {
+    if (!_workspaceSettingsVisible) {
+        return;
+    }
+    _workspaceSettingsVisible = NO;
+    [self updateWorkspaceSettingsIndex];
+    [self layoutWorkspaceSidecar];
+    [self.workspaceRailIconStrip reload];
+    NSResponder *previous = _workspaceSettingsPreviousFirstResponder;
+    _workspaceSettingsPreviousFirstResponder = nil;
+    if (self.window.isVisible) {
+        [self.window makeKeyWindow];
+        if ([previous isKindOfClass:NSView.class] && ((NSView *)previous).window == self.window) {
+            [self.window makeFirstResponder:previous];
+        }
+    }
+}
+
+- (NSWindow *)workspaceSettingsWindow {
+    if (_workspaceSettingsWindow) {
+        return _workspaceSettingsWindow;
+    }
+    iTermWorkspaceSettingsController *controller = [[iTermWorkspaceSettingsController alloc] init];
+    // The rail has always kept the Plugins & MCP inventory; Settings shows it.
+    controller.pluginSource = (id<iTermWorkspaceSettingsPluginSource>)self.workspaceRailView;
+    _workspaceSettingsView = [[iTermWorkspaceSettingsView alloc] initWithFrame:NSMakeRect(0, 0, 640, 480)
+                                                                     controller:controller];
+    _workspaceSettingsView.delegate = self;
+    __weak __typeof(self) weakSelf = self;
+    // A change, here or elsewhere: the index may have changed (a project
+    // renamed, added or removed), and App zoom reaches the page.
+    _workspaceSettingsView.onRefresh = ^{
+        [weakSelf updateWorkspaceSettingsIndex];
+        [weakSelf updateWorkspaceSettingsAppearance];
+    };
+    self.workspaceRailView.settingsDelegate = self;
+    // The sidecar's panel class: borderless, and menu shortcuts still reach
+    // the terminal window while Settings is key.
+    NSPanel *panel = [[iTermWorkspaceSidecarPanel alloc] initWithContentRect:NSMakeRect(0, 0, 640, 480)
+                                                                   styleMask:NSWindowStyleMaskBorderless
+                                                                     backing:NSBackingStoreBuffered
+                                                                       defer:YES];
+    panel.releasedWhenClosed = NO;
+    panel.hidesOnDeactivate = NO;
+    panel.floatingPanel = NO;
+    panel.becomesKeyOnlyIfNeeded = YES;
+    panel.hasShadow = NO;
+    panel.contentView = _workspaceSettingsView;
+    _workspaceSettingsView.frame = ((NSView *)panel.contentView).bounds;
+    _workspaceSettingsView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    _workspaceSettingsWindow = panel;
+    return panel;
+}
+
+// The Library's ground and theme, so the page reads as the same surface.
+- (void)updateWorkspaceSettingsAppearance {
+    if (!_workspaceSettingsWindow) {
+        return;
+    }
+    _workspaceSettingsWindow.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
+    _workspaceSettingsWindow.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
+    NSString *chromeTheme = iTermWorkspaceChromeCurrentTheme();
+    NSString *theme = iTermWorkspaceThemeIsPaired(chromeTheme) ? chromeTheme
+        : (iTermWorkspaceChromeUsesLightThemeForView(self) ? @"light" : @"dark");
+    [_workspaceSettingsView setPageTheme:theme
+                                    zoom:iTermWorkspaceChromeScale()
+                               hairlines:iTermWorkspaceChromeShowsHairlines()
+                              laneHeight:[self workspaceMainHeaderHeight]];
+}
+
+- (void)layoutWorkspaceSettings {
+    NSWindow *parentWindow = self.window;
+    if (!_workspaceSettingsVisible || !parentWindow) {
+        [self detachWorkspaceSettingsWindow];
+        return;
+    }
+    NSWindow *panel = [self workspaceSettingsWindow];
+    // The Library's frame: right of the rail, full height, with the same
+    // one-pixel seam cover.
+    const CGFloat seamCoverWidth = 1.0 / MAX(1, parentWindow.backingScaleFactor);
+    const NSRect localRect = NSMakeRect([self workspaceRailWidth],
+                                        0,
+                                        [self workspaceSidecarExpandedWidth] + seamCoverWidth,
+                                        NSHeight(self.bounds));
+    const NSRect screenRect = [parentWindow convertRectToScreen:[self convertRect:localRect toView:nil]];
+    [panel setFrame:screenRect display:YES];
+    if (panel.parentWindow != parentWindow) {
+        [self detachWorkspaceSettingsWindow];
+        [parentWindow addChildWindow:panel ordered:NSWindowAbove];
+    }
+    [panel orderFront:nil];
+}
+
+- (void)detachWorkspaceSettingsWindow {
+    if (_workspaceSettingsWindow.parentWindow) {
+        [_workspaceSettingsWindow.parentWindow removeChildWindow:_workspaceSettingsWindow];
+    }
+    [_workspaceSettingsWindow orderOut:nil];
+}
+
+#pragma mark iTermWorkspaceSettingsViewDelegate
+
+- (void)settingsViewDidRequestClose:(iTermWorkspaceSettingsView *)view {
+    [self hideWorkspaceSettings];
+}
+
+- (void)settingsView:(iTermWorkspaceSettingsView *)view didRequestPage:(NSString *)page {
+    if (_workspaceSettingsVisible && [view.controller hasPage:page]) {
+        [self showWorkspaceSettingsPage:page];
+    }
+}
+
+// ⌘F on the page: the search is in the index, in this window.
+- (void)settingsViewDidRequestSearch:(iTermWorkspaceSettingsView *)view {
+    (void)view;
+    [self.window makeKeyWindow];
+    [self.workspaceRailView focusSidebarSettingsSearch];
+}
+
+#pragma mark iTermWorkspaceRailSettingsDelegate
+
+- (void)workspaceRailViewDidRequestSettingsClose:(iTermWorkspaceRailView *)railView {
+    [self hideWorkspaceSettings];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView didRequestSettingsPage:(NSString *)page {
+    if (_workspaceSettingsVisible && [_workspaceSettingsView.controller hasPage:page]) {
+        [self showWorkspaceSettingsPage:page];
+    }
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView didSearchSettings:(NSString *)query {
+    if (_workspaceSettingsVisible) {
+        [_workspaceSettingsView setQuery:query ?: @""];
+    }
+}
+
 // An expanded sidecar replaces everything right of the rail; it does not cover
 // it. With Transparency its panel is see-through, so what it replaces must not
 // draw at all, or the terminal's text and the Files panel show through it.
@@ -12596,7 +12816,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     NSWindow *parentWindow = self.window;
     // The Library, or Create, takes the expanded sidecar's place; the sidecar
     // steps out untouched while one shows and returns as it was.
-    const BOOL libraryShowing = (_workspaceLibraryVisible || _workspaceCreateVisible) && parentWindow != nil;
+    const BOOL libraryShowing = (_workspaceLibraryVisible || _workspaceCreateVisible || _workspaceSettingsVisible) && parentWindow != nil;
     [self setWorkspaceColumnReplacedByExpandedSidecar:((self.workspaceSidecarExpanded &&
                                                         sidecarWidth > 0 &&
                                                         !_workspaceDesignLabBackFaceActive &&
@@ -12653,6 +12873,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     }
     [self layoutWorkspaceLibrary];
     [self layoutWorkspaceCreate];
+    [self layoutWorkspaceSettings];
 
     // The tab-bar height getter never returns 0, so gate the chrome offset on
     // actual visibility — with the top tab cards retired, an unguarded offset

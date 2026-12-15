@@ -277,7 +277,7 @@ static NSArray *iTermFieldGuideSections(void) {
             iTermFieldGuideEntry(@"Click the chevron", @"Choose the app. Nothing opens until you click the icon."),
         ] ],
         @[ @"Look", @[
-            iTermFieldGuideEntry(@"Sidebar ⚙ › Theme", @"Graphite or Carbon dresses the sidebar and the main view together."),
+            iTermFieldGuideEntry(@"⌘, › Appearance › Theme", @"Light, Graphite or Carbon dresses the sidebar and the main view together."),
         ] ],
         @[ @"Terminal", @[
             iTermFieldGuideEntry(@"⌘-click a path or URL", @"Open it."),

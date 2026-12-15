@@ -103,7 +103,7 @@ const proofs = {
   "• 12   ↑ 2": ["sources/TerminalView/iTermWorkspaceMainHeaderView.m", 'token(@"arrow.up", 10, status.ahead, sync);'],
   "Click the app icon": ["sources/TerminalView/iTermWorkspaceMainHeaderView.m", "segmentButtonWithAction:@selector(openInCurrentTarget:)"],
   "Click the chevron": ["sources/TerminalView/iTermWorkspaceMainHeaderView.m", "    if (!iTermWorkspaceOpenTargetIsKnown(target)) {\n        return;\n    }\n    iTermWorkspaceOpenTargetSetCurrent(target);\n}"],
-  "Sidebar ⚙ › Theme": ["sources/TerminalView/iTermWorkspaceRailView.m", "for (NSString *theme in iTermWorkspacePairedThemeNames())"],
+  "⌘, › Appearance › Theme": ["sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift", 'iTermSettingsRow(key: "appearance.look", page: "appearance", title: "Theme",'],
   "⌘-click a path or URL": ["sources/Settings/PointerPreferencesViewController.m", "// Cmd-click to launch url."],
 };
 
