@@ -145,16 +145,26 @@ test("the file tree opens Markdown as a Document tab, everything else in the sid
   assert.match(viewed, /openDocumentTabIfMarkdownAtPath:node\.path/);
   const pseudo = read("sources/TerminalView/PseudoTerminal.m");
   const tab = method(pseudo, "- (void)openDocumentTabAtPath:(NSString *)path {");
-  assert.match(tab, /defaultBrowserProfileCreatingIfNeeded/);
-  assert.match(tab, /profile\[KEY_INITIAL_URL\] = urlString;/);
+  assert.match(tab, /\[self openSumiPageTabWithURLString:urlString\];/);
+  const page = method(pseudo, "- (void)openSumiPageTabWithURLString:(NSString *)urlString {");
+  assert.match(page, /defaultBrowserProfileCreatingIfNeeded/);
+  assert.match(page, /isSumiPageURLString:urlString/, "only Sumi's own pages open this way");
+  assert.match(page, /profile\[KEY_INITIAL_URL\] = urlString;/);
   assert.match(tab, /selectTabWithGUID:tab\.stringUniqueIdentifier\];[^]*return;/, "an open document comes forward");
 });
 
 test("a Document tab reads as its file in the sidebar, not as a blank or stopped session", () => {
   const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  // One answer to "which Sumi page is this session", shared with Chat tabs.
+  const shown = method(pseudo, "- (NSString *)workspaceSumiPageURLStringForSession:(PTYSession *)session {");
+  // Found live: -isBrowserSession is always NO in 2041 (main-view browsing is
+  // retired), so a check on it never matched and Document and Chat rows were blank.
+  assert.doesNotMatch(shown, /isBrowserSession/);
+  assert.match(read("sources/PTYSession/PTYSession.m"), /- \(BOOL\)isBrowserSession \{[^}]*return NO;/, "still retired");
+  assert.match(shown, /iTermBrowserViewController \*browser = session\.view\.browserViewController;\s+if \(!browser\) \{\s+return nil;/);
+  assert.match(shown, /browser\.currentURL\.absoluteString \?:\s+\[iTermProfilePreferences stringForKey:KEY_INITIAL_URL/);
   const which = method(pseudo, "- (NSString *)workspaceDocumentPathForSession:(PTYSession *)session {");
-  assert.match(which, /session\.isBrowserSession/);
-  assert.match(which, /documentPathFromURLString:shown/);
+  assert.match(which, /documentPathFromURLString:\[self workspaceSumiPageURLStringForSession:session\]/);
   assert.match(pseudo, /if \(documentPath\) \{\s+rowTitle = [^;]*documentPath\.lastPathComponent;\s+subtitle = \[documentPath\.stringByDeletingLastPathComponent stringByAbbreviatingWithTildeInPath\];\s+rowKind = @"document";/);
   assert.match(pseudo, /@"title": rowTitle,\s+@"subtitle": subtitle,\s+@"kind": rowKind,/);
   const tab = method(pseudo, "- (void)openDocumentTabAtPath:(NSString *)path {");

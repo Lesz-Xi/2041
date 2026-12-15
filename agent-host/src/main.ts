@@ -1,7 +1,7 @@
 /**
  * `node src/main.ts`: the agent host as a process. Commands on stdin, events
  * on stdout, one JSON object per line; diagnostics on stderr. The app starts
- * one per window and ends it by closing stdin.
+ * one for all its chats (iTermAgentHost) and ends it by closing stdin.
  *
  * SUMI_TWIN_SPARROW and SUMI_CLAUDE override where the agents are found.
  */
@@ -19,7 +19,12 @@ const claude = await import("./sessions/claude.ts").catch((error: unknown) => {
 });
 
 const factory: SessionFactory = (command, context) => {
-  const options = { session: command.session, cwd: command.cwd, ...(command.model ? { model: command.model } : {}) };
+  const options = {
+    session: command.session,
+    cwd: command.cwd,
+    ...(command.model ? { model: command.model } : {}),
+    ...(command.resume ? { resume: command.resume } : {}),
+  };
   if (command.agent === "twin-sparrow") {
     return new TwinSparrowSession(options, context);
   }

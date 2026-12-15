@@ -1,4 +1,4 @@
-{"type":"session.started","session":"s1","agent":"twin-sparrow","agentSession":"5e263e23-0094-4c28-b95a-5801af701c3b","model":"openai-codex/gpt-6.3-astra","cwd":"/tmp/sumi-scratch"}
+{"type":"session.started","session":"s1","agent":"twin-sparrow","agentSession":"5e263e23-0094-4c28-b95a-5801af701c3b","resume":null,"model":"openai-codex/gpt-6.3-astra","cwd":"/tmp/sumi-scratch"}
 {"type":"turn.started","session":"s1"}
 {"type":"tool.started","session":"s1","id":"call_884e3b52acdb41a9a1dec0b7fe1fd5a9|fc_03eb9c484d1eac31016b211d036f9487d0920396371b2b0af5","kind":"shell","name":"bash","title":"Ran","target":"ls","parent":null}
 {"type":"permission.requested","session":"s1","id":"30672dfc-d679-4664-a5ef-8a8620c235e6","tool":"bash","kind":"shell","command":"ls","path":null,"reason":null,"canRemember":false}

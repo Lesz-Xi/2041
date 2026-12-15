@@ -1,0 +1,188 @@
+/* Markdown as Sumi draws it, wherever sumi-markdown.ts renders: a Document
+   tab and a chat's answers (docs/plans/2026-12-15-chat-mode.md, §2.7). Ink,
+   rules and fills from tokens.css; square edges; no colour but ink. A page
+   sets the .sumi-prose class on the element that holds the rendered HTML. */
+
+:root,
+[data-theme="light"] {
+  --sumi-tile: #f3f1ec;
+}
+[data-theme="dark"],
+[data-theme="graphite"],
+[data-theme="carbon"] {
+  --sumi-tile: rgba(255, 255, 255, 0.045);
+}
+:root {
+  --sumi-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --sumi-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+.sumi-prose > :first-child {
+  margin-top: 0;
+}
+.sumi-prose h1 {
+  margin: 0 0 16px;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.sumi-prose h2 {
+  margin: 32px 0 8px;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
+}
+.sumi-prose h3 {
+  margin: 24px 0 4px;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.sumi-prose h4,
+.sumi-prose h5,
+.sumi-prose h6 {
+  margin: 20px 0 4px;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--sb-ink-secondary);
+}
+.sumi-prose p {
+  margin: 0 0 12px;
+}
+.sumi-prose a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--sb-ink-muted);
+  cursor: pointer;
+}
+.sumi-prose a:hover {
+  text-decoration-color: var(--sb-ink);
+}
+.sumi-prose strong {
+  font-weight: 600;
+}
+.sumi-prose code {
+  padding: 1px 4px;
+  font: 0.92em var(--sumi-mono);
+  background: var(--sb-field-bg);
+}
+.sumi-prose ul,
+.sumi-prose ol {
+  margin: 0 0 12px;
+  padding-left: 1.4em;
+}
+.sumi-prose li + li {
+  margin-top: 2px;
+}
+.sumi-prose li > ul,
+.sumi-prose li > ol {
+  margin: 2px 0 0;
+}
+.sumi-prose li > p {
+  margin-bottom: 6px;
+}
+.sumi-prose li.task {
+  list-style: none;
+  margin-left: -1.4em;
+}
+.task-box {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 10px;
+  vertical-align: 1px;
+  border: 1px solid var(--sb-ink-secondary);
+}
+.task-box[data-checked="true"] {
+  background: var(--sb-ink);
+  border-color: var(--sb-ink);
+}
+.sumi-prose blockquote {
+  margin: 0 0 12px;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--sb-ink);
+  color: var(--sb-ink-secondary);
+}
+.sumi-prose hr {
+  margin: 24px 0;
+  border: 0;
+  border-top: 1px solid var(--sb-hairline);
+}
+.sumi-prose img {
+  max-width: 100%;
+}
+.image-link::before,
+.image-missing::before {
+  content: "Image · ";
+  color: var(--sb-ink-muted);
+}
+.image-missing {
+  color: var(--sb-ink-secondary);
+}
+
+.code {
+  position: relative;
+  margin: 0 0 16px;
+  background: var(--sumi-tile);
+}
+.code pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  font: 12.5px/20px var(--sumi-mono);
+}
+.sumi-prose .code code {
+  padding: 0;
+  font: inherit;
+  background: none;
+}
+.code-bar {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 11px/16px var(--sumi-mono);
+  color: var(--sb-ink-muted);
+}
+.code-copy {
+  font: 11px/16px var(--sumi-font);
+  color: var(--sb-ink-muted);
+  opacity: 0;
+}
+.code:hover .code-copy,
+.code-copy:focus-visible,
+.code-copy[data-copied="true"] {
+  opacity: 1;
+}
+.code-copy:hover {
+  color: var(--sb-ink);
+}
+
+.table-wrap {
+  margin: 0 0 16px;
+  overflow-x: auto;
+}
+.sumi-prose table {
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 22px;
+}
+.sumi-prose th,
+.sumi-prose td {
+  padding: 6px 16px 6px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--sb-hairline);
+}
+.sumi-prose th {
+  font-weight: 500;
+}
+
+.sumi-prose [id] {
+  scroll-margin-top: 60px;
+}

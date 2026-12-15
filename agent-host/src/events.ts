@@ -32,6 +32,9 @@ export type HostEvent =
       agent: AgentId;
       /** The agent's own id for this session (Twin-Sparrow's session id, Claude's session_id). */
       agentSession: string | null;
+      /** What session.start's `resume` takes to continue this conversation later
+       *  (Twin-Sparrow's session file, Claude's session id); null when it can't. */
+      resume: string | null;
       model: string | null;
       cwd: string | null;
     }
@@ -99,7 +102,7 @@ export type HostEvent =
 export type PermissionDecision = "once" | "project" | "deny";
 
 export type HostCommand =
-  | { type: "session.start"; session: string; agent: AgentId; cwd: string; model?: string }
+  | { type: "session.start"; session: string; agent: AgentId; cwd: string; model?: string; resume?: string }
   | { type: "prompt"; session: string; text: string }
   | { type: "abort"; session: string }
   | { type: "permission.answer"; session: string; id: string; decision: PermissionDecision; note?: string }
@@ -136,7 +139,17 @@ export function parseCommand(value: unknown): HostCommand | null {
       if (v.model !== undefined && !text(v.model, 200)) {
         return null;
       }
-      return { type: "session.start", session, agent, cwd: v.cwd, ...(v.model ? { model: v.model as string } : {}) };
+      if (v.resume !== undefined && !text(v.resume)) {
+        return null;
+      }
+      return {
+        type: "session.start",
+        session,
+        agent,
+        cwd: v.cwd,
+        ...(v.model ? { model: v.model as string } : {}),
+        ...(v.resume ? { resume: v.resume as string } : {}),
+      };
     }
     case "prompt":
       return text(v.text, MAX_TEXT) ? { type: "prompt", session, text: v.text } : null;

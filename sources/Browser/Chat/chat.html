@@ -1,0 +1,75 @@
+<!doctype html>
+<!--
+  A Chat tab: one conversation with an agent (docs/plans/2026-12-15-chat-mode.md,
+  Phase 3). Served by iTermBrowserChatPageHandler as iterm2-about:chat?id=…; the
+  agent host's events arrive through SumiChat.apply. Everything is inlined at
+  serve time, so nothing is fetched: no network, no frames, only the page's
+  own scripts, and fonts and images only as data.
+-->
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'nonce-{{NONCE}}'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width" />
+    <title>Chat</title>
+    <style>
+@font-face {
+  font-family: "Newsreader";
+  src: url(data:font/ttf;base64,{{NEWSREADER}}) format("truetype");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: block;
+}
+    </style>
+    <style>
+{{INCLUDE:tokens.css}}
+    </style>
+    <style>
+{{INCLUDE:sumi-prose.css}}
+    </style>
+    <style>
+{{INCLUDE:chat.css}}
+    </style>
+  </head>
+  <body class="is-empty">
+    <main class="chat" id="sumi-chat">
+      <section class="empty" id="sumi-empty" aria-label="New chat">
+        <div class="empty-mark" id="sumi-mark"></div>
+      </section>
+      <div class="turns" id="sumi-turns" aria-live="polite"></div>
+      <div class="notice" id="sumi-notice" hidden></div>
+    </main>
+    <footer class="dock" id="sumi-dock">
+      <div class="stopped" id="sumi-stopped" hidden>
+        <span id="sumi-stopped-text">The agent stopped.</span>
+        <button type="button" class="action" id="sumi-restart">Restart</button>
+      </div>
+      <div class="composer" id="sumi-composer">
+        <textarea id="sumi-input" rows="1" placeholder="What would you like to make?" aria-label="Message"></textarea>
+        <div class="controls">
+          <span class="mode" title="Sumi asks before the agent runs a command or changes a file">Asks before edits</span>
+          <span class="spacer"></span>
+          <span class="agent" id="sumi-agent">Twin-Sparrow</span>
+          <button type="button" class="send" id="sumi-send" aria-label="Send" disabled>&#8593;</button>
+        </div>
+      </div>
+      <div class="place" id="sumi-place"></div>
+    </footer>
+    <script nonce="{{NONCE}}">
+{{INCLUDE:markdown-it.min.js}}
+    </script>
+    <script nonce="{{NONCE}}">
+{{INCLUDE:sumi-markdown.js}}
+    </script>
+    <script nonce="{{NONCE}}">
+{{INCLUDE:mark.js}}
+    </script>
+    <script nonce="{{NONCE}}">const SUMI_CHAT_BRIDGE = { handler: {{HANDLER}}, secret: {{SECRET}} };</script>
+    <script nonce="{{NONCE}}">
+{{INCLUDE:chat.js}}
+    </script>
+  </body>
+</html>

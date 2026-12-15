@@ -1723,17 +1723,29 @@ didRequestAttachFilesPath:(NSString *)path {
     [self focusCurrentSessionAfterWorkspaceChromeToggle];
 }
 
-// The file a Document tab shows, or nil for any other session.
-- (NSString *)workspaceDocumentPathForSession:(PTYSession *)session {
-    if (!session.isBrowserSession) {
-        return nil;
-    }
+// The Sumi page a session shows, or nil for any other session. A Sumi page
+// is a session whose view hosts a browser. Not -isBrowserSession: 2041
+// retired main-view browsing, so that always says NO (PTYSession.m).
+- (NSString *)workspaceSumiPageURLStringForSession:(PTYSession *)session {
     if (@available(macOS 11, *)) {
-        NSString *shown = session.view.browserViewController.currentURL.absoluteString ?:
+        iTermBrowserViewController *browser = session.view.browserViewController;
+        if (!browser) {
+            return nil;
+        }
+        return browser.currentURL.absoluteString ?:
             [iTermProfilePreferences stringForKey:KEY_INITIAL_URL inProfile:session.profile];
-        return [iTermSumiPages documentPathFromURLString:shown];
     }
     return nil;
+}
+
+// The file a Document tab shows, or nil for any other session.
+- (NSString *)workspaceDocumentPathForSession:(PTYSession *)session {
+    return [iTermSumiPages documentPathFromURLString:[self workspaceSumiPageURLStringForSession:session]];
+}
+
+// The chat a Chat tab shows, or nil for any other session.
+- (NSString *)workspaceChatIDForSession:(PTYSession *)session {
+    return [iTermSumiPages chatIDFromURLString:[self workspaceSumiPageURLStringForSession:session]];
 }
 
 - (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenDocumentAtPath:(NSString *)path {
@@ -1759,8 +1771,14 @@ didRequestAttachFilesPath:(NSString *)path {
             }
         }
     }
+    [self openSumiPageTabWithURLString:urlString];
+}
+
+// A tab showing one of Sumi's own pages (a document, a chat): a browser
+// session that needs no plugin and shows no toolbar, after the current tab.
+- (void)openSumiPageTabWithURLString:(NSString *)urlString {
     Profile *base = [[ProfileModel sharedInstance] defaultBrowserProfileCreatingIfNeeded];
-    if (!base) {
+    if (!base || ![iTermSumiPages isSumiPageURLString:urlString]) {
         return;
     }
     MutableProfile *profile = [[base mutableCopy] autorelease];
@@ -1775,6 +1793,46 @@ didRequestAttachFilesPath:(NSString *)path {
              previousDirectory:nil
                         parent:nil
                     completion:nil];
+}
+
+// A new chat with Twin-Sparrow in `directory` (plan 2026-12-15-chat-mode,
+// Phase 3). The chat's record is saved first, so the page can find its folder.
+- (void)openChatTabInDirectory:(NSString *)directory {
+    NSString *dir = directory.length ? directory : (self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory());
+    NSString *chatID = [iTermChatStore createChatInDirectory:dir agent:@"twin-sparrow"];
+    NSString *urlString = chatID ? [iTermSumiPages chatURLStringForID:chatID] : nil;
+    if (!urlString) {
+        DLog(@"Couldn't create a chat in %@", dir);
+        return;
+    }
+    [self openSumiPageTabWithURLString:urlString];
+}
+
+// A shell in `directory` with `text` typed at its prompt and not run: the
+// chat's Open in terminal. The caller has already made `text` one line.
+- (void)openTerminalTabInDirectory:(NSString *)directory typing:(NSString *)text {
+    Profile *profile = [[ProfileModel sharedInstance] defaultBookmark];
+    if (!profile || !directory.length) {
+        return;
+    }
+    NSDictionary *launchEnvironment = nil;
+    NSString *wrapped = iTermWorkspaceLaunchCommandLine(directory, nil, &launchEnvironment);
+    NSString *typed = [[text copy] autorelease];
+    [self createTabWithProfile:profile
+                   withCommand:wrapped
+                   environment:launchEnvironment
+                      tabIndex:nil
+             previousDirectory:directory
+                        parent:self.currentSession
+                    completion:^(PTYSession *newSession, BOOL ok) {
+        if (!ok || !newSession || !typed.length) {
+            return;
+        }
+        // Typed after the shell has had a moment to draw its prompt; no newline.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [newSession writeTaskNoBroadcast:typed];
+        });
+    }];
 }
 
 - (PTYSession *)filesTreeIdleAgentSession {
@@ -10670,6 +10728,14 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
                 subtitle = [documentPath.stringByDeletingLastPathComponent stringByAbbreviatingWithTildeInPath];
                 rowKind = @"document";
             }
+            // A Chat tab reads as a chat, in the folder its agent works in.
+            NSString *chatID = [self workspaceChatIDForSession:session];
+            if (chatID) {
+                NSString *chatFolder = [iTermChatStore directoryForChatID:chatID];
+                rowTitle = tab.titleOverride.length ? tab.titleOverride : @"Chat";
+                subtitle = chatFolder.length ? [chatFolder stringByAbbreviatingWithTildeInPath] : @"";
+                rowKind = @"chat";
+            }
             NSMutableDictionary *row = [@{
                 @"id": guid,
                 @"title": rowTitle,
@@ -12664,6 +12730,20 @@ didRequestNewShellInDirectory:(NSString *)directory {
     NSString *dir = directory.length ? directory : (self.currentSession.currentLocalWorkingDirectory ?: NSHomeDirectory());
     [self workspaceRailRememberLastDirectory:dir forKey:@"NoSyncAurelianLaunchLastDirShell"];
     [self workspaceRailLaunchInDirectory:dir command:nil];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView
+didRequestNewChatInDirectory:(NSString *)directory {
+    if ([directory isEqualToString:iTermWorkspaceRailChooseFolderPath]) {
+        __weak __typeof(self) weakSelf = self;
+        [self workspaceRailChooseFolderWithCompletion:^(NSString *path) {
+            if (path.length) {
+                [weakSelf openChatTabInDirectory:path];
+            }
+        }];
+        return;
+    }
+    [self openChatTabInDirectory:directory];
 }
 
 - (void)workspaceRailView:(iTermWorkspaceRailView *)railView

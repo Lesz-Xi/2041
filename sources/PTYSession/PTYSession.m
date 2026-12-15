@@ -3633,9 +3633,11 @@ webViewConfiguration:(WKWebViewConfiguration *)webViewConfiguration
 // "restart", which is done by first calling revive and then replaceTerminatedShellWithNewInstance.
 - (void)terminate {
     DLog(@"terminate called from %@", [NSThread callStackSymbols]);
-    if (self.isBrowserSession) {
-        [self terminateBrowser];
-    }
+    // Not gated on -isBrowserSession: 2041 retired main-view browsing, so that
+    // always says NO, yet Sumi's pages (documents, chats) are browsers whose
+    // handlers hold a file watcher or an agent. terminateBrowser is a no-op
+    // for a session without one.
+    [self terminateBrowser];
     if ([[self textview] isFindingCursor]) {
         [[self textview] endFindCursor];
     }

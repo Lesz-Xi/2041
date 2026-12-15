@@ -232,6 +232,9 @@ extension iTermBrowserViewController {
 
     @objc
     func terminate() {
+        // The page's handlers let go of what they hold (a document's watcher,
+        // a chat's agent) now, not whenever this object happens to be freed.
+        browserManager.pageWillClose()
         browserManager.webView.stopLoading()
         browserManager.webView.loadHTMLString("", baseURL: URL("about:empty"))
         browserManager.webView.navigationDelegate = nil

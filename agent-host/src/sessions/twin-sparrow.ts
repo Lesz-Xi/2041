@@ -18,6 +18,8 @@ export interface TwinSparrowOptions {
   session: string;
   cwd: string;
   model?: string;
+  /** A session file to continue (session.started's `resume`). */
+  resume?: string;
   /** The launcher; SUMI_TWIN_SPARROW, else ~/.local/bin/tws. */
   command?: string;
   /** "user" loads Chief's extensions as the TUI does; "none" only the gate (recording, tests). */
@@ -50,7 +52,9 @@ export class TwinSparrowSession implements AgentSession {
     if (options.extensions === "none") {
       args.push("--no-extensions");
     }
-    if (options.persist === false) {
+    if (options.resume) {
+      args.push("--session", options.resume);
+    } else if (options.persist === false) {
       args.push("--no-session");
     }
     if (options.model) {

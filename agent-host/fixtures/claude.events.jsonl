@@ -1,5 +1,5 @@
 {"type":"turn.started","session":"s1"}
-{"type":"session.started","session":"s1","agent":"claude","agentSession":"bbbe89de-b14f-4759-aac5-23c869ce7f23","model":"claude-opus-5-5","cwd":"/tmp/sumi-scratch"}
+{"type":"session.started","session":"s1","agent":"claude","agentSession":"bbbe89de-b14f-4759-aac5-23c869ce7f23","resume":"bbbe89de-b14f-4759-aac5-23c869ce7f23","model":"claude-opus-5-5","cwd":"/tmp/sumi-scratch"}
 {"type":"tool.started","session":"s1","id":"toolu_01UuHWNNuFKxttCZtNmUrNFp","kind":"shell","name":"Bash","title":"Ran","target":"ls","parent":null}
 {"type":"tool.finished","session":"s1","id":"toolu_01UuHWNNuFKxttCZtNmUrNFp","ok":true,"summary":"plan.md","output":{"text":"plan.md\nREADME.md","length":17,"truncated":false}}
 {"type":"tool.started","session":"s1","id":"toolu_013jn7dm6g7Myepv7GRY6k23","kind":"edit","name":"Write","title":"Wrote","target":"/tmp/sumi-scratch/notes.txt","parent":null}

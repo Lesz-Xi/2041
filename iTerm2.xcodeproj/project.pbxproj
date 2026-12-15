@@ -3948,6 +3948,19 @@
 		A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000006 /* sumi-markdown.js */; };
 		A6F1DOC00000000000000107 /* iTermBrowserDocumentPageHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000007 /* iTermBrowserDocumentPageHandler.swift */; };
 		A6F1DOC00000000000000108 /* iTermSumiPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000008 /* iTermSumiPages.swift */; };
+		A6F1CHT00000000000000101 /* chat.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000001 /* chat.html */; };
+		A6F1CHT00000000000000102 /* chat.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000002 /* chat.css */; };
+		A6F1CHT00000000000000103 /* chat.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000003 /* chat.js */; };
+		A6F1CHT00000000000000104 /* mark.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000004 /* mark.js */; };
+		A6F1CHT00000000000000105 /* sumi-prose.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000005 /* sumi-prose.css */; };
+		A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000006 /* Newsreader.ttf */; };
+		A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000007 /* Newsreader-OFL.txt */; };
+		A6F1CHT00000000000000108 /* iTermAgentHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000008 /* iTermAgentHost.swift */; };
+		A6F1CHT00000000000000109 /* iTermChatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000009 /* iTermChatStore.swift */; };
+		A6F1CHT00000000000000110 /* iTermBrowserChatPageHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000010 /* iTermBrowserChatPageHandler.swift */; };
+		A6F1CHT00000000000000111 /* src in Copy agent host */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000011 /* src */; };
+		A6F1CHT00000000000000112 /* twin-sparrow in Copy agent host */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000012 /* twin-sparrow */; };
+		A6F1CHT00000000000000113 /* package.json in Copy agent host */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000013 /* package.json */; };
 		A6F1RMS00000000000000101 /* iTermRoomTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000001 /* iTermRoomTemplates.swift */; };
 		A6F1RMS00000000000000102 /* iTermRoomsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000002 /* iTermRoomsStore.swift */; };
 		A6F1RMS00000000000000103 /* iTermRoomFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000003 /* iTermRoomFactory.swift */; };
@@ -5770,6 +5783,19 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A6F1CHT00000000000000031 /* Copy agent host */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "agent-host";
+			dstSubfolderSpec = 7;
+			files = (
+				A6F1CHT00000000000000111 /* src in Copy agent host */,
+				A6F1CHT00000000000000112 /* twin-sparrow in Copy agent host */,
+				A6F1CHT00000000000000113 /* package.json in Copy agent host */,
+			);
+			name = "Copy agent host";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -5813,6 +5839,19 @@
 		A6F1DOC00000000000000006 /* sumi-markdown.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Shared/sumi-markdown.js"; sourceTree = SOURCE_ROOT; };
 		A6F1DOC00000000000000007 /* iTermBrowserDocumentPageHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Document/iTermBrowserDocumentPageHandler.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1DOC00000000000000008 /* iTermSumiPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Document/iTermSumiPages.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000001 /* chat.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Chat/chat.html"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000002 /* chat.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Chat/chat.css"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000003 /* chat.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Chat/chat.js"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000004 /* mark.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Shared/mark.js"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000005 /* sumi-prose.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Shared/sumi-prose.css"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000006 /* Newsreader.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "sources/Browser/Shared/fonts/Newsreader.ttf"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000007 /* Newsreader-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "sources/Browser/Shared/fonts/Newsreader-OFL.txt"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000008 /* iTermAgentHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermAgentHost.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000009 /* iTermChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermChatStore.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000010 /* iTermBrowserChatPageHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermBrowserChatPageHandler.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000011 /* src */ = {isa = PBXFileReference; lastKnownFileType = folder; name = src; path = "agent-host/src"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000012 /* twin-sparrow */ = {isa = PBXFileReference; lastKnownFileType = folder; name = twin-sparrow; path = "agent-host/twin-sparrow"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000013 /* package.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = package.json; path = "agent-host/package.json"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000001 /* iTermRoomTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomTemplates.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000002 /* iTermRoomsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomsStore.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000003 /* iTermRoomFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomFactory.swift"; sourceTree = SOURCE_ROOT; };
@@ -15832,6 +15871,26 @@
 			name = Document;
 			sourceTree = "<group>";
 		};
+		A6F1CHT00000000000000021 /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				A6F1CHT00000000000000001 /* chat.html */,
+				A6F1CHT00000000000000002 /* chat.css */,
+				A6F1CHT00000000000000003 /* chat.js */,
+				A6F1CHT00000000000000004 /* mark.js */,
+				A6F1CHT00000000000000005 /* sumi-prose.css */,
+				A6F1CHT00000000000000006 /* Newsreader.ttf */,
+				A6F1CHT00000000000000007 /* Newsreader-OFL.txt */,
+				A6F1CHT00000000000000008 /* iTermAgentHost.swift */,
+				A6F1CHT00000000000000009 /* iTermChatStore.swift */,
+				A6F1CHT00000000000000010 /* iTermBrowserChatPageHandler.swift */,
+				A6F1CHT00000000000000011 /* src */,
+				A6F1CHT00000000000000012 /* twin-sparrow */,
+				A6F1CHT00000000000000013 /* package.json */,
+			);
+			name = Chat;
+			sourceTree = "<group>";
+		};
 		A6F1LES0000000000000021 /* Sidebar */ = {
 			isa = PBXGroup;
 			children = (
@@ -17631,6 +17690,7 @@
 				A69FF3DC2E14A06D00AFF7A8 /* Make symlink to iTerm */,
 				A6C1FE6E284C1BF200EA8A3B /* Embed Foundation Extensions */,
 				A64BD0CD295FAA67001F3F7E /* CopyFiles */,
+				A6F1CHT00000000000000031 /* Copy agent host */,
 			);
 			buildRules = (
 			);
@@ -18152,6 +18212,13 @@
 				A6F1DOC00000000000000104 /* markdown-it.min.js in Resources */,
 				A6F1DOC00000000000000105 /* markdown-it-LICENSE.txt in Resources */,
 				A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */,
+				A6F1CHT00000000000000101 /* chat.html in Resources */,
+				A6F1CHT00000000000000102 /* chat.css in Resources */,
+				A6F1CHT00000000000000103 /* chat.js in Resources */,
+				A6F1CHT00000000000000104 /* mark.js in Resources */,
+				A6F1CHT00000000000000105 /* sumi-prose.css in Resources */,
+				A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */,
+				A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */,
 				A6F1CRE00000000000000102 /* create.css in Resources */,
 				A6F1CRE00000000000000103 /* create.js in Resources */,
 				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
@@ -18672,6 +18739,13 @@
 				A6F1DOC00000000000000104 /* markdown-it.min.js in Resources */,
 				A6F1DOC00000000000000105 /* markdown-it-LICENSE.txt in Resources */,
 				A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */,
+				A6F1CHT00000000000000101 /* chat.html in Resources */,
+				A6F1CHT00000000000000102 /* chat.css in Resources */,
+				A6F1CHT00000000000000103 /* chat.js in Resources */,
+				A6F1CHT00000000000000104 /* mark.js in Resources */,
+				A6F1CHT00000000000000105 /* sumi-prose.css in Resources */,
+				A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */,
+				A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */,
 				A6F1CRE00000000000000102 /* create.css in Resources */,
 				A6F1CRE00000000000000103 /* create.js in Resources */,
 				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
@@ -19739,6 +19813,13 @@
 				A6F1DOC00000000000000104 /* markdown-it.min.js in Resources */,
 				A6F1DOC00000000000000105 /* markdown-it-LICENSE.txt in Resources */,
 				A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */,
+				A6F1CHT00000000000000101 /* chat.html in Resources */,
+				A6F1CHT00000000000000102 /* chat.css in Resources */,
+				A6F1CHT00000000000000103 /* chat.js in Resources */,
+				A6F1CHT00000000000000104 /* mark.js in Resources */,
+				A6F1CHT00000000000000105 /* sumi-prose.css in Resources */,
+				A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */,
+				A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */,
 				A6F1CRE00000000000000102 /* create.css in Resources */,
 				A6F1CRE00000000000000103 /* create.js in Resources */,
 				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
@@ -20815,6 +20896,9 @@
 				A6F1CRE00000000000000107 /* iTermCreateBriefView.swift in Sources */,
 				A6F1DOC00000000000000107 /* iTermBrowserDocumentPageHandler.swift in Sources */,
 				A6F1DOC00000000000000108 /* iTermSumiPages.swift in Sources */,
+				A6F1CHT00000000000000108 /* iTermAgentHost.swift in Sources */,
+				A6F1CHT00000000000000109 /* iTermChatStore.swift in Sources */,
+				A6F1CHT00000000000000110 /* iTermBrowserChatPageHandler.swift in Sources */,
 				A6F1CRE00000000000000108 /* iTermCreateBriefStore.swift in Sources */,
 				A6F1CRE00000000000000109 /* iTermCreateLaunchCommand.swift in Sources */,
 				A6F1RMS00000000000000101 /* iTermRoomTemplates.swift in Sources */,
