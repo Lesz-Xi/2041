@@ -325,7 +325,30 @@ final class iTermWorkspaceSettingsController: NSObject {
             iTermSettingsRow(key: "agents.roomsTool", page: "agents", section: section, title: "How an agent asks",
                              detail: "$AURELIAN_ROOM_TOOL new --title “…” [--brief “…”], then list, read and finish. It works only in the tab it was given to.",
                              control: .info, meta: "2041-room"),
+        ] + agentRoomsMCPRows(section: section)
+    }
+
+    /// The same four as MCP tools, set up once per agent. Shown only when this
+    /// build has the tool, so each action does what it says.
+    private func agentRoomsMCPRows(section: String) -> [iTermSettingsRow] {
+        guard let tool = iTermRoomAgentServer.toolPath else {
+            return []
+        }
+        return [
+            iTermSettingsRow(key: "agents.roomsClaudeCode", page: "agents", section: section, title: "MCP in Claude Code",
+                             detail: "The four as tools, for Claude Code started in a 2041 tab. Copies the command to run once.",
+                             control: .action("Copy Command"),
+                             perform: { Self.copy(iTermRoomAgentServer.claudeCodeCommand(tool: tool)) }),
+            iTermSettingsRow(key: "agents.roomsCodex", page: "agents", section: section, title: "MCP in Codex",
+                             detail: "Codex hands an MCP server only the variables its config names. Copies the lines for ~/.codex/config.toml.",
+                             control: .action("Copy Config"),
+                             perform: { Self.copy(iTermRoomAgentServer.codexConfig(tool: tool)) }),
         ]
+    }
+
+    private static func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
     private func agentCommandRows() -> [iTermSettingsRow] {

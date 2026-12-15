@@ -2,6 +2,8 @@
 // last part runs):
 // xcrun swiftc -swift-version 5 -O -o /tmp/aurelian-room-tool \
 //   sources/Aurelian/Agents/RoomTool/main.swift \
+//   sources/Aurelian/Agents/RoomTool/RoomToolCore.swift \
+//   sources/Aurelian/Agents/RoomTool/RoomToolMCP.swift \
 //   sources/Aurelian/Agents/iTermRoomAgentWire.swift && \
 // xcrun swiftc -swift-version 5 -parse-as-library \
 //   tests/aurelian_rooms_native_stubs.swift \
@@ -13,6 +15,8 @@
 //   sources/Aurelian/Agents/iTermRoomAgentService.swift \
 //   sources/Aurelian/Agents/iTermRoomAgentSocket.swift \
 //   sources/Aurelian/Agents/iTermRoomAgentRoomsBackend.swift \
+//   sources/Aurelian/Agents/RoomTool/RoomToolCore.swift \
+//   sources/Aurelian/Agents/RoomTool/RoomToolMCP.swift \
 //   tests/aurelian_room_agent_native.swift -o /tmp/aurelian-room-agent-test && \
 // /tmp/aurelian-room-agent-test /tmp/aurelian-room-tool
 //
@@ -131,6 +135,7 @@ struct AgentTest {
         try realRooms(temp)
         try sockets(short)
         try commandLine(short, tool: CommandLine.arguments.dropFirst().first)
+        try mcp(short, tool: CommandLine.arguments.dropFirst().first)
 
         // exit() skips defer: the folders are removed here, before it.
         try? fm.removeItem(at: temp)
@@ -747,6 +752,35 @@ struct AgentTest {
 
     // MARK: - The 2041-room tool
 
+    /// Runs the tool to its end, with `input` on its stdin.
+    static func runTool(_ tool: String, _ arguments: [String], _ environment: [String: String], in directory: URL,
+                        input: Data? = nil) -> (status: Int32, out: String, err: String) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        process.environment = environment
+        process.currentDirectoryURL = directory
+        let out = Pipe()
+        let err = Pipe()
+        let stdin = Pipe()
+        process.standardOutput = out
+        process.standardError = err
+        process.standardInput = stdin
+        do {
+            try process.run()
+        } catch {
+            return (-1, "", "\(error)")
+        }
+        if let input {
+            stdin.fileHandleForWriting.write(input)
+        }
+        try? stdin.fileHandleForWriting.close()
+        let output = out.fileHandleForReading.readDataToEndOfFile()
+        let errors = err.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return (process.terminationStatus, String(decoding: output, as: UTF8.self), String(decoding: errors, as: UTF8.self))
+    }
+
     static func commandLine(_ short: URL, tool: String?) throws {
         guard let tool, FileManager.default.isExecutableFile(atPath: tool) else {
             check(false, "the 2041-room tool is given as the first argument (see the commands at the top)")
@@ -765,24 +799,7 @@ struct AgentTest {
         let environment = [Wire.tokenVariable: token, Wire.socketVariable: path]
 
         func run(_ arguments: [String], _ environment: [String: String], in directory: URL? = nil) -> (status: Int32, out: String, err: String) {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: tool)
-            process.arguments = arguments
-            process.environment = environment
-            process.currentDirectoryURL = directory ?? project
-            let out = Pipe()
-            let err = Pipe()
-            process.standardOutput = out
-            process.standardError = err
-            do {
-                try process.run()
-            } catch {
-                return (-1, "", "\(error)")
-            }
-            let output = out.fileHandleForReading.readDataToEndOfFile()
-            let errors = err.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            return (process.terminationStatus, String(decoding: output, as: UTF8.self), String(decoding: errors, as: UTF8.self))
+            return runTool(tool, arguments, environment, in: directory ?? project)
         }
 
         check(run([], environment).status == 2, "no command: usage (2)")
@@ -823,5 +840,136 @@ struct AgentTest {
         server.stop()
         let down = run(["list"], environment)
         check(down.status == 5 && down.err.contains("not listening"), "2041 not listening (5)")
+    }
+
+    // MARK: - MCP (step 2)
+
+    static func mcp(_ short: URL, tool: String?) throws {
+        let fm = FileManager.default
+        let project = short.appendingPathComponent("mcp-proj", isDirectory: true)
+        try fm.createDirectory(at: project.appendingPathComponent("sub"), withIntermediateDirectories: true)
+        let backend = FakeBackend(roomsRoot: short.appendingPathComponent("mcp-rooms", isDirectory: true))
+        let service = iTermRoomAgentService(backend: backend)
+        let path = short.appendingPathComponent("mcp/socket").path
+        let server = iTermRoomAgentSocketServer(path: path, handler: service.handle)
+        try server.start()
+        defer { server.stop() }
+        let token = service.issue(projectPath: project.path, projectTitle: "Proj", label: "Agent in Proj")
+        let environment = [Wire.tokenVariable: token, Wire.socketVariable: path]
+        let mcp = RoomToolMCP(environment: environment, directory: project.path)
+        func request(_ id: Int, _ method: String, _ params: [String: Any] = [:], to server: RoomToolMCP? = nil) -> [String: Any] {
+            return (server ?? mcp).handle(["jsonrpc": "2.0", "id": id, "method": method, "params": params]) as? [String: Any] ?? [:]
+        }
+        func callTool(_ id: Int, _ name: String, _ arguments: [String: Any], on server: RoomToolMCP? = nil) -> [String: Any] {
+            return request(id, "tools/call", ["name": name, "arguments": arguments], to: server)["result"] as? [String: Any] ?? [:]
+        }
+        func text(_ result: [String: Any]) -> String {
+            return ((result["content"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
+        }
+        func errorCode(_ reply: [String: Any]) -> Int? {
+            return (reply["error"] as? [String: Any])?["code"] as? Int
+        }
+
+        // The handshake.
+        let hello = request(1, "initialize", ["protocolVersion": "2025-06-18", "capabilities": [String: Any](),
+                                              "clientInfo": ["name": "test", "version": "1"]])
+        let info = hello["result"] as? [String: Any] ?? [:]
+        check(hello["jsonrpc"] as? String == "2.0" && hello["id"] as? Int == 1, "MCP: the reply carries the request's id")
+        check(info["protocolVersion"] as? String == "2025-06-18" && (info["capabilities"] as? [String: Any])?["tools"] != nil
+              && (info["serverInfo"] as? [String: Any])?["name"] as? String == "2041-rooms",
+              "MCP initialize: the version asked for, tools, and its name")
+        let stranger = RoomToolMCP(environment: environment)
+        check(((request(1, "initialize", ["protocolVersion": "1999-01-01"], to: stranger)["result"] as? [String: Any])?["protocolVersion"] as? String)
+              == RoomToolMCP.protocolVersions[0], "MCP: an unknown version is answered with the newest")
+        check(mcp.handle(["jsonrpc": "2.0", "method": "notifications/initialized"]) == nil, "MCP: a notification gets no reply")
+        check((request(2, "ping")["result"] as? [String: Any])?.isEmpty == true, "MCP: ping")
+
+        // The tools: exactly the four, each taking its verb's arguments and no more.
+        let tools = (request(3, "tools/list")["result"] as? [String: Any])?["tools"] as? [[String: Any]] ?? []
+        check(tools.map { $0["name"] as? String ?? "" } == ["create_room", "list_rooms", "read_room_context", "finish_room"],
+              "MCP tools/list: exactly the four verbs")
+        check(tools.count == 4 && tools.allSatisfy { tool in
+            let schema = tool["inputSchema"] as? [String: Any] ?? [:]
+            let properties = Set((schema["properties"] as? [String: Any] ?? [:]).keys)
+            guard let op = Wire.Op(rawValue: tool["name"] as? String ?? "") else { return false }
+            return schema["type"] as? String == "object" && schema["additionalProperties"] as? Bool == false
+                && properties == op.allowedArguments
+        }, "MCP: each tool's schema is its verb's arguments, and refuses others")
+
+        // A create through MCP is the command line's create: one request id, one room.
+        var fromTool: [String: Any] = [:]
+        let requestID = UUID().uuidString
+        if let tool {
+            let made = runTool(tool, ["new", "--title", "Both ways", "--brief", "Same.", "--folder", "sub",
+                                      "--request-id", requestID, "--json"], environment, in: project)
+            fromTool = object(Data(made.out.utf8))
+            check(made.status == 0 && fromTool["id"] != nil, "MCP: (the command line makes it first)")
+        } else {
+            check(false, "MCP: the 2041-room tool is given as the first argument")
+        }
+        let viaMCP = callTool(4, "create_room", ["title": "Both ways", "brief": "Same.", "folder": "sub", "requestId": requestID])
+        let structured = viaMCP["structuredContent"] as? [String: Any] ?? [:]
+        check(viaMCP["isError"] as? Bool == false && !structured.isEmpty && NSDictionary(dictionary: structured).isEqual(to: fromTool),
+              "MCP create_room equals the command line's create: the same request gives the same room")
+        check(backend.calls == 1, "MCP: and it was made once")
+        check(object(Data(text(viaMCP).utf8)).count == structured.count, "MCP: its text is the same result, as JSON")
+
+        let made = callTool(5, "create_room", ["title": "From MCP", "brief": "Hello."])
+        let room = made["structuredContent"] as? [String: Any] ?? [:]
+        let id = room["id"] as? String ?? ""
+        check(made["isError"] as? Bool == false && room["madeBy"] as? String == "Agent in Proj" && backend.calls == 2,
+              "MCP create_room makes a room, made by the tab's agent")
+        let rooms = (callTool(6, "list_rooms", [:])["structuredContent"] as? [String: Any])?["rooms"] as? [[String: Any]] ?? []
+        check(rooms.count == 2, "MCP list_rooms: the project's rooms")
+        check(text(callTool(7, "read_room_context", ["id": id, "file": "brief.md"])) == "Hello.", "MCP read_room_context: the file as itself")
+        check(callTool(8, "finish_room", ["id": id])["isError"] as? Bool == false && backend.finished == [id], "MCP finish_room")
+
+        // Refusals are the tool's errors, with 2041's reason; the protocol's own errors are JSON-RPC errors.
+        let outside = callTool(9, "create_room", ["title": "x", "folder": "/"])
+        check(outside["isError"] as? Bool == true && text(outside).hasPrefix("out_of_scope:"), "MCP: a refusal is a tool error, with its reason")
+        let extra = callTool(10, "list_rooms", ["command": "rm -rf ~"])
+        check(extra["isError"] as? Bool == true && text(extra).hasPrefix("invalid:"), "MCP: an argument the verb doesn't take is refused")
+        check(callTool(11, "create_room", [:])["isError"] as? Bool == true, "MCP: create_room without a title is refused")
+        check(backend.calls == 2, "MCP: nothing refused reached the rooms")
+        check(errorCode(request(12, "tools/call", ["name": "archive_room", "arguments": [String: Any]()])) == -32602,
+              "MCP: there is no archive tool")
+        check(errorCode(request(13, "resources/list")) == -32601, "MCP: an unknown method")
+        check(errorCode(mcp.handle(["id": 14, "method": "ping"]) as? [String: Any] ?? [:]) == -32600, "MCP: not JSON-RPC 2.0")
+        let batch = mcp.handle([["jsonrpc": "2.0", "id": 15, "method": "ping"], ["jsonrpc": "2.0", "method": "notifications/initialized"]]) as? [Any]
+        check(batch?.count == 1, "MCP: a batch is answered message by message")
+
+        // Without the tab's variables: tool errors that say what to do.
+        let bare = RoomToolMCP(environment: [:], directory: project.path)
+        let missing = callTool(16, "list_rooms", [:], on: bare)
+        check(missing["isError"] as? Bool == true && text(missing).contains("Settings › Agents") && text(missing).contains("AURELIAN_ROOM_TOKEN"),
+              "MCP without the token: a tool error that says how to get one")
+        _ = request(17, "initialize", ["protocolVersion": "2024-11-05"], to: bare)
+        let older = RoomToolMCP(environment: environment, directory: project.path)
+        _ = request(18, "initialize", ["protocolVersion": "2024-11-05"], to: older)
+        check(callTool(19, "list_rooms", [:], on: older)["structuredContent"] == nil, "MCP: no structuredContent for a client older than it")
+
+        // Over stdio, as an agent runs it.
+        guard let tool else { return }
+        let lines = [
+            #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}"#,
+            #"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+            #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+            #"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_rooms","arguments":{}}}"#,
+            "not json",
+            "",
+            #"{"jsonrpc":"2.0","id":"four","method":"ping"}"#,
+        ]
+        let served = runTool(tool, ["mcp"], environment, in: project, input: Data((lines.joined(separator: "\n") + "\n").utf8))
+        let replies = served.out.split(separator: "\n").map { line -> [String: Any] in object(Data(line.utf8)) }
+        check(served.status == 0 && served.err.isEmpty, "MCP over stdio: ends when stdin closes, and writes nothing to stderr")
+        check(replies.count == 5 && replies.allSatisfy { $0["jsonrpc"] as? String == "2.0" },
+              "MCP over stdio: one line per reply, and nothing else on stdout")
+        check(replies.count == 5 && replies[0]["id"] as? Int == 1 && replies[1]["id"] as? Int == 2 && replies[2]["id"] as? Int == 3
+              && replies[3]["id"] is NSNull && errorCode(replies[3]) == -32700 && replies[4]["id"] as? String == "four",
+              "MCP over stdio: replies in order, a line that isn't JSON answered as a parse error")
+        check(((replies.count > 1 ? replies[1]["result"] : nil) as? [String: Any])?["tools"].map { ($0 as? [Any])?.count } == 4,
+              "MCP over stdio: the four tools")
+        check(((replies.count > 2 ? replies[2]["result"] : nil) as? [String: Any])?["isError"] as? Bool == false,
+              "MCP over stdio: a call reaches 2041 with the tab's token")
     }
 }

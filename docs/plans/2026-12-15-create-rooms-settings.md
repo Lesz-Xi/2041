@@ -1,7 +1,7 @@
 # Plan: 2041 — Create, Rooms and a Settings page
 
 **Date:** 2026-12-15
-**Status:** All design decisions made by Chief (2026-12-15, §8). Nothing is implemented, committed or installed; building starts at Phase 1 on Chief's go.
+**Status:** Built and merged, 2026-12-15: Phases 1–4 (§7.1–§7.5), in PRs #24–#30. Each phase's own "not yet proven" items are listed where it is described.
 **Sketch:** XI Lab Canvas, canvas "2041 · Create, Rooms, Settings" (fork: how the sidebar holds Rooms; plus Create and Settings).
 **Evidence base:** this worktree at `b0ef245` (main), Chief's main checkout `~/Developer/Aurelian_v2` (branch `feat/operator-engine-recovery-authority`, uncommitted changes), the vault architecture note (`~/.twin-sparrow/agent/memory/Aurelian/2041 Architecture & Framework/`), Conductor's public changelog (v0.96–v0.105, fetched 2026-12-15) and the Conductor MCP tool schemas and environment visible to this session. Nothing here was built, run or tested.
 
@@ -178,7 +178,7 @@ Rooms live in `~/2041/Rooms/<project>/<room-slug>/` *(decided, Chief 2026-12-15)
 - **Drag:** add `"rooms"` to `ReorderSection` and reuse `armReorder`; drop posts `reorderSidebar {section:"rooms", ids}`. Native persists `order`.
 - Row menu: Open terminal here, Open finding, Reveal in Finder, Copy path, Finish, Archive.
 
-### Agent control (later phase)
+### Agent control (built in Phase 4, §7.5)
 Conductor's lesson is that agents should create rooms through the app, not with raw `git worktree`.
 - **Step 1, CLI:** `2041 room new|list|finish --json`, talking to the running app over a Unix socket in `~/Library/Application Support/2041/`, owner-only permissions.
 - **Step 2, MCP:** a stdio adapter exposing `create_room`, `list_rooms`, `read_room_context`, `finish_room`. The app injects a per-session token into each session's environment (as Conductor does); the token is scoped to that session's project. Creating a room in *another* project, archiving and deleting stay with Chief. Every create takes a client UUID.
@@ -266,7 +266,7 @@ A keeps "away from here" visible at a glance and suits cold reviews that span pr
 | 1 | **Built 2026-12-15 (see §7.1).** Create, *Here* only: brief page, draft store, paste/drop/attach, launch adapters, ⇧⌘N. Spike first: tws/claude/codex each read two images and a PDF by path. | 0 | spike log; native tests for the draft store (limits, names, collisions, cleanup); page test for the bridge; manual: acceptance steps 1–2 with *Here* |
 | 2 | **Built 2026-12-15 (see §7.2).** Rooms: registry, worktree/clone/here factory, sidebar shelf + drag, lifecycle, cold-review template, Create → Room. Spike first: APFS clone time and size on a large research folder. | 1 | factory tests in a temp repo (clean/dirty archive, branch kept, `.context` kept); reorder test (extend `tests/aurelian_sidebar_*`); acceptance 1–3 |
 | 3 | **Built 2026-12-15 (see §7.3).** Settings page and registry; quick menu reduced. Independent of 1–2: can run in a parallel workspace. | 0 | parity test: every old menu key present in the registry; settings set/validate tests; acceptance 4 |
-| 4 | Agent control: CLI, then MCP adapter with per-session tokens. | 2 | token scope tests (other project refused); idempotent create; no destructive verbs exposed |
+| 4 | **Built 2026-12-15 (see §7.5).** Agent control: CLI, then MCP adapter with per-session tokens. | 2 | token scope tests (other project refused); idempotent create; no destructive verbs exposed |
 
 Each phase is its own branch off `main` and its own PR. Build: `make` per `Makefile`; tests via `tools/run_tests.expect ModernTests` and the existing `tests/aurelian_*` scripts.
 
@@ -374,10 +374,48 @@ The pre-merge audit's minor findings. Each was reproduced or shown in the code f
 | Application Support | `applicationSupportDirectory` returns nil when the folder can't be made. Settings and the brief's folder would have crashed on it. | One owner, `iTermRooms.supportFolder`, falls back to a folder of 2041's own in the temporary folder. Objective-C reaches it through `iTermAurelianFolders`. |
 | Window close | `shutdown` detached the Library and the brief, but not Settings. | It detaches every child-window panel; a test derives the list of panels from the source. |
 
+### 7.5 Phase 4 as built (2026-12-15)
+
+The design, Chief's decisions and what was built are in `2026-12-15-phase4-agent-control.md` (§9–§11).
+
+**What was built.**
+- Settings › Agents › "Let agents make rooms" is off by default. With it on, a tab 2041 opens in a project gets a token, scoped to that project and kept in memory only.
+- The token reaches the tab's environment and is never saved with an arrangement.
+- `2041-room` (`Contents/MacOS`) and `2041-room mcp` offer the same four verbs: make a room, list, read a room's `.context` file, finish.
+- Limits: 10 rooms per tab, 30 open agent-made rooms per project.
+- Nothing archives, deletes, starts an agent or reaches another project. A room an agent made says so in its row and its menu.
+
+**The plan's checks.**
+
+| Check | Covered by |
+|---|---|
+| Another project refused | Native test |
+| Idempotent create | Native test, also across the command line and MCP |
+| No destructive verb | The wire's four verbs, the MCP tool list, and a contract test |
+
+**Step 1** is PR #29, including a fix found in the live check: the switch honours `-suite`. **Step 2**, MCP, is PR #30.
+
+**Not yet proven.**
+- In the running app, a sidebar tab receiving its token and making a room. The switch and the socket were seen working in the dev copy. A real tab's room is Chief's click: §11 of the design note.
+- Codex with `env_vars` in a real session.
+- Twin-Sparrow needs a change to pass the two variables to MCP servers. Its agents can use the command line now.
+
 ## 8. Chief's decisions
 
 Decided 2026-12-15: **Sidebar way A** (Rooms as their own section, between Projects and Recents); the **Create brief** and the **Settings page** as sketched; **Geist + Geist Mono**; the **three-look Theme row**; **sentence-case group labels**; the **palette icon** for Appearance.
 
 Also decided 2026-12-15: the name **Rooms**; **Plugins moves into Settings**; the uncommitted **Create placeholder is dropped** (handled as in Phase 0, never by reverting another session's files); rooms live in **`~/2041/Rooms/`**.
 
-Nothing is open. Phase 1 is PR #24; Phase 2 is PR #25 (§7.2), stacked on it; Phase 3 is built on `Lesz-Xi/2041-settings` (§7.3), stacked on Phase 2.
+Phase 4 was decided on 2026-12-15 (design note §9): off by default; no agent started; 10 rooms per tab and 30 open per project; two PRs, the CLI then MCP.
+
+All of it is on `main`:
+
+| Phase | PR |
+|---|---|
+| Phase 1 | #24 |
+| Phase 2 | #25 |
+| Phase 3 | #26 |
+| A test fix | #27 |
+| Audit follow-ups | #28 |
+| Phase 4, step 1 | #29 |
+| Phase 4, step 2 | #30 |
