@@ -226,6 +226,7 @@ function fakeHost() {
         abort: () => calls.push(["abort", command.session]),
         answer: (id, decision, note) => calls.push(["answer", command.session, id, decision, note]),
         output: (id) => (id === "t1" ? "full output" : null),
+        history: () => calls.push(["history", command.session]),
         stop: () => calls.push(["stop", command.session]),
       };
     },
@@ -242,12 +243,14 @@ test("the host routes each command to its conversation", () => {
   host.handleLine(JSON.stringify({ type: "permission.answer", session: "a", id: "p1", decision: "once" }));
   host.handleLine(JSON.stringify({ type: "abort", session: "a" }));
   host.handleLine(JSON.stringify({ type: "tool.output", session: "a", id: "t1" }));
+  host.handleLine(JSON.stringify({ type: "history", session: "a" }));
   host.handleLine(JSON.stringify({ type: "session.stop", session: "a" }));
   assert.deepEqual(calls, [
     ["start", "a", "twin-sparrow"],
     ["prompt", "a", "hello"],
     ["answer", "a", "p1", "once", undefined],
     ["abort", "a"],
+    ["history", "a"],
     ["stop", "a"],
   ]);
   assert.deepEqual(events, [{ type: "tool.output", session: "a", id: "t1", text: "full output" }]);
@@ -333,12 +336,74 @@ test("the gate asks before commands and file changes, shows no contents, and fai
 });
 
 test("fixtures hold nothing private about the Mac they were recorded on", () => {
-  for (const name of ["claude", "twin-sparrow-usage-limit", "twin-sparrow-prompt-refused"]) {
-    for (const suffix of [".jsonl", ".events.jsonl"]) {
-      const text = readFileSync(here(`fixtures/${name}${suffix}`), "utf8");
-      assert.doesNotMatch(text, /\/Users\/(?!me\b)|\/private\/var|\/var\/folders|sk-ant|Bearer |AWS_/, `${name}${suffix}`);
-    }
+  const files = ["claude", "twin-sparrow-usage-limit", "twin-sparrow-prompt-refused"].flatMap((name) => [`${name}.jsonl`, `${name}.events.jsonl`]);
+  for (const file of [...files, "twin-sparrow-history.json"]) {
+    const text = readFileSync(here(`fixtures/${file}`), "utf8");
+    assert.doesNotMatch(text, /\/Users\/(?!me\b)|\/private\/|\/var\/folders|sk-ant|Bearer |AWS_/, file);
   }
+});
+
+// ── History: a reopened chat draws what came before ───────────────────────
+
+const historyFixture = JSON.parse(readFileSync(here("fixtures/twin-sparrow-history.json"), "utf8"));
+const historyOf = (normalizer, response = historyFixture.response) =>
+  normalizer.accept({ kind: "rpc", line: response, at: 0 });
+
+test("Twin-Sparrow's messages become the turns that drew them", () => {
+  const normalizer = new TwinSparrowNormalizer("s1", "/work/project");
+  const [history, ...rest] = historyOf(normalizer);
+  assert.equal(rest.length, 0, "one history event");
+  assert.equal(history.type, "history");
+  const events = history.entries.map((entry) => entry.event);
+  assert.deepEqual(types(events), [
+    // A successful turn: a thought, a read, its result, a redacted thought (not shown), the answer.
+    "turn.started", "thinking.delta", "thinking.done", "tool.started", "tool.finished", "text.delta", "turn.finished",
+    // A prompt the provider refused.
+    "turn.started", "turn.finished",
+    // A !command run in the TUI: a turn of its own, one step.
+    "turn.started", "tool.started", "tool.finished", "turn.finished",
+  ]);
+  const [first, second, third] = only(events, "turn.started");
+  assert.equal(first.request, "What does plan.md say?");
+  assert.equal(second.request, "Which file in this folder is the to-do list? Then write notes.txt with what it says.");
+  assert.equal(third.request, '!printf "one\\ntwo\\n"');
+  assert.equal(only(events, "thinking.done")[0].ms, null, "history doesn't keep how long a thought took");
+  const [read] = only(events, "tool.started");
+  assert.deepEqual([read.kind, read.title, read.target], ["read", "Read", "/work/project/plan.md"]);
+  const finished = only(events, "turn.finished");
+  assert.deepEqual(finished.map((f) => f.ok), [true, false, true]);
+  assert.match(finished[1].error, /usage limit/);
+  assert.deepEqual(finished[2].ran, ['printf "one\\ntwo\\n"'], "the receipt says what ran");
+  // Each event keeps when it happened, so a restored receipt says how long.
+  const times = history.entries.map((entry) => entry.at);
+  assert.ok(times.every((t, i) => i === 0 || t >= times[i - 1]), "in order");
+  assert.equal(history.entries[0].at, historyFixture.response.data.messages[0].timestamp);
+  // A turn closes at its own last message, not at the next turn's first.
+  const closes = history.entries.filter((entry) => entry.event.type === "turn.finished").map((entry) => entry.at);
+  const stamps = historyFixture.response.data.messages.map((m) => m.timestamp);
+  assert.deepEqual(closes, [stamps[3], stamps[5], stamps[6]]);
+  // A restored step can still be expanded: its full output is in the ledger.
+  assert.equal(normalizer.output("call_read_1"), "- [ ] try the chat\n- [x] ship the mark\n");
+});
+
+test("a run still going stays open in history, for its live events", () => {
+  const normalizer = new TwinSparrowNormalizer("s1", "/w");
+  normalizer.accept({ kind: "rpc", line: { type: "agent_start" }, at: 1 });
+  const messages = historyFixture.response.data.messages.slice(0, 3);
+  const [history] = historyOf(normalizer, { ...historyFixture.response, data: { messages } });
+  const events = history.entries.map((entry) => entry.event);
+  assert.equal(types(events).at(-1), "tool.finished", "no turn.finished: the run hasn't ended");
+  assert.equal(normalizer.turnInProgress, true);
+});
+
+test("history that can't be read says so; an empty one is empty", () => {
+  const empty = historyOf(new TwinSparrowNormalizer("s1", "/w"), { ...historyFixture.response, data: { messages: [] } });
+  assert.deepEqual(empty, [{ type: "history", session: "s1", entries: [] }]);
+  const odd = historyOf(new TwinSparrowNormalizer("s1", "/w"), { ...historyFixture.response, data: { messages: [null, 7, { role: "custom" }] } });
+  assert.deepEqual(odd[0].entries, []);
+  const failed = historyOf(new TwinSparrowNormalizer("s1", "/w"), { type: "response", command: "get_messages", success: false, error: "no session" });
+  assert.deepEqual(failed, [{ type: "error", session: "s1", message: "get_messages: no session" }]);
+  assert.deepEqual(parseCommand({ type: "history", session: "a" }), { type: "history", session: "a" });
 });
 
 // ── The host process, end to end, with a stand-in Twin-Sparrow ────────────

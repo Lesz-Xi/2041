@@ -387,3 +387,97 @@ test("found live: closing a Sumi page lets go of its agent and its watcher", () 
   assert.match(handler, /func resetState\(\) \{\s+guard attached else \{\s+return\s+\}\s+attached = false\s+iTermAgentHost\.shared\.detach\(chatID\)/);
   assert.match(read("sources/Browser/Document/iTermBrowserDocumentPageHandler.swift"), /func resetState\(\) \{\s+watcher = nil/);
 });
+
+// ── Phase 3b: a reopened chat, and what its tab says ───────────────────────
+
+const historyFixture = JSON.parse(read("agent-host/fixtures/twin-sparrow-history.json"));
+const { TwinSparrowNormalizer } = await import(new URL("../agent-host/src/normalize/twin-sparrow.ts", import.meta.url));
+
+/** The history event the host sends for the recorded messages. */
+function historyEvent() {
+  const [event] = new TwinSparrowNormalizer("s1", "/work/project").accept({ kind: "rpc", line: historyFixture.response, at: 0 });
+  return JSON.parse(JSON.stringify(event));
+}
+
+test("a reopened chat draws its history: requests, trails, answers, receipts", () => {
+  const M = model();
+  const state = M.create();
+  assert.equal(M.apply(state, historyEvent(), 99), true);
+  assert.deepEqual(
+    plain(state.turns.map((t) => t.request)),
+    ["What does plan.md say?", "Which file in this folder is the to-do list? Then write notes.txt with what it says.", '!printf "one\\ntwo\\n"'],
+  );
+  const [read, refused, bang] = state.turns;
+  assert.equal(read.finished.ok, true);
+  const parts = M.groups(read);
+  assert.equal(M.summarize(parts[0].items), "Read 1 file · thought", "a thought without its time says only that");
+  assert.match(parts[1].text, /two items: \*\*try the chat\*\*/);
+  assert.equal(read.finished.ms, 5000, "the receipt's time comes from the messages, not from now");
+  assert.equal(refused.finished.ok, false);
+  assert.match(refused.finished.error, /usage limit/);
+  assert.equal(M.receipt(bang).ran, 1);
+  assert.equal(M.isWorking(state), false);
+});
+
+test("history never replaces a conversation already on the page", () => {
+  const M = model();
+  const state = M.create();
+  M.request(state, "typed before the agent was ready");
+  assert.equal(M.apply(state, historyEvent(), 1), false);
+  assert.deepEqual(plain(state.turns.map((t) => t.request)), ["typed before the agent was ready"]);
+  const fresh = M.create();
+  assert.equal(M.apply(fresh, { type: "history", session: "s1", entries: [{ at: 1, event: { type: "history", entries: [] } }, null, 4] }, 1), true);
+  assert.equal(fresh.turns.length, 0, "nothing odd inside a history is applied");
+});
+
+test("a turn still running when the chat reopens carries on live", () => {
+  const M = model();
+  const state = M.create();
+  const normalizer = new TwinSparrowNormalizer("s1", "/w");
+  normalizer.accept({ kind: "rpc", line: { type: "agent_start" }, at: 1 });
+  const messages = historyFixture.response.data.messages.slice(0, 3);
+  const [history] = normalizer.accept({ kind: "rpc", line: { ...historyFixture.response, data: { messages } }, at: 2 });
+  M.apply(state, plain(history), 3);
+  assert.equal(M.isWorking(state), true);
+  M.apply(state, { type: "text.delta", text: "Still here." }, 4);
+  M.apply(state, { type: "turn.finished", ok: true, changed: [], ran: [] }, 5);
+  const parts = M.groups(state.turns[0]);
+  assert.equal(parts.at(-1).text, "Still here.", "the live answer joins the restored turn");
+  assert.equal(state.turns[0].finished.ok, true);
+});
+
+test("its tab says waiting, working, idle or failed, as a terminal agent would", () => {
+  const M = model();
+  const state = M.create();
+  assert.equal(M.status(state), null, "nothing has happened: no mark");
+  M.request(state, "go");
+  assert.deepEqual(plain(M.status(state)), { state: "working", detail: "" });
+  M.apply(state, { type: "turn.started" }, 1);
+  M.apply(state, { type: "permission.requested", id: "p", tool: "bash", kind: "shell", command: "rm -rf build", canRemember: false }, 2);
+  assert.deepEqual(plain(M.status(state)), { state: "waiting", detail: "Run this command? rm -rf build" });
+  M.answer(state, "once");
+  assert.equal(M.status(state).state, "working");
+  M.apply(state, { type: "turn.finished", ok: true, changed: [], ran: [] }, 3);
+  assert.deepEqual(plain(M.status(state)), { state: "idle", detail: "" });
+  M.request(state, "again");
+  M.apply(state, { type: "turn.started" }, 4);
+  M.apply(state, { type: "turn.finished", ok: false, error: "Rate limited.", changed: [], ran: [] }, 5);
+  assert.deepEqual(plain(M.status(state)), { state: "failed", detail: "Rate limited." });
+  // The attention mark reads these words; history is drawn without saying them.
+  const ts = read("sources/Browser/Chat/chat.ts");
+  assert.match(ts, /if \(\(event as ChatEvent\)\.type === "history"\) \{[^}]*reportStatus\(true\);/);
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /statusWords = \["waiting": "Waiting", "working": "Working", "idle": "Idle", "failed": "Failed"\]/);
+  assert.match(handler, /terminal\?\.setSumiPageStatus\(words, detail: detail, forURLString: urlString\)/);
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  assert.match(pseudo, /update\.statusPresence = VT100TabStatusUpdateFieldSet;[^}]*\[session screenSetTabStatus:update\];/);
+});
+
+test("a reopened chat asks for its history; a chat whose folder is gone isn't started", () => {
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  const receive = handler.slice(handler.indexOf("private func receive("), handler.indexOf("// MARK: - Files, links and terminals"));
+  assert.match(receive, /if event\["type"\] as\? String == "session\.started" \{[^]*iTermAgentHost\.shared\.send\(\["type": "history", "session": chatID\]\)/);
+  assert.match(handler, /guard Self\.folderExists\(record\.cwd\) else \{[^}]*"no-folder"/);
+  assert.match(handler, /guard let record, Self\.folderExists\(record\.cwd\), !iTermAgentHost\.shared\.isRunning\(chatID\)/);
+  assert.match(read("sources/Browser/Chat/chat.ts"), /i\.state === "no-folder"/);
+});

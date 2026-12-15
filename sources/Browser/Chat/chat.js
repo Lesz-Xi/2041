@@ -81,8 +81,8 @@ const SumiChatModel = (() => {
                 item.status = "failed";
                 item.summary = "Stopped";
             }
-            if (item.kind === "thinking" && item.ms === null) {
-                item.ms = 0;
+            if (item.kind === "thinking") {
+                item.done = true;
             }
         }
         turn.permission = null;
@@ -103,7 +103,23 @@ const SumiChatModel = (() => {
                     waiting.startedAt = now;
                 }
                 else {
-                    state.turns.push({ request: "", items: [], startedAt: now, finished: null, permission: null, toggled: [] });
+                    const request = str(event.request) ?? "";
+                    state.turns.push({ request, items: [], startedAt: now, finished: null, permission: null, toggled: [] });
+                }
+                return true;
+            }
+            case "history": {
+                // What came before, for a page that has nothing yet: it never
+                // replaces a conversation the page is already showing.
+                if (state.turns.length || !Array.isArray(event.entries)) {
+                    return false;
+                }
+                for (const entry of event.entries) {
+                    const e = entry && typeof entry === "object" ? entry : null;
+                    const inner = e?.event && typeof e.event === "object" ? e.event : null;
+                    if (inner && typeof inner.type === "string" && inner.type !== "history") {
+                        apply(state, inner, num(e?.at) || now);
+                    }
                 }
                 return true;
             }
@@ -127,11 +143,11 @@ const SumiChatModel = (() => {
                     return false;
                 }
                 const last = turn.items[turn.items.length - 1];
-                if (last && last.kind === "thinking" && last.ms === null) {
+                if (last && last.kind === "thinking" && !last.done) {
                     last.text += text;
                 }
                 else {
-                    turn.items.push({ kind: "thinking", text, ms: null, open: false });
+                    turn.items.push({ kind: "thinking", text, done: false, ms: null, open: false });
                 }
                 return true;
             }
@@ -139,12 +155,14 @@ const SumiChatModel = (() => {
                 if (!turn) {
                     return false;
                 }
+                const ms = typeof event.ms === "number" && Number.isFinite(event.ms) ? event.ms : null;
                 const last = turn.items[turn.items.length - 1];
-                if (last && last.kind === "thinking" && last.ms === null) {
-                    last.ms = num(event.ms);
+                if (last && last.kind === "thinking" && !last.done) {
+                    last.done = true;
+                    last.ms = ms;
                 }
                 else {
-                    turn.items.push({ kind: "thinking", text: "", ms: num(event.ms), open: false });
+                    turn.items.push({ kind: "thinking", text: "", done: true, ms, open: false });
                 }
                 return true;
             }
@@ -274,6 +292,34 @@ const SumiChatModel = (() => {
         state.turns = state.turns.filter((t) => !(t.startedAt === 0 && !t.finished && texts.includes(t.request)));
         return texts;
     }
+    /** What the card asks. */
+    function question(permission) {
+        return permission.toolKind === "shell"
+            ? "Run this command?"
+            : permission.toolKind === "edit"
+                ? "Change this file?"
+                : `Allow ${permission.tool}?`;
+    }
+    /**
+     * The chat's state for its tab, the way an agent in a terminal reports it
+     * (OSC 21337): waiting, with the question; working; idle; or failed, with
+     * why. Null before anything has happened.
+     */
+    function status(state) {
+        const turn = live(state);
+        if (turn?.permission) {
+            const what = turn.permission.command ?? turn.permission.path ?? "";
+            return { state: "waiting", detail: what ? `${question(turn.permission)} ${what}` : question(turn.permission) };
+        }
+        if (isWorking(state)) {
+            return { state: "working", detail: "" };
+        }
+        const last = state.turns[state.turns.length - 1];
+        if (!last?.finished) {
+            return null;
+        }
+        return last.finished.ok ? { state: "idle", detail: "" } : { state: "failed", detail: last.finished.error ?? "" };
+    }
     /** Consecutive steps, thoughts and notes form a group; prose ends one. */
     function groups(turn) {
         const out = [];
@@ -316,6 +362,7 @@ const SumiChatModel = (() => {
         const counts = new Map();
         let thought = 0;
         let thoughts = 0;
+        let timed = 0;
         for (const item of items) {
             if (item.kind === "step") {
                 const key = PHRASES[item.toolKind] ? item.toolKind : "other";
@@ -323,7 +370,10 @@ const SumiChatModel = (() => {
             }
             else if (item.kind === "thinking") {
                 thoughts += 1;
-                thought += item.ms ?? 0;
+                if (item.ms !== null) {
+                    timed += 1;
+                    thought += item.ms;
+                }
             }
         }
         const parts = [];
@@ -334,7 +384,8 @@ const SumiChatModel = (() => {
         }
         let text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "";
         if (thoughts) {
-            text = text ? `${text} · thought for ${seconds(thought)}` : `Thought for ${seconds(thought)}`;
+            const said = timed ? `thought for ${seconds(thought)}` : "thought";
+            text = text ? `${text} · ${said}` : said;
         }
         return text ? text[0].toUpperCase() + text.slice(1) : "Worked";
     }
@@ -346,7 +397,7 @@ const SumiChatModel = (() => {
         }
         return { changed: f.changed, ran: f.ran.length, ms: f.ms };
     }
-    return { create, apply, request, answer, unqueue, groups, summarize, receipt, seconds, live, isWorking };
+    return { create, apply, request, answer, unqueue, groups, summarize, receipt, seconds, live, isWorking, question, status };
 })();
 function sumiChatView() {
     const byId = (id) => {
@@ -449,9 +500,10 @@ function sumiChatView() {
         const line = el("div", "line thinking");
         const head = el("button", "line-head");
         head.type = "button";
-        const thinking = item.ms === null && live;
+        const thinking = !item.done && live;
         head.innerHTML = thinking ? working() : `<span class="line-mark">${glyph("other")}</span>`;
-        head.append(el("span", "line-title", thinking ? "Thinking" : `Thought for ${SumiChatModel.seconds(item.ms ?? 0)}`));
+        const said = item.ms !== null ? `Thought for ${SumiChatModel.seconds(item.ms)}` : "Thought";
+        head.append(el("span", "line-title", thinking ? "Thinking" : said));
         if (item.text) {
             head.append(el("span", "line-summary", firstLine(item.text)));
         }
@@ -468,7 +520,7 @@ function sumiChatView() {
     function drawPermission(permission) {
         const card = el("div", "permission");
         card.setAttribute("role", "group");
-        const question = permission.toolKind === "shell" ? "Run this command?" : permission.toolKind === "edit" ? "Change this file?" : `Allow ${permission.tool}?`;
+        const question = SumiChatModel.question(permission);
         const head = el("div", "permission-head");
         head.append(el("span", "ember"), el("span", "permission-question", question));
         if (permission.toolKind === "shell" && permission.command) {
@@ -635,6 +687,19 @@ function sumiChatView() {
         return node;
     }
     /** Draws the state. `changed` is a finished turn the user just opened or closed. */
+    /** What was last said; history sets it without saying it, so a reopened chat raises nothing. */
+    let statusSaid = "";
+    function reportStatus(quietly = false) {
+        const now = SumiChatModel.status(state);
+        const key = now ? `${now.state}\n${now.detail}` : "";
+        if (key === statusSaid) {
+            return;
+        }
+        statusSaid = key;
+        if (now && !quietly) {
+            post("status", { state: now.state, detail: now.detail.slice(0, 200) });
+        }
+    }
     function redraw(changed) {
         const follow = nearBottom();
         if (changed) {
@@ -668,6 +733,7 @@ function sumiChatView() {
         noticeEl.hidden = !state.notice;
         noticeEl.textContent = state.notice ?? "";
         body.classList.toggle("is-working", working);
+        reportStatus();
         if (follow) {
             window.scrollTo(0, document.body.scrollHeight);
         }
@@ -788,6 +854,10 @@ function sumiChatView() {
                 state.status = "missing";
                 state.notice = "This chat isn't there any more.";
             }
+            else if (i.state === "no-folder") {
+                state.status = "missing";
+                state.notice = `The folder this chat works in isn't there any more${typeof i.cwd === "string" ? `: ${i.cwd}` : ""}.`;
+            }
             else {
                 state.agent = i.agent === "claude" ? "Claude" : "Twin-Sparrow";
                 state.cwd = typeof i.cwd === "string" ? i.cwd : "";
@@ -805,6 +875,12 @@ function sumiChatView() {
             let changed = false;
             for (const event of events) {
                 if (event && typeof event === "object" && typeof event.type === "string") {
+                    if (event.type === "history") {
+                        // What came before is drawn, but not announced again.
+                        changed = SumiChatModel.apply(state, event, Date.now()) || changed;
+                        reportStatus(true);
+                        continue;
+                    }
                     const before = SumiChatModel.isWorking(state);
                     if (event.type === "tool.output") {
                         drawn.clear();

@@ -1,0 +1,152 @@
+{
+  "note": "Twin-Sparrow's get_messages response, as the agent host reads it. messages[0..3] are constructed to the types in Twin-Sparrow's packages/ai/src/types.ts (a successful turn: thinking, a read, an answer, a redacted thought); no provider would answer on 2026-12-15. messages[4..6] are recorded: a prompt refused by a usage limit, then a !command run through RPC.",
+  "response": {
+    "id": "sumi-2",
+    "type": "response",
+    "command": "get_messages",
+    "success": true,
+    "data": {
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "What does plan.md say?"
+            }
+          ],
+          "timestamp": 1797336202683
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "Read the file first.",
+              "thinkingSignature": "rs_1"
+            },
+            {
+              "type": "toolCall",
+              "id": "call_read_1",
+              "name": "read",
+              "arguments": {
+                "path": "/work/project/plan.md"
+              }
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "gpt-6.3-astra",
+          "usage": {
+            "input": 1200,
+            "output": 80,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 1280,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "toolUse",
+          "timestamp": 1797336204683
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "call_read_1",
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "- [ ] try the chat\n- [x] ship the mark\n"
+            }
+          ],
+          "isError": false,
+          "timestamp": 1797336204783
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "thinkingSignature": "rs_2",
+              "redacted": true
+            },
+            {
+              "type": "text",
+              "text": "It has two items: **try the chat** (open) and *ship the mark* (done)."
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "gpt-6.3-astra",
+          "usage": {
+            "input": 1200,
+            "output": 80,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 1280,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 1797336207683
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Which file in this folder is the to-do list? Then write notes.txt with what it says."
+            }
+          ],
+          "timestamp": 1797336802683
+        },
+        {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "gpt-6.3-astra",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "error",
+          "timestamp": 1797336802755,
+          "errorMessage": "You have hit your ChatGPT usage limit (plus plan). Try again in ~92 min.",
+          "companion": "solaris",
+          "companionDecisionId": "1fa40fdc-ddb6-4b31-8ec9-56dd81c522b7"
+        },
+        {
+          "role": "bashExecution",
+          "command": "printf \"one\\ntwo\\n\"",
+          "output": "one\ntwo\n",
+          "exitCode": 0,
+          "cancelled": false,
+          "truncated": false,
+          "timestamp": 1797338021338
+        }
+      ]
+    }
+  }
+}

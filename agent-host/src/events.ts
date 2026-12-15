@@ -38,10 +38,16 @@ export type HostEvent =
       model: string | null;
       cwd: string | null;
     }
-  | { type: "turn.started"; session: string }
+  | {
+      type: "turn.started";
+      session: string;
+      /** The user's words, when the turn comes from history (or began elsewhere). */
+      request?: string;
+    }
   | { type: "text.delta"; session: string; text: string }
   | { type: "thinking.delta"; session: string; text: string }
-  | { type: "thinking.done"; session: string; ms: number }
+  /** `ms` is null when the agent didn't keep how long it thought (history). */
+  | { type: "thinking.done"; session: string; ms: number | null }
   | {
       type: "tool.started";
       session: string;
@@ -96,8 +102,17 @@ export type HostEvent =
       ran: string[];
     }
   | { type: "tool.output"; session: string; id: string; text: string | null }
+  /** The conversation so far, as the events that would have drawn it, each
+   *  with when it happened: what a reopened or reloaded chat draws first. */
+  | { type: "history"; session: string; entries: HistoryEntry[] }
   | { type: "session.ended"; session: string; reason: string }
   | { type: "error"; session: string | null; message: string };
+
+export interface HistoryEntry {
+  /** When it happened, in milliseconds since 1970. */
+  at: number;
+  event: HostEvent;
+}
 
 export type PermissionDecision = "once" | "project" | "deny";
 
@@ -107,6 +122,7 @@ export type HostCommand =
   | { type: "abort"; session: string }
   | { type: "permission.answer"; session: string; id: string; decision: PermissionDecision; note?: string }
   | { type: "tool.output"; session: string; id: string }
+  | { type: "history"; session: string }
   | { type: "session.stop"; session: string };
 
 const AGENTS: readonly AgentId[] = ["twin-sparrow", "claude"];
@@ -173,6 +189,8 @@ export function parseCommand(value: unknown): HostCommand | null {
     }
     case "tool.output":
       return text(v.id, 200) ? { type: "tool.output", session, id: v.id } : null;
+    case "history":
+      return { type: "history", session };
     case "session.stop":
       return { type: "session.stop", session };
     default:

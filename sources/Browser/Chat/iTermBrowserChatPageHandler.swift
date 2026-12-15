@@ -23,6 +23,8 @@ import WebKit
 final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
     private static let maximumPromptCharacters = 200_000
     private static let decisions: Set<String> = ["once", "project", "deny"]
+    /// The page's state, in the words the attention mark reads (OSC 21337's sense).
+    private static let statusWords = ["waiting": "Waiting", "working": "Working", "idle": "Idle", "failed": "Failed"]
 
     let urlString: String
     let chatID: String
@@ -147,6 +149,11 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
             }
         case "restart":
             startIfNeeded()
+        case "status":
+            if let state = message["state"] as? String, let words = Self.statusWords[state] {
+                let detail = (message["detail"] as? String).map { String($0.prefix(200)) }
+                terminal?.setSumiPageStatus(words, detail: detail, forURLString: urlString)
+            }
         default:
             DLog("Chat page: unknown action \(action)")
         }
@@ -161,6 +168,11 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
     private func ready() {
         guard let record else {
             call("boot", argument: ["state": "missing"])
+            return
+        }
+        guard Self.folderExists(record.cwd) else {
+            // Twin-Sparrow can't resume a session whose folder has gone.
+            call("boot", argument: ["state": "no-folder", "cwd": (record.cwd as NSString).abbreviatingWithTildeInPath])
             return
         }
         if !attached {
@@ -185,8 +197,13 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         startIfNeeded()
     }
 
+    private static func folderExists(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
+
     private func startIfNeeded() {
-        guard let record, !iTermAgentHost.shared.isRunning(chatID) else {
+        guard let record, Self.folderExists(record.cwd), !iTermAgentHost.shared.isRunning(chatID) else {
             return
         }
         var command: [String: Any] = ["type": "session.start", "session": chatID, "agent": record.agent, "cwd": record.cwd]
@@ -199,11 +216,13 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
     }
 
     private func receive(_ event: [String: Any]) {
-        if event["type"] as? String == "session.started",
-           let resume = event["resume"] as? String,
-           var record, record.resume != resume {
-            record.resume = resume
-            iTermChatStore.save(record)
+        if event["type"] as? String == "session.started" {
+            if let resume = event["resume"] as? String, var record, record.resume != resume {
+                record.resume = resume
+                iTermChatStore.save(record)
+            }
+            // A reopened, reloaded or second page draws what came before.
+            iTermAgentHost.shared.send(["type": "history", "session": chatID])
         }
         pending.append(event)
         guard !flushScheduled else {

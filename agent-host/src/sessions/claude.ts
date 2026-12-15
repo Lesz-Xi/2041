@@ -143,6 +143,12 @@ export class ClaudeSession implements AgentSession {
     return this.normalizer.output(id);
   }
 
+  history(): void {
+    // Claude's transcript lives in its own session file; reading it is Phase 4.
+    // An empty history leaves a reopened chat as it is, not wrongly empty.
+    this.context.emit({ type: "history", session: this.options.session, entries: [] });
+  }
+
   stop(): void {
     this.denyAll("The conversation ended.");
     this.prompts.close();
