@@ -12,9 +12,20 @@
 import AppKit
 
 enum iTermRooms {
+    /// 2041's folder in Application Support. When it can't be found or made
+    /// (the app has warned already), a folder of 2041's own in the user's
+    /// temporary folder, so nothing that writes here is ever handed nil.
     static var supportFolder: URL {
-        let path = FileManager.default.applicationSupportDirectory() ?? NSTemporaryDirectory()
-        return URL(fileURLWithPath: path, isDirectory: true)
+        if let path = FileManager.default.applicationSupportDirectory(), !path.isEmpty {
+            return URL(fileURLWithPath: path, isDirectory: true)
+        }
+        return URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("2041-support", isDirectory: true)
+    }
+
+    /// Where briefs are drafted and sealed.
+    static var briefsFolder: URL {
+        return supportFolder.appendingPathComponent("Briefs", isDirectory: true)
     }
 
     static var roomsRoot: URL {
@@ -31,6 +42,14 @@ enum iTermRooms {
 
     static func factory() -> iTermRoomFactory {
         return iTermRoomFactory(roomsRoot: roomsRoot)
+    }
+}
+
+/// 2041's folders for Objective-C, never nil (iTermRooms.supportFolder).
+@objc(iTermAurelianFolders)
+final class iTermAurelianFolders: NSObject {
+    @objc static var briefs: String {
+        return iTermRooms.briefsFolder.path
     }
 }
 
@@ -84,11 +103,9 @@ final class iTermRoomActions: NSObject {
                 case .success(.archived):
                     iTermRoomsStore.shared.remove(id: room.id)
                     completion()
-                case .success(.dirty):
-                    present(message: "“\(room.title)” has changes that were never committed.",
-                            detail: "Archiving removes them. The branch \(room.branch ?? "") keeps only what was committed.",
-                            buttons: ["Archive Anyway", "Cancel"],
-                            window: window) { choice in
+                case .success(.needsConfirmation(let changed, let ignored)):
+                    let (message, detail) = confirmation(for: room, changed: changed, ignored: ignored)
+                    present(message: message, detail: detail, buttons: ["Archive Anyway", "Cancel"], window: window) { choice in
                         if choice == 0 {
                             run(room, force: true, window: window, completion: completion)
                         }
@@ -101,6 +118,31 @@ final class iTermRoomActions: NSObject {
                 }
             }
         }
+    }
+
+    /// What archiving would lose, said before it is lost: uncommitted changes,
+    /// and files git ignores (a worktree's removal deletes those silently).
+    static func confirmation(for room: iTermRoom, changed: [String], ignored: [String]) -> (String, String) {
+        let kept = "Its .context folder (its finding and attachments) is kept in 2041’s archive."
+        let branch = room.branch ?? ""
+        switch (changed.isEmpty, ignored.isEmpty) {
+        case (false, true):
+            return ("“\(room.title)” has changes that were never committed.",
+                    "Archiving removes them: \(listed(changed)). The branch \(branch) keeps only what was committed. \(kept)")
+        case (true, false):
+            return ("“\(room.title)” has files git ignores.",
+                    "Archiving deletes them with the worktree: \(listed(ignored)). They are in no branch. \(kept)")
+        default:
+            return ("“\(room.title)” has uncommitted changes and files git ignores.",
+                    "Archiving removes the changes (\(listed(changed))) and deletes the ignored files (\(listed(ignored))). The branch \(branch) keeps only what was committed. \(kept)")
+        }
+    }
+
+    /// The first few paths, then how many more.
+    static func listed(_ paths: [String], showing limit: Int = 5) -> String {
+        let shown = paths.prefix(limit).joined(separator: ", ")
+        let more = paths.count - min(paths.count, limit)
+        return more > 0 ? "\(shown) and \(more) more" : shown
     }
 
     /// Opens Chief's templates folder in the Finder, seeding it the first time.

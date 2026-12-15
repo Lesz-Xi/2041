@@ -265,7 +265,7 @@ final class iTermWorkspaceSettingsController: NSObject {
     private func createRows() -> [iTermSettingsRow] {
         let limits = iTermCreateBriefLimits.standard
         let size = { (bytes: Int64) in ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
-        let drafts = Self.supportFolder().appendingPathComponent("Briefs", isDirectory: true)
+        let drafts = iTermRooms.briefsFolder
         let days = Int((iTermCreateBriefStore.abandonedDraftAge / 86_400).rounded())
         return [
             iTermSettingsRow(key: "create.attachments", page: "create", title: "Attachments",
@@ -477,8 +477,9 @@ final class iTermWorkspaceSettingsController: NSObject {
         }
     }
 
+    /// 2041's folder; never nil, even when Application Support can't be made.
     private static func supportFolder() -> URL {
-        return URL(fileURLWithPath: FileManager.default.applicationSupportDirectory(), isDirectory: true)
+        return iTermRooms.supportFolder
     }
 
     /// Shows a folder of 2041's own in the Finder, making it first if need be.

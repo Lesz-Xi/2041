@@ -214,6 +214,44 @@ struct CreateBriefTest {
         check(fm.fileExists(atPath: sealedOld.path), "an old sealed brief stays")
         check(fm.fileExists(atPath: recent.path), "a recent draft stays")
         check(fm.fileExists(atPath: foreign.path), "a folder not named like a draft stays")
+
+        // Audit 2026-12-15. A draft open in another window is never removed,
+        // however old, and a draft's age is the newest date anywhere inside it.
+        func age(_ folder: URL) throws {
+            for case let item as URL in fm.enumerator(at: folder, includingPropertiesForKeys: nil)! {
+                try fm.setAttributes([.modificationDate: old], ofItemAtPath: item.path)
+            }
+            try fm.setAttributes([.modificationDate: old], ofItemAtPath: folder.path)
+        }
+        let note = temp.appendingPathComponent("note.txt")
+        try Data("note".utf8).write(to: note)
+        let shared = temp.appendingPathComponent("briefs-g2", isDirectory: true)
+        var windowA: iTermCreateBriefStore? = iTermCreateBriefStore(root: shared)
+        _ = try windowA?.addItem(at: note)
+        let openDraft = windowA!.draftFolder
+        try age(openDraft)
+        _ = iTermCreateBriefStore(root: shared)
+        check(fm.fileExists(atPath: openDraft.path), "a draft open in another window stays, however old")
+        windowA = nil
+        _ = iTermCreateBriefStore(root: shared)
+        check(!fm.fileExists(atPath: openDraft.path), "once no window holds it, an old draft goes")
+
+        let quiet = try folder(UUID().uuidString, sealed: false, modified: old)
+        let inner = quiet.appendingPathComponent("attachments/A1", isDirectory: true)
+        try fm.createDirectory(at: inner, withIntermediateDirectories: true)
+        try Data("fresh".utf8).write(to: inner.appendingPathComponent("added today.png"))
+        try fm.setAttributes([.modificationDate: old], ofItemAtPath: inner.path)
+        try fm.setAttributes([.modificationDate: old], ofItemAtPath: quiet.appendingPathComponent("attachments").path)
+        try fm.setAttributes([.modificationDate: old], ofItemAtPath: quiet.path)
+        _ = iTermCreateBriefStore(root: root)
+        check(fm.fileExists(atPath: quiet.path), "an attachment added today keeps an old-looking draft")
+
+        let held = iTermCreateBriefStore(root: shared)
+        let first = held.draftID
+        check(iTermCreateBriefStore.openDrafts.contains(first), "a store's draft is open")
+        held.discardDraft()
+        check(!iTermCreateBriefStore.openDrafts.contains(first) && iTermCreateBriefStore.openDrafts.contains(held.draftID),
+              "a discarded draft is closed, and the next one open")
     }
 
     // MARK: - Commands
