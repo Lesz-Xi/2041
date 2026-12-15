@@ -4,6 +4,7 @@
 //
 
 #import "iTermAurelianProjectsModel.h"
+#import "iTermUserDefaults.h"
 
 NSString *const iTermAurelianProjectsDidChangeNotification =
     @"iTermAurelianProjectsDidChangeNotification";
@@ -265,7 +266,7 @@ static BOOL iTermAurelianValidColorHex(NSString *value) {
 #pragma mark - Persistence
 
 - (NSArray<NSString *> *)persistedProjectIdentifiers {
-    NSArray *stored = [[NSUserDefaults standardUserDefaults] objectForKey:kProjectsDefaultsKey];
+    NSArray *stored = [[iTermUserDefaults userDefaults] objectForKey:kProjectsDefaultsKey];
     if (![stored isKindOfClass:NSArray.class]) {
         return @[];
     }
@@ -286,7 +287,7 @@ static BOOL iTermAurelianValidColorHex(NSString *value) {
 
 - (void)load {
     [_projects removeAllObjects];
-    NSArray *stored = [[NSUserDefaults standardUserDefaults] objectForKey:kProjectsDefaultsKey];
+    NSArray *stored = [[iTermUserDefaults userDefaults] objectForKey:kProjectsDefaultsKey];
     if (![stored isKindOfClass:NSArray.class]) {
         return;
     }
@@ -303,7 +304,7 @@ static BOOL iTermAurelianValidColorHex(NSString *value) {
     for (iTermAurelianProject *project in _projects) {
         [dicts addObject:project.dictionaryValue];
     }
-    [[NSUserDefaults standardUserDefaults] setObject:dicts forKey:kProjectsDefaultsKey];
+    [[iTermUserDefaults userDefaults] setObject:dicts forKey:kProjectsDefaultsKey];
     [[NSNotificationCenter defaultCenter] postNotificationName:iTermAurelianProjectsDidChangeNotification
                                                         object:self];
 }

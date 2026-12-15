@@ -22,6 +22,7 @@
 #import "PTYSession.h"
 #import "PTYSession+ARC.h"
 #import "PseudoTerminal.h"
+#import "iTermUserDefaults.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -51,7 +52,7 @@ static BOOL iTermWorkspaceChromeThemeIsValidForEnvironment(NSString *theme) {
 }
 
 static NSString *iTermWorkspaceChromeThemeForEnvironment(void) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
+    NSString *theme = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     return iTermWorkspaceChromeThemeIsValidForEnvironment(theme) ? theme : iTermWorkspaceChromeThemeLight;
 }
 
@@ -68,12 +69,12 @@ static BOOL iTermWorkspaceCursorStyleIsValidForEnvironment(NSString *style) {
 }
 
 static NSString *iTermWorkspaceCursorStyleForEnvironment(void) {
-    NSString *style = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceCursorStylePreferenceKey];
+    NSString *style = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceCursorStylePreferenceKey];
     return iTermWorkspaceCursorStyleIsValidForEnvironment(style) ? style : iTermWorkspaceCursorStyleUnderline;
 }
 
 static NSInteger iTermWorkspaceScrollLinesForEnvironment(void) {
-    id stored = [NSUserDefaults.standardUserDefaults objectForKey:iTermWorkspaceScrollLinesPreferenceKey];
+    id stored = [[iTermUserDefaults userDefaults] objectForKey:iTermWorkspaceScrollLinesPreferenceKey];
     if (![stored isKindOfClass:NSNumber.class]) {
         return 3;
     }

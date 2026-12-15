@@ -235,7 +235,7 @@ class iTermSidecarBrowserAdapter: NSObject {
     /// dedup at the DB layer + presence check on the key).
     @objc func migrateLegacyFavoritesIfNeeded(completion: @escaping () -> Void) {
         let key = "iTermWorkspaceSidecarBrowserFavorites"
-        let defaults = UserDefaults.standard
+        let defaults = iTermUserDefaults.userDefaults()
         guard let legacy = defaults.array(forKey: key) as? [[String: Any]], !legacy.isEmpty else {
             defaults.removeObject(forKey: key)
             completion()

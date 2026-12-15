@@ -45,7 +45,7 @@ public final class AurelianEngine: NSObject {
         if advanced != 0 {
             return AurelianEngineType(rawValue: advanced) ?? .legacy
         }
-        let raw = UserDefaults.standard.integer(forKey: AurelianEngineType.defaultsKey)
+        let raw = iTermUserDefaults.userDefaults().integer(forKey: AurelianEngineType.defaultsKey)
         return AurelianEngineType(rawValue: raw) ?? .legacy
     }
 

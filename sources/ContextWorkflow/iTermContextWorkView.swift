@@ -439,7 +439,7 @@ final class iTermContextWorkView: NSView {
             updateOperationsCollapseButton()
             return
         }
-        guard let all = UserDefaults.standard.dictionary(forKey: Self.layoutPreferenceKey),
+        guard let all = iTermUserDefaults.userDefaults().dictionary(forKey: Self.layoutPreferenceKey),
               let entry = all[locator] as? [String: Any] else {
             updateOperationsCollapseButton()
             return
@@ -456,12 +456,12 @@ final class iTermContextWorkView: NSView {
 
     private func persistLayoutState() {
         guard let locator = persistenceLocator, !locator.isEmpty else { return }
-        var all = UserDefaults.standard.dictionary(forKey: Self.layoutPreferenceKey) ?? [:]
+        var all = iTermUserDefaults.userDefaults().dictionary(forKey: Self.layoutPreferenceKey) ?? [:]
         all[locator] = [
             "operationsFraction": Double(lastExpandedOperationsFraction),
             "collapsed": operationsCollapsed
         ]
-        UserDefaults.standard.set(all, forKey: Self.layoutPreferenceKey)
+        iTermUserDefaults.userDefaults().set(all, forKey: Self.layoutPreferenceKey)
     }
 
     override func viewDidChangeEffectiveAppearance() {

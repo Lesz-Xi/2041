@@ -24,6 +24,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <Security/Security.h>
 #import <WebKit/WebKit.h>
+#import "iTermUserDefaults.h"
 
 NSString * const iTermWorkspaceRailChooseFolderPath = @"__aurelian_choose_folder__";
 
@@ -152,7 +153,7 @@ static void iTermMcpMergeConfigAtPath(NSString *path,
 }
 
 static NSString *iTermSidebarCurrentFacet(void) {
-    NSString *facet = [NSUserDefaults.standardUserDefaults stringForKey:kAurelianRailFacetKey];
+    NSString *facet = [[iTermUserDefaults userDefaults] stringForKey:kAurelianRailFacetKey];
     // Workspace and Operator are the facets; a saved "create" or "engine"
     // (both retired: Create opens the brief) falls back to Workspace.
     if ([facet isEqualToString:@"operator"] ||
@@ -163,7 +164,7 @@ static NSString *iTermSidebarCurrentFacet(void) {
 }
 
 static void iTermFilesRailSetSectionExpanded(NSString *defaultsKey, BOOL expanded) {
-    [NSUserDefaults.standardUserDefaults setBool:expanded forKey:defaultsKey];
+    [[iTermUserDefaults userDefaults] setBool:expanded forKey:defaultsKey];
 }
 
 static NSString *iTermFilesRailDefaultsKeyForSection(NSString *sectionKey) {
@@ -189,7 +190,7 @@ static BOOL iTermWorkspaceChromeThemeIsValid(NSString *theme) {
 }
 
 static NSString *iTermWorkspaceChromeCurrentTheme(void) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
+    NSString *theme = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     return iTermWorkspaceChromeThemeIsValid(theme) ? theme : iTermWorkspaceChromeThemeLight;
 }
 
@@ -212,7 +213,7 @@ static NSString *iTermWorkspaceMainViewCurrentTheme(void) {
 static void iTermWorkspaceMainViewSetCurrentTheme(NSString *theme) {
     NSString *validTheme = ([theme isEqualToString:iTermWorkspaceMainViewThemeMatchAppearance] ||
                             iTermWorkspaceMainViewThemeIsValid(theme)) ? theme : iTermWorkspaceMainViewThemeMatchAppearance;
-    [NSUserDefaults.standardUserDefaults setObject:validTheme forKey:iTermWorkspaceMainViewThemePreferenceKey];
+    [[iTermUserDefaults userDefaults] setObject:validTheme forKey:iTermWorkspaceMainViewThemePreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
 
@@ -223,18 +224,18 @@ static BOOL iTermWorkspaceCursorStyleIsValid(NSString *style) {
 }
 
 static NSString *iTermWorkspaceCursorStyleCurrent(void) {
-    NSString *style = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceCursorStylePreferenceKey];
+    NSString *style = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceCursorStylePreferenceKey];
     return iTermWorkspaceCursorStyleIsValid(style) ? style : iTermWorkspaceCursorStyleUnderline;
 }
 
 static void iTermWorkspaceSetCurrentCursorStyle(NSString *style) {
     NSString *validStyle = iTermWorkspaceCursorStyleIsValid(style) ? style : iTermWorkspaceCursorStyleUnderline;
-    [NSUserDefaults.standardUserDefaults setObject:validStyle forKey:iTermWorkspaceCursorStylePreferenceKey];
+    [[iTermUserDefaults userDefaults] setObject:validStyle forKey:iTermWorkspaceCursorStylePreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceCursorStyleDidChangeNotification object:nil];
 }
 
 static NSInteger iTermWorkspaceScrollLines(void) {
-    id stored = [NSUserDefaults.standardUserDefaults objectForKey:iTermWorkspaceScrollLinesPreferenceKey];
+    id stored = [[iTermUserDefaults userDefaults] objectForKey:iTermWorkspaceScrollLinesPreferenceKey];
     if (![stored isKindOfClass:NSNumber.class]) {
         return 3;
     }
@@ -242,7 +243,7 @@ static NSInteger iTermWorkspaceScrollLines(void) {
 }
 
 static void iTermWorkspaceSetScrollLines(NSInteger lines) {
-    [NSUserDefaults.standardUserDefaults setInteger:MIN(10, MAX(1, lines))
+    [[iTermUserDefaults userDefaults] setInteger:MIN(10, MAX(1, lines))
                                              forKey:iTermWorkspaceScrollLinesPreferenceKey];
 }
 
@@ -312,7 +313,7 @@ static NSArray<NSString *> *iTermWorkspaceTerminalFontChoices(void) {
 }
 
 static NSString *iTermWorkspaceTerminalFontFamily(void) {
-    NSString *name = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceTerminalFontPreferenceKey];
+    NSString *name = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceTerminalFontPreferenceKey];
     if (iTermWorkspaceTerminalFontIsInstalled(name)) {
         return name;
     }
@@ -321,7 +322,7 @@ static NSString *iTermWorkspaceTerminalFontFamily(void) {
 
 static void iTermWorkspaceSetTerminalFontFamily(NSString *name) {
     NSString *valid = iTermWorkspaceTerminalFontIsInstalled(name) ? name : iTermWorkspaceTerminalFontMenlo;
-    [NSUserDefaults.standardUserDefaults setObject:valid forKey:iTermWorkspaceTerminalFontPreferenceKey];
+    [[iTermUserDefaults userDefaults] setObject:valid forKey:iTermWorkspaceTerminalFontPreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
 
@@ -331,17 +332,17 @@ static void iTermWorkspaceSetPairedTheme(NSString *theme) {
     if (!iTermWorkspaceThemeIsPaired(theme)) {
         return;
     }
-    [NSUserDefaults.standardUserDefaults setObject:theme forKey:iTermWorkspaceChromeThemePreferenceKey];
+    [[iTermUserDefaults userDefaults] setObject:theme forKey:iTermWorkspaceChromeThemePreferenceKey];
     // The main view follows the Appearance from now on, so a later sidebar
     // theme brings its own terminal with it.
-    [NSUserDefaults.standardUserDefaults setObject:iTermWorkspaceMainViewThemeMatchAppearance
+    [[iTermUserDefaults userDefaults] setObject:iTermWorkspaceMainViewThemeMatchAppearance
                                             forKey:iTermWorkspaceMainViewThemePreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
 
 static void iTermWorkspaceChromeSetCurrentTheme(NSString *theme) {
     NSString *validTheme = iTermWorkspaceChromeThemeIsValid(theme) ? theme : iTermWorkspaceChromeThemeLight;
-    [NSUserDefaults.standardUserDefaults setObject:validTheme forKey:iTermWorkspaceChromeThemePreferenceKey];
+    [[iTermUserDefaults userDefaults] setObject:validTheme forKey:iTermWorkspaceChromeThemePreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
 
@@ -489,7 +490,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 - (NSArray<NSDictionary *> *)agentCatalog {
     // Last-used agent pinned to top when present.
-    NSString *last = [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
+    NSString *last = [[iTermUserDefaults userDefaults] stringForKey:@"NoSyncAurelianLaunchLastAgent"];
     NSArray<NSDictionary *> *base = @[
         @{ @"id": @"grok",   @"label": @"Grok CLI",     @"iconResource": @"grok",           @"symbol": @"sparkles" },
         @{ @"id": @"tws",    @"label": @"Twin-Sparrow", @"iconResource": @"cherries-light", @"symbol": @"chevron.left.forwardslash.chevron.right" },
@@ -1498,7 +1499,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         ![facet isEqualToString:@"operator"]) {
         return;
     }
-    [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
+    [[iTermUserDefaults userDefaults] setObject:facet forKey:kAurelianRailFacetKey];
     [self pushSidebarState];
 }
 
@@ -1757,7 +1758,7 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
         NSString *facet = [msg[@"facet"] isKindOfClass:NSString.class] ? msg[@"facet"] : @"";
         if ([facet isEqualToString:@"workspace"] ||
             [facet isEqualToString:@"operator"]) {
-            [NSUserDefaults.standardUserDefaults setObject:facet forKey:kAurelianRailFacetKey];
+            [[iTermUserDefaults userDefaults] setObject:facet forKey:kAurelianRailFacetKey];
         }
         return;
     }
@@ -2747,9 +2748,9 @@ void iTermWorkspaceSettingsSetWindowLook(NSString *look) {
     if (![look isEqualToString:@"light"]) {
         return;
     }
-    [NSUserDefaults.standardUserDefaults setObject:iTermWorkspaceChromeThemeMaterialLight
+    [[iTermUserDefaults userDefaults] setObject:iTermWorkspaceChromeThemeMaterialLight
                                             forKey:iTermWorkspaceChromeThemePreferenceKey];
-    [NSUserDefaults.standardUserDefaults setObject:iTermWorkspaceMainViewThemeMatchAppearance
+    [[iTermUserDefaults userDefaults] setObject:iTermWorkspaceMainViewThemeMatchAppearance
                                             forKey:iTermWorkspaceMainViewThemePreferenceKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }

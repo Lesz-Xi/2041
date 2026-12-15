@@ -4,6 +4,7 @@
 //
 
 #import "iTermWorkspaceChromeMetrics.h"
+#import "iTermUserDefaults.h"
 
 static NSString *const iTermWorkspaceChromeZoomPercentKey = @"NoSyncWorkspaceChromeZoomPercent";
 static NSString *const iTermWorkspaceChromeTransparencyKey = @"NoSyncWorkspaceTransparency";
@@ -32,7 +33,7 @@ static CGFloat iTermWorkspaceChromeClampedPercent(CGFloat percent) {
 }
 
 CGFloat iTermWorkspaceChromeZoomPercent(void) {
-    NSNumber *value = [NSUserDefaults.standardUserDefaults objectForKey:iTermWorkspaceChromeZoomPercentKey];
+    NSNumber *value = [[iTermUserDefaults userDefaults] objectForKey:iTermWorkspaceChromeZoomPercentKey];
     if (![value isKindOfClass:NSNumber.class]) {
         return kDefaultPercent;
     }
@@ -52,7 +53,7 @@ void iTermWorkspaceSetChromeZoomPercent(CGFloat percent) {
     if (fabs(clamped - iTermWorkspaceChromeZoomPercent()) < 0.5) {
         return;
     }
-    [NSUserDefaults.standardUserDefaults setObject:@(clamped) forKey:iTermWorkspaceChromeZoomPercentKey];
+    [[iTermUserDefaults userDefaults] setObject:@(clamped) forKey:iTermWorkspaceChromeZoomPercentKey];
     [[NSNotificationCenter defaultCenter] postNotificationName:iTermWorkspaceChromeZoomDidChangeNotification
                                                         object:nil];
 }
@@ -62,7 +63,7 @@ void iTermWorkspaceAdjustChromeZoomByPercent(CGFloat delta) {
 }
 
 double iTermWorkspaceChromeTransparencyPercent(void) {
-    const double value = [NSUserDefaults.standardUserDefaults doubleForKey:iTermWorkspaceChromeTransparencyKey];
+    const double value = [[iTermUserDefaults userDefaults] doubleForKey:iTermWorkspaceChromeTransparencyKey];
     return isfinite(value) ? MIN(100.0, MAX(0.0, value)) : 0;
 }
 
@@ -111,7 +112,7 @@ void iTermWorkspaceSetChromeTransparencyPercent(double percent) {
     if (after == before) {
         return;
     }
-    [NSUserDefaults.standardUserDefaults setDouble:after forKey:iTermWorkspaceChromeTransparencyKey];
+    [[iTermUserDefaults userDefaults] setDouble:after forKey:iTermWorkspaceChromeTransparencyKey];
     crossedZero = crossedZero || ((before > 0) != (after > 0));
     if (postScheduled) {
         return;
@@ -130,19 +131,19 @@ void iTermWorkspaceSetChromeTransparencyPercent(double percent) {
 }
 
 BOOL iTermWorkspaceChromeShowsHairlines(void) {
-    return [NSUserDefaults.standardUserDefaults boolForKey:iTermWorkspaceChromeHairlinesKey];
+    return [[iTermUserDefaults userDefaults] boolForKey:iTermWorkspaceChromeHairlinesKey];
 }
 
 void iTermWorkspaceSetChromeShowsHairlines(BOOL show) {
     if (show == iTermWorkspaceChromeShowsHairlines()) {
         return;
     }
-    [NSUserDefaults.standardUserDefaults setBool:show forKey:iTermWorkspaceChromeHairlinesKey];
+    [[iTermUserDefaults userDefaults] setBool:show forKey:iTermWorkspaceChromeHairlinesKey];
     [NSNotificationCenter.defaultCenter postNotificationName:iTermWorkspaceChromeThemeDidChangeNotification object:nil];
 }
 
 BOOL iTermWorkspaceChromeShowsTerminalWell(void) {
-    NSNumber *value = [NSUserDefaults.standardUserDefaults objectForKey:iTermWorkspaceChromeTerminalWellKey];
+    NSNumber *value = [[iTermUserDefaults userDefaults] objectForKey:iTermWorkspaceChromeTerminalWellKey];
     return [value isKindOfClass:NSNumber.class] ? value.boolValue : YES;
 }
 

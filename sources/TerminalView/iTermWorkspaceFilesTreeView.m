@@ -10,12 +10,13 @@
 #import "iTermWorkspaceChromeMetrics.h"
 #import "iTermWorkspaceFilesTreeModel.h"
 #import "iTermWorkspacePairedTheme.h"
+#import "iTermUserDefaults.h"
 
 static NSString *const iTermWorkspaceChromeThemePreferenceKey = @"NoSyncWorkspaceChromeTheme";
 static NSString *const iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";
 
 static NSAppearance *iTermFilesTreeChromeAppearance(void) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
+    NSString *theme = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     if ([theme isEqualToString:@"dark"] || [theme isEqualToString:@"material-dark"] ||
         iTermWorkspaceThemeIsPaired(theme)) {
         return [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
@@ -27,7 +28,7 @@ static NSAppearance *iTermFilesTreeChromeAppearance(void) {
 }
 
 static BOOL iTermFilesTreeUsesLightTheme(NSView *view) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
+    NSString *theme = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     if ([theme isEqualToString:@"dark"] || [theme isEqualToString:@"material-dark"] ||
         iTermWorkspaceThemeIsPaired(theme)) {
         return NO;
@@ -42,7 +43,7 @@ static BOOL iTermFilesTreeUsesLightTheme(NSView *view) {
 // thins the sidebar (base 0.98 light, 1.0 dark), so at 100% the desktop shows
 // through both instead of through the sidebar beside an opaque slab.
 static NSColor *iTermFilesTreeBackground(NSView *view) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
+    NSString *theme = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     const BOOL light = iTermFilesTreeUsesLightTheme(view);
     const CGFloat alpha = iTermWorkspaceChromeAlphaForWindow(light ? 0.98 : 1.0, view.window);
     if (iTermWorkspaceThemeIsPaired(theme)) {
@@ -72,7 +73,7 @@ typedef struct {
 } iTermFilesTreeSidebarInk;
 
 static iTermFilesTreeSidebarInk iTermFilesTreeSidebarInkForView(NSView *view) {
-    NSString *theme = [NSUserDefaults.standardUserDefaults stringForKey:iTermWorkspaceChromeThemePreferenceKey];
+    NSString *theme = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     if ([theme isEqualToString:iTermWorkspacePairedThemeCarbon]) {
         return (iTermFilesTreeSidebarInk){ 225, 222, 218, 0.87, 0.60 };
     }
