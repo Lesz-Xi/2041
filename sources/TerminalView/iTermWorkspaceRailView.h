@@ -44,6 +44,13 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
 @property(nonatomic) BOOL pinned;
 @end
 
+// The sidebar's Settings index asks; the host shows the page (plan 2026-12-15, Phase 3).
+@protocol iTermWorkspaceRailSettingsDelegate<NSObject>
+- (void)workspaceRailViewDidRequestSettingsClose:(iTermWorkspaceRailView *)railView;
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView didRequestSettingsPage:(NSString *)page;
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView didSearchSettings:(NSString *)query;
+@end
+
 @protocol iTermWorkspaceRailViewDelegate<NSObject>
 @optional
 - (void)workspaceRailViewDidRequestNewWorkspace:(iTermWorkspaceRailView *)railView;
@@ -208,12 +215,24 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 // has committed through the normal sidebar bridge. Returns YES when deferred.
 - (BOOL)commitActiveSidebarRenameAndRequestNewSession;
 
-// Compact icon-strip: select a facet/destination, then the labeled rail
-// can expand onto that index.
+// Compact icon-strip: select a facet, then the labeled rail can expand onto
+// that index.
 - (void)selectSidebarFacet:(NSString *)facet;
-- (void)selectSidebarPlugins;
 - (NSString *)sidebarSelectedFacet;
-- (BOOL)sidebarPluginsSelected;
+
+// Settings (plan 2026-12-15, Phase 3): while it is open the sidebar is its
+// index. {open: YES, page, pages}; nil while Settings is closed.
+@property(nonatomic, copy, nullable) NSDictionary *sidebarSettings;
+@property(nonatomic, weak, nullable) id<iTermWorkspaceRailSettingsDelegate> settingsDelegate;
+- (void)focusSidebarSettingsSearch;
+// Plugins & MCP, as Settings shows them (iTermWorkspaceSettingsPluginSource).
+- (NSArray<NSDictionary *> *)settingsMcpConnections;
+- (NSString *)settingsMcpIssue;
+- (BOOL)settingsMcpDirectoryAvailable;
+- (NSArray<NSDictionary *> *)settingsScriptPlugins;
+- (void)settingsRefreshMcpConnections;
+- (void)settingsEditFirecrawlConnection;
+- (void)settingsRunScriptAtPath:(NSString *)path;
 
 @end
 

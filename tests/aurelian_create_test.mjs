@@ -349,8 +349,9 @@ test("section labels are sentence case in the UI face", () => {
   assert.match(eyebrow, /text-transform: none;/);
   assert.match(eyebrow, /letter-spacing: 0;/);
   assert.match(read("sources/Browser/Shared/tokens.css"), /--sb-eyebrow-size: calc\(12px \* var\(--sb-zoom\)\);/);
-  const ts = read("sources/Browser/Sidebar/sidebar.ts");
-  for (const label of ["MCP connections", "TUI integrations", "Script plugins"]) assert.ok(ts.includes(`"${label}"`), label);
+  // Plugins & MCP moved into Settings (Phase 3); its headings are sentence case there.
+  const settings = read("sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift");
+  for (const label of ["MCP connections", "TUI integrations", "Script plugins"]) assert.ok(settings.includes(`"${label}"`), label);
 });
 
 test("Engine is gone; Create is the rail's first row and opens the brief", () => {
@@ -362,7 +363,7 @@ test("Engine is gone; Create is the rail's first row and opens the brief", () =>
   assert.match(ts, /type RailFacet = "workspace" \| "operator";/);
   assert.doesNotMatch(ts, /engine/i);
   assert.match(ts, /post\(\{ action: "openCreate" \}\)/);
-  assert.match(ts, /const on = !onPlugins && !briefOpen && /, "while the brief is open only Create shows pressed");
+  assert.match(ts, /const on = !briefOpen && /, "while the brief is open only Create shows pressed");
   assert.match(js, /action: "openCreate"/, "sidebar.js is rebuilt from sidebar.ts");
   const rail = read("sources/TerminalView/iTermWorkspaceRailView.m");
   assert.doesNotMatch(rail, /isEqualToString:@"create"\]/, "no native create facet");
@@ -388,7 +389,7 @@ test("the brief and the Library never show at once, and a chosen tab closes both
   const root = read("sources/TerminalView/iTermRootTerminalView.m");
   assert.match(method(root, "- (void)showWorkspaceLibraryInDirectory:"), /\[self hideWorkspaceCreate\];/);
   assert.match(method(root, "- (void)showWorkspaceCreateWithProjects:"), /\[self hideWorkspaceLibrary\];/);
-  assert.match(root, /const BOOL libraryShowing = \(_workspaceLibraryVisible \|\| _workspaceCreateVisible\)/);
+  assert.match(root, /const BOOL libraryShowing = \(_workspaceLibraryVisible \|\| _workspaceCreateVisible \|\| _workspaceSettingsVisible\)/);
   assert.match(root, /\[self layoutWorkspaceLibrary\];\n    \[self layoutWorkspaceCreate\];/);
   assert.match(method(root, "- (void)hideWorkspaceCreate {"), /\[self\.workspaceRailView reloadData\];/);
   const pt = read("sources/TerminalView/PseudoTerminal.m");

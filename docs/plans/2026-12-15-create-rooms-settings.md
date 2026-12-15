@@ -265,7 +265,7 @@ A keeps "away from here" visible at a glance and suits cold reviews that span pr
 | 0 | **Decided: drop the placeholder.** It is not reverted in place: in `~/Developer/Aurelian_v2` its Engine→Create hunks (30 of 59 uncommitted hunks in the four sidebar files) are interleaved with other unfinished work, so a file-level revert would lose that work. Phase 1 removes the dead Engine facet from `main` itself; when that checkout's branch is committed, leave its Create/Engine hunks out (`git add -p`) or resolve them in Phase 1's favour. The unmerged Artifacts branch is not a dependency of any phase here. | — | recorded |
 | 1 | **Built 2026-12-15 (see §7.1).** Create, *Here* only: brief page, draft store, paste/drop/attach, launch adapters, ⇧⌘N. Spike first: tws/claude/codex each read two images and a PDF by path. | 0 | spike log; native tests for the draft store (limits, names, collisions, cleanup); page test for the bridge; manual: acceptance steps 1–2 with *Here* |
 | 2 | **Built 2026-12-15 (see §7.2).** Rooms: registry, worktree/clone/here factory, sidebar shelf + drag, lifecycle, cold-review template, Create → Room. Spike first: APFS clone time and size on a large research folder. | 1 | factory tests in a temp repo (clean/dirty archive, branch kept, `.context` kept); reorder test (extend `tests/aurelian_sidebar_*`); acceptance 1–3 |
-| 3 | Settings page and registry; quick menu reduced. Independent of 1–2: can run in a parallel workspace. | 0 | parity test: every old menu key present in the registry; settings set/validate tests; acceptance 4 |
+| 3 | **Built 2026-12-15 (see §7.3).** Settings page and registry; quick menu reduced. Independent of 1–2: can run in a parallel workspace. | 0 | parity test: every old menu key present in the registry; settings set/validate tests; acceptance 4 |
 | 4 | Agent control: CLI, then MCP adapter with per-session tokens. | 2 | token scope tests (other project refused); idempotent create; no destructive verbs exposed |
 
 Each phase is its own branch off `main` and its own PR. Build: `make` per `Makefile`; tests via `tools/run_tests.expect ModernTests` and the existing `tests/aurelian_*` scripts.
@@ -323,10 +323,49 @@ Built on `Lesz-Xi/2041-rooms`, uncommitted. What changed from §4, and why:
 - git runs with the app's own PATH, then the usual package folders (`/opt/homebrew/bin`, `/usr/local/bin`, …), then the system's. Before, a `git-lfs` post-checkout hook could not find its tool and the room failed, leaving a stray branch.
 - A room's folder is reserved first, by an `mkdir` that fails if it is there. Two windows making rooms of one name at once no longer share it, and a failed attempt removes only what it made: its folder, its worktree registration, and its branch if it created it. A copy is made beside the reserved folder and renamed over it.
 
+### 7.3 Phase 3 as built (2026-12-15)
+
+Built on `Lesz-Xi/2041-settings`, stacked on Rooms, uncommitted. What changed from §5, and why:
+
+- **Two surfaces, one place.** As §5 says: the sidebar becomes the index (Back to work, the search, the pages by group) and the page shows right of the rail. The page is a child window, as the Library and the brief are; the code keeps web views out of the terminal's view tree on purpose ("blank terminal" bugs). So the real window buttons and the rail's own chrome stay as they are. Settings, the Library and the brief never show at once. Back to work, Esc, ⌘, again, or choosing a tab closes it, and focus returns where it was.
+- **One table, one owner per value.** `iTermWorkspaceSettingsModel` (Swift, Foundation only, tested on its own) says what each control accepts. `iTermWorkspaceSettingsController` builds the rows each time from the values' owners. The rail menu's own functions are reached through `iTermWorkspaceSettingsAccess.h`, forwarders beside them in `iTermWorkspaceRailView.m`, so nothing is stored or validated twice. The page only asks; every value is checked against its row before its owner sets it. The files are in `sources/Aurelian/Settings/` beside Rooms, not `sources/Settings/` (iTerm2's own preferences).
+- **Only what works is shown.** Each row is a value its owner reads, an action that does what it says, or a fact. From §5's table, these were built:
+
+  | Page | What it shows |
+  |---|---|
+  | General | The agent for a brief; an open brief follows it. |
+  | Appearance | Theme as three looks; sidebar theme; transparency; App zoom; hairlines. |
+  | Terminal | Colours, font, cursor and scroll speed. |
+  | Keyboard | 2041's shortcuts, read from the live menu bar. |
+  | Create | The brief's limits; drafts, revealed in Finder. |
+  | Rooms | Location, what a room starts from, templates, archived findings. |
+  | Agents | The command for each agent: Twin-Sparrow, Claude Code, Codex, and Grok from the rail. These are the `NoSyncAurelianAgentCommand.<id>` overrides the rail and the brief already read. |
+  | Plugins & MCP | Moved from the sidebar. |
+  | Projects | One page each: name, colour, pinned, folder. |
+  | Advanced | iTerm2 Settings…; 2041's own files. |
+
+  Not built, because nothing reads them yet: ⇧⌘N behaviour, a completion notification, editable shortcuts, a model picker, a room's default kind and archive behaviour, a project's base branch and setup script.
+- **The gear opens Settings; its right-click keeps a short menu** (Theme as Light / Graphite / Carbon, App zoom, Settings…). ⌘, toggles Settings, and with no window open still opens iTerm2's own. The icon strip's Appearance opens Settings › Appearance, and its Plugins opens Settings › Plugins & MCP. The sidebar's Plugins destination is gone.
+- **The sidebar theme has no "Match theme" choice.** The sketch shows one. But in 2041 the sidebar theme *is* the appearance, and it is the terminal that matches it (Terminal › Colours › Match Appearance), so the row says that instead.
+- **Light is Material Light with the terminal matching it (White).** It is set as Graphite and Carbon are: both keys, one change notification.
+- **The well** is drawn as one tonal step from the sheet (deeper on a dark theme, brighter on a light one), the rule the terminal's own well follows, with no new colour values. Rows are apart by hairlines only when Hairlines is on; the spacing holds without them.
+- **The MCP inventory keeps its truthful words** (scope, listed / disabled / invalid / not listed, the key's state, configuration errors said), and still claims no live connection. A script plugin runs only if the inventory lists it by that path.
+- **The Field Guide** now says ⌘, › Appearance › Theme.
+- **Not done:** registering Geist for native chrome (no native chrome was redone in this phase).
+
+**Proof:**
+- `tests/aurelian_settings_native.swift`: 51 checks. They cover choices, ranges and steps, NaN and infinity, booleans that are not numbers, one line of text, the length limit, what cannot be set, apply and perform through the table, what the page receives, and how shortcuts are written.
+- `tests/aurelian_settings_test.mjs`: 29 tests. They cover the page's model; the page booted in a fake DOM (every control only asks; values update in place without rebuilding a control in hand; refusals said under their row; text sent once, Esc puts it back; search; keys); the sidebar's index; the MCP contracts carried over; and the native wiring.
+- All 249 Node tests pass. Tests that pinned the old gear menu now pin the same promises in Settings: Match Appearance first, the Hairlines switch's owner, no tab style. The Create (62), Rooms (61) and Library native suites still pass.
+- `make Development`: BUILD SUCCEEDED, 89.2 MB binary (not a stub), with `iTermWorkspaceSettingsController` and `iTermWorkspaceSettingsView` in it. The bundled pages match their sources, and the new code adds no warnings.
+- The dev build launched in its own suite and ran cleanly; its files were removed after.
+
+**Not yet proven:** opening Settings and using each page in the running app (UI scripting is blocked here, as in Phases 1 and 2). That pass is Chief's: `make run`, then ⌘,.
+
 ## 8. Chief's decisions
 
 Decided 2026-12-15: **Sidebar way A** (Rooms as their own section, between Projects and Recents); the **Create brief** and the **Settings page** as sketched; **Geist + Geist Mono**; the **three-look Theme row**; **sentence-case group labels**; the **palette icon** for Appearance.
 
 Also decided 2026-12-15: the name **Rooms**; **Plugins moves into Settings**; the uncommitted **Create placeholder is dropped** (handled as in Phase 0, never by reverting another session's files); rooms live in **`~/2041/Rooms/`**.
 
-Nothing is open. Phase 1 is PR #24; Phase 2 is built on `Lesz-Xi/2041-rooms` (§7.2), stacked on it.
+Nothing is open. Phase 1 is PR #24; Phase 2 is PR #25 (§7.2), stacked on it; Phase 3 is built on `Lesz-Xi/2041-settings` (§7.3), stacked on Phase 2.

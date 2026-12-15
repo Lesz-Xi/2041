@@ -1592,7 +1592,9 @@ ITERM_WEAKLY_REFERENCEABLE
     }
     [self.window makeKeyAndOrderFront:sender];
     [_contentView layoutSubtreeIfNeeded];
-    [_contentView.workspaceRailView showWorkspaceSettingsMenu];
+    // Settings is a place (plan 2026-12-15, Phase 3); the gear's right-click
+    // keeps the quick menu.
+    [_contentView toggleWorkspaceSettingsAtPage:nil];
 }
 
 - (void)rootTerminalViewDidRequestToggleWorkspaceSidecar:(iTermRootTerminalView *)sender {
@@ -7510,9 +7512,10 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
         [_workspaceController noteTabSelected:tab];
         [self updateWorkspaceRail];
         [_contentView restoreWorkspaceSidecarFromExpandedModeForTerminalTabSelection];
-        // Choosing a terminal tab means looking at it: the Library and the brief step aside.
+        // Choosing a terminal tab means looking at it: the Library, the brief and Settings step aside.
         [_contentView hideWorkspaceLibrary];
         [_contentView hideWorkspaceCreate];
+        [_contentView hideWorkspaceSettings];
         [self focusCurrentSessionAfterWorkspaceChromeToggle];
     }
     [tab didSelectTab];

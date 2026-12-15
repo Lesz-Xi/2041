@@ -27,7 +27,6 @@ test("the project's >_ glyph sits on the sheet, not on a tile", () => {
 test("sections are separated by space, and a rule never changes the gap", () => {
   assert.match(rule(".rail-rule"), /height: 1px;\n {2}margin: 9px 16px 11px;/);
   assert.match(rule(".section.loose"), /margin-top: 13px;\n {2}padding-top: 13px;/);
-  assert.match(rule(".script-section"), /margin-top: 13px;\n {2}padding-top: 11px;/);
   // Hairlines off clears the rules' colour; nothing removes or resizes them.
   assert.doesNotMatch(css, /data-hairlines="off"/);
   assert.doesNotMatch(css, /\.rail-rule[^{]*\{[^}]*display:\s*none/);

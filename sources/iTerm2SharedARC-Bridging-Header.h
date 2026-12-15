@@ -71,6 +71,7 @@
 #import "iTermLargeContentObject.h"
 #import "iTermLayoutCalculator.h"
 #import "iTermWorkspaceChromeMetrics.h"
+#import "iTermWorkspaceSettingsAccess.h"
 #import "iTermLogoGenerator.h"
 #import "iTermMenuBarObserver.h"
 #import "iTermMetalBufferPool.h"

@@ -29,16 +29,13 @@ test("one preference, off by default, redrawing every surface when it changes", 
   assert.match(metrics, /iTermWorkspaceChromeThemeDidChangeNotification = @"iTermWorkspaceChromeThemeDidChangeNotification";/);
 });
 
-test("the workspace settings menu ends with a Hairlines switch", () => {
-  const rail = read("sources/TerminalView/iTermWorkspaceRailView.m");
-  assert.match(fn(rail, "- (NSMenu *)workspaceSettingsMenu {"),
-    /\[menu addItem:\[self workspaceScrollSpeedMenuItem\]\];\n {4}\[menu addItem:\[NSMenuItem separatorItem\]\];\n {4}\[menu addItem:\[self workspaceHairlinesMenuItem\]\];\n {4}return menu;/);
-  const item = fn(rail, "- (NSMenuItem *)workspaceHairlinesMenuItem {");
-  assert.match(item, /NSSwitch \*toggle/);
-  assert.match(item, /toggle\.state = iTermWorkspaceChromeShowsHairlines\(\) \? NSControlStateValueOn : NSControlStateValueOff;/);
-  assert.match(item, /toggle\.accessibilityLabel = @"Hairlines";/);
-  assert.match(fn(rail, "- (void)workspaceHairlinesSwitchDidChange:(NSSwitch *)sender {"),
-    /iTermWorkspaceSetChromeShowsHairlines\(sender\.state == NSControlStateValueOn\);/);
+test("Settings › Appearance has the Hairlines switch, set by its one owner", () => {
+  // The gear's menu became Settings (plan 2026-12-15, Phase 3).
+  const settings = read("sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift");
+  const row = settings.slice(settings.indexOf('key: "appearance.hairlines"'), settings.indexOf('key: "appearance.next"'));
+  assert.match(row, /control: \.toggle, value: iTermWorkspaceChromeShowsHairlines\(\)/);
+  assert.match(row, /set: \{ iTermWorkspaceSetChromeShowsHairlines\(\(\$0 as\? Bool\) \?\? false\) \}/);
+  assert.match(row, /Nothing moves when they appear\./);
 });
 
 test("every native structural line draws only when the switch is on", () => {
@@ -81,7 +78,6 @@ test("the sidebar's section rules are clear unless the switch is on, and keep th
   const rule = (selector) => css.slice(css.indexOf(`${selector} {`), css.indexOf("}", css.indexOf(`${selector} {`)));
   assert.match(rule(".rail-rule"), /background: var\(--sb-rule\);/);
   assert.match(rule(".section.loose"), /border-top: 0\.5px solid var\(--sb-rule\);/);
-  assert.match(rule(".script-section"), /border-top: 0\.5px solid var\(--sb-rule\);/);
   // Theme blocks never set the rule colour themselves.
   assert.equal(css.split("--sb-rule:").length - 1, 2);
 });

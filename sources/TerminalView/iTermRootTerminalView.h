@@ -190,6 +190,16 @@ extern const NSInteger iTermRootTerminalViewWindowNumberLabelWidth;
 - (void)showWorkspaceCreateForRoomWithProjects:(NSArray<NSDictionary<NSString *, NSString *> *> *)projects
                                   activeFolder:(nullable NSString *)activeFolder;
 
+// Settings (⌘, and the gear; plan 2026-12-15, Phase 3): the sidebar becomes
+// its index and the page shows right of the rail, as the Library and the brief
+// do; the three never show at once. `page` is one of Settings' own (nil: the
+// last one shown, else Appearance). Back to work, Esc, ⌘, again or selecting
+// a terminal tab closes it.
+@property(nonatomic, readonly) BOOL workspaceSettingsVisible;
+- (void)toggleWorkspaceSettingsAtPage:(nullable NSString *)page;
+- (void)showWorkspaceSettingsAtPage:(nullable NSString *)page;
+- (void)hideWorkspaceSettings;
+
 // Expand the sidecar (if collapsed), switch it to Web mode, and spawn a new
 // blank browser tab inside it. Called by the workspace rail's "+ Browser"
 // action so browsing lives in the Aurelian sidecar, not a main-view tab.
