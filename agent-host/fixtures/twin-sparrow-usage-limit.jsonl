@@ -1,0 +1,24 @@
+{"kind":"prompt","text":"Use the shell to run `ls` in this folder, then tell me in one short sentence what the folder contains.","at":304}
+{"kind":"rpc","at":1233,"line":{"type":"response","command":"get_state","success":true,"data":{"sessionId":"5e263e23-0094-4c28-b95a-5801af701c3b","model":{"provider":"openai-codex","id":"gpt-6.3-astra"}}}}
+{"kind":"rpc","at":1233,"line":{"type":"response","command":"prompt","success":true}}
+{"kind":"rpc","at":1239,"line":{"type":"agent_start"}}
+{"kind":"rpc","at":1239,"line":{"type":"turn_start"}}
+{"kind":"rpc","at":1239,"line":{"type":"message_end","message":{"role":"user"}}}
+{"kind":"rpc","at":5825,"line":{"type":"message_update","assistantMessageEvent":{"type":"toolcall_start","contentIndex":0}}}
+{"kind":"rpc","at":5825,"line":{"type":"message_update","assistantMessageEvent":{"type":"toolcall_delta","contentIndex":0,"delta":"{\""}}}
+{"kind":"rpc","at":5825,"line":{"type":"message_update","assistantMessageEvent":{"type":"toolcall_delta","contentIndex":0,"delta":"command"}}}
+{"kind":"rpc","at":5825,"line":{"type":"message_update","assistantMessageEvent":{"type":"toolcall_delta","contentIndex":0,"delta":"\":\""}}}
+{"kind":"rpc","at":5825,"line":{"type":"message_update","assistantMessageEvent":{"type":"toolcall_delta","contentIndex":0,"delta":"ls"}}}
+{"kind":"rpc","at":5825,"line":{"type":"message_update","assistantMessageEvent":{"type":"toolcall_delta","contentIndex":0,"delta":"\"}"}}}
+{"kind":"rpc","at":5917,"line":{"type":"message_update","assistantMessageEvent":{"type":"toolcall_end","contentIndex":0}}}
+{"kind":"rpc","at":5987,"line":{"type":"message_end","message":{"role":"assistant","usage":{"input":22744,"output":18,"cacheRead":0,"cacheWrite":0,"totalTokens":22762,"cost":{"input":0.22744000000000003,"output":0.0009000000000000001,"cacheRead":0,"cacheWrite":0,"total":0.22834000000000004}},"stopReason":"toolUse"}}}
+{"kind":"rpc","at":5987,"line":{"type":"tool_execution_start","toolCallId":"call_884e3b52acdb41a9a1dec0b7fe1fd5a9|fc_03eb9c484d1eac31016b211d036f9487d0920396371b2b0af5","toolName":"bash","args":{"command":"ls"}}}
+{"kind":"rpc","at":5991,"line":{"type":"extension_ui_request","id":"30672dfc-d679-4664-a5ef-8a8620c235e6","method":"confirm","title":"sumi.permission","message":"{\"tool\":\"bash\",\"toolCallId\":\"call_884e3b52acdb41a9a1dec0b7fe1fd5a9|fc_03eb9c484d1eac31016b211d036f9487d0920396371b2b0af5\",\"input\":{\"command\":\"ls\"}}"}}
+{"kind":"rpc","at":6048,"line":{"type":"tool_execution_update","toolCallId":"call_884e3b52acdb41a9a1dec0b7fe1fd5a9|fc_03eb9c484d1eac31016b211d036f9487d0920396371b2b0af5","toolName":"bash","partialResult":{"content":[]}}}
+{"kind":"rpc","at":6053,"line":{"type":"tool_execution_update","toolCallId":"call_884e3b52acdb41a9a1dec0b7fe1fd5a9|fc_03eb9c484d1eac31016b211d036f9487d0920396371b2b0af5","toolName":"bash","partialResult":{"content":[{"type":"text","text":"README.md\nplan.md\n"}],"details":{}}}}
+{"kind":"rpc","at":6056,"line":{"type":"tool_execution_end","toolCallId":"call_884e3b52acdb41a9a1dec0b7fe1fd5a9|fc_03eb9c484d1eac31016b211d036f9487d0920396371b2b0af5","toolName":"bash","isError":false,"result":{"content":[{"type":"text","text":"README.md\nplan.md\n"}]}}}
+{"kind":"rpc","at":6056,"line":{"type":"message_end","message":{"role":"toolResult"}}}
+{"kind":"rpc","at":6056,"line":{"type":"turn_start"}}
+{"kind":"rpc","at":16725,"line":{"type":"message_end","message":{"role":"assistant","usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"error","errorMessage":"You have hit your ChatGPT usage limit (plus plan). Try again in ~169 min."}}}
+{"kind":"rpc","at":16726,"line":{"type":"agent_end"}}
+{"kind":"exit","reason":"signal SIGTERM","at":16752}
