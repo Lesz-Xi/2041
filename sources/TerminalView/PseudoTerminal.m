@@ -1723,6 +1723,54 @@ didRequestAttachFilesPath:(NSString *)path {
     [self focusCurrentSessionAfterWorkspaceChromeToggle];
 }
 
+- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenDocumentAtPath:(NSString *)path {
+    (void)sender;
+    [self openDocumentTabAtPath:path];
+}
+
+// A Document tab: a browser session showing Sumi's document page, which needs
+// no plugin and shows no toolbar (plan 2026-12-15-chat-mode, Phase 1). One tab
+// per file: if this window already shows it, that tab comes forward.
+- (void)openDocumentTabAtPath:(NSString *)path {
+    NSString *urlString = [iTermSumiPages documentURLStringForPath:path];
+    NSString *wanted = [iTermSumiPages documentPathFromURLString:urlString];
+    if (!urlString || !wanted) {
+        return;
+    }
+    if (@available(macOS 11, *)) {
+        for (PTYTab *tab in self.tabs) {
+            for (PTYSession *session in tab.sessions) {
+                if (!session.isBrowserSession) {
+                    continue;
+                }
+                NSString *shown = session.view.browserViewController.currentURL.absoluteString ?:
+                    [iTermProfilePreferences stringForKey:KEY_INITIAL_URL inProfile:session.profile];
+                if ([[iTermSumiPages documentPathFromURLString:shown] isEqualToString:wanted]) {
+                    [self selectTabWithGUID:tab.stringUniqueIdentifier];
+                    tab.activeSession = session;
+                    return;
+                }
+            }
+        }
+    }
+    Profile *base = [[ProfileModel sharedInstance] defaultBrowserProfileCreatingIfNeeded];
+    if (!base) {
+        return;
+    }
+    MutableProfile *profile = [[base mutableCopy] autorelease];
+    profile[KEY_CUSTOM_COMMAND] = kProfilePreferenceCommandTypeBrowserValue;
+    profile[KEY_INITIAL_URL] = urlString;
+    const NSUInteger current = self.currentTab ? [self.tabs indexOfObject:self.currentTab] : NSNotFound;
+    NSNumber *index = current == NSNotFound ? nil : @(current + 1);
+    [self createTabWithProfile:profile
+                   withCommand:nil
+                   environment:nil
+                      tabIndex:index
+             previousDirectory:nil
+                        parent:nil
+                    completion:nil];
+}
+
 - (PTYSession *)filesTreeIdleAgentSession {
     PTYSession *preferred = nil;
     for (PTYTab *tab in self.tabs) {

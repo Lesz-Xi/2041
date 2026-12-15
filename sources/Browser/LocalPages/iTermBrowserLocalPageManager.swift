@@ -311,8 +311,12 @@ private extension iTermBrowserLocalPageManager {
             context = iTermBrowserPageContext(handler: handler, requiresMessageHandler: true)
 
         default:
-            // Check if this is a registered static page
-            if let staticConfig = iTermBrowserStaticPageRegistry.shared.getConfig(for: urlString) {
+            // A Document tab: one per file, so the URL carries the path.
+            if let documentHandler = iTermBrowserDocumentPageHandler(urlString: urlString) {
+                documentHandler.delegate = self
+                context = iTermBrowserPageContext(handler: documentHandler, requiresMessageHandler: true)
+            } else if let staticConfig = iTermBrowserStaticPageRegistry.shared.getConfig(for: urlString) {
+                // Check if this is a registered static page
                 let handler = iTermBrowserStaticPageHandler(config: staticConfig)
                 context = iTermBrowserPageContext(handler: handler, requiresMessageHandler: false)
             } else {
@@ -375,9 +379,14 @@ private extension iTermBrowserLocalPageManager {
             }
             
         default:
+            if let documentHandler = context.handler as? iTermBrowserDocumentPageHandler,
+               let webView = message.webView as? iTermBrowserWebView {
+                documentHandler.handleMessage(messageDict, webView: webView)
+                return true
+            }
             DLog("Unknown message URL: \(messageURL)")
         }
-        
+
         return false
     }
 }
@@ -424,6 +433,13 @@ extension iTermBrowserLocalPageManager: iTermBrowserPermissionsViewHandlerDelega
         // Notify the browser controller that permissions have been revoked
         // This allows the browser to update any cached permission state
         DLog("All permissions revoked for origin: \(origin)")
+    }
+}
+
+@MainActor
+extension iTermBrowserLocalPageManager: iTermBrowserDocumentPageHandlerDelegate {
+    func documentPageHandler(_ handler: iTermBrowserDocumentPageHandler, navigateTo urlString: String) {
+        delegate?.localPageManagerDidNavigateToURL(self, url: urlString)
     }
 }
 

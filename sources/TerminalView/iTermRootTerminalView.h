@@ -99,6 +99,8 @@
 - (NSString *)rootTerminalViewCurrentTabSubtitle;
 - (id<PSMPUAFontProvider>)rootTerminalViewPUAFontProvider;
 @optional
+// A Markdown file from the file tree opens as a Document tab in the main view.
+- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenDocumentAtPath:(NSString *)path;
 - (void)rootTerminalView:(iTermRootTerminalView *)sender
     didRequestOpenWorkspaceSidecarPath:(NSString *)path
                             isDirectory:(BOOL)isDirectory;

@@ -1276,7 +1276,14 @@ extension PTYSession {
     @objc
     func becomeBrowser(configuration: WKWebViewConfiguration,
                        restorableState: NSDictionary?) -> Bool {
-        if !iTermBrowserGateway.browserAllowed(checkIfNo: true) {
+        // Sumi's own pages (a Document tab) aren't browsing, so they don't
+        // need the browser plugin; the page can't navigate off itself
+        // (iTermBrowserManager's navigation policy).
+        let initialURL = iTermProfilePreferences.string(forKey: KEY_INITIAL_URL, inProfile: justProfile)
+        let restoredURL = (restorableState as? [String: Any])?["url"] as? String
+        let isSumiPage = iTermSumiPages.isSumiPageURLString(initialURL) ||
+            iTermSumiPages.isSumiPageURLString(restoredURL)
+        if !isSumiPage && !iTermBrowserGateway.browserAllowed(checkIfNo: true) {
             return false
         }
         let nullValue = NSNull()

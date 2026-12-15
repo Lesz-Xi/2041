@@ -568,7 +568,7 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
 }
 
 - (BOOL)webPreviewIsShowing {
-    return !_webView.hidden && ([self isHTML] || [self isSVG] || [self isMarkdown]);
+    return !_webView.hidden && ([self isHTML] || [self isSVG]);
 }
 
 - (void)showPreviewMode:(id)sender {
@@ -624,20 +624,8 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
         _imageView.hidden = NO;
         return;
     }
-    if ([self isMarkdown]) {
-        NSString *source = nil;
-        if (_isDirty) {
-            source = _textView.string ?: @"";
-        } else if (_originalText) {
-            source = _originalText;
-        } else {
-            source = [NSString stringWithContentsOfFile:_path encoding:NSUTF8StringEncoding error:nil] ?: @"";
-            _originalText = [source copy];
-        }
-        [_webView loadHTMLString:[self renderedMarkdownHTML:source] baseURL:[NSURL fileURLWithPath:_path.stringByDeletingLastPathComponent isDirectory:YES]];
-        _webView.hidden = NO;
-        return;
-    }
+    // Markdown is shown as a Document tab in the main view (sumi-markdown.ts);
+    // here it is text, like any other source file.
     if ([self isSVG] || [self isHTML]) {
         NSURL *fileURL = [NSURL fileURLWithPath:_path];
         [_webView loadFileURL:fileURL allowingReadAccessToURL:fileURL.URLByDeletingLastPathComponent];
@@ -660,78 +648,6 @@ static BOOL iTermFileViewerIsImageExtension(NSString *ext) {
     if (editable && self.window) {
         [self.window makeFirstResponder:_textView];
     }
-}
-
-- (NSString *)renderedMarkdownHTML:(NSString *)source {
-    NSString *escaped = [[source stringByReplacingOccurrencesOfString:@"&" withString:@"&amp;"]
-                         stringByReplacingOccurrencesOfString:@"<" withString:@"&lt;"];
-    escaped = [escaped stringByReplacingOccurrencesOfString:@">" withString:@"&gt;"];
-    NSMutableString *html = [escaped mutableCopy];
-    NSRegularExpression *code = [NSRegularExpression regularExpressionWithPattern:@"```([\\s\\S]*?)```" options:0 error:nil];
-    html = [[code stringByReplacingMatchesInString:html options:0 range:NSMakeRange(0, html.length) withTemplate:@"<pre><code>$1</code></pre>"] mutableCopy];
-    NSRegularExpression *heading = [NSRegularExpression regularExpressionWithPattern:@"(?m)^(#{1,6})\\s+(.+)$" options:0 error:nil];
-    [heading enumerateMatchesInString:html options:0 range:NSMakeRange(0, html.length) usingBlock:^(NSTextCheckingResult *result, NSMatchingFlags flags, BOOL *stop) {
-        (void)flags; (void)stop;
-    }];
-    NSArray<NSString *> *lines = [html componentsSeparatedByString:@"\n"];
-    NSMutableString *body = [NSMutableString string];
-    BOOL inList = NO;
-    for (NSString *line in lines) {
-        if ([line hasPrefix:@"<pre>"]) {
-            if (inList) { [body appendString:@"</ul>"]; inList = NO; }
-            [body appendFormat:@"%@\n", line];
-            continue;
-        }
-        NSRange hRange = [line rangeOfString:@"^#{1,6} " options:NSRegularExpressionSearch];
-        if ([line hasPrefix:@"### "]) {
-            if (inList) { [body appendString:@"</ul>"]; inList = NO; }
-            [body appendFormat:@"<h3>%@</h3>\n", [line substringFromIndex:4]];
-        } else if ([line hasPrefix:@"## "]) {
-            if (inList) { [body appendString:@"</ul>"]; inList = NO; }
-            [body appendFormat:@"<h2>%@</h2>\n", [line substringFromIndex:3]];
-        } else if ([line hasPrefix:@"# "]) {
-            if (inList) { [body appendString:@"</ul>"]; inList = NO; }
-            [body appendFormat:@"<h1>%@</h1>\n", [line substringFromIndex:2]];
-        } else if ([line hasPrefix:@"- "] || [line hasPrefix:@"* "]) {
-            if (!inList) { [body appendString:@"<ul>"]; inList = YES; }
-            [body appendFormat:@"<li>%@</li>\n", [line substringFromIndex:2]];
-        } else if ([line hasPrefix:@"---"]) {
-            if (inList) { [body appendString:@"</ul>"]; inList = NO; }
-            [body appendString:@"<hr/>\n"];
-        } else if (line.length == 0) {
-            if (inList) { [body appendString:@"</ul>"]; inList = NO; }
-            [body appendString:@"<p></p>\n"];
-        } else {
-            if (inList) { [body appendString:@"</ul>"]; inList = NO; }
-            NSString *p = line;
-            p = [p stringByReplacingOccurrencesOfString:@"`([^`]+)`" withString:@"<code>$1</code>" options:NSRegularExpressionSearch range:NSMakeRange(0, p.length)];
-            p = [p stringByReplacingOccurrencesOfString:@"\\*\\*([^*]+)\\*\\*" withString:@"<strong>$1</strong>" options:NSRegularExpressionSearch range:NSMakeRange(0, p.length)];
-            [body appendFormat:@"<p>%@</p>\n", p];
-        }
-        (void)hRange;
-    }
-    if (inList) {
-        [body appendString:@"</ul>"];
-    }
-    const BOOL light = !(self.effectiveAppearance ?: NSApp.effectiveAppearance).it_isDark;
-    NSString *bg = light ? @"#f6f6f4" : @"#18181b";
-    NSString *fg = light ? @"#1c1c1a" : @"#e9e5d8";
-    NSString *dim = light ? @"#6a675e" : @"#8a8578";
-    NSString *codeBg = light ? @"#eceae4" : @"#101010";
-    return [NSString stringWithFormat:
-            @"<!doctype html><html><head><meta charset='utf-8'>"
-            @"<style>html,body{margin:0;padding:16px 18px 32px;background:%@;color:%@;"
-            @"font:13px/1.55 -apple-system,BlinkMacSystemFont,sans-serif;}"
-            @"h1,h2,h3{font-weight:600;letter-spacing:-0.02em;margin:1.2em 0 0.4em;}"
-            @"h1{font-size:22px;}h2{font-size:16px;}h3{font-size:13px;color:%@;}"
-            @"p{margin:0 0 0.7em;}ul{margin:0 0 0.8em;padding-left:1.2em;}"
-            @"code{font:12px ui-monospace,SF Mono,Menlo,monospace;background:%@;padding:1px 4px;border-radius:3px;}"
-            @"pre{background:%@;padding:12px;border-radius:6px;overflow:auto;}"
-            @"pre code{background:none;padding:0;}hr{border:none;border-top:1px solid %@;margin:16px 0;}"
-            @"::-webkit-scrollbar{width:6px;height:6px;}::-webkit-scrollbar-thumb{background:%@;border-radius:3px;}"
-            @"::-webkit-scrollbar-track{background:transparent;}"
-            @"</style></head><body>%@</body></html>",
-            bg, fg, dim, codeBg, codeBg, dim, dim, body];
 }
 
 - (void)loadTextIntoEditorEditable:(BOOL)editable {
