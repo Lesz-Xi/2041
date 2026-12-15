@@ -1,6 +1,10 @@
 /**
  * Records one live turn per agent as a test fixture
- * (docs/plans/2026-12-15-chat-mode.md, Phase 2): SUMI_LIVE=1 node scripts/record.ts [twin-sparrow] [claude]
+ * (docs/plans/2026-12-15-chat-mode.md, Phases 2 and 4b):
+ * SUMI_LIVE=1 node scripts/record.ts [twin-sparrow] [claude] [codex]
+ *
+ * Codex's recording also asks for the thread's history after the turn, so
+ * one fixture covers a live turn and a reopened chat.
  *
  * SUMI_RECORD_MODEL picks a model (Twin-Sparrow's "provider/id" or Claude's
  * alias), and SUMI_RECORD_NAME the fixture's name (default: the agent's).
@@ -23,6 +27,8 @@ import type { HostEvent } from "../src/events.ts";
 import { ClaudeNormalizer, type ClaudeEntry } from "../src/normalize/claude.ts";
 import { TwinSparrowNormalizer, type TwinSparrowEntry } from "../src/normalize/twin-sparrow.ts";
 import { ClaudeSession } from "../src/sessions/claude.ts";
+import { CodexNormalizer, type CodexEntry } from "../src/normalize/codex.ts";
+import { CodexSession } from "../src/sessions/codex.ts";
 import { TwinSparrowSession } from "../src/sessions/twin-sparrow.ts";
 import type { AgentSession } from "../src/sessions/types.ts";
 
@@ -167,11 +173,80 @@ function trimClaude(message: Obj): Obj | null {
   }
 }
 
+/** Codex items, cut to what the normalizer reads. */
+function trimCodexItem(item: Obj | null): Obj | null {
+  if (!item) {
+    return null;
+  }
+  const kept = pick(item, ["type", "id", "status", "command", "commandActions", "exitCode", "text", "summary", "startedAtMs", "completedAtMs", "server", "tool", "arguments", "error", "query", "content"]);
+  if (item.aggregatedOutput !== undefined) {
+    kept.aggregatedOutput = clip(item.aggregatedOutput);
+  }
+  if (Array.isArray(item.changes)) {
+    kept.changes = item.changes.map((c) => clip(pick(obj(c), ["path", "kind", "diff"])));
+  }
+  if (item.result !== undefined) {
+    kept.result = clip(item.result);
+  }
+  return kept;
+}
+
+/** Codex lines, cut to what the normalizer reads; null drops the line. */
+function trimCodex(line: unknown): unknown {
+  const l = obj(line);
+  if (!l) {
+    return null;
+  }
+  const params = obj(l.params);
+  if (l.method === undefined) {
+    if (l.error) {
+      return pick(l, ["id", "answers", "error"]);
+    }
+    const result = obj(l.result);
+    if (l.answers === "thread/start" || l.answers === "thread/resume") {
+      return { ...pick(l, ["id", "answers"]), result: { model: result?.model, thread: pick(obj(result?.thread), ["id"]) } };
+    }
+    if (l.answers === "thread/read") {
+      const turns = Array.isArray(obj(result?.thread)?.turns) ? (obj(result?.thread)?.turns as unknown[]) : [];
+      const kept = turns.map((t) => {
+        const turn = obj(t);
+        return { ...pick(turn, ["id", "status", "error", "startedAt", "completedAt", "durationMs"]), items: ((turn?.items as unknown[]) ?? []).map((i) => trimCodexItem(obj(i))) };
+      });
+      return { ...pick(l, ["id", "answers"]), result: { thread: { turns: kept } } };
+    }
+    return null;
+  }
+  switch (l.method) {
+    case "turn/started":
+      return { method: l.method, params: { turn: pick(obj(params?.turn), ["id"]) } };
+    case "turn/completed":
+      return { method: l.method, params: { turn: pick(obj(params?.turn), ["id", "status", "error", "startedAt", "completedAt", "durationMs"]) } };
+    case "item/started":
+    case "item/completed":
+      return { method: l.method, params: { item: trimCodexItem(obj(params?.item)) } };
+    case "item/agentMessage/delta":
+    case "item/reasoning/summaryTextDelta":
+    case "item/reasoning/textDelta":
+    case "item/commandExecution/outputDelta":
+      return { method: l.method, params: clip(pick(params, ["itemId", "delta"])) };
+    case "thread/tokenUsage/updated":
+      return { method: l.method, params: { tokenUsage: { last: obj(obj(params?.tokenUsage)?.last) } } };
+    case "error":
+      return { method: l.method, params: { error: pick(obj(params?.error), ["message"]), willRetry: params?.willRetry } };
+    case "item/commandExecution/requestApproval":
+      return { id: l.id, method: l.method, params: pick(params, ["itemId", "command", "commandActions", "reason", "availableDecisions"]) };
+    case "item/fileChange/requestApproval":
+      return { id: l.id, method: l.method, params: pick(params, ["itemId", "reason"]) };
+    default:
+      return null;
+  }
+}
+
 function scrub(text: string, scratch: string): string {
   return text.split(scratch).join(SCRATCH).split(homedir()).join(HOME);
 }
 
-async function record(agent: "twin-sparrow" | "claude"): Promise<void> {
+async function record(agent: "twin-sparrow" | "claude" | "codex"): Promise<void> {
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), "sumi-record-")));
   writeFileSync(join(scratch, "README.md"), "# Notes\n\nA scratch folder for Sumi's agent host.\n");
   writeFileSync(join(scratch, "plan.md"), "- [ ] try the host\n");
@@ -197,7 +272,12 @@ async function record(agent: "twin-sparrow" | "claude"): Promise<void> {
         console.error(`${agent}: ${allowed ? "allowing" : "refusing"} ${event.tool} ${event.command ?? event.path ?? ""}`);
         setTimeout(() => session?.answer(event.id, allowed ? "once" : "deny"), 50);
       }
-      if (event.type === "turn.finished" || event.type === "session.ended" || event.type === "error") {
+      if (agent === "codex" && event.type === "turn.finished") {
+        // Then the reopened chat: the thread's history, as Codex keeps it.
+        setTimeout(() => session?.history(), 300);
+        return;
+      }
+      if (event.type === "turn.finished" || event.type === "history" || event.type === "session.ended" || event.type === "error") {
         clearTimeout(timer);
         resolve();
       }
@@ -214,6 +294,25 @@ async function record(agent: "twin-sparrow" | "claude"): Promise<void> {
           onEntry: (entry: TwinSparrowEntry) => {
             if (entry.kind === "rpc") {
               const trimmed = trimTwinSparrow(entry.line);
+              if (trimmed !== null) {
+                entries.push({ kind: "rpc", at: entry.at - started, line: trimmed });
+              }
+            } else {
+              keep(entry);
+            }
+          },
+        },
+        context,
+      );
+    } else if (agent === "codex") {
+      session = new CodexSession(
+        {
+          session: "s1",
+          cwd: scratch,
+          ...(process.env.SUMI_RECORD_MODEL ? { model: process.env.SUMI_RECORD_MODEL } : {}),
+          onEntry: (entry: CodexEntry) => {
+            if (entry.kind === "rpc") {
+              const trimmed = trimCodex(entry.line);
               if (trimmed !== null) {
                 entries.push({ kind: "rpc", at: entry.at - started, line: trimmed });
               }
@@ -254,7 +353,8 @@ async function record(agent: "twin-sparrow" | "claude"): Promise<void> {
   const raw = scrub(entries.map((e) => JSON.stringify(e)).join("\n"), scratch);
   // The expected events are the scrubbed transcript replayed, so the fixture
   // agrees with itself; the live run must have given the same sequence.
-  const normalizer = agent === "claude" ? new ClaudeNormalizer("s1") : new TwinSparrowNormalizer("s1", SCRATCH);
+  const normalizer =
+    agent === "claude" ? new ClaudeNormalizer("s1") : agent === "codex" ? new CodexNormalizer("s1", SCRATCH) : new TwinSparrowNormalizer("s1", SCRATCH);
   const replayed = raw.split("\n").filter(Boolean).flatMap((line) => normalizer.accept(JSON.parse(line)));
   const sequence = (list: HostEvent[]) => list.map((e) => e.type).join(",");
   if (sequence(replayed) !== sequence(events)) {
@@ -272,7 +372,7 @@ if (process.env.SUMI_LIVE !== "1") {
   console.error("Records a live turn per agent, using each agent's default model. Run with SUMI_LIVE=1.");
   process.exit(2);
 }
-const which = process.argv.slice(2).filter((a): a is "twin-sparrow" | "claude" => a === "twin-sparrow" || a === "claude");
+const which = process.argv.slice(2).filter((a): a is "twin-sparrow" | "claude" | "codex" => a === "twin-sparrow" || a === "claude" || a === "codex");
 for (const agent of which.length ? which : (["twin-sparrow", "claude"] as const)) {
   await record(agent);
 }

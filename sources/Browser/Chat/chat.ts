@@ -395,6 +395,15 @@ const SumiChatModel = (() => {
     return texts;
   }
 
+  /**
+   * Whether a line is drawn. While a card asks, a step that hasn't finished
+   * isn't: its title says what it did ("Ran", "Wrote"), and it hasn't done it
+   * yet. The card stands in for it until it's answered.
+   */
+  function shown(turn: ChatTurn, item: ChatItem): boolean {
+    return !(item.kind === "step" && item.status === "running" && turn.permission);
+  }
+
   /** What the card asks. */
   function question(permission: ChatPermission): string {
     return permission.toolKind === "shell"
@@ -506,7 +515,7 @@ const SumiChatModel = (() => {
     return { changed: f.changed, ran: f.ran.length, ms: f.ms };
   }
 
-  return { create, apply, request, answer, unqueue, groups, summarize, receipt, seconds, live, isWorking, question, status };
+  return { create, apply, request, answer, unqueue, groups, summarize, receipt, seconds, live, isWorking, shown, question, status };
 })();
 
 // ── The view ──────────────────────────────────────────────────────────────
@@ -765,6 +774,9 @@ function sumiChatView(): void {
       if (open) {
         const lines = el("div", "lines");
         for (const item of part.items) {
+          if (!SumiChatModel.shown(turn, item)) {
+            continue;
+          }
           if (item.kind === "step") {
             lines.append(drawStep(turn, item, live));
           } else if (item.kind === "thinking") {
@@ -1009,7 +1021,7 @@ function sumiChatView(): void {
         state.status = "missing";
         state.notice = `The folder this chat works in isn't there any more${typeof i.cwd === "string" ? `: ${i.cwd}` : ""}.`;
       } else {
-        state.agent = i.agent === "claude" ? "Claude" : "Twin-Sparrow";
+        state.agent = i.agent === "claude" ? "Claude" : i.agent === "codex" ? "Codex" : "Twin-Sparrow";
         state.cwd = typeof i.cwd === "string" ? i.cwd : "";
         state.folder = typeof i.folder === "string" ? i.folder : "";
         placeEl.textContent = state.folder ? `This Mac · ${state.folder}` : "This Mac";

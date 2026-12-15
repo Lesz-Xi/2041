@@ -47,6 +47,35 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // ── The model, against the recordings ─────────────────────────────────────
 
+test("a Codex turn: a step the card asks about isn't drawn as done", () => {
+  // Found live: Codex starts a command, then asks, so the trail said "Ran …"
+  // above "Run this command?". Claude did the same with "Wrote …".
+  const M = model();
+  const state = M.create();
+  M.request(state, "Run ls, then write notes.txt.");
+  let now = 1_000_000;
+  let asked = 0;
+  for (const event of fixture("codex")) {
+    M.apply(state, event, now);
+    now += 1000;
+    if (event.type === "permission.requested") {
+      asked += 1;
+      const turn = state.turns[0];
+      const running = turn.items.filter((item) => item.kind === "step" && item.status === "running");
+      assert.equal(running.length, 1);
+      assert.equal(M.shown(turn, running[0]), false, "while the card asks, the step it asks about isn't drawn");
+      assert.equal(M.answer(state, asked === 1 ? "once" : "deny"), event.id);
+      assert.equal(M.shown(turn, running[0]), true, "answered, it is");
+    }
+  }
+  const turn = state.turns[0];
+  assert.equal(asked, 2);
+  const steps = turn.items.filter((item) => item.kind === "step");
+  assert.deepEqual(plain(steps.map((s) => [s.title, s.status])), [["Listed", "ok"], ["Ran", "failed"]]);
+  assert.equal(turn.finished.ok, false, "declined, the turn stops");
+  assert.ok(turn.items.every((item) => M.shown(turn, item)), "nothing is hidden once nothing asks");
+});
+
 test("a Claude turn: the trail, the question, the answer and the receipt", () => {
   const M = model();
   // The user answers the card the moment it appears.
@@ -336,7 +365,7 @@ test("found in WebKit: a hidden banner stays hidden; the agent is named; a quest
   // .stopped sets display: flex, which beat the hidden attribute: the banner showed on every new chat.
   assert.match(css, /\[hidden\] \{\n  display: none !important;\n\}/);
   const ts = read("sources/Browser/Chat/chat.ts");
-  assert.match(ts, /state\.agent = i\.agent === "claude" \? "Claude" : "Twin-Sparrow";/, "the record's agent, not a constant");
+  assert.match(ts, /state\.agent = i\.agent === "claude" \? "Claude" : i\.agent === "codex" \? "Codex" : "Twin-Sparrow";/, "the record's agent, not a constant");
   assert.match(ts, /`\$\{state\.agent\} · \$\{state\.model\.split\("\/"\)\.pop\(\)\}`/);
   assert.match(ts, /const live = !turn\.finished && turn\.startedAt > 0 && !turn\.permission;/, "waiting on the user isn't working");
   assert.match(ts, /item\.toolKind !== "edit"/, "a finished edit shows its file, not the tool's raw result");
@@ -517,6 +546,17 @@ test("a new chat asks which agent, of those this build can run", () => {
   const store = read("sources/Browser/Chat/iTermChatStore.swift");
   assert.match(store, /var agents = \["twin-sparrow"\]/);
   assert.match(store, /agent-host\/node_modules\/@anthropic-ai\/claude-agent-sdk\/sdk\.mjs/, "Claude only when the app carries its SDK");
+  assert.match(store, /if iTermChatAgents\.isInstalled\("codex"\) \{\s+agents\.append\("codex"\)/, "Codex only when it's installed");
+  assert.match(store, /static let agents: Set<String> = \["twin-sparrow", "claude", "codex"\]/);
+  assert.match(rail, /@"codex": @\{ @"id": @"codex", @"label": @"Codex", @"iconResource": @"codex", @"symbol": @"cube" \}/);
+});
+
+test("a chat asks for its record's model, or none", () => {
+  // Codex's default is its most capable model; a chat can name a cheaper one.
+  const store = read("sources/Browser/Chat/iTermChatStore.swift");
+  assert.match(store, /var model: String\?/);
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /if let model = record\.model \{\s+command\["model"\] = model\s+\}/);
 });
 
 test("the app carries Claude's SDK from the local install, never from git", () => {
@@ -539,15 +579,18 @@ test("the app carries Claude's SDK from the local install, never from git", () =
   assert.match(ignored, /^agent-host\/bundled\/@anthropic-ai\/claude-agent-sdk\/$/m, "the SDK (all rights reserved) isn't committed");
 });
 
-test("Settings says which chat agents are ready, and signs Claude in by typing, not running", () => {
+test("Settings says which chat agents are ready, and signs Claude and Codex in by typing, not running", () => {
   const settings = read("sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift");
   assert.match(settings, /return chatAgentRows\(\) \+ agentCommandRows\(\) \+ agentRoomsRows\(\)/);
-  assert.match(settings, /control: \.action\("Sign In…"\), meta: "Not signed in",\s+perform: \{ Self\.typeInNewTerminal\("claude auth login"\) \}/);
+  assert.match(settings, /control: \.action\("Sign In…"\), meta: "Not signed in",\s+perform: \{ typeInNewTerminal\(signIn\) \}/);
+  assert.match(settings, /title: "Claude",[^)]*signIn: "claude auth login"\)/);
+  assert.match(settings, /title: "Codex",[^)]*signIn: "codex login"\)/);
   assert.match(settings, /terminal\.openTerminalTab\(inDirectory: NSHomeDirectory\(\), typing: command\)/);
   assert.match(settings, /iTermChatAgents\.didChangeNotification/, "a check's answer redraws the page");
   const agents = read("sources/Browser/Chat/iTermChatAgents.swift");
   assert.match(agents, /Self\.run\("claude auth status --json"\)/, "asked of the CLI");
-  assert.doesNotMatch(agents.replace(/\/\/[^\n]*/g, ""), /email|\.claude\/|auth\.json/, "keeps no email, reads no file");
+  assert.match(agents, /Self\.run\("codex login status 2>&1"\)/, "Codex answers on stderr");
+  assert.doesNotMatch(agents.replace(/\/\/[^\n]*/g, ""), /email|\.claude\/|\.codex\/|auth\.json/, "keeps no email, reads no file");
 });
 
 test("every page showing a chat hears it; the conversation stops when none does", () => {

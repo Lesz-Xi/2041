@@ -20,11 +20,13 @@ struct iTermChatRecord: Codable, Equatable {
     var created: Date
     /// session.started's `resume`: the agent's token for continuing.
     var resume: String?
+    /// The model the chat asks for; nil for the agent's own default.
+    var model: String?
 }
 
 @objc(iTermChatStore)
 final class iTermChatStore: NSObject {
-    static let agents: Set<String> = ["twin-sparrow", "claude"]
+    static let agents: Set<String> = ["twin-sparrow", "claude", "codex"]
 
     /// Overridden by tests; Application Support/Chats otherwise.
     static var directoryOverride: URL?
@@ -56,10 +58,16 @@ final class iTermChatStore: NSObject {
         guard let record = try? decoder.decode(iTermChatRecord.self, from: data),
               record.id == id,
               agents.contains(record.agent),
-              record.cwd.hasPrefix("/") else {
+              record.cwd.hasPrefix("/"),
+              record.model.map(isModelName) ?? true else {
             return nil
         }
         return record
+    }
+
+    /// A model's name as agents write them ("gpt-6.1-terra", "claude-opus-5-5").
+    static func isModelName(_ name: String) -> Bool {
+        return name.range(of: #"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}\z"#, options: .regularExpression) != nil
     }
 
     @discardableResult
@@ -82,7 +90,8 @@ final class iTermChatStore: NSObject {
 
     /// The agents a new chat can use in this build, in menu order: Twin-Sparrow
     /// always; Claude when the app carries its Agent SDK (a build step copies
-    /// it from agent-host/node_modules; docs/plans/2026-12-15-chat-mode.md, Phase 4).
+    /// it from agent-host/node_modules); Codex when codex is installed
+    /// (docs/plans/2026-12-15-chat-mode.md, Phase 4).
     @objc static func availableAgents() -> [String] {
         var agents = ["twin-sparrow"]
         if let resources = Bundle.main.resourceURL {
@@ -90,6 +99,9 @@ final class iTermChatStore: NSObject {
             if FileManager.default.fileExists(atPath: sdk.path) {
                 agents.append("claude")
             }
+        }
+        if iTermChatAgents.isInstalled("codex") {
+            agents.append("codex")
         }
         return agents
     }

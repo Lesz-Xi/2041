@@ -18,6 +18,7 @@ const lines = (path) =>
 
 const { ClaudeNormalizer } = await import(here("src/normalize/claude.ts"));
 const { TwinSparrowNormalizer, isUnanswerableDialog, PERMISSION_TITLE } = await import(here("src/normalize/twin-sparrow.ts"));
+const { CodexNormalizer, codexDecision, innerCommand, commandOf, isUnanswerableRequest } = await import(here("src/normalize/codex.ts"));
 const { parseCommand, previewOutput, firstLine } = await import(here("src/events.ts"));
 const { describeTool } = await import(here("src/tools.ts"));
 const { Host } = await import(here("src/host.ts"));
@@ -37,6 +38,7 @@ for (const [name, make] of [
   ["claude", () => new ClaudeNormalizer("s1")],
   ["twin-sparrow-usage-limit", () => new TwinSparrowNormalizer("s1", "/tmp/sumi-scratch")],
   ["twin-sparrow-prompt-refused", () => new TwinSparrowNormalizer("s1", "/tmp/sumi-scratch")],
+  ["codex", () => new CodexNormalizer("s1", "/tmp/sumi-scratch")],
 ]) {
   test(`the recorded ${name} turn replays to the events it gave live`, () => {
     assert.deepEqual(replay(make(), lines(`fixtures/${name}.jsonl`)), lines(`fixtures/${name}.events.jsonl`));
@@ -154,7 +156,7 @@ test("commands from the app are held to their shape", () => {
     cwd: "/w",
   });
   assert.equal(parseCommand({ type: "session.start", session: "a", agent: "claude", cwd: "relative" }), null);
-  assert.equal(parseCommand({ type: "session.start", session: "a", agent: "codex", cwd: "/w" }), null);
+  assert.equal(parseCommand({ type: "session.start", session: "a", agent: "gemini", cwd: "/w" }), null, "an agent Sumi doesn't drive");
   assert.equal(parseCommand({ type: "permission.answer", session: "a", id: "p", decision: "always" }), null);
   assert.deepEqual(parseCommand({ type: "permission.answer", session: "a", id: "p", decision: "deny", note: "not that" }), {
     type: "permission.answer",
@@ -337,7 +339,7 @@ test("the gate asks before commands and file changes, shows no contents, and fai
 });
 
 test("fixtures hold nothing private about the Mac they were recorded on", () => {
-  const files = ["claude", "twin-sparrow-usage-limit", "twin-sparrow-prompt-refused"].flatMap((name) => [`${name}.jsonl`, `${name}.events.jsonl`]);
+  const files = ["claude", "twin-sparrow-usage-limit", "twin-sparrow-prompt-refused", "codex"].flatMap((name) => [`${name}.jsonl`, `${name}.events.jsonl`]);
   for (const file of [...files, "twin-sparrow-history.json", "claude-history.json"]) {
     const text = readFileSync(here(`fixtures/${file}`), "utf8");
     assert.doesNotMatch(text, /\/Users\/(?!me\b)|\/private\/|\/var\/folders|sk-ant|Bearer |AWS_/, file);
@@ -468,9 +470,100 @@ test("Claude's history comes from its own code: Sumi never opens ~/.claude", () 
   assert.match(session, /getSessionMessages\(resume, \{ dir: this\.options\.cwd \}\)/);
   // Code, not comments: the comments say what is never read.
   const code = (text) => text.replace(/\/\*[^]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-  for (const file of ["src/sessions/claude.ts", "src/sessions/twin-sparrow.ts", "src/main.ts", "src/host.ts"]) {
+  for (const file of ["src/sessions/claude.ts", "src/sessions/twin-sparrow.ts", "src/sessions/codex.ts", "src/main.ts", "src/host.ts"]) {
     assert.doesNotMatch(code(read(file)), /\.claude\/|auth\.json|credentials|readFile|node:fs/, `${file} reads no agent's files`);
   }
+});
+
+// ── Codex (Phase 4b): its app-server, as Sumi's events ────────────────────
+
+test("Codex, live on gpt-6.1-terra: a listed folder, a refused command, and its history", () => {
+  const events = lines("fixtures/codex.events.jsonl");
+  const [started] = only(events, "session.started");
+  assert.equal(started.agent, "codex");
+  assert.equal(started.model, "gpt-6.1-terra", "recorded on an inexpensive model");
+  assert.equal(started.resume, started.agentSession, "the thread id continues it");
+  const asks = only(events, "permission.requested");
+  assert.deepEqual(asks.map((a) => a.command), ["ls", "printf hello > notes.txt"], "the command as Codex parsed it, not its shell wrapper");
+  assert.ok(asks.every((a) => a.canRemember === false), "Codex offered no 'for this session' here");
+  const [listed] = only(events, "tool.started");
+  assert.deepEqual([listed.kind, listed.title, listed.target], ["read", "Listed", "."]);
+  const [finished] = only(events, "turn.finished");
+  assert.equal(finished.ok, false, "refusing a command cancels Codex's turn");
+  assert.deepEqual(finished.ran, [], "a refused command never ran");
+  const [history] = only(events, "history");
+  const restored = history.entries.map((entry) => entry.event);
+  assert.equal(types(restored)[0], "turn.started");
+  assert.match(restored[0].request, /run `ls` in this folder/);
+  assert.ok(history.entries.every((entry) => entry.at > 1e12), "Codex keeps real times, in milliseconds");
+});
+
+test("a Codex approval is answered with a decision Codex offered", () => {
+  const offered = ["accept", { acceptWithExecpolicyAmendment: { execpolicy_amendment: ["pwd"] } }, "cancel"];
+  assert.equal(codexDecision(offered, "once"), "accept");
+  assert.equal(codexDecision(offered, "project"), "accept", "no 'for this session': once, never Codex's global rules");
+  assert.equal(codexDecision(offered, "deny"), "cancel", "no 'decline' offered: cancel");
+  const full = ["accept", "acceptForSession", "decline", "cancel"];
+  assert.equal(codexDecision(full, "project"), "acceptForSession");
+  assert.equal(codexDecision(full, "deny"), "decline");
+  assert.equal(codexDecision(null, "project"), "acceptForSession", "a file change takes the usual set");
+  const normalizer = new CodexNormalizer("s1", "/w");
+  normalizer.accept({ kind: "rpc", at: 1, line: { method: "turn/started", params: { turn: { id: "t1" } } } });
+  const [ask] = normalizer.accept({ kind: "rpc", at: 2, line: { id: 7, method: "item/commandExecution/requestApproval", params: { itemId: "c1", command: "/bin/zsh -lc ls", availableDecisions: full } } });
+  assert.equal(ask.id, "7");
+  assert.equal(ask.canRemember, true);
+  assert.deepEqual(normalizer.answer("7", "project"), { id: 7, result: { decision: "acceptForSession" } }, "the answer goes back with Codex's own id");
+  assert.equal(normalizer.answer("7", "once"), null, "answered once");
+});
+
+test("a Codex file change asks about its files, and counts them only once made", () => {
+  const normalizer = new CodexNormalizer("s1", "/w");
+  const rpc = (line, at = 1) => normalizer.accept({ kind: "rpc", at, line });
+  rpc({ method: "turn/started", params: { turn: { id: "t1" } } });
+  const change = { type: "fileChange", id: "f1", status: "inProgress", changes: [{ path: "/w/a.md", kind: { type: "add" }, diff: "+hi" }, { path: "/w/b.md", kind: { type: "update", move_path: null }, diff: "-a\n+b" }] };
+  const [step] = rpc({ method: "item/started", params: { item: change } });
+  assert.deepEqual([step.kind, step.title, step.target], ["edit", "Wrote", "/w/a.md and 1 more"]);
+  const [ask] = rpc({ id: 3, method: "item/fileChange/requestApproval", params: { itemId: "f1", reason: "notes" } });
+  assert.deepEqual([ask.kind, ask.path, ask.reason, ask.canRemember], ["edit", "/w/a.md and 1 more", "notes", true]);
+  rpc({ method: "item/completed", params: { item: { ...change, status: "completed" } } });
+  rpc({ method: "item/agentMessage/delta", params: { itemId: "m1", delta: "Done." } });
+  rpc({ method: "item/completed", params: { item: { type: "agentMessage", id: "m1", text: "Done." } } });
+  rpc({ method: "item/started", params: { item: { type: "reasoning", id: "r1" } } });
+  rpc({ method: "item/completed", params: { item: { type: "reasoning", id: "r1", summary: [], startedAtMs: 5, completedAtMs: 9 } } });
+  const [finished] = rpc({ method: "turn/completed", params: { turn: { id: "t1", status: "completed", error: null } } });
+  assert.deepEqual(finished.changed, ["/w/a.md", "/w/b.md"]);
+  assert.equal(finished.ok, true);
+});
+
+test("words, thoughts and errors from Codex become the chat's", () => {
+  const normalizer = new CodexNormalizer("s1", "/w");
+  const rpc = (line, at = 1) => normalizer.accept({ kind: "rpc", at, line });
+  assert.deepEqual(rpc({ method: "error", params: { error: { message: "Signed out." }, willRetry: false } }), [{ type: "error", session: "s1", message: "Signed out." }]);
+  assert.deepEqual(rpc({ method: "error", params: { error: { message: "Busy" }, willRetry: true } }), [], "a retry isn't a failure yet");
+  rpc({ method: "turn/started", params: { turn: { id: "t1" } } });
+  assert.deepEqual(rpc({ method: "error", params: { error: { message: "x" }, willRetry: false } }), [], "in a turn, turn/completed says why");
+  assert.deepEqual(types(rpc({ method: "item/reasoning/summaryTextDelta", params: { itemId: "r1", delta: "Look first." } }, 10)), ["thinking.delta"]);
+  const [done] = rpc({ method: "item/completed", params: { item: { type: "reasoning", id: "r1", summary: ["Look first."], startedAtMs: 10, completedAtMs: 1210 } } });
+  assert.deepEqual([done.type, done.ms], ["thinking.done", 1200]);
+  // A message Codex never streamed comes whole.
+  assert.deepEqual(rpc({ method: "item/completed", params: { item: { type: "agentMessage", id: "m9", text: "All at once." } } }).map((e) => e.text), ["All at once."]);
+  const [failed] = rpc({ method: "turn/completed", params: { turn: { id: "t1", status: "failed", error: { message: "Rate limited." } } } });
+  assert.deepEqual([failed.ok, failed.error], [false, "Rate limited."]);
+});
+
+test("Codex's shell wrapper comes off; requests Sumi can't answer are refused", () => {
+  assert.equal(innerCommand("/bin/zsh -lc ls"), "ls");
+  assert.equal(innerCommand('/bin/zsh -lc "ls -la"'), "ls -la");
+  assert.equal(innerCommand("/bin/bash -lc 'cat a b'"), "cat a b");
+  assert.equal(innerCommand("git status"), "git status");
+  assert.equal(commandOf({ command: "/bin/zsh -lc x", commandActions: [{ type: "unknown", command: "a" }, { type: "unknown", command: "b" }] }), "a && b");
+  assert.equal(isUnanswerableRequest({ id: 4, method: "item/tool/requestUserInput", params: {} }), 4);
+  assert.equal(isUnanswerableRequest({ id: 5, method: "item/commandExecution/requestApproval", params: {} }), null);
+  assert.equal(isUnanswerableRequest({ method: "turn/started", params: {} }), null, "a notification isn't a request");
+  assert.deepEqual(parseCommand({ type: "session.start", session: "a", agent: "codex", cwd: "/w" }), { type: "session.start", session: "a", agent: "codex", cwd: "/w" });
+  const session = read("src/sessions/codex.ts");
+  assert.match(session, /approvalPolicy: "untrusted",\s+sandbox: "workspace-write"/, "asks before commands; writes only in the chat's folder");
+  assert.match(session, /this\.early\.push\(text\)/, "a prompt written before Codex has its thread waits for it");
 });
 
 // ── The host process, end to end, with a stand-in Twin-Sparrow ────────────

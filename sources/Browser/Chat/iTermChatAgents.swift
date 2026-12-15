@@ -4,9 +4,10 @@
 //
 //  What Settings › Agents says about the agents a chat can use
 //  (docs/plans/2026-12-15-chat-mode.md, Phase 4): whether each is installed,
-//  where, and for Claude whether it is signed in. Sumi asks each CLI, the way
-//  a person would in a terminal, and keeps only the answer it shows; it never
-//  reads an agent's own files (~/.claude, Twin-Sparrow's auth.json).
+//  where, and for Claude and Codex whether it is signed in. Sumi asks each
+//  CLI, the way a person would in a terminal, and keeps only the answer it
+//  shows; it never reads an agent's own files (~/.claude, ~/.codex,
+//  Twin-Sparrow's auth.json).
 //
 
 import Foundation
@@ -18,10 +19,11 @@ final class iTermChatAgents: NSObject {
     /// Posted on the main queue when a check has an answer.
     @objc static let didChangeNotification = Notification.Name("iTermChatAgentsDidChange")
 
-    struct Claude: Equatable {
+    /// An agent that signs in: where it is, and whether it is signed in.
+    struct Agent: Equatable {
         var path: String?
         var signedIn: Bool
-        /// "claude.ai" or "API key", and the plan, when the CLI says.
+        /// How, when the CLI says: "claude.ai · max", "ChatGPT".
         var how: String?
     }
 
@@ -32,7 +34,8 @@ final class iTermChatAgents: NSObject {
     }
 
     private(set) var twinSparrow: State<String?> = .unknown
-    private(set) var claude: State<Claude> = .unknown
+    private(set) var claude: State<Agent> = .unknown
+    private(set) var codex: State<Agent> = .unknown
     private var checkedAt: Date?
 
     /// Checks again if the last answer is more than `age` seconds old.
@@ -43,14 +46,18 @@ final class iTermChatAgents: NSObject {
         checkedAt = Date()
         twinSparrow = .checking
         claude = .checking
+        codex = .checking
         DispatchQueue.global(qos: .utility).async {
             let tws = Self.run("command -v tws")
             let claudePath = Self.run("command -v claude")
             let status = claudePath.flatMap { _ in Self.run("claude auth status --json") }
             let claude = Self.claude(path: claudePath, statusJSON: status)
+            let codexPath = Self.run("command -v codex")
+            let codex = Self.codex(path: codexPath, statusText: codexPath.flatMap { _ in Self.run("codex login status 2>&1") })
             DispatchQueue.main.async {
                 iTermChatAgents.shared.twinSparrow = .known(tws)
                 iTermChatAgents.shared.claude = .known(claude)
+                iTermChatAgents.shared.codex = .known(codex)
                 NotificationCenter.default.post(name: Self.didChangeNotification, object: nil)
             }
         }
@@ -58,19 +65,42 @@ final class iTermChatAgents: NSObject {
 
     /// The parts of `claude auth status --json` Settings shows. The rest (the
     /// account's email, organisation, directories) is not kept.
-    static func claude(path: String?, statusJSON: String?) -> Claude {
+    static func claude(path: String?, statusJSON: String?) -> Agent {
         guard let path else {
-            return Claude(path: nil, signedIn: false, how: nil)
+            return Agent(path: nil, signedIn: false, how: nil)
         }
         guard let data = statusJSON?.data(using: .utf8),
               let status = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            return Claude(path: path, signedIn: false, how: nil)
+            return Agent(path: path, signedIn: false, how: nil)
         }
         let signedIn = status["loggedIn"] as? Bool ?? false
         let method = (status["authMethod"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let plan = (status["subscriptionType"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let how = [method, plan].compactMap { $0 }.joined(separator: " · ")
-        return Claude(path: path, signedIn: signedIn, how: how.isEmpty ? nil : how)
+        return Agent(path: path, signedIn: signedIn, how: how.isEmpty ? nil : how)
+    }
+
+    /// What `codex login status` says on stderr ("Logged in using ChatGPT"),
+    /// kept as signed in and how; a line with an address in it says nothing.
+    static func codex(path: String?, statusText: String?) -> Agent {
+        guard let path else {
+            return Agent(path: nil, signedIn: false, how: nil)
+        }
+        let lines = statusText?.split(separator: "\n").map(String.init) ?? []
+        guard let line = lines.first(where: { $0.hasPrefix("Logged in") }), !line.contains("@") else {
+            return Agent(path: path, signedIn: false, how: nil)
+        }
+        let how = line.components(separatedBy: " using ").dropFirst().first?.trimmingCharacters(in: .whitespaces)
+        return Agent(path: path, signedIn: true, how: how.flatMap { $0.isEmpty ? nil : $0 })
+    }
+
+    /// Whether `command` is installed where agents usually are, without a
+    /// shell: quick enough for a menu. Settings' check asks a login shell.
+    static func isInstalled(_ command: String) -> Bool {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let folders = ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/.npm-global/bin",
+                       "\(home)/.bun/bin", "\(home)/.volta/bin", "\(home)/.cargo/bin"]
+        return folders.contains { FileManager.default.isExecutableFile(atPath: "\($0)/\(command)") }
     }
 
     /// One line from a login shell (the PATH a terminal has), or nil on failure.

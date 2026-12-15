@@ -216,6 +216,9 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         if let resume = record.resume {
             command["resume"] = resume
         }
+        if let model = record.model {
+            command["model"] = model
+        }
         if !iTermAgentHost.shared.send(command) {
             receive(["type": "host.stopped", "session": chatID, "reason": "The agent host couldn't start."])
             return
