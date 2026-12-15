@@ -10510,6 +10510,7 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
         nodeRowsByProjectID[project.identifier] = [NSMutableArray array];
     }
     NSMutableArray<NSDictionary *> *unfiled = [NSMutableArray array];
+    iTermRoomsStore *rooms = [iTermRoomsStore shared];
 
     for (PTYTab *tab in [self workspaceAllTabs]) {
         NSString *projectID = tab.projectIdentifier;
@@ -10546,6 +10547,10 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
             if ([kind isEqualToString:@"agent"] &&
                 session.endAction != iTermSessionEndActionDefault) {
                 session.endAction = iTermSessionEndActionDefault;
+            }
+            // A tab working in a room is the room's: the room's row stands for it.
+            if ([rooms roomIdentifierContainingPath:cwd]) {
+                continue;
             }
             BOOL live = !session.exited;
             NSString *abbreviatedCwd = cwd.length ? [cwd stringByAbbreviatingWithTildeInPath] : @"";
@@ -10609,6 +10614,7 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
         : @"Aurelian";
     rail.sidebarWorkspaceName = workspaceName;
     rail.sidebarMcpDirectory = self.currentSession.currentLocalWorkingDirectory;
+    rail.sidebarRoomItems = [rooms sidebarRowsWithSessionStates:[PseudoTerminal workspaceRoomSessionStates]];
     [rail setSidebarProjectItems:projects
                    unfiledItems:[self workspaceSidebarRowsInRecentsOrder:unfiled]
                     nodesFilter:filter
@@ -10831,18 +10837,186 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
                                           liveArcs:[self workspaceLibraryLiveArcs]];
 }
 
-// Create: the rail's Create row, the icon strip and ⇧⌘N open the brief on the
-// active tab's folder, or close it.
-- (IBAction)toggleWorkspaceCreate:(id)sender {
-    (void)sender;
+// Where a brief can run: the registered projects, as {title, path}.
+- (NSArray<NSDictionary<NSString *, NSString *> *> *)workspaceCreateProjectChoices {
     NSMutableArray<NSDictionary<NSString *, NSString *> *> *projects = [NSMutableArray array];
     for (iTermAurelianProject *project in [iTermAurelianProjectsModel sharedInstance].orderedProjects) {
         if (project.path.length) {
             [projects addObject:@{ @"title": project.displayTitle ?: @"", @"path": project.path }];
         }
     }
-    [_contentView toggleWorkspaceCreateWithProjects:projects
+    return projects;
+}
+
+// Create: the rail's Create row, the icon strip and ⇧⌘N open the brief on the
+// active tab's folder, or close it.
+- (IBAction)toggleWorkspaceCreate:(id)sender {
+    (void)sender;
+    [_contentView toggleWorkspaceCreateWithProjects:[self workspaceCreateProjectChoices]
                                        activeFolder:self.currentSession.currentLocalWorkingDirectory];
+}
+
+#pragma mark Rooms
+
+// The Rooms header's +: the brief, in Room mode.
+- (void)workspaceRailViewDidRequestNewRoom:(iTermWorkspaceRailView *)railView {
+    (void)railView;
+    [_contentView showWorkspaceCreateForRoomWithProjects:[self workspaceCreateProjectChoices]
+                                            activeFolder:self.currentSession.currentLocalWorkingDirectory];
+}
+
+// What each room's tabs say, in every window: how many are live, and the
+// line of one that needs you. A tab is a room's when it works in its folder.
++ (NSDictionary<NSString *, NSDictionary *> *)workspaceRoomSessionStates {
+    iTermRoomsStore *rooms = [iTermRoomsStore shared];
+    NSMutableDictionary<NSString *, NSMutableDictionary *> *states = [NSMutableDictionary dictionary];
+    for (PseudoTerminal *term in [[iTermController sharedInstance] terminals]) {
+        for (PTYSession *session in term.allSessions) {
+            NSString *roomID = [rooms roomIdentifierContainingPath:session.currentLocalWorkingDirectory];
+            if (!roomID.length || !session.guid.length) {
+                continue;
+            }
+            NSMutableDictionary *state = states[roomID];
+            if (!state) {
+                state = [NSMutableDictionary dictionaryWithDictionary:@{ @"live": @0, @"waiting": @"" }];
+                states[roomID] = state;
+            }
+            const BOOL live = !session.exited;
+            if (live) {
+                state[@"live"] = @([state[@"live"] integerValue] + 1);
+            }
+            NSMutableDictionary *attention = [NSMutableDictionary dictionary];
+            [term workspaceSidebarAddAttentionToRow:attention guid:session.guid live:live];
+            if ([attention[@"attentionState"] isEqual:@"waiting"]) {
+                NSString *reason = [attention[@"attentionReason"] isKindOfClass:NSString.class] ? attention[@"attentionReason"] : @"";
+                state[@"waiting"] = reason.length ? reason : @"Needs you";
+            }
+        }
+    }
+    return states;
+}
+
+// A tab working in the room, this window first; nil when none is open.
+- (PTYSession *)workspaceRoomSession:(NSString *)roomID owner:(PseudoTerminal **)owner liveOnly:(BOOL)liveOnly {
+    iTermRoomsStore *rooms = [iTermRoomsStore shared];
+    NSMutableArray<PseudoTerminal *> *terms = [[[[iTermController sharedInstance] terminals] mutableCopy] autorelease];
+    [terms removeObject:self];
+    [terms insertObject:self atIndex:0];
+    for (PseudoTerminal *term in terms) {
+        for (PTYSession *session in term.allSessions) {
+            if (liveOnly && session.exited) {
+                continue;
+            }
+            if ([[rooms roomIdentifierContainingPath:session.currentLocalWorkingDirectory] isEqualToString:roomID]) {
+                if (owner) {
+                    *owner = term;
+                }
+                return session;
+            }
+        }
+    }
+    return nil;
+}
+
+// A room's row: go to a tab working in it, else open one there.
+- (void)workspaceRoomOpen:(NSString *)roomID {
+    NSDictionary *details = [[iTermRoomsStore shared] detailsForRoom:roomID];
+    NSString *workPath = [details[@"workPath"] isKindOfClass:NSString.class] ? details[@"workPath"] : nil;
+    if (!workPath.length) {
+        return;
+    }
+    PseudoTerminal *owner = nil;
+    PTYSession *session = [self workspaceRoomSession:roomID owner:&owner liveOnly:NO];
+    if (session && owner) {
+        [owner workspaceLibraryRevealSession:session];
+        return;
+    }
+    [self workspaceRailLaunchInDirectory:workPath command:nil];
+}
+
+- (NSMenuItem *)workspaceRoomMenuItem:(NSString *)title action:(SEL)action room:(NSString *)roomID {
+    NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle:title action:action keyEquivalent:@""] autorelease];
+    item.target = self;
+    item.representedObject = roomID;
+    return item;
+}
+
+- (NSMenu *)workspaceSidebarRoomMenuForIdentifier:(NSString *)roomID {
+    NSDictionary *details = [[iTermRoomsStore shared] detailsForRoom:roomID];
+    if (!details) {
+        return nil;
+    }
+    NSMenu *menu = [[[NSMenu alloc] initWithTitle:@"Room"] autorelease];
+    [menu addItem:[self workspaceRoomMenuItem:@"Open Terminal Here" action:@selector(workspaceRoomOpenTerminal:) room:roomID]];
+    if ([details[@"hasFinding"] boolValue]) {
+        [menu addItem:[self workspaceRoomMenuItem:@"Open Finding" action:@selector(workspaceRoomOpenFinding:) room:roomID]];
+    }
+    [menu addItem:[self workspaceRoomMenuItem:@"Reveal in Finder" action:@selector(workspaceRoomReveal:) room:roomID]];
+    [menu addItem:[self workspaceRoomMenuItem:@"Copy Path" action:@selector(workspaceRoomCopyPath:) room:roomID]];
+    [menu addItem:[NSMenuItem separatorItem]];
+    [menu addItem:[self workspaceRoomMenuItem:[details[@"finished"] boolValue] ? @"Mark as Not Finished" : @"Mark Finished"
+                                       action:@selector(workspaceRoomToggleFinished:)
+                                         room:roomID]];
+    [menu addItem:[self workspaceRoomMenuItem:@"Archive…" action:@selector(workspaceRoomArchive:) room:roomID]];
+    return menu;
+}
+
+- (NSString *)workspaceRoomDetail:(NSString *)key ofItem:(NSMenuItem *)sender {
+    NSString *roomID = [sender.representedObject isKindOfClass:NSString.class] ? sender.representedObject : nil;
+    id value = roomID ? [[iTermRoomsStore shared] detailsForRoom:roomID][key] : nil;
+    return [value isKindOfClass:NSString.class] ? value : nil;
+}
+
+- (void)workspaceRoomOpenTerminal:(NSMenuItem *)sender {
+    NSString *workPath = [self workspaceRoomDetail:@"workPath" ofItem:sender];
+    if (workPath.length) {
+        [self workspaceRailLaunchInDirectory:workPath command:nil];
+    }
+}
+
+- (void)workspaceRoomOpenFinding:(NSMenuItem *)sender {
+    NSString *path = [self workspaceRoomDetail:@"resultPath" ofItem:sender];
+    if (path.length && [[NSFileManager defaultManager] fileExistsAtPath:path]) {
+        [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:path]];
+    }
+}
+
+- (void)workspaceRoomReveal:(NSMenuItem *)sender {
+    NSString *path = [self workspaceRoomDetail:@"workPath" ofItem:sender];
+    if (path.length) {
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:path] ]];
+    }
+}
+
+- (void)workspaceRoomCopyPath:(NSMenuItem *)sender {
+    NSString *path = [self workspaceRoomDetail:@"workPath" ofItem:sender];
+    if (path.length) {
+        NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+        [pasteboard clearContents];
+        [pasteboard setString:path forType:NSPasteboardTypeString];
+    }
+}
+
+- (void)workspaceRoomToggleFinished:(NSMenuItem *)sender {
+    NSString *roomID = [sender.representedObject isKindOfClass:NSString.class] ? sender.representedObject : nil;
+    NSDictionary *details = roomID ? [[iTermRoomsStore shared] detailsForRoom:roomID] : nil;
+    if (!details) {
+        return;
+    }
+    [[iTermRoomsStore shared] setFinished:![details[@"finished"] boolValue] forRoom:roomID];
+    [self refreshWorkspaceSidebarListsForAllTerminals];
+}
+
+- (void)workspaceRoomArchive:(NSMenuItem *)sender {
+    NSString *roomID = [sender.representedObject isKindOfClass:NSString.class] ? sender.representedObject : nil;
+    if (!roomID.length) {
+        return;
+    }
+    const BOOL live = [self workspaceRoomSession:roomID owner:NULL liveOnly:YES] != nil;
+    __weak __typeof(self) weakSelf = self;
+    [iTermRoomActions archiveRoom:roomID window:self.window liveTabs:live completion:^{
+        [weakSelf refreshWorkspaceSidebarListsForAllTerminals];
+    }];
 }
 
 - (void)workspaceRailViewDidRequestCreate:(iTermWorkspaceRailView *)railView {
@@ -11014,6 +11188,10 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     didClickSidebarRowInSection:(NSString *)section
                      identifier:(NSString *)identifier {
     if (!identifier.length) {
+        return;
+    }
+    if ([section isEqualToString:@"room"]) {
+        [self workspaceRoomOpen:identifier];
         return;
     }
     if ([section isEqualToString:@"node"]) {
@@ -11200,6 +11378,9 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
         [self refreshWorkspaceSidebarListsForAllTerminals];
     } else if ([section isEqualToString:@"recents"]) {
         [self workspaceSidebarPlaceRecentsInOrder:identifiers];
+    } else if ([section isEqualToString:@"rooms"]) {
+        [[iTermRoomsStore shared] reorderRoomsWithIdentifiers:identifiers];
+        [self refreshWorkspaceSidebarListsForAllTerminals];
     }
 }
 
@@ -11218,6 +11399,8 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
         menu = [self workspaceSidebarProjectMenuForIdentifier:identifier];
     } else if ([section isEqualToString:@"node"]) {
         menu = [self workspaceSidebarNodeMenuForIdentifier:identifier];
+    } else if ([section isEqualToString:@"room"]) {
+        menu = [self workspaceSidebarRoomMenuForIdentifier:identifier];
     }
     if (menu) {
         [self popUpWorkspaceSidebarMenu:menu atScreenRect:screenRect];

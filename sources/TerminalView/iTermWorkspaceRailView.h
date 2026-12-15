@@ -90,6 +90,8 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
 // The Create row: open or close the brief. Its row shows pressed while it is open.
 - (void)workspaceRailViewDidRequestCreate:(iTermWorkspaceRailView *)railView;
 - (BOOL)workspaceRailViewCreateVisible:(iTermWorkspaceRailView *)railView;
+// The Rooms header's +: open the brief in Room mode.
+- (void)workspaceRailViewDidRequestNewRoom:(iTermWorkspaceRailView *)railView;
 // Legacy Profile click (opens Preferences). Kept so older call sites compile.
 - (void)workspaceRailViewDidRequestProfileClick:(iTermWorkspaceRailView *)railView;
 // A Project or Terminal-node row was clicked. section is @"project" | @"node".
@@ -175,6 +177,8 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 // association, rendered as a fixed, undeletable trailing section.
 @property(nonatomic, copy) NSArray<NSDictionary *> *sidebarProjectItems;
 @property(nonatomic, copy) NSArray<NSDictionary *> *sidebarUnfiledItems;
+// Rooms (iTermRoomsStore's sidebar rows): set before the projects push, which carries them.
+@property(nonatomic, copy) NSArray<NSDictionary *> *sidebarRoomItems;
 @property(nonatomic, copy) NSString *sidebarNodesFilter; // @"all"|@"shell"|@"agent"
 @property(nonatomic, copy, nullable) NSString *sidebarEmptyProjectsHint;
 // Set to a project id to render its header title as an inline rename field.

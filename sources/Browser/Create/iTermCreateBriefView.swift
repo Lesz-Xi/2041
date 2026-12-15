@@ -136,6 +136,20 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
     private var agent: iTermCreateAgent
     private var submitting = false
 
+    // Rooms (Phase 2): where the brief runs, here or in a room of its own.
+    private enum Where: String {
+        case here
+        case room
+    }
+    private var whereTo = Where.here
+    private var templates: [iTermRoomTemplate] = iTermRoomTemplates.defaults
+    private var template = iTermRoomTemplates.defaults[0]
+    /// What a room of `directory` would be; nil while it is being checked.
+    private var probe: iTermRoomProbe?
+    private var probeGeneration = 0
+    /// Confined to `work`, as the store is.
+    private let roomFactory = iTermRooms.factory()
+
     @objc init(frame frameRect: NSRect, briefsFolder: String) {
         pageURL = Bundle.main.url(forResource: "create", withExtension: "html")
         store = iTermCreateBriefStore(root: URL(fileURLWithPath: briefsFolder, isDirectory: true))
@@ -209,6 +223,11 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
         pushState()
     }
 
+    /// Opens on a room (the sidebar's Rooms +): the brief runs in a copy of its own.
+    @objc func presetRoom() {
+        setWhere(.room)
+    }
+
     /// Gives the page keyboard focus: the brief's text.
     @objc func focusPage() {
         window?.makeFirstResponder(webView)
@@ -246,6 +265,11 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
             showAgentMenu(at: Self.rect(body["rect"]))
         case "attach":
             chooseFiles()
+        case "setWhere":
+            guard let raw = body["where"] as? String, let next = Where(rawValue: raw) else { return }
+            setWhere(next)
+        case "pickTemplate":
+            showTemplateMenu(at: Self.rect(body["rect"]))
         case "paste":
             paste(from: .general)
         case "remove":
@@ -279,6 +303,73 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
         } else {
             directoryTitle = (standardized as NSString).lastPathComponent
         }
+        if whereTo == .room {
+            reprobe()
+        }
+    }
+
+    // MARK: - Rooms
+
+    private func setWhere(_ next: Where) {
+        whereTo = next
+        notice = ""
+        if next == .room {
+            templates = iTermRoomTemplates.load(from: iTermRooms.templatesFolder)
+            if !templates.contains(template) {
+                template = templates.first ?? iTermRoomTemplates.defaults[0]
+            }
+            reprobe()
+        }
+        pushState()
+    }
+
+    /// Finds out what a room of the folder would be, off the main thread;
+    /// an answer for a folder no longer chosen is dropped.
+    private func reprobe() {
+        probeGeneration += 1
+        let generation = probeGeneration
+        let folder = directory
+        probe = nil
+        work.async { [weak self] in
+            guard let self else { return }
+            let answer = self.roomFactory.probe(folder: folder)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, generation == self.probeGeneration else { return }
+                self.probe = answer
+                self.pushState()
+            }
+        }
+    }
+
+    private func showTemplateMenu(at rect: NSRect?) {
+        templates = iTermRoomTemplates.load(from: iTermRooms.templatesFolder)
+        let menu = NSMenu(title: "Room")
+        let heading = NSMenuItem(title: "A room of its own", action: nil, keyEquivalent: "")
+        heading.isEnabled = false
+        menu.addItem(heading)
+        for candidate in templates {
+            let item = NSMenuItem(title: candidate.name, action: #selector(templateMenuItemChosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = candidate.name
+            item.state = (whereTo == .room && candidate == template) ? .on : .off
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        let edit = NSMenuItem(title: "Edit Templates…", action: #selector(editTemplates(_:)), keyEquivalent: "")
+        edit.target = self
+        menu.addItem(edit)
+        popUp(menu, at: rect)
+    }
+
+    @objc private func templateMenuItemChosen(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String,
+              let chosen = templates.first(where: { $0.name == name }) else { return }
+        template = chosen
+        setWhere(.room)
+    }
+
+    @objc private func editTemplates(_ sender: Any?) {
+        iTermRoomActions.revealTemplatesFolder()
     }
 
     private func showProjectMenu(at rect: NSRect?) {
@@ -494,10 +585,20 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
             answer(request, ok: false, message: "“\(directoryTitle)” is no longer there. Choose where the brief runs.")
             return
         }
+        if whereTo == .room {
+            guard let probe, probe.kind != .unavailable else {
+                answer(request, ok: false, message: probe?.reason ?? "Still checking the folder.")
+                return
+            }
+        }
         submitting = true
         let agent = self.agent
         let folder = directory
         let executable = delegate?.createBriefView(self, commandForAgent: agent.rawValue) ?? agent.rawValue
+        if whereTo == .room {
+            submitRoom(request: request, text: text, agent: agent, folder: folder, executable: executable)
+            return
+        }
         work.async { [weak self] in
             guard let self else { return }
             let outcome: Result<String, iTermCreateBriefRefusal>
@@ -530,6 +631,67 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
                     self.answer(request, ok: true, message: "")
                 case .failure(let refusal):
                     self.answer(request, ok: false, message: refusal.message)
+                }
+                self.pushState()
+            }
+        }
+    }
+
+    /// On `work`: makes the room, copies the brief's files into it, writes the
+    /// prompt there, and hands the host a command that starts in the room.
+    /// Anything that fails after the room exists archives it again, so no
+    /// half-made room is left behind.
+    private func submitRoom(request: Int, text: String, agent: iTermCreateAgent, folder: String, executable: String) {
+        let chosen = template
+        let projectTitle = directoryTitle
+        work.async { [weak self] in
+            guard let self else { return }
+            var made: iTermRoom?
+            let outcome: Result<(iTermRoom, String), Error>
+            do {
+                let brief = try self.store.validatedText(text)
+                let room = try self.roomFactory.makeRoom(folder: folder,
+                                                         projectTitle: projectTitle,
+                                                         title: iTermRoomFactory.roomTitle(template: chosen.name, brief: brief),
+                                                         template: chosen)
+                made = room
+                let attachments = try self.roomFactory.copyAttachments(self.store.attachments, into: room)
+                var prompt = iTermCreateLaunchCommand.prompt(agent: agent, text: brief, attachments: attachments)
+                if !chosen.instruction.isEmpty {
+                    prompt = chosen.instruction + "\n\n" + prompt
+                }
+                let promptURL = URL(fileURLWithPath: room.contextPath).appendingPathComponent(iTermCreateBriefStore.promptFileName)
+                try Data(prompt.utf8).write(to: promptURL, options: [.atomic])
+                _ = try self.store.seal(prompt: prompt,
+                                        record: ["agent": agent.rawValue, "directory": room.workPath, "room": room.id])
+                outcome = .success((room, iTermCreateLaunchCommand.command(agent: agent,
+                                                                            executable: executable,
+                                                                            attachments: attachments,
+                                                                            promptPath: promptURL.path)))
+            } catch {
+                if let made {
+                    _ = try? self.roomFactory.archive(made, archiveRoot: iTermRooms.archiveRoot, force: true)
+                }
+                outcome = .failure(error)
+            }
+            let snapshot = self.store.attachments
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.submitting = false
+                switch outcome {
+                case .success(let (room, command)):
+                    iTermRoomsStore.shared.add(room)
+                    self.attachments = snapshot
+                    self.thumbnails = [:]
+                    self.notice = ""
+                    self.directoryChosen = false
+                    self.delegate?.createBriefView(self, didSubmitCommand: command, inDirectory: room.workPath, agent: agent.rawValue)
+                    self.answer(request, ok: true, message: "")
+                case .failure(let error):
+                    let message = (error as? iTermRoomFailure)?.message
+                        ?? (error as? iTermCreateBriefRefusal)?.message
+                        ?? error.localizedDescription
+                    self.answer(request, ok: false, message: message)
                 }
                 self.pushState()
             }
@@ -570,8 +732,23 @@ final class iTermCreateBriefView: NSView, WKNavigationDelegate {
             "busy": busy,
             "notice": notice,
             "maxText": store.limits.maxTextCharacters,
+            "where": whereTo.rawValue,
+            "template": ["name": template.name, "result": template.resultFile ?? ""],
+            "room": roomState(),
         ]
         call("window.AurelianCreate && window.AurelianCreate.setState(state)", arguments: ["state": state])
+    }
+
+    private func roomState() -> [String: Any] {
+        guard let probe else { return ["kind": "checking"] }
+        switch probe.kind {
+        case .worktree:
+            return ["kind": "worktree", "base": probe.base ?? ""]
+        case .clone:
+            return ["kind": "clone"]
+        case .unavailable:
+            return ["kind": "unavailable", "reason": probe.reason ?? ""]
+        }
     }
 
     private func call(_ body: String, arguments: [String: Any]) {

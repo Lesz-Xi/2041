@@ -99,6 +99,46 @@ test("a paste carrying files goes to native; text stays in the page", () => {
   assert.equal(m.createThemeToken("neon"), "dark");
 });
 
+// ── Room mode (plan Phase 2) ──────────────────────────────────────────────
+
+test("room state is held to its shape; anything else is Here", () => {
+  const m = model();
+  const here = plain(m.sanitizeState({ where: "elsewhere", room: { kind: "bunker" }, template: { name: 7 } }));
+  assert.equal(here.where, "here");
+  assert.equal(here.room.kind, "checking", "an unknown kind waits for native's answer");
+  assert.equal(here.template.name, "Cold review");
+  const room = plain(m.sanitizeState({ where: "room", template: { name: "Audit", result: "audit.md" },
+    room: { kind: "worktree", base: "main", reason: 3 } }));
+  assert.deepEqual([room.where, room.template.name, room.template.result, room.room.kind, room.room.base, room.room.reason],
+    ["room", "Audit", "audit.md", "worktree", "main", ""]);
+});
+
+test("a room waits for the folder to be checked, and refuses a folder that cannot be one", () => {
+  const m = model();
+  const state = (kind) => m.sanitizeState({ where: "room", room: { kind, reason: "“x” is not on your home volume." } });
+  assert.equal(m.submitBlockedReason("go", state("checking"), false), "Checking the folder…");
+  assert.equal(m.submitBlockedReason("go", state("unavailable"), false), "", "the consequence line says why");
+  assert.equal(m.submitBlockedReason("go", state("worktree"), false), null);
+  assert.equal(m.submitBlockedReason("go", state("clone"), false), null);
+  assert.equal(m.submitBlockedReason("go", state("checking"), true), "Starting…");
+});
+
+test("a room's consequence says what is copied and what is left alone", () => {
+  const m = model();
+  const base = { where: "room", project: { title: "Aurelian_v2" }, agent: { title: "Claude Code" } };
+  const said = (room, extra = {}) => m.consequenceText(m.sanitizeState({ ...base, room, ...extra }));
+  assert.equal(said({ kind: "checking" }), "Checking Aurelian_v2…");
+  assert.equal(said({ kind: "unavailable", reason: "Too many files to copy." }), "Too many files to copy.");
+  assert.equal(said({ kind: "unavailable" }), "Aurelian_v2 cannot be a room.");
+  assert.match(said({ kind: "worktree", base: "main" }), /a worktree of Aurelian_v2 on its own branch, from main’s last commit\. Uncommitted changes stay out; your checkout is not touched\.$/);
+  assert.match(said({ kind: "worktree" }), /from the last commit\./);
+  assert.match(said({ kind: "clone" }), /an instant copy of Aurelian_v2\. The folder itself is not touched\.$/);
+  assert.match(said({ kind: "clone" }, { attachments: [{ id: "a", name: "s.png", kind: "image" }] }),
+    / Attachments are copied into the room\.$/);
+  assert.doesNotMatch(said({ kind: "clone" }, { attachments: [{ id: "a", name: "docs", kind: "folder" }] }),
+    /copied into the room/, "a folder is read in place");
+});
+
 // ── The page, booted in a small DOM ───────────────────────────────────────
 
 class FakeElement {
@@ -146,7 +186,7 @@ class FakeElement {
 
 function bootPage() {
   const ids = ["project", "projectTitle", "projectPath", "composer", "text", "attachments", "agent", "agentTitle",
-    "attach", "status", "submit", "consequence", "notice"];
+    "attach", "status", "submit", "whereHere", "whereRoom", "whereRoomLabel", "consequence", "notice"];
   const elements = Object.fromEntries(ids.map((id) => [id, new FakeElement(id === "text" ? "textarea" : "div", id)]));
   const glyphHosts = [new FakeElement("span")];
   glyphHosts[0].attributes["data-glyph"] = "chevron";
@@ -247,6 +287,38 @@ test("appearance: theme, zoom, lane and a drop's highlight", () => {
   assert.equal(page.elements.composer.classList.contains("is-dropping"), true);
 });
 
+test("Here and Room: Here asks native to switch; Room opens the template menu where it is", () => {
+  const page = bootPage();
+  page.api.setState({});
+  assert.equal(page.elements.whereHere.getAttribute("aria-pressed"), "true");
+  assert.equal(page.elements.whereRoomLabel.textContent, "Room");
+  page.elements.whereRoom.dispatch("click");
+  assert.deepEqual(page.posted.at(-1), { action: "pickTemplate", rect: { x: 10, y: 20, width: 30, height: 40 } });
+  page.api.setState({ where: "room", template: { name: "Audit", result: "audit.md" }, room: { kind: "clone" } });
+  assert.equal(page.elements.whereRoom.getAttribute("aria-pressed"), "true");
+  assert.equal(page.elements.whereHere.getAttribute("aria-pressed"), "false");
+  assert.equal(page.elements.whereRoomLabel.textContent, "Room · Audit");
+  page.elements.whereHere.dispatch("click");
+  assert.deepEqual(page.posted.at(-1), { action: "setWhere", where: "here" });
+});
+
+test("a room still being checked keeps Create off and says so", () => {
+  const page = bootPage();
+  page.api.setState({ where: "room", room: { kind: "checking" } });
+  page.elements.text.value = "Review it.";
+  page.elements.text.dispatch("input");
+  assert.equal(page.elements.submit.disabled, true);
+  assert.equal(page.elements.status.textContent, "Checking the folder…");
+  page.api.setState({ where: "room", room: { kind: "worktree", base: "main" } });
+  assert.equal(page.elements.submit.disabled, false);
+});
+
+test("the Where control is in the page, with Here and Room", () => {
+  const html = read("sources/Browser/Create/create.html");
+  assert.match(html, /id="whereHere"/);
+  assert.match(html, /id="whereRoom"[\s\S]*id="whereRoomLabel"/);
+});
+
 // ── The page's files ──────────────────────────────────────────────────────
 
 test("the page is external files only: no inline script or handlers", () => {
@@ -308,7 +380,8 @@ test("⇧⌘N (New Brief) reaches the window's Create action", () => {
   assert.match(read("sources/MainMenu/MainMenuMangler.swift"), /"New Brief": "plus\.square",/);
   assert.match(xib, /identifier="New Brief"/);
   const pt = read("sources/TerminalView/PseudoTerminal.m");
-  assert.match(method(pt, "- (IBAction)toggleWorkspaceCreate:(id)sender {"), /toggleWorkspaceCreateWithProjects:projects/);
+  assert.match(method(pt, "- (IBAction)toggleWorkspaceCreate:(id)sender {"),
+    /toggleWorkspaceCreateWithProjects:\[self workspaceCreateProjectChoices\]/);
 });
 
 test("the brief and the Library never show at once, and a chosen tab closes both", () => {
@@ -341,7 +414,9 @@ test("a sent brief starts its agent in a new tab, tagged with that agent and its
 test("the page may only ask; every message is checked natively", () => {
   const view = read("sources/Browser/Create/iTermCreateBriefView.swift");
   const actions = [...view.matchAll(/case "([a-zA-Z]+)":/g)].map((m) => m[1]);
-  assert.deepEqual(actions, ["ready", "close", "pickProject", "pickAgent", "attach", "paste", "remove", "submit"]);
+  assert.deepEqual(actions, ["ready", "close", "pickProject", "pickAgent", "attach", "setWhere", "pickTemplate", "paste", "remove", "submit"]);
+  assert.match(view, /case "setWhere":\s*guard let raw = body\["where"\] as\? String, let next = Where\(rawValue: raw\)/,
+    "only here or room is accepted");
   assert.match(view, /attachments\.contains\(where: \{ \$0\.id == id \}\)/, "only an id native gave can be removed");
   assert.match(view, /decisionHandler\(isPage \? \.allow : \.cancel\)/, "the panel never navigates");
   assert.match(view, /message\.frameInfo\.isMainFrame/);

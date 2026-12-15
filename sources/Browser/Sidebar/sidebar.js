@@ -14,6 +14,8 @@ const GLYPHS = {
     sidebar: `<svg ${MARK}><rect x="1.3125" y="2.0625" width="9.375" height="7.875" rx="0.6"/><line x1="8.0625" y1="2.0625" x2="8.0625" y2="9.9375"/></svg>`,
     // The Library: a clock turning back, "earlier work", not a search.
     history: `<svg ${MARK}><path d="M2.35 4.35 A4.1 4.1 0 1 1 1.95 6.75"/><path d="M1.55 2.75 L2.35 4.35 L4.05 3.85"/><path d="M6 3.75 V6 L7.55 7.05"/></svg>`,
+    plusSmall: `<svg ${MARK}><line x1="6" y1="2.6" x2="6" y2="9.4"/><line x1="2.6" y1="6" x2="9.4" y2="6"/></svg>`,
+    doc: `<svg ${MARK}><path d="M3 1.8 H7 L9 3.8 V10.2 H3 Z"/><line x1="4.4" y1="6" x2="7.6" y2="6"/><line x1="4.4" y1="7.8" x2="7.6" y2="7.8"/></svg>`,
     plus: `<svg ${MARK}><circle cx="6" cy="6" r="4.35"/><line x1="6" y1="3.75" x2="6" y2="8.25"/><line x1="3.75" y1="6" x2="8.25" y2="6"/></svg>`,
     folderPlus: `<svg ${MARK}><path d="M1.55 3.55 h2.7 l0.85 1.15 H10.45 V9.85 H1.55 Z"/><line x1="8.35" y1="6.15" x2="8.35" y2="8.85"/><line x1="7" y1="7.5" x2="9.7" y2="7.5"/></svg>`,
     files: `<svg ${MARK}><rect x="1.55" y="2.35" width="5.1" height="7.4" rx="0.6"/><rect x="7.35" y="4.15" width="3.1" height="5.6" rx="0.5"/><line x1="2.55" y1="4.35" x2="5.15" y2="4.35"/><line x1="2.55" y1="5.85" x2="5.15" y2="5.85"/></svg>`,
@@ -610,7 +612,7 @@ const REORDER_THRESHOLD_PX = 4;
 const REORDER_EDGE_PX = 28;
 const REORDER_SCROLL_STEP_PX = 10;
 const PENDING_ORDER_TTL_MS = 2000;
-let reorderUnits = { projects: [], recents: [] };
+let reorderUnits = { projects: [], recents: [], rooms: [] };
 let activeReorder = null;
 let renderHeldForReorder = false;
 let suppressClickAfterReorder = false;
@@ -650,6 +652,8 @@ function sharesOrder(rows, ids) {
     return actual.length === expected.length && actual.every((id, index) => id === expected[index]);
 }
 function rowsOfSection(section) {
+    if (section === "rooms")
+        return roomRows();
     return section === "projects" ? unpinnedProjects() : recentSessions();
 }
 function withPendingOrder(section, rows) {
@@ -887,8 +891,96 @@ function pinnedSessions() {
 function recentSessions() {
     return current.unfiled.filter((row) => !row.pinned);
 }
+function roomRows() {
+    return current.rooms ?? [];
+}
+const ROOM_STATES = ["waiting", "working", "finished", "idle"];
+/** A room from native, held to its shape; null when it has no id. */
+function sanitizeRoom(raw) {
+    if (!raw || typeof raw !== "object")
+        return null;
+    const room = raw;
+    if (typeof room.id !== "string" || !room.id)
+        return null;
+    const state = typeof room.state === "string" && ROOM_STATES.includes(room.state) ? room.state : "idle";
+    return {
+        id: room.id,
+        title: typeof room.title === "string" ? room.title : "",
+        subtitle: typeof room.subtitle === "string" ? room.subtitle : "",
+        state,
+        finding: room.finding === true,
+        reason: typeof room.reason === "string" ? room.reason : "",
+    };
+}
+/** Rooms' header: its + opens a brief in Room mode. */
+function makeRoomsEyebrow() {
+    const eye = makeEyebrow("Rooms");
+    const add = el("span", "filter");
+    add.innerHTML = GLYPHS.plusSmall;
+    add.title = "New room";
+    add.setAttribute("role", "button");
+    add.setAttribute("aria-label", "New room");
+    add.addEventListener("click", (e) => {
+        e.stopPropagation();
+        post({ action: "newRoom" });
+    });
+    eye.appendChild(add);
+    return eye;
+}
+function makeRoomRow(room) {
+    const state = room.state && ROOM_STATES.includes(room.state) ? room.state : "idle";
+    const node = el("div", `row room room-${state}`);
+    const mark = el("span", `room-mark ${state}`);
+    mark.setAttribute("aria-hidden", "true");
+    node.appendChild(mark);
+    const text = el("div", "rtext");
+    const title = el("div", "rtitle");
+    const shown = railTitle(room.title || "Room");
+    title.textContent = shown;
+    if (room.title && room.title !== shown)
+        title.title = room.title;
+    text.appendChild(title);
+    const reason = state === "waiting" && room.reason ? room.reason : "";
+    if (reason || room.subtitle) {
+        const sub = el("div", reason ? "rsub reason" : "rsub");
+        if (reason) {
+            sub.textContent = reason;
+        }
+        else {
+            fillSubtitle(sub, room.subtitle || "");
+            subtitleObserver.observe(sub);
+        }
+        text.appendChild(sub);
+    }
+    node.appendChild(text);
+    if (state === "waiting") {
+        const aside = el("span", "room-aside waiting");
+        aside.textContent = "needs you";
+        node.appendChild(aside);
+    }
+    else if (room.finding) {
+        const aside = el("span", "room-aside");
+        aside.innerHTML = GLYPHS.doc;
+        aside.appendChild(document.createTextNode("finding"));
+        aside.title = "Its finding is in";
+        node.appendChild(aside);
+    }
+    const kebab = el("span", "kebab");
+    kebab.innerHTML = GLYPHS.kebab;
+    kebab.addEventListener("click", (e) => {
+        e.stopPropagation();
+        post({ action: "rowMenu", section: "room", id: room.id, rect: rectOf(kebab) });
+    });
+    node.appendChild(kebab);
+    node.addEventListener("click", () => post({ action: "rowClick", section: "room", id: room.id }));
+    node.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        post({ action: "rowMenu", section: "room", id: room.id, rect: rectOf(node) });
+    });
+    return node;
+}
 function renderWorkspaceIndex(scroll) {
-    reorderUnits = { projects: [], recents: [] };
+    reorderUnits = { projects: [], recents: [], rooms: [] };
     const pinned = pinnedProjects();
     const pinnedNodes = pinnedSessions();
     if (pinned.length || pinnedNodes.length) {
@@ -913,6 +1005,24 @@ function renderWorkspaceIndex(scroll) {
         hint.textContent = current.emptyProjectsHint;
         projectsSection.appendChild(hint);
     }
+    // Rooms: what is happening away from here, between where work lives and what just happened.
+    const rooms = withPendingOrder("rooms", roomRows());
+    const roomsSection = el("div", "section loose");
+    roomsSection.appendChild(makeRoomsEyebrow());
+    if (rooms.length) {
+        for (const room of rooms) {
+            const node = makeRoomRow(room);
+            if (rooms.length > 1)
+                armReorder(node, node, "rooms", room.id);
+            roomsSection.appendChild(node);
+        }
+    }
+    else {
+        const hint = el("div", "empty-hint");
+        hint.textContent = "No rooms yet.";
+        roomsSection.appendChild(hint);
+    }
+    scroll.appendChild(roomsSection);
     const recents = withPendingOrder("recents", recentSessions());
     if (recents.length) {
         const recentsSection = el("div", "section loose");
@@ -1199,6 +1309,7 @@ function setState(state) {
         zoom: typeof state.zoom === "number" && Number.isFinite(state.zoom) ? state.zoom : 1,
         hairlines: state.hairlines === true,
         createOpen: state.createOpen === true,
+        rooms: Array.isArray(state.rooms) ? state.rooms.map(sanitizeRoom).filter((room) => room !== null) : [],
     };
     if (activeRename && !stateContainsActiveRename(current)) {
         activeRename = null;

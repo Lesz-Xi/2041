@@ -281,7 +281,7 @@ test("every copied dark/valid theme predicate also accepts the paired themes", (
 test("native bridge validates reorder input and applies the stored Recents order", () => {
   const rail = readFileSync(new URL("../sources/TerminalView/iTermWorkspaceRailView.m", import.meta.url), "utf8");
   assert.match(rail, /\[action isEqualToString:@"reorderSidebar"\]\) \{\s*\[self handleSidebarReorderMessage:msg\];/);
-  assert.match(rail, /!\[section isEqualToString:@"projects"\] && !\[section isEqualToString:@"recents"\]/);
+  assert.match(rail, /!\[section isEqualToString:@"projects"\] &&\s*!\[section isEqualToString:@"recents"\] &&\s*!\[section isEqualToString:@"rooms"\]/);
   assert.match(rail, /identifiers\.count != ids\.count/);
   assert.match(rail, /ids\.count < 2 \|\| ids\.count > kMaxReorderIdentifiers/);
 
