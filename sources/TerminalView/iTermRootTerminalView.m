@@ -344,6 +344,8 @@ typedef struct {
 - (void)workspaceSidecarViewDidFinishResize:(iTermWorkspaceSidecarView *)sidecarView;
 - (void)workspaceSidecarViewDidChangeMode:(iTermWorkspaceSidecarView *)sidecarView;
 - (void)workspaceSidecarViewDidRequestToggleExpanded:(iTermWorkspaceSidecarView *)sidecarView;
+// A file preview started or ended: the sidecar's own hide button shows or hides.
+- (void)workspaceSidecarViewDidChangeFilePreview:(iTermWorkspaceSidecarView *)sidecarView;
 // Context panel Artifact admit/revoke. Digest is the artifact's currentDigest
 // at the moment of the click, so the approval binds to an exact version.
 - (void)workspaceSidecarView:(iTermWorkspaceSidecarView *)sidecarView
@@ -3375,10 +3377,14 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
 - (void)setSelectedModeIndex:(NSInteger)selectedModeIndex {
     // 0 Context · 1 Web · 2 Design. Switching a destination hides the held
     // document body without destroying it — the chip keeps the file.
+    const BOOL wasPreviewing = [self filePreviewActive];
     _showingHeldDocument = NO;
     _selectedModeIndex = MAX(0, MIN(2, selectedModeIndex));
     _modeControl.selectedSegment = _selectedModeIndex;
     [self updateCopy];
+    if (wasPreviewing) {
+        [self.delegate workspaceSidecarViewDidChangeFilePreview:self];
+    }
 }
 
 - (void)setPanelExpanded:(BOOL)panelExpanded {
@@ -3408,6 +3414,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     }
     _filePreviewView.hidden = NO;
     [self setNeedsLayout:YES];
+    [self.delegate workspaceSidecarViewDidChangeFilePreview:self];
 }
 
 - (void)styleDocumentChip {
@@ -3446,6 +3453,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         _filePreviewView.hidden = NO;
         [self styleDocumentChip];
         [self setNeedsLayout:YES];
+        [self.delegate workspaceSidecarViewDidChangeFilePreview:self];
         return;
     }
     if (_heldDocumentPath.length && ![_heldDocumentPath isEqualToString:path] &&
@@ -3460,6 +3468,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [self styleDocumentChip];
     [self addSubview:_filePreviewView positioned:NSWindowAbove relativeTo:nil];
     [self setNeedsLayout:YES];
+    [self.delegate workspaceSidecarViewDidChangeFilePreview:self];
 }
 
 - (void)hideFilePreview {
@@ -3474,6 +3483,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     [_filePreviewView reset];
     _filePreviewView.hidden = YES;
     [self setNeedsLayout:YES];
+    [self.delegate workspaceSidecarViewDidChangeFilePreview:self];
 }
 
 - (void)toggleButtonDidClick:(id)sender {
@@ -12867,10 +12877,12 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     [self layoutWorkspaceMainHeader];
     if ([self workspaceMainHeaderVisible]) {
         // The toggle sits in the header's trailing end instead of floating
-        // over the terminal's top-right corner.
-        // In the header the toggle stays while the sidecar is open, so it can
-        // close it, like the sidebar toggle opposite.
-        self.workspaceSidecarToggleButton.hidden = _workspaceDesignLabBackFaceActive;
+        // over the terminal's top-right corner. While the sidecar is open it
+        // has its own hide button, in the window's top-right corner where this
+        // toggle was before it opened, like the sidebar's toggle opposite:
+        // this one steps aside so there is one toggle, not two side by side.
+        self.workspaceSidecarToggleButton.hidden = (_workspaceDesignLabBackFaceActive ||
+                                                    [self workspaceSidecarShowsItsOwnHideButton]);
         self.workspaceSidecarToggleButton.frame = NSMakeRect(0, 0, buttonWidth, buttonHeight);
         [self updateWorkspaceSidecarToggleButtonIcon];
         _workspaceMainHeaderView.trailingAccessoryView = self.workspaceSidecarToggleButton;
@@ -12907,6 +12919,14 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     [self updateWorkspaceSidecarToggleButtonIcon];
     [self.workspaceSidecarToggleButton removeFromSuperview];
     [self addSubview:self.workspaceSidecarToggleButton positioned:NSWindowAbove relativeTo:nil];
+}
+
+// The sidecar hides its own hide button while it previews a file; then the
+// header's toggle is the way to close it.
+- (BOOL)workspaceSidecarShowsItsOwnHideButton {
+    return (self.shouldShowWorkspaceSidecar &&
+            self.workspaceSidecarView != nil &&
+            ![self.workspaceSidecarView filePreviewActive]);
 }
 
 - (void)workspaceSidecarToggleButtonDidClick:(id)sender {
@@ -13228,6 +13248,10 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     self.workspaceSidecarView.panelExpanded = self.workspaceSidecarExpanded;
     [self layoutSubviews];
     [self.delegate rootTerminalViewDidResizeContentArea];
+}
+
+- (void)workspaceSidecarViewDidChangeFilePreview:(iTermWorkspaceSidecarView *)sidecarView {
+    [self layoutWorkspaceSidecar];
 }
 
 - (void)workspaceSidecarViewDidChangeMode:(iTermWorkspaceSidecarView *)sidecarView {
