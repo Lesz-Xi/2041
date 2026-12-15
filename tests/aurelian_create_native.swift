@@ -223,6 +223,17 @@ struct CreateBriefTest {
         let image = try store.addItem(at: picture)
         let document = try store.addItem(at: pdf)
         let mention = try store.addItem(at: folder)
+        // Names that broke the launch through iTerm2's own command-line parsing
+        // (audit, 2026-12-15): an apostrophe, and a quote behind a backslash
+        // carrying a command. A name cannot hold "/", so the command needs none.
+        let named = { (name: String) throws -> iTermCreateBriefAttachment in
+            let url = temp.appendingPathComponent("names").appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: url)
+            return try store.addItem(at: url)
+        }
+        let apostrophe = try named("Chief's notes.pdf")
+        let hostileName = try named("x\\'$(touch PWNED)\\'.png")
         let attachments = [image, document, mention]
 
         let twsPrompt = iTermCreateLaunchCommand.prompt(agent: .twinSparrow, text: "Read these.", attachments: attachments)
@@ -247,39 +258,61 @@ struct CreateBriefTest {
         """
         let promptPath = temp.appendingPathComponent("prompt it's.md")
         let executable = iTermCreateLaunchCommand.shellQuoted(stub.path)
+        let nameMarker = temp.appendingPathComponent("PWNED")
+        let withNames = attachments + [apostrophe, hostileName]
+        check(hostileName.name.contains("$(touch PWNED)") && apostrophe.name == "Chief's notes.pdf",
+              "names are kept as they are, quotes and all")
 
         for agent in iTermCreateAgent.allCases {
-            let prompt = iTermCreateLaunchCommand.prompt(agent: agent, text: hostile, attachments: attachments)
+            let prompt = iTermCreateLaunchCommand.prompt(agent: agent, text: hostile, attachments: withNames)
             try Data(prompt.utf8).write(to: promptPath)
             let command = iTermCreateLaunchCommand.command(agent: agent, executable: executable,
-                                                          attachments: attachments, promptPath: promptPath.path)
+                                                          attachments: withNames, promptPath: promptPath.path)
             let expected: [String]
             switch agent {
             case .twinSparrow:
-                expected = ["@" + image.path, "@" + document.path, prompt]
+                expected = ["@" + image.path, "@" + document.path, "@" + apostrophe.path, "@" + hostileName.path, prompt]
             case .claude:
                 expected = [prompt]
             case .codex:
-                expected = [prompt, "-i", image.path]
+                expected = [prompt, "-i", image.path, "-i", hostileName.path]
             }
-            // Once directly, and once nested as the app nests it: zsh -c '<cd && command; exit>'.
+            // Once directly, and once as the app runs it: the tab's command line
+            // is a constant, and the folder and command come from the environment.
             let direct = try argv(of: command, in: temp)
             check(direct == expected, "\(agent.title): agent receives exactly its arguments")
-            let inner = "cd \(iTermCreateLaunchCommand.shellQuoted(temp.path)) && \(command)"
-            let nested = try argv(of: "/bin/zsh -c \(iTermCreateLaunchCommand.shellQuoted(inner))", in: temp)
-            check(nested == expected, "\(agent.title): nested shell gives the same arguments")
+            let nested = try argv(of: "cd \"$AURELIAN_LAUNCH_DIRECTORY\" && eval \"$AURELIAN_LAUNCH_COMMAND\"",
+                                  in: FileManager.default.temporaryDirectory,
+                                  environment: ["AURELIAN_LAUNCH_DIRECTORY": temp.path, "AURELIAN_LAUNCH_COMMAND": command])
+            check(nested == expected, "\(agent.title): as the app launches it, the same arguments")
         }
         check(!FileManager.default.fileExists(atPath: marker.path), "nothing in the brief ran")
+        check(!FileManager.default.fileExists(atPath: nameMarker.path), "nothing in a file's name ran")
+
+        // A brief that opens with a bullet list is still one message, not an option.
+        let bullets = iTermCreateLaunchCommand.prompt(agent: .claude, text: "- first\n- second", attachments: [])
+        check(bullets == "\n- first\n- second", "a leading dash is kept off the front of the argument")
+        try Data(bullets.utf8).write(to: promptPath)
+        let dashed = try argv(of: iTermCreateLaunchCommand.command(agent: .claude, executable: executable,
+                                                                   attachments: [], promptPath: promptPath.path),
+                              in: temp)
+        check(dashed.count == 1 && !dashed[0].hasPrefix("-") && dashed[0].hasSuffix("- second"),
+              "the message argument does not begin with a dash")
+        check(iTermCreateLaunchCommand.prompt(agent: .claude, text: "Plain.", attachments: []) == "Plain.",
+              "other briefs are left as written")
         check(iTermCreateLaunchCommand.command(agent: .claude, executable: "  ", attachments: [], promptPath: "/p")
               == "claude \"$(cat '/p')\"", "an empty executable falls back to the agent's name")
     }
 
     /// Runs `command` with zsh and returns the NUL-separated words the stand-in printed.
-    static func argv(of command: String, in directory: URL) throws -> [String] {
+    static func argv(of command: String, in directory: URL, environment: [String: String] = [:]) throws -> [String] {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
         process.arguments = ["-f", "-c", command]
         process.currentDirectoryURL = directory
+        if !environment.isEmpty {
+            process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+        }
         let pipe = Pipe()
         process.standardOutput = pipe
         try process.run()

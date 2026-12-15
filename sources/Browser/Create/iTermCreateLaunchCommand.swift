@@ -47,7 +47,10 @@ enum iTermCreateLaunchCommand {
         let folders = attachments.filter { $0.kind == .folder }
         // Twin-Sparrow is handed files as @arguments; the others read them by path.
         let files = agent == .twinSparrow ? [] : attachments.filter { $0.kind != .folder }
-        var sections = [text]
+        // The prompt is one argument; an agent's option parser would take one
+        // that begins with "-" (a brief that opens with a bullet list) for an
+        // option. A leading line break keeps it a message, whatever the agent.
+        var sections = [text.hasPrefix("-") ? "\n" + text : text]
         if !files.isEmpty {
             sections.append(([filesHeading] + files.map { "- \($0.path)" }).joined(separator: "\n"))
         }
