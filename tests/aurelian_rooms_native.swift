@@ -226,6 +226,47 @@ struct RoomsTest {
         check(fm.fileExists(atPath: plain.appendingPathComponent("a.txt").path), "and its original stays")
         check(throwsUnavailable { _ = try factory.makeRoom(folder: empty.path, projectTitle: "E", title: "t", template: research) },
               "an unborn repository refuses at creation too")
+
+        // Audit 2026-12-15. Another window's room of the same name, made a
+        // moment earlier, is skipped and never touched.
+        let taken = roomsRoot.appendingPathComponent("notes/research-race", isDirectory: true)
+        try fm.createDirectory(at: taken, withIntermediateDirectories: true)
+        try Data("theirs".utf8).write(to: taken.appendingPathComponent("keep.txt"))
+        let raced = try factory.makeRoom(folder: plain.path, projectTitle: "Notes", title: "Research · race", template: research)
+        check(raced.path.hasSuffix("/notes/research-race-2"), "a taken name is skipped")
+        check((try? String(contentsOf: taken.appendingPathComponent("keep.txt"), encoding: .utf8)) == "theirs", "and the other room is untouched")
+        check(fm.contentsEqual(atPath: raced.path + "/a.txt", andPath: plain.appendingPathComponent("a.txt").path), "the copy is whole")
+        let staged = (try? fm.contentsOfDirectory(atPath: roomsRoot.appendingPathComponent("notes").path)) ?? []
+        check(!staged.contains { $0.hasPrefix(".") }, "no staging copy is left beside it")
+
+        // A hook that fails after the checkout (git-lfs not found, say): the
+        // attempt fails and takes back all it made, and only that.
+        let hooks = temp.appendingPathComponent("hooks", isDirectory: true)
+        try fm.createDirectory(at: hooks, withIntermediateDirectories: true)
+        let hook = hooks.appendingPathComponent("post-checkout")
+        try Data("#!/bin/sh\nexit 2\n".utf8).write(to: hook)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook.path)
+        try run(["config", "core.hooksPath", hooks.path], in: repo)
+        var hookFailed = false
+        do {
+            _ = try factory.makeRoom(folder: repo.path, projectTitle: "Project One", title: "Hooked", template: audit)
+        } catch iTermRoomFailure.gitFailed {
+            hookFailed = true
+        }
+        try run(["config", "--unset", "core.hooksPath"], in: repo)
+        check(hookFailed, "a failing hook fails the room")
+        check(!fm.fileExists(atPath: roomsRoot.appendingPathComponent("project-one/hooked").path), "its folder is taken back")
+        check(!(try run(["branch", "--list", "room/hooked"], in: repo)).contains("room/hooked"), "the branch it made is deleted")
+        check(!(try run(["worktree", "list"], in: repo)).contains("/hooked"), "git no longer lists it")
+        check(try run(["rev-parse", "--abbrev-ref", "HEAD"], in: repo) == "main", "the original is still on its branch")
+
+        // git and its hooks find tools where the user keeps them.
+        let search = iTermRoomFactory.gitSearchPath(inherited: "/custom/bin:relative:/usr/bin")
+        check(search.hasPrefix("/custom/bin:/usr/bin:"), "the app's own PATH comes first")
+        check(search.contains("/opt/homebrew/bin") && search.contains("/usr/local/bin"), "then the usual package folders")
+        check(!search.contains("relative"), "a relative folder is left out")
+        check(search.components(separatedBy: ":").count == Set(search.components(separatedBy: ":")).count, "each folder once")
+        check(iTermRoomFactory.gitSearchPath(inherited: nil).hasPrefix("/opt/homebrew/bin"), "with no PATH, the usual folders")
     }
 
     static func throwsUnavailable(_ body: () throws -> Void) -> Bool {

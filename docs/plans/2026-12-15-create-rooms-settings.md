@@ -319,6 +319,10 @@ Built on `Lesz-Xi/2041-rooms`, uncommitted. What changed from §4, and why:
 
 **Known gaps, kept for later:** the room row does not show as selected when the active tab is in it; Operator's *You* row is absent while the active tab is in a room.
 
+**Fixed after the pre-merge audit (2026-12-15):**
+- git runs with the app's own PATH, then the usual package folders (`/opt/homebrew/bin`, `/usr/local/bin`, …), then the system's. Before, a `git-lfs` post-checkout hook could not find its tool and the room failed, leaving a stray branch.
+- A room's folder is reserved first, by an `mkdir` that fails if it is there. Two windows making rooms of one name at once no longer share it, and a failed attempt removes only what it made: its folder, its worktree registration, and its branch if it created it. A copy is made beside the reserved folder and renamed over it.
+
 ## 8. Chief's decisions
 
 Decided 2026-12-15: **Sidebar way A** (Rooms as their own section, between Projects and Recents); the **Create brief** and the **Settings page** as sketched; **Geist + Geist Mono**; the **three-look Theme row**; **sentence-case group labels**; the **palette icon** for Appearance.
