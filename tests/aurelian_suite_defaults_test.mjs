@@ -35,6 +35,16 @@ test("only the store itself and two deliberate reads use the standard defaults d
     "a new setting goes through iTermUserDefaults, so a dev copy keeps it to itself");
 });
 
+test("ModernTests set what the code reads: their host runs with -suite iterm2-tests", () => {
+  const plan = readFileSync(join(root, "ModernTests/ModernTests.xctestplan"), "utf8");
+  assert.match(plan, /"argument" : "-suite"[\s\S]*?"argument" : "iterm2-tests"/, "the test plan's suite");
+  const direct = sources("ModernTests").filter((path) =>
+    /\[NSUserDefaults standardUserDefaults\]|NSUserDefaults\.standardUserDefaults|UserDefaults\.standard\b/.test(readFileSync(join(root, path), "utf8")));
+  // The argument domain is the process's, whichever defaults object sets it.
+  assert.deepEqual(direct, ["ModernTests/iTermAurelianProjectIdentityTests.m"],
+    "a test that sets a setting through the standard defaults sets it where the code no longer reads");
+});
+
 test("2041's projects, sidebar, launches, brief and rooms switch are in iTermUserDefaults", () => {
   const read = (path) => readFileSync(join(root, path), "utf8");
   assert.match(read("sources/Aurelian/iTermAurelianProjectsModel.m"), /\[\[iTermUserDefaults userDefaults\] objectForKey:kProjectsDefaultsKey\]/);

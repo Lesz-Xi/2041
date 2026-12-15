@@ -507,9 +507,9 @@ final class ContextTaskRunLayoutTests: XCTestCase {
     func testSplitPersistsPerWorkspaceAndResetsWithoutLocator() throws {
         let locator = "/tmp/context-task-run-layout-\(UUID().uuidString)"
         defer {
-            var preferences = UserDefaults.standard.dictionary(forKey: preferenceKey) ?? [:]
+            var preferences = iTermUserDefaults.userDefaults().dictionary(forKey: preferenceKey) ?? [:]
             preferences.removeValue(forKey: locator)
-            UserDefaults.standard.set(preferences, forKey: preferenceKey)
+            iTermUserDefaults.userDefaults().set(preferences, forKey: preferenceKey)
         }
 
         let view = iTermContextWorkView(frame: NSRect(x: 0, y: 0, width: 300, height: 700))

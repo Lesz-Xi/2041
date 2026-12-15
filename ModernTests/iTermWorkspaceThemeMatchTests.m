@@ -1,5 +1,6 @@
 #import <XCTest/XCTest.h>
 #import "../sources/TerminalView/iTermWorkspacePairedTheme.h"
+#import "../sources/Settings/iTermUserDefaults.h"
 
 // The terminal main view follows the Appearance unless a terminal theme is
 // chosen: each Appearance's own terminal, one tonal step from its sheet.
@@ -16,12 +17,12 @@ static NSString *const kAppearanceKey = @"NoSyncWorkspaceChromeTheme";
 
 - (void)setUp {
     [super setUp];
-    _savedMainView = [NSUserDefaults.standardUserDefaults objectForKey:kMainViewKey];
-    _savedAppearance = [NSUserDefaults.standardUserDefaults objectForKey:kAppearanceKey];
+    _savedMainView = [[iTermUserDefaults userDefaults] objectForKey:kMainViewKey];
+    _savedAppearance = [[iTermUserDefaults userDefaults] objectForKey:kAppearanceKey];
 }
 
 - (void)tearDown {
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSUserDefaults *defaults = [iTermUserDefaults userDefaults];
     if (_savedMainView) {
         [defaults setObject:_savedMainView forKey:kMainViewKey];
     } else {
@@ -52,26 +53,26 @@ static NSString *const kAppearanceKey = @"NoSyncWorkspaceChromeTheme";
 }
 
 - (void)testUnsetOrUnknownMeansMatchAppearance {
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:kMainViewKey];
+    [[iTermUserDefaults userDefaults] removeObjectForKey:kMainViewKey];
     XCTAssertEqualObjects(iTermWorkspaceMainViewThemeChoice(), iTermWorkspaceMainViewThemeMatchAppearance);
-    [NSUserDefaults.standardUserDefaults setObject:@"sepia" forKey:kMainViewKey];
+    [[iTermUserDefaults userDefaults] setObject:@"sepia" forKey:kMainViewKey];
     XCTAssertEqualObjects(iTermWorkspaceMainViewThemeChoice(), iTermWorkspaceMainViewThemeMatchAppearance);
-    [NSUserDefaults.standardUserDefaults setObject:@"match" forKey:kMainViewKey];
+    [[iTermUserDefaults userDefaults] setObject:@"match" forKey:kMainViewKey];
     XCTAssertEqualObjects(iTermWorkspaceMainViewThemeChoice(), iTermWorkspaceMainViewThemeMatchAppearance);
 }
 
 - (void)testMatchingResolvesToTheAppearancesTerminal {
-    [NSUserDefaults.standardUserDefaults setObject:@"match" forKey:kMainViewKey];
-    [NSUserDefaults.standardUserDefaults setObject:@"material-dark" forKey:kAppearanceKey];
+    [[iTermUserDefaults userDefaults] setObject:@"match" forKey:kMainViewKey];
+    [[iTermUserDefaults userDefaults] setObject:@"material-dark" forKey:kAppearanceKey];
     XCTAssertEqualObjects(iTermWorkspaceMainViewResolvedTheme(), @"black");
-    [NSUserDefaults.standardUserDefaults setObject:@"carbon" forKey:kAppearanceKey];
+    [[iTermUserDefaults userDefaults] setObject:@"carbon" forKey:kAppearanceKey];
     XCTAssertEqualObjects(iTermWorkspaceMainViewResolvedTheme(), @"carbon");
 }
 
 - (void)testAnExplicitTerminalOverridesTheAppearance {
     // How a light sheet keeps a dark well: choose the terminal yourself.
-    [NSUserDefaults.standardUserDefaults setObject:@"carbon" forKey:kMainViewKey];
-    [NSUserDefaults.standardUserDefaults setObject:@"material-light" forKey:kAppearanceKey];
+    [[iTermUserDefaults userDefaults] setObject:@"carbon" forKey:kMainViewKey];
+    [[iTermUserDefaults userDefaults] setObject:@"material-light" forKey:kAppearanceKey];
     XCTAssertEqualObjects(iTermWorkspaceMainViewThemeChoice(), @"carbon");
     XCTAssertEqualObjects(iTermWorkspaceMainViewResolvedTheme(), @"carbon");
 }
