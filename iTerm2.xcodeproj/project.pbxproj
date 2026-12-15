@@ -3940,6 +3940,14 @@
 		A6F1CRE00000000000000107 /* iTermCreateBriefView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000007 /* iTermCreateBriefView.swift */; };
 		A6F1CRE00000000000000108 /* iTermCreateBriefStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000008 /* iTermCreateBriefStore.swift */; };
 		A6F1CRE00000000000000109 /* iTermCreateLaunchCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CRE00000000000000009 /* iTermCreateLaunchCommand.swift */; };
+		A6F1DOC00000000000000101 /* document.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000001 /* document.html */; };
+		A6F1DOC00000000000000102 /* document.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000002 /* document.css */; };
+		A6F1DOC00000000000000103 /* document.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000003 /* document.js */; };
+		A6F1DOC00000000000000104 /* markdown-it.min.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000004 /* markdown-it.min.js */; };
+		A6F1DOC00000000000000105 /* markdown-it-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000005 /* markdown-it-LICENSE.txt */; };
+		A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000006 /* sumi-markdown.js */; };
+		A6F1DOC00000000000000107 /* iTermBrowserDocumentPageHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000007 /* iTermBrowserDocumentPageHandler.swift */; };
+		A6F1DOC00000000000000108 /* iTermSumiPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000008 /* iTermSumiPages.swift */; };
 		A6F1RMS00000000000000101 /* iTermRoomTemplates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000001 /* iTermRoomTemplates.swift */; };
 		A6F1RMS00000000000000102 /* iTermRoomsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000002 /* iTermRoomsStore.swift */; };
 		A6F1RMS00000000000000103 /* iTermRoomFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1RMS00000000000000003 /* iTermRoomFactory.swift */; };
@@ -5797,6 +5805,14 @@
 		A6F1CRE00000000000000007 /* iTermCreateBriefView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Create/iTermCreateBriefView.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CRE00000000000000008 /* iTermCreateBriefStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Create/iTermCreateBriefStore.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CRE00000000000000009 /* iTermCreateLaunchCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Create/iTermCreateLaunchCommand.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1DOC00000000000000001 /* document.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Document/document.html"; sourceTree = SOURCE_ROOT; };
+		A6F1DOC00000000000000002 /* document.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Document/document.css"; sourceTree = SOURCE_ROOT; };
+		A6F1DOC00000000000000003 /* document.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Document/document.js"; sourceTree = SOURCE_ROOT; };
+		A6F1DOC00000000000000004 /* markdown-it.min.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Shared/markdown-it.min.js"; sourceTree = SOURCE_ROOT; };
+		A6F1DOC00000000000000005 /* markdown-it-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "sources/Browser/Shared/markdown-it-LICENSE.txt"; sourceTree = SOURCE_ROOT; };
+		A6F1DOC00000000000000006 /* sumi-markdown.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Shared/sumi-markdown.js"; sourceTree = SOURCE_ROOT; };
+		A6F1DOC00000000000000007 /* iTermBrowserDocumentPageHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Document/iTermBrowserDocumentPageHandler.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1DOC00000000000000008 /* iTermSumiPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Document/iTermSumiPages.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000001 /* iTermRoomTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomTemplates.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000002 /* iTermRoomsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomsStore.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1RMS00000000000000003 /* iTermRoomFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Rooms/iTermRoomFactory.swift"; sourceTree = SOURCE_ROOT; };
@@ -15801,6 +15817,21 @@
 			name = Create;
 			sourceTree = "<group>";
 		};
+		A6F1DOC00000000000000021 /* Document */ = {
+			isa = PBXGroup;
+			children = (
+				A6F1DOC00000000000000001 /* document.html */,
+				A6F1DOC00000000000000002 /* document.css */,
+				A6F1DOC00000000000000003 /* document.js */,
+				A6F1DOC00000000000000004 /* markdown-it.min.js */,
+				A6F1DOC00000000000000005 /* markdown-it-LICENSE.txt */,
+				A6F1DOC00000000000000006 /* sumi-markdown.js */,
+				A6F1DOC00000000000000007 /* iTermBrowserDocumentPageHandler.swift */,
+				A6F1DOC00000000000000008 /* iTermSumiPages.swift */,
+			);
+			name = Document;
+			sourceTree = "<group>";
+		};
 		A6F1LES0000000000000021 /* Sidebar */ = {
 			isa = PBXGroup;
 			children = (
@@ -18115,6 +18146,12 @@
 				A6F1L1B00000000000000013 /* library.js in Resources */,
 				A6F1L1B00000000000000014 /* tokens.css in Resources */,
 				A6F1CRE00000000000000101 /* create.html in Resources */,
+				A6F1DOC00000000000000101 /* document.html in Resources */,
+				A6F1DOC00000000000000102 /* document.css in Resources */,
+				A6F1DOC00000000000000103 /* document.js in Resources */,
+				A6F1DOC00000000000000104 /* markdown-it.min.js in Resources */,
+				A6F1DOC00000000000000105 /* markdown-it-LICENSE.txt in Resources */,
+				A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */,
 				A6F1CRE00000000000000102 /* create.css in Resources */,
 				A6F1CRE00000000000000103 /* create.js in Resources */,
 				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
@@ -18629,6 +18666,12 @@
 				A6F1L1B00000000000000013 /* library.js in Resources */,
 				A6F1L1B00000000000000014 /* tokens.css in Resources */,
 				A6F1CRE00000000000000101 /* create.html in Resources */,
+				A6F1DOC00000000000000101 /* document.html in Resources */,
+				A6F1DOC00000000000000102 /* document.css in Resources */,
+				A6F1DOC00000000000000103 /* document.js in Resources */,
+				A6F1DOC00000000000000104 /* markdown-it.min.js in Resources */,
+				A6F1DOC00000000000000105 /* markdown-it-LICENSE.txt in Resources */,
+				A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */,
 				A6F1CRE00000000000000102 /* create.css in Resources */,
 				A6F1CRE00000000000000103 /* create.js in Resources */,
 				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
@@ -19690,6 +19733,12 @@
 				A6F1L1B00000000000000013 /* library.js in Resources */,
 				A6F1L1B00000000000000014 /* tokens.css in Resources */,
 				A6F1CRE00000000000000101 /* create.html in Resources */,
+				A6F1DOC00000000000000101 /* document.html in Resources */,
+				A6F1DOC00000000000000102 /* document.css in Resources */,
+				A6F1DOC00000000000000103 /* document.js in Resources */,
+				A6F1DOC00000000000000104 /* markdown-it.min.js in Resources */,
+				A6F1DOC00000000000000105 /* markdown-it-LICENSE.txt in Resources */,
+				A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */,
 				A6F1CRE00000000000000102 /* create.css in Resources */,
 				A6F1CRE00000000000000103 /* create.js in Resources */,
 				A6F1CRE00000000000000104 /* Geist-Variable.ttf in Resources */,
@@ -20764,6 +20813,8 @@
 				A6F1L1B00000000000000016 /* iTermSessionLibraryIndexSource.swift in Sources */,
 				A6F1L1B00000000000000017 /* iTermSessionLibraryActions.swift in Sources */,
 				A6F1CRE00000000000000107 /* iTermCreateBriefView.swift in Sources */,
+				A6F1DOC00000000000000107 /* iTermBrowserDocumentPageHandler.swift in Sources */,
+				A6F1DOC00000000000000108 /* iTermSumiPages.swift in Sources */,
 				A6F1CRE00000000000000108 /* iTermCreateBriefStore.swift in Sources */,
 				A6F1CRE00000000000000109 /* iTermCreateLaunchCommand.swift in Sources */,
 				A6F1RMS00000000000000101 /* iTermRoomTemplates.swift in Sources */,

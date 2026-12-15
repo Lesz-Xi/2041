@@ -1346,6 +1346,17 @@ extension iTermBrowserManager: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         it_assert(webView === self.webView)
+        // A Sumi page (a Document tab) isn't browsing: it can become another
+        // Sumi page, and nothing else. Its links go through the page's host,
+        // which opens web pages outside. Checked before the handlers below are
+        // dropped, so a refused navigation leaves the page working.
+        if iTermSumiPages.isSumiPageURLString(webView.url?.absoluteString),
+           navigationAction.targetFrame?.isMainFrame != false,
+           !iTermSumiPages.isSumiPageURLString(navigationAction.request.url?.absoluteString) {
+            DLog("Sumi page: refusing to navigate to \(navigationAction.request.url?.absoluteString ?? "nil")")
+            decisionHandler(.cancel)
+            return
+        }
         if webView.url == iTermBrowserErrorHandler.errorURL {
             localPageManager.unregisterAllMessageHandlers(webView: self.webView, except: iTermBrowserErrorHandler.errorURL)
         } else if webView.url?.scheme == iTermBrowserSchemes.file {

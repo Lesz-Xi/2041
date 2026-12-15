@@ -13413,12 +13413,25 @@ didRequestSaveWorkspaceScript:(NSString *)kind
     (void)node;
 }
 
+// Markdown opens as a Document tab in the main view; every other file keeps
+// the sidecar's viewer (plan 2026-12-15-chat-mode, Phase 1).
+- (BOOL)openDocumentTabIfMarkdownAtPath:(NSString *)path {
+    if (![iTermSumiPages isMarkdownPath:path] ||
+        ![self.delegate respondsToSelector:@selector(rootTerminalView:didRequestOpenDocumentAtPath:)]) {
+        return NO;
+    }
+    [self.delegate rootTerminalView:self didRequestOpenDocumentAtPath:path];
+    return YES;
+}
+
 - (void)filesTreeView:(iTermWorkspaceFilesTreeView *)view didOpenNode:(iTermWorkspaceFilesNode *)node {
     (void)view;
     if (node.directory) {
         return;
     }
-    [self openWorkspaceFileViewerAtPath:node.path];
+    if (![self openDocumentTabIfMarkdownAtPath:node.path]) {
+        [self openWorkspaceFileViewerAtPath:node.path];
+    }
     if ([self.delegate respondsToSelector:@selector(rootTerminalView:didRequestOpenFilesPath:isDirectory:)]) {
         [self.delegate rootTerminalView:self didRequestOpenFilesPath:node.path isDirectory:NO];
     }
@@ -13426,7 +13439,7 @@ didRequestSaveWorkspaceScript:(NSString *)kind
 
 - (void)filesTreeView:(iTermWorkspaceFilesTreeView *)view didRequestViewNode:(iTermWorkspaceFilesNode *)node {
     (void)view;
-    if (!node.directory) {
+    if (!node.directory && ![self openDocumentTabIfMarkdownAtPath:node.path]) {
         [self openWorkspaceFileViewerAtPath:node.path];
     }
 }

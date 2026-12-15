@@ -1,0 +1,54 @@
+<!doctype html>
+<!--
+  A Document tab: one file, shown as a document in the main view
+  (docs/plans/2026-12-15-chat-mode.md, Phase 1). Served by
+  iTermBrowserDocumentPageHandler as iterm2-about:document?path=…; the file's
+  text arrives from native through SumiDocument.load. Everything the page needs
+  is inlined at serve time, so nothing is fetched: the policy below allows no
+  network, no frames and only the page's own scripts.
+-->
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'nonce-{{NONCE}}'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width" />
+    <title>Document</title>
+    <style>
+{{INCLUDE:tokens.css}}
+    </style>
+    <style>
+{{INCLUDE:document.css}}
+    </style>
+  </head>
+  <body>
+    <header class="bar">
+      <div class="where">
+        <div class="name" id="sumi-name"></div>
+        <button class="path" id="sumi-path" type="button" title="Copy path"></button>
+      </div>
+      <div class="modes" role="tablist" aria-label="Show">
+        <button id="sumi-rendered" type="button" role="tab" aria-selected="true">Rendered</button>
+        <button id="sumi-source" type="button" role="tab" aria-selected="false">Source</button>
+      </div>
+      <button class="action" id="sumi-open" type="button">Open in editor</button>
+    </header>
+    <main class="page" id="sumi-page">
+      <article class="doc" id="sumi-doc"></article>
+      <pre class="source" id="sumi-src" hidden></pre>
+      <div class="state" id="sumi-state" hidden></div>
+    </main>
+    <script nonce="{{NONCE}}">
+{{INCLUDE:markdown-it.min.js}}
+    </script>
+    <script nonce="{{NONCE}}">
+{{INCLUDE:sumi-markdown.js}}
+    </script>
+    <script nonce="{{NONCE}}">const SUMI_DOCUMENT_BRIDGE = { handler: {{HANDLER}}, secret: {{SECRET}} };</script>
+    <script nonce="{{NONCE}}">
+{{INCLUDE:document.js}}
+    </script>
+  </body>
+</html>

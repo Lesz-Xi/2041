@@ -101,6 +101,19 @@ class iTermBrowserViewController: NSViewController {
     private var bookmarkTagEditor: iTermBookmarkTagEditorWindowController?
     private lazy var contextMenuHandler = iTermBrowserContextMenuHandler(webView: browserManager.webView, parentWindow: view.window)
     private var deferredURL: String?
+    /// A Sumi page (a Document tab) isn't browsing, so it shows no toolbar:
+    /// the page fills the tab (docs/plans/2026-12-15-chat-mode.md, Phase 1).
+    private var isSumiPage = false {
+        didSet {
+            guard isSumiPage != oldValue else {
+                return
+            }
+            toolbar?.isHidden = isSumiPage
+            if isViewLoaded {
+                view.needsLayout = true
+            }
+        }
+    }
     private lazy var keyBindingActionPerformer =  {
         let performer = iTermBrowserKeyBindingActionPerformer()
         performer.delegate = self
@@ -304,14 +317,17 @@ extension iTermBrowserViewController {
     func loadRestorableState(_ restorableState: NSDictionary?, orURL url: String?) {
         if let restorableState, let dict = restorableState as? [String: Any] {
             let state = iTermBrowserRestorableState.create(from: dict)
+            isSumiPage = iTermSumiPages.isSumiPageURLString(state.url ?? url)
             interactionState = state.interactionState
         } else if let url {
+            isSumiPage = iTermSumiPages.isSumiPageURLString(url)
             loadURL(url)
         }
     }
 
     @objc var restorableState: NSDictionary {
-        let state = iTermBrowserRestorableState(interactionState: interactionState as? NSData)
+        let state = iTermBrowserRestorableState(interactionState: interactionState as? NSData,
+                                                url: browserManager.webView.url?.absoluteString)
         return state.dictionaryValue as NSDictionary
     }
 
@@ -811,6 +827,7 @@ extension iTermBrowserViewController {
         indicatorsHelper.backgroundlessMode = true
         indicatorsHelper.indicatorSize = 20.0
         toolbar.configureIndicators(indicatorsHelper: indicatorsHelper, sessionGuid: sessionGuid)
+        toolbar.isHidden = isSumiPage
         view.addSubview(toolbar)
     }
 
@@ -840,14 +857,15 @@ extension iTermBrowserViewController {
         // Background view - full coverage
         backgroundView.frame = bounds
         
-        // Toolbar - top, full width, 44pt height
+        // Toolbar - top, full width, 44pt height (none on a Sumi page)
+        let toolbarHeight: CGFloat = isSumiPage ? 0 : 44
         toolbar.frame = NSRect(x: 0, y: bounds.height - 44,
                               width: bounds.width, height: 44)
         
         // WebView - below toolbar
         browserManager.webView.frame = NSRect(x: 0, y: 0,
                                             width: bounds.width,
-                                            height: bounds.height - 44)
+                                            height: bounds.height - toolbarHeight)
         
         // Shade view - full coverage
         shadeView.frame = bounds
@@ -1080,6 +1098,7 @@ extension iTermBrowserViewController: iTermBrowserManagerDelegate {
         bookmarkTagEditor?.closeFromNavigation()
         bookmarkTagEditor = nil
 
+        isSumiPage = iTermSumiPages.isSumiPageURLString(url)
         toolbar.updateURL(url)
     }
 
