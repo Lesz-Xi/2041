@@ -156,7 +156,11 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 
 @interface iTermWorkspaceRailView : NSView
 
-@property(nonatomic, assign, nullable) id<iTermWorkspaceRailViewDelegate> delegate;
+// Weak: the rail outlives its window controller. Its web view's content
+// controller retains it as the "sidebar" message handler, so a push the rail
+// scheduled can still run after ⌘W closed the window and freed the
+// controller; with `assign` that push read a dangling pointer (2026-12-15).
+@property(nonatomic, weak, nullable) id<iTermWorkspaceRailViewDelegate> delegate;
 // Legacy no-ops kept so existing PseudoTerminal assignments compile without churn.
 @property(nonatomic, copy) NSArray<iTermWorkspace *> *workspaces;
 @property(nonatomic, copy) NSArray<iTermWorkspaceBranchItem *> *branches;
