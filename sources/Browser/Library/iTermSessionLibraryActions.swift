@@ -194,12 +194,7 @@ final class iTermSessionLibraryActions: NSObject {
         case .failure(let reason):
             return Outcome(ok: false, message: reason.text)
         }
-        var environment = ["PATH": found.path, "HOME": NSHomeDirectory()]
-        // The CLI acts on the folder the Library reads, not only the default one.
-        let agentDir = iTermUserDefaults.userDefaults().string(forKey: Self.agentDirDefaultsKey) ?? ""
-        if !agentDir.isEmpty {
-            environment["TWIN-SPARROW_CODING_AGENT_DIR"] = (agentDir as NSString).expandingTildeInPath
-        }
+        let environment = Self.cliEnvironment(path: found.path)
         guard let result = execute(URL(fileURLWithPath: found.cli),
                                    ["library", verb, "--json", "--"] + arguments,
                                    environment: environment,
@@ -234,8 +229,33 @@ final class iTermSessionLibraryActions: NSObject {
         return Outcome(ok: false, message: "Could not \(verb) \(what): \(reason).", ran: true)
     }
 
-    private struct ResolveFailure: Error {
+    private struct ResolveFailure: Error, LocalizedError {
         let text: String
+        var errorDescription: String? { text }
+    }
+
+    /// What the CLI runs with: the PATH found for it, HOME, and the agent
+    /// folder the Library reads when it isn't the default one.
+    private static func cliEnvironment(path: String) -> [String: String] {
+        var environment = ["PATH": path, "HOME": NSHomeDirectory()]
+        let agentDir = iTermUserDefaults.userDefaults().string(forKey: Self.agentDirDefaultsKey) ?? ""
+        if !agentDir.isEmpty {
+            environment["TWIN-SPARROW_CODING_AGENT_DIR"] = (agentDir as NSString).expandingTildeInPath
+        }
+        return environment
+    }
+
+    /// Twin-Sparrow's CLI and the environment to run it with, found as the
+    /// Library finds them (once, on the Library's queue). For Settings' MCP
+    /// sign-in (iTermMcpSignIn). `completion` runs on the main queue.
+    func findTwinSparrowCLI(_ completion: @escaping (Result<(cli: URL, environment: [String: String]), Error>) -> Void) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            let found = self.resolve().map { (cli: URL(fileURLWithPath: $0.cli), environment: Self.cliEnvironment(path: $0.path)) }
+            DispatchQueue.main.async {
+                completion(found.mapError { $0 as Error })
+            }
+        }
     }
 
     /// The CLI: the NoSyncAurelianTwinSparrowCLI default, else `twin-sparrow`

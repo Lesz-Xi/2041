@@ -112,7 +112,7 @@ test("Settings › Agents: the switch, its state, and how an agent asks", () => 
   assert.match(rows, /set: \{ value in server\.setEnabled\(\(value as\? Bool\) \?\? false\) \}/);
   assert.match(rows, /key: "agents\.roomsTool"[\s\S]*control: \.info/);
   assert.match(rows, /Archiving stays yours\./);
-  assert.match(controller, /iTermRoomAgentServer\.stateDidChangeNotification,\s*\]/, "the page redraws when the socket or tokens change");
+  assert.match(controller, /iTermRoomAgentServer\.stateDidChangeNotification,/, "the page redraws when the socket or tokens change");
 });
 
 test("a room an agent made says so: in its row and its menu", () => {

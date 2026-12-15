@@ -233,6 +233,7 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 - (NSArray<NSDictionary *> *)settingsMcpConnections;
 - (NSString *)settingsMcpIssue;
 - (BOOL)settingsMcpDirectoryAvailable;
+- (nullable NSString *)settingsMcpDirectory;
 - (NSArray<NSDictionary *> *)settingsScriptPlugins;
 - (void)settingsRefreshMcpConnections;
 - (void)settingsEditFirecrawlConnection;

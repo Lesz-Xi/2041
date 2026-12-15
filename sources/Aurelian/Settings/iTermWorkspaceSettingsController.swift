@@ -25,6 +25,8 @@ protocol iTermWorkspaceSettingsPluginSource: AnyObject {
     func settingsMcpIssue() -> String
     /// The current tab's folder is read for MCP configuration too.
     func settingsMcpDirectoryAvailable() -> Bool
+    /// That folder, where Twin-Sparrow's CLI runs to sign in; nil without one.
+    func settingsMcpDirectory() -> String?
     /// Each {id (the script's path), title, kind: script, subtitle}.
     func settingsScriptPlugins() -> [[String: Any]]
     func settingsRefreshMcpConnections()
@@ -54,6 +56,7 @@ final class iTermWorkspaceSettingsController: NSObject {
             .iTermWorkspaceTransparencyDidChange,
             .iTermAurelianProjectsDidChange,
             iTermRoomAgentServer.stateDidChangeNotification,
+            iTermMcpSignIn.didChangeNotification,
         ]
         for name in names {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -378,16 +381,25 @@ final class iTermWorkspaceSettingsController: NSObject {
         }
         var out: [iTermSettingsRow] = []
         let mcp = "MCP connections"
+        let directory = source.settingsMcpDirectory()
+        let signIn = iTermMcpSignIn.shared
+        signIn.refreshIfStale(directory: directory)
         var note = source.settingsMcpDirectoryAvailable()
-            ? "User and current folder configuration. /mcp status checks the live session."
-            : "User configuration. /mcp status checks the live session."
+            ? "User and current folder configuration. Sign in here; a running session picks it up on /mcp reload."
+            : "User configuration. Sign in here; a running session picks it up on /mcp reload."
         let issue = source.settingsMcpIssue()
         if !issue.isEmpty {
             note += " " + issue
         }
+        if let problem = signIn.problem {
+            note += " Sign-in state unavailable: \(problem)"
+        }
         out.append(iTermSettingsRow(key: "plugins.refresh", page: "plugins", section: mcp, title: "Configuration",
                                     detail: note, control: .action("Refresh"),
-                                    perform: { [weak source] in source?.settingsRefreshMcpConnections() }))
+                                    perform: { [weak source] in
+                                        source?.settingsRefreshMcpConnections()
+                                        signIn.refresh(directory: directory)
+                                    }))
         for connection in source.settingsMcpConnections() {
             guard let id = connection["id"] as? String, !id.isEmpty else { continue }
             let title = (connection["title"] as? String) ?? id
@@ -418,6 +430,11 @@ final class iTermWorkspaceSettingsController: NSObject {
             case "setup": shown = "not listed"
             default: shown = "listed"
             }
+            if shown == "listed", let row = Self.signInRow(id: id, title: title, scope: scope,
+                                                           state: signIn.states[id], directory: directory) {
+                out.append(row)
+                continue
+            }
             out.append(iTermSettingsRow(key: "plugins.mcp.\(id)", page: "plugins", section: mcp, title: title,
                                         detail: scope, control: .info, meta: shown))
         }
@@ -441,6 +458,44 @@ final class iTermWorkspaceSettingsController: NSObject {
                                         perform: { [weak source] in source?.settingsRunScript(atPath: path) }))
         }
         return out
+    }
+
+    /// A listed server's row once Twin-Sparrow has said its sign-in state:
+    /// Sign In…, Sign Out or Cancel where one applies; nil keeps the plain row.
+    private static func signInRow(id: String, title: String, scope: String,
+                                  state: iTermMcpSignInState?, directory: String?) -> iTermSettingsRow? {
+        guard let state, iTermMcpSignInModel.isServerName(id) else {
+            return nil
+        }
+        let key = "plugins.mcp.\(id)"
+        let section = "MCP connections"
+        let signIn = iTermMcpSignIn.shared
+        switch state {
+        case .signedIn:
+            return iTermSettingsRow(key: key, page: "plugins", section: section, title: title,
+                                    detail: scope, control: .action("Sign Out"), meta: state.meta,
+                                    perform: { signIn.signOut(id, directory: directory) })
+        case .signingIn:
+            return iTermSettingsRow(key: key, page: "plugins", section: section, title: title,
+                                    detail: "\(scope) · Approve in the browser that opened.",
+                                    control: .action("Cancel"), meta: state.meta,
+                                    perform: { signIn.cancelSignIn(id) })
+        case .failed(let why):
+            return iTermSettingsRow(key: key, page: "plugins", section: section, title: title,
+                                    detail: why.isEmpty ? scope : "\(scope) · \(why)",
+                                    control: .action("Sign In…"), meta: state.meta,
+                                    perform: { signIn.signIn(id, directory: directory) })
+        case .needsSignIn, .signedOut:
+            return iTermSettingsRow(key: key, page: "plugins", section: section, title: title,
+                                    detail: scope, control: .action("Sign In…"), meta: state.meta,
+                                    perform: { signIn.signIn(id, directory: directory) })
+        case .unreachable(let why):
+            return iTermSettingsRow(key: key, page: "plugins", section: section, title: title,
+                                    detail: why.isEmpty ? scope : "\(scope) · \(why)",
+                                    control: .info, meta: state.meta)
+        case .checking, .local, .key, .open:
+            return nil
+        }
     }
 
     private static let projectColours: [iTermSettingsOption] = [
