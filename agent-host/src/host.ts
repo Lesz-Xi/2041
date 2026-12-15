@@ -64,6 +64,9 @@ export class Host {
       case "tool.output":
         this.emitEvent({ type: "tool.output", session: command.session, id: command.id, text: session.output(command.id) });
         break;
+      case "history":
+        session.history();
+        break;
       case "session.stop":
         session.stop();
         break;

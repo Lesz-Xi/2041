@@ -103,6 +103,11 @@ export class TwinSparrowSession implements AgentSession {
     return this.normalizer.output(id);
   }
 
+  history(): void {
+    // Answered by a history event (TwinSparrowNormalizer.replay).
+    this.send({ type: "get_messages" });
+  }
+
   stop(): void {
     if (!this.ended) {
       this.child.kill("SIGTERM");

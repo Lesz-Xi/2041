@@ -1748,6 +1748,22 @@ didRequestAttachFilesPath:(NSString *)path {
     return [iTermSumiPages chatIDFromURLString:[self workspaceSumiPageURLStringForSession:session]];
 }
 
+- (void)setSumiPageStatus:(NSString *)status detail:(NSString *)detail forURLString:(NSString *)urlString {
+    for (PTYTab *tab in [self workspaceAllTabs]) {
+        for (PTYSession *session in tab.sessions) {
+            if (![[self workspaceSumiPageURLStringForSession:session] isEqualToString:urlString]) {
+                continue;
+            }
+            VT100TabStatusUpdate *update = [[[VT100TabStatusUpdate alloc] init] autorelease];
+            update.statusPresence = VT100TabStatusUpdateFieldSet;
+            update.status = status;
+            update.detailPresence = detail.length ? VT100TabStatusUpdateFieldSet : VT100TabStatusUpdateFieldCleared;
+            update.detail = detail;
+            [session screenSetTabStatus:update];
+        }
+    }
+}
+
 - (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenDocumentAtPath:(NSString *)path {
     (void)sender;
     [self openDocumentTabAtPath:path];

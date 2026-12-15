@@ -11,6 +11,8 @@ export interface AgentSession {
   answer(id: string, decision: PermissionDecision, note?: string): void;
   /** A tool's full output, kept here so it never fills the transcript. */
   output(id: string): string | null;
+  /** Emit the conversation so far as one history event. */
+  history(): void;
   /** End the conversation and its process. */
   stop(): void;
 }

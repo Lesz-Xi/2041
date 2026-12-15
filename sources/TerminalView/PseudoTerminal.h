@@ -476,6 +476,11 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 - (void)openDocumentTabAtPath:(NSString *)path NS_SWIFT_NAME(openDocumentTab(atPath:));
 - (void)openChatTabInDirectory:(NSString *)directory NS_SWIFT_NAME(openChatTab(inDirectory:));
 - (void)openTerminalTabInDirectory:(NSString *)directory typing:(nullable NSString *)text NS_SWIFT_NAME(openTerminalTab(inDirectory:typing:));
+// A chat page's state, said as an agent in a terminal says it (OSC 21337):
+// "Waiting", "Working", "Idle" or "Failed", with a one-line detail. Every
+// session in this window showing that page carries it to its sidebar mark,
+// the jump key, the Dock badge and notifications.
+- (void)setSumiPageStatus:(NSString *)status detail:(nullable NSString *)detail forURLString:(NSString *)urlString NS_SWIFT_NAME(setSumiPageStatus(_:detail:forURLString:));
 
 // Both still called from PTYSession+Browser.swift's iTermBrowserViewControllerDelegate
 // conformance (requestNewWindowForURL/openNewTabForURL/openNewSplitPaneForURL) — that

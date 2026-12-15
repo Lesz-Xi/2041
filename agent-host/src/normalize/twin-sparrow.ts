@@ -9,7 +9,7 @@
  * (twin-sparrow/sumi-permissions.ts), titled PERMISSION_TITLE.
  */
 
-import { firstLine, previewOutput, type HostEvent, type TurnUsage } from "../events.ts";
+import { firstLine, previewOutput, type HistoryEntry, type HostEvent, type TurnUsage } from "../events.ts";
 import { describeTool } from "../tools.ts";
 import { resultText, TurnLedger } from "./ledger.ts";
 
@@ -175,6 +175,10 @@ export class TwinSparrowNormalizer {
     if (line.success === false) {
       return [{ type: "error", session: this.session, message: `${str(line.command) ?? "command"}: ${str(line.error) ?? "failed"}` }];
     }
+    if (line.command === "get_messages") {
+      const messages = obj(line.data)?.messages;
+      return [{ type: "history", session: this.session, entries: this.replay(Array.isArray(messages) ? messages : []) }];
+    }
     if (line.command !== "get_state" || this.started) {
       return [];
     }
@@ -274,6 +278,139 @@ export class TwinSparrowNormalizer {
         canRemember: false,
       },
     ];
+  }
+
+  /**
+   * Twin-Sparrow's messages (get_messages) as the events that would have
+   * drawn them. A turn is a user message and everything after it until the
+   * next. A run still going stays open, so its live events carry on into it.
+   * Full tool outputs go to the ledger, so a restored step can be expanded.
+   */
+  private replay(messages: unknown[]): HistoryEntry[] {
+    const session = this.session;
+    const out: HistoryEntry[] = [];
+    const turn = new TurnLedger();
+    let open = false;
+    let last = 0;
+    let stopReason: string | null = null;
+    let error: string | null = null;
+    const finish = (): void => {
+      if (!open) {
+        return;
+      }
+      open = false;
+      const ok = !error && stopReason !== "error" && stopReason !== "aborted";
+      out.push({
+        at: last,
+        event: {
+          type: "turn.finished",
+          session,
+          ok,
+          stopReason,
+          error: ok ? null : (error ?? (stopReason === "aborted" ? "Stopped." : "The turn didn't finish.")),
+          usage: null,
+          changed: [...turn.changed],
+          ran: [...turn.ran],
+        },
+      });
+    };
+    const begin = (request: string, at: number): void => {
+      finish();
+      open = true;
+      stopReason = null;
+      error = null;
+      turn.startTurn();
+      out.push({ at, event: { type: "turn.started", session, request } });
+    };
+    const step = (id: string, name: string, input: unknown, at: number): void => {
+      const described = describeTool(name, input);
+      turn.recordCall(described);
+      out.push({
+        at,
+        event: { type: "tool.started", session, id, kind: described.kind, name, title: described.title, target: described.target, parent: null },
+      });
+    };
+    const result = (id: string, text: string, ok: boolean, at: number): void => {
+      this.ledger.keepOutput(id, text);
+      out.push({
+        at,
+        event: { type: "tool.finished", session, id, ok, summary: firstLine(text) || (ok ? "Done" : "Failed"), output: previewOutput(text) },
+      });
+    };
+    for (const value of messages) {
+      const message = obj(value);
+      if (!message) {
+        continue;
+      }
+      // A new turn closes the last one at its own last message, so `last`
+      // moves on only once this message is placed.
+      const at = num(message.timestamp) || last;
+      switch (message.role) {
+        case "user":
+          begin(resultText(message.content), at);
+          break;
+        case "assistant": {
+          if (!open) {
+            begin("", at);
+          }
+          for (const value of Array.isArray(message.content) ? message.content : []) {
+            const block = obj(value);
+            if (block?.type === "text") {
+              const text = str(block.text);
+              if (text) {
+                out.push({ at, event: { type: "text.delta", session, text } });
+              }
+            } else if (block?.type === "thinking") {
+              const text = str(block.thinking);
+              if (text && block.redacted !== true) {
+                out.push({ at, event: { type: "thinking.delta", session, text } });
+                out.push({ at, event: { type: "thinking.done", session, ms: null } });
+              }
+            } else if (block?.type === "toolCall") {
+              const id = str(block.id);
+              const name = str(block.name);
+              if (id && name) {
+                step(id, name, block.arguments, at);
+              }
+            }
+          }
+          stopReason = str(message.stopReason) ?? stopReason;
+          if (message.stopReason === "error") {
+            error = str(message.errorMessage) ?? "The model returned an error.";
+          }
+          break;
+        }
+        case "toolResult": {
+          const id = str(message.toolCallId);
+          if (id) {
+            result(id, resultText(message.content), message.isError !== true, at);
+          }
+          break;
+        }
+        case "bashExecution": {
+          // A command the user ran in the TUI with !: a turn of its own.
+          const command = str(message.command);
+          if (!command) {
+            break;
+          }
+          begin(`!${command}`, at);
+          const id = `bash-${at}-${out.length}`;
+          step(id, "bash", { command }, at);
+          const exit = message.exitCode;
+          result(id, str(message.output) ?? "", message.cancelled !== true && (exit === undefined || exit === null || exit === 0), at);
+          stopReason = "stop";
+          break;
+        }
+        default:
+          // Extension messages and compaction or branch summaries aren't drawn yet.
+          break;
+      }
+      last = Math.max(last, at);
+    }
+    if (!this.inTurn) {
+      finish();
+    }
+    return out;
   }
 
   private finishTurn(endReason: string | null): HostEvent {
