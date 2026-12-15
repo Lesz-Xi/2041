@@ -22,11 +22,18 @@ struct iTermChatRecord: Codable, Equatable {
     var resume: String?
     /// The model the chat asks for; nil for the agent's own default.
     var model: String?
+    /// What the sidebar calls it: the first request, on one line.
+    var title: String?
+    /// When it last did something: a request, or a turn's end.
+    var updated: Date?
 }
 
 @objc(iTermChatStore)
 final class iTermChatStore: NSObject {
     static let agents: Set<String> = ["twin-sparrow", "claude", "codex"]
+    /// Posted on the main queue when a chat's title or time changes.
+    @objc static let didChangeNotification = Notification.Name("iTermChatStoreDidChange")
+    static let maximumTitleLength = 80
 
     /// Overridden by tests; Application Support/Chats otherwise.
     static var directoryOverride: URL?
@@ -110,6 +117,72 @@ final class iTermChatStore: NSObject {
     @objc(directoryForChatID:)
     static func directory(forChatID id: String) -> String? {
         return load(id)?.cwd
+    }
+
+    /// A request was sent: the chat is active now, and its first request
+    /// becomes its title (plan 2026-12-15-chat-mode, Phase 5b).
+    static func noteRequest(_ id: String, text: String, at now: Date = Date()) {
+        guard var record = load(id) else {
+            return
+        }
+        if record.title == nil {
+            record.title = title(from: text)
+        }
+        record.updated = now
+        if save(record) {
+            NotificationCenter.default.post(name: didChangeNotification, object: nil)
+        }
+    }
+
+    /// A turn ended: the chat was active now.
+    static func noteActivity(_ id: String, at now: Date = Date()) {
+        guard var record = load(id) else {
+            return
+        }
+        record.updated = now
+        if save(record) {
+            NotificationCenter.default.post(name: didChangeNotification, object: nil)
+        }
+    }
+
+    /// A request as a title: its first line with words, spaces collapsed, at
+    /// most `maximumTitleLength` characters; nil when it says nothing.
+    static func title(from text: String) -> String? {
+        let line = text.split(whereSeparator: { $0.isNewline }).map { $0.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ") }
+            .first { !$0.isEmpty } ?? ""
+        guard !line.isEmpty else {
+            return nil
+        }
+        let printable = String(String.UnicodeScalarView(line.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }))
+        return printable.count > maximumTitleLength ? String(printable.prefix(maximumTitleLength - 1)) + "…" : printable
+    }
+
+    /// The chats on this Mac, most recently active first, at most `limit`.
+    static func recentRecords(limit: Int = 200) -> [iTermChatRecord] {
+        guard let directory = directory(),
+              let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else {
+            return []
+        }
+        let records = names.compactMap { name -> iTermChatRecord? in
+            guard name.hasSuffix(".json") else {
+                return nil
+            }
+            return load(String(name.dropLast(5)))
+        }
+        return Array(records.sorted { ($0.updated ?? $0.created) > ($1.updated ?? $1.created) }.prefix(limit))
+    }
+
+    /// The same, as the sidebar takes them: id, title, cwd, and when it was
+    /// last active in milliseconds since 1970.
+    @objc static func recentThreads() -> [[String: Any]] {
+        return recentRecords().map { record in
+            [
+                "id": record.id,
+                "title": record.title.map { String($0.prefix(maximumTitleLength)) } ?? "New chat",
+                "cwd": record.cwd,
+                "updated": ((record.updated ?? record.created).timeIntervalSince1970 * 1000).rounded(),
+            ]
+        }
     }
 
     /// A new chat in `directory`, saved; its id, or nil when it couldn't be.

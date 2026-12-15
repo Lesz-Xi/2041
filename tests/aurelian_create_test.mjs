@@ -354,21 +354,23 @@ test("section labels are sentence case in the UI face", () => {
   for (const label of ["MCP connections", "TUI integrations", "Script plugins"]) assert.ok(settings.includes(`"${label}"`), label);
 });
 
-test("Engine is gone; Create is the rail's first row and opens the brief", () => {
+test("Engine is gone; Create's row gave way to New chat, and the brief stays on ⇧⌘N", () => {
+  // Phase 5b (plan 2026-12-15-chat-mode, §6): Create folds into New chat, and
+  // the Workspace / Operator facets go. The brief is still ⇧⌘N and Rooms' +.
   const html = read("sources/Browser/Sidebar/sidebar.html");
   const ts = read("sources/Browser/Sidebar/sidebar.ts");
   const js = read("sources/Browser/Sidebar/sidebar.js");
-  assert.doesNotMatch(html, /data-facet="engine"/);
-  assert.ok(html.indexOf('id="createAction"') < html.indexOf('class="facets"'), "Create sits above the facets");
-  assert.match(ts, /type RailFacet = "workspace" \| "operator";/);
+  assert.doesNotMatch(html, /data-facet=/);
+  assert.doesNotMatch(html, /id="createAction"/);
+  assert.ok(html.indexOf('id="jump"') < html.indexOf('id="newChatAction"'), "Search or jump to, then New chat");
+  assert.doesNotMatch(ts, /type RailFacet/);
   assert.doesNotMatch(ts, /engine/i);
-  assert.match(ts, /post\(\{ action: "openCreate" \}\)/);
-  assert.match(ts, /const on = !briefOpen && /, "while the brief is open only Create shows pressed");
-  assert.match(js, /action: "openCreate"/, "sidebar.js is rebuilt from sidebar.ts");
+  assert.match(ts, /post\(\{ action: "newChat" \}\)/);
+  assert.match(js, /action: "newChat"/, "sidebar.js is rebuilt from sidebar.ts");
   const rail = read("sources/TerminalView/iTermWorkspaceRailView.m");
   assert.doesNotMatch(rail, /isEqualToString:@"create"\]/, "no native create facet");
-  assert.match(rail, /\[action isEqualToString:@"openCreate"\][\s\S]{0,200}workspaceRailViewDidRequestCreate:self/);
-  assert.match(rail, /@"createOpen": @\(/);
+  assert.match(rail, /\[action isEqualToString:@"openCreate"\][\s\S]{0,200}workspaceRailViewDidRequestCreate:self/, "the brief can still be asked for");
+  assert.match(rail, /\[action isEqualToString:@"newChat"\][\s\S]{0,200}workspaceRailViewDidRequestNewChat:self/);
 });
 
 // ── Native wiring ─────────────────────────────────────────────────────────

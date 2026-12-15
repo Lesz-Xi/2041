@@ -938,6 +938,15 @@ static void iTermWorkspaceLaunchSettleRoomToken(NSString *token, PTYSession *ses
                                              selector:@selector(workspaceSidebarRoomsDidChange:)
                                                  name:iTermRoomsStore.didChangeNotification
                                                object:nil];
+    // A chat's title and time, and what ⌘T opens, show in every sidebar (Phase 5b).
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(workspaceSidebarRoomsDidChange:)
+                                                 name:iTermChatStore.didChangeNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(workspaceSidebarRoomsDidChange:)
+                                                 name:iTermNewTabKind.didChangeNotification
+                                               object:nil];
     [self updateWorkspaceRail];
     self.window.contentView = _contentView;
     if (hotkeyWindowType == iTermHotkeyWindowTypeNone) {
@@ -10718,7 +10727,9 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
         return;
     }
     NSString *currentGUID = self.currentSession.guid ?: @"";
-    NSString *filter = [[iTermUserDefaults userDefaults] stringForKey:kAurelianNodesFilterKey] ?: @"all";
+    // The Projects filter's button went with the Sumi sidebar (plan
+    // 2026-12-15-chat-mode, Phase 5b): a stored filter no longer hides rows.
+    NSString *filter = @"all";
 
     NSArray<iTermAurelianProject *> *registeredProjects = [iTermAurelianProjectsModel sharedInstance].orderedProjects;
     NSMutableDictionary<NSString *, NSMutableArray<NSDictionary *> *> *nodeRowsByProjectID = [NSMutableDictionary dictionary];
@@ -10787,13 +10798,9 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
                 subtitle = [documentPath.stringByDeletingLastPathComponent stringByAbbreviatingWithTildeInPath];
                 rowKind = @"document";
             }
-            // A Chat tab reads as a chat, in the folder its agent works in.
-            NSString *chatID = [self workspaceChatIDForSession:session];
-            if (chatID) {
-                NSString *chatFolder = [iTermChatStore directoryForChatID:chatID];
-                rowTitle = tab.titleOverride.length ? tab.titleOverride : @"Chat";
-                subtitle = chatFolder.length ? [chatFolder stringByAbbreviatingWithTildeInPath] : @"";
-                rowKind = @"chat";
+            // A Chat tab is a thread: its thread's row stands for it (Phase 5b).
+            if ([self workspaceChatIDForSession:session]) {
+                continue;
             }
             NSMutableDictionary *row = [@{
                 @"id": guid,
@@ -10849,6 +10856,7 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
     rail.sidebarWorkspaceName = workspaceName;
     rail.sidebarMcpDirectory = self.currentSession.currentLocalWorkingDirectory;
     rail.sidebarRoomItems = [rooms sidebarRowsWithSessionStates:[PseudoTerminal workspaceRoomSessionStates]];
+    rail.sidebarThreadItems = [self workspaceSidebarThreadRowsWithProjects:registeredProjects currentGUID:currentGUID];
     [rail setSidebarProjectItems:projects
                    unfiledItems:[self workspaceSidebarRowsInRecentsOrder:unfiled]
                     nodesFilter:filter
@@ -10977,6 +10985,85 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
         }
     }
     return changed;
+}
+
+// The sidebar's threads (plan 2026-12-15-chat-mode, Phase 5b): Sumi's chats,
+// most recently active first. Each says its project (the deepest whose folder
+// holds the chat's), whether a tab in any window shows it, and that tab's
+// state, so Today and Projects can carry the ember.
+- (NSArray<NSDictionary *> *)workspaceSidebarThreadRowsWithProjects:(NSArray<iTermAurelianProject *> *)projects
+                                                         currentGUID:(NSString *)currentGUID {
+    NSMutableDictionary<NSString *, PTYSession *> *openChats = [NSMutableDictionary dictionary];
+    for (PseudoTerminal *term in [[iTermController sharedInstance] terminals]) {
+        for (PTYTab *tab in term.tabs) {
+            for (PTYSession *session in tab.sessions) {
+                NSString *chatID = [term workspaceChatIDForSession:session];
+                if (chatID.length && !openChats[chatID]) {
+                    openChats[chatID] = session;
+                }
+            }
+        }
+    }
+    NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
+    for (NSDictionary *thread in [iTermChatStore recentThreads]) {
+        NSString *chatID = thread[@"id"];
+        NSString *cwd = thread[@"cwd"];
+        if (![chatID isKindOfClass:NSString.class] || ![cwd isKindOfClass:NSString.class]) {
+            continue;
+        }
+        NSString *projectID = nil;
+        NSUInteger deepest = 0;
+        for (iTermAurelianProject *project in projects) {
+            NSString *path = project.path.stringByStandardizingPath;
+            if (path.length > deepest &&
+                ([cwd isEqualToString:path] || [cwd hasPrefix:[path stringByAppendingString:@"/"]])) {
+                projectID = project.identifier;
+                deepest = path.length;
+            }
+        }
+        NSMutableDictionary *row = [@{
+            @"id": chatID,
+            @"title": thread[@"title"] ?: @"New chat",
+            @"subtitle": [cwd stringByAbbreviatingWithTildeInPath],
+            @"updated": thread[@"updated"] ?: @0,
+            @"open": @NO,
+            @"active": @NO,
+        } mutableCopy];
+        if (projectID.length) {
+            row[@"projectId"] = projectID;
+        }
+        PTYSession *session = openChats[chatID];
+        if (session.guid.length) {
+            row[@"open"] = @YES;
+            row[@"active"] = @([session.guid isEqualToString:currentGUID]);
+            [self workspaceSidebarAddAttentionToRow:row guid:session.guid live:!session.exited];
+        }
+        [rows addObject:row];
+    }
+    return rows;
+}
+
+// Brings the tab showing `chatID` forward, in whichever window has it, or
+// reopens the chat in a new tab here.
+- (void)workspaceOpenThread:(NSString *)chatID {
+    if (![iTermChatStore directoryForChatID:chatID]) {
+        return;
+    }
+    for (PseudoTerminal *term in [[iTermController sharedInstance] terminals]) {
+        for (PTYTab *tab in term.tabs) {
+            for (PTYSession *session in tab.sessions) {
+                if ([[term workspaceChatIDForSession:session] isEqualToString:chatID]) {
+                    // As the Library does: that window comes forward and shows it.
+                    [term workspaceLibraryRevealSession:session];
+                    return;
+                }
+            }
+        }
+    }
+    NSString *urlString = [iTermSumiPages chatURLStringForID:chatID];
+    if (urlString) {
+        [self openSumiPageTabWithURLString:urlString];
+    }
 }
 
 - (void)workspaceSidebarAddAttentionToRow:(NSMutableDictionary *)row guid:(NSString *)guid live:(BOOL)live {
@@ -11267,6 +11354,15 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
     [iTermRoomActions archiveRoom:roomID window:self.window liveTabs:live completion:^{
         [weakSelf refreshWorkspaceSidebarListsForAllTerminals];
     }];
+}
+
+- (void)workspaceRailViewDidRequestNewChat:(iTermWorkspaceRailView *)railView {
+    [[iTermController sharedInstance] setCurrentTerminal:self];
+    [(iTermApplicationDelegate *)[iTermApplication.sharedApplication delegate] newChat:nil];
+}
+
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView didRequestOpenThread:(NSString *)chatID {
+    [self workspaceOpenThread:chatID];
 }
 
 - (void)workspaceRailViewDidRequestCreate:(iTermWorkspaceRailView *)railView {

@@ -117,6 +117,7 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                text.count <= Self.maximumPromptCharacters {
                 startIfNeeded()
                 iTermAgentHost.shared.send(["type": "prompt", "session": chatID, "text": text])
+                iTermChatStore.noteRequest(chatID, text: text)
             }
         case "abort":
             iTermAgentHost.shared.send(["type": "abort", "session": chatID])
@@ -235,6 +236,9 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
     }
 
     private func receive(_ event: [String: Any]) {
+        if event["type"] as? String == "turn.finished" {
+            iTermChatStore.noteActivity(chatID)
+        }
         if event["type"] as? String == "session.started",
            let resume = event["resume"] as? String,
            var record, record.resume != resume {

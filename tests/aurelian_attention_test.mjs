@@ -89,8 +89,11 @@ function node(id, extra = {}) {
   return { id, title: id, subtitle: `~/Developer/${id}`, kind: "agent", live: true, ...extra };
 }
 
+// Since Phase 5b a session's row lives in its project (Recents went), so the
+// loose rows these tests draw sit in one open project.
 function state(unfiled, projects = []) {
-  return { theme: "light", primaryActions: [], projects, unfiled, nodesFilter: "all" };
+  const loose = unfiled.length ? [{ id: "loose", title: "Loose", collapsed: false, kind: "local", items: unfiled }] : [];
+  return { theme: "light", primaryActions: [], projects: [...loose, ...projects], unfiled: [], nodesFilter: "all" };
 }
 
 const rows = (overrides = {}) => [

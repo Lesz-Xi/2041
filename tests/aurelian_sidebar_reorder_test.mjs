@@ -186,35 +186,27 @@ test("dragging a project header reports the new unpinned order once and shows it
 });
 
 test("a press without movement stays a click; Escape cancels a drag without reporting", () => {
+  // Since Phase 5b (Recents went) the projects carry this: their headers drag.
   const { context, scroll, messages, fire } = loadSidebar();
   context.window.AurelianSidebar.setState(state());
-  let { recents } = layout(scroll);
-  assert.equal(recents.length, 3);
+  let { projects } = layout(scroll);
+  assert.equal(projects.length, 3);
 
-  recents[0].dispatch("pointerdown", pointer(418, { target: recents[0] }));
-  fire("pointerup", pointer(419));
-  recents[0].dispatch("click", {});
-  assert.deepEqual(messages.map((m) => m.action), ["rowClick"]);
+  let header = projects[0].children[0];
+  header.dispatch("pointerdown", pointer(118, { target: header }));
+  fire("pointerup", pointer(119));
+  header.dispatch("click", {});
+  assert.deepEqual(messages.map((m) => m.action), ["toggleProjectCollapse"]);
 
   messages.length = 0;
-  ({ recents } = layout(scroll));
-  recents[2].dispatch("pointerdown", pointer(498, { target: recents[2] }));
-  fire("pointermove", pointer(420));
+  ({ projects } = layout(scroll));
+  header = projects[2].children[0];
+  header.dispatch("pointerdown", pointer(198, { target: header }));
+  fire("pointermove", pointer(120));
   fire("keydown", { key: "Escape", preventDefault() {} });
-  fire("pointerup", pointer(420));
+  fire("pointerup", pointer(120));
   assert.deepEqual(messages, []);
-  assert.equal(recents[2].style.transform, "");
-});
-
-test("dragging a Recents row reports session GUIDs in the new order", () => {
-  const { context, scroll, messages, fire } = loadSidebar();
-  context.window.AurelianSidebar.setState(state());
-  const { recents } = layout(scroll);
-  recents[2].dispatch("pointerdown", pointer(498, { target: recents[2] }));
-  fire("pointermove", pointer(410)); // centre 498-88 = 410, above s1's midpoint (418)
-  fire("pointerup", pointer(410));
-  assert.deepEqual(messages.map((m) => [m.action, m.section, [...m.ids]]),
-    [["reorderSidebar", "recents", ["s3", "s1", "s2"]]]);
+  assert.equal(projects[2].style.transform, "");
 });
 
 test("pinned projects and a single row are not draggable", () => {
@@ -226,7 +218,7 @@ test("pinned projects and a single row are not draggable", () => {
   const all = [];
   const walk = (node) => { all.push(node); node.children.forEach(walk); };
   scroll.children.forEach(walk);
-  assert.ok(all.some((n) => n.className === "rtext"), "the single Recents row rendered");
+  assert.ok(all.some((n) => n.className === "project-header"), "the projects rendered");
   assert.deepEqual(all.filter((n) => n.getAttribute("data-reorder")), []);
 });
 

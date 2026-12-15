@@ -20,43 +20,38 @@
         </div>
       </div>
       <div id="toprail">
-        <button
-          type="button"
-          class="destination create"
-          id="createAction"
-          aria-pressed="false"
-          title="New brief (⇧⌘N)"
-        >
-          <span class="glyph" data-glyph="create"></span>
-          <span class="label">Create</span>
-          <span class="shortcut" aria-hidden="true">⇧⌘N</span>
+        <label class="settings-search jump" id="jump">
+          <span class="glyph" data-glyph="find"></span>
+          <input
+            id="jumpInput"
+            class="settings-search-input"
+            type="search"
+            placeholder="Search or jump to"
+            aria-label="Search or jump to"
+            spellcheck="false"
+            autocomplete="off"
+          />
+        </label>
+        <button type="button" class="destination" id="newChatAction" title="New chat">
+          <span class="glyph" data-glyph="plusSmall"></span>
+          <span class="label">New chat</span>
+          <span class="shortcut" id="newChatShortcut" aria-hidden="true"></span>
         </button>
-        <nav class="facets" id="facets" role="tablist" aria-label="Index">
-          <button
-            type="button"
-            class="facet"
-            role="tab"
-            data-facet="workspace"
-            aria-selected="true"
-          >
-            <span class="glyph" data-glyph="workspace"></span>
-            <span>Workspace</span>
+        <div class="destination-pair">
+          <button type="button" class="destination" id="roomsToggle" aria-expanded="false" title="Rooms">
+            <span class="glyph" data-glyph="door"></span>
+            <span class="label">Rooms</span>
+            <span class="ember" id="roomsEmber" hidden></span>
+            <span class="shortcut" id="roomsCount"></span>
           </button>
-          <button
-            type="button"
-            class="facet"
-            role="tab"
-            data-facet="operator"
-            aria-selected="false"
-          >
-            <span class="glyph" data-glyph="operator"></span>
-            <span>Operator</span>
-          </button>
-        </nav>
+          <button type="button" class="iconbtn add" id="newRoom" title="New room" aria-label="New room"></button>
+        </div>
       </div>
       <div class="rail-rule" aria-hidden="true"></div>
       <div id="scroll" class="scroll" role="tabpanel"></div>
     </div>
+    <!-- Sumi's mark, for the working thread's row (plan 2026-12-15-chat-mode, §2.8). -->
+    <script src="mark.js"></script>
     <script src="sidebar.js"></script>
   </body>
 </html>

@@ -100,6 +100,10 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
 - (void)workspaceRailViewDidRequestToggleFiles:(iTermWorkspaceRailView *)railView;
 // The Create row: open or close the brief. Its row shows pressed while it is open.
 - (void)workspaceRailViewDidRequestCreate:(iTermWorkspaceRailView *)railView;
+// The sidebar's New chat row (plan 2026-12-15-chat-mode, Phase 5b): as ⌘T's New Chat.
+- (void)workspaceRailViewDidRequestNewChat:(iTermWorkspaceRailView *)railView;
+// A thread's row: bring its chat forward, or reopen it here.
+- (void)workspaceRailView:(iTermWorkspaceRailView *)railView didRequestOpenThread:(NSString *)chatID;
 - (BOOL)workspaceRailViewCreateVisible:(iTermWorkspaceRailView *)railView;
 // The Rooms header's +: open the brief in Room mode.
 - (void)workspaceRailViewDidRequestNewRoom:(iTermWorkspaceRailView *)railView;
@@ -194,6 +198,10 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 @property(nonatomic, copy) NSArray<NSDictionary *> *sidebarUnfiledItems;
 // Rooms (iTermRoomsStore's sidebar rows): set before the projects push, which carries them.
 @property(nonatomic, copy) NSArray<NSDictionary *> *sidebarRoomItems;
+// Threads (Phase 5b): Sumi's chats, most recently active first. Set before the
+// projects push, which carries them: { id, title, subtitle, updated (ms),
+// open, active, projectId?, attentionState?, attentionReason? }
+@property(nonatomic, copy) NSArray<NSDictionary *> *sidebarThreadItems;
 @property(nonatomic, copy) NSString *sidebarNodesFilter; // @"all"|@"shell"|@"agent"
 @property(nonatomic, copy, nullable) NSString *sidebarEmptyProjectsHint;
 // Set to a project id to render its header title as an inline rename field.

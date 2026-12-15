@@ -53,7 +53,7 @@ body {
   display: none;
 }
 
-/* ── Top rail: Create, then the Workspace / Operator facets ─ */
+/* ── Top rail: Search or jump to, New chat, Rooms (Sumi × Factory, Phase 5b) ─ */
 #toprail {
   flex: 0 0 auto;
   padding: 0 8px 6px;
@@ -1038,7 +1038,8 @@ html.reordering [data-reorder].dragging {
 /* Reduced motion: every mark shows its end state at once. */
 @media (prefers-reduced-motion: reduce) {
   .attention-mark,
-  .attention-mark * {
+  .attention-mark *,
+  .thread-mark .mark {
     animation: none !important;
   }
 }
@@ -1088,3 +1089,88 @@ html.reordering [data-reorder].dragging {
   width: var(--sb-mark);
   height: var(--sb-mark);
 }
+
+/* ── Sumi × Factory (plan 2026-12-15-chat-mode, Phase 5b) ───────────── */
+
+/* Search or jump to: the Settings search's field, at the top of the work. */
+.settings-search.jump {
+  margin: 0 0 6px;
+}
+
+/* Rooms' row: how many, with the ember while one waits on you, and its + for
+   a new room beside it (a second button: a button can't hold one). */
+.destination-pair {
+  display: flex;
+  align-items: center;
+}
+.destination-pair .destination {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.destination-pair .add {
+  flex: 0 0 auto;
+  margin-left: 2px;
+  border: 0;
+  background: transparent;
+}
+.destination .ember {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  background: var(--sb-waiting);
+}
+.destination .ember[hidden] {
+  display: none;
+}
+
+/* A thread: one of Sumi's chats. Its lead is the ember while it waits on you
+   (the one colour that means "needs you") or the mark turning while it works;
+   otherwise empty, so titles line up. */
+.row.thread {
+  cursor: default;
+}
+.row.thread:focus-visible {
+  outline: 1px solid var(--sb-ink-secondary);
+  outline-offset: -1px;
+}
+.row.thread .thread-mark {
+  flex: 0 0 var(--sb-mark);
+  width: var(--sb-mark);
+  height: var(--sb-mark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.row.thread .thread-mark.waiting::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--sb-waiting);
+}
+.row.thread .thread-time {
+  flex: 0 0 auto;
+  color: var(--sb-ink-muted);
+  font-family: var(--sb-mono);
+  font-size: var(--sb-size-xs);
+}
+.row.thread .rsub.reason {
+  font-family: inherit;
+}
+
+/* The mark, as the chat page draws it: solid ink with the theme's alpha. */
+.thread-mark .mark {
+  display: block;
+  width: 10px;
+  height: 10px;
+  fill: var(--sb-ink);
+  overflow: visible;
+}
+.thread-mark.working .mark {
+  transform-origin: 50% 50%;
+  animation: sumi-mark-turn 2.4s linear infinite;
+  animation-delay: var(--sumi-phase, 0ms);
+}
+@keyframes sumi-mark-turn {
+  to { transform: rotate(360deg); }
+}
+/* Reduced motion stills it, with the attention marks (above). */

@@ -384,12 +384,11 @@ test("found live: a page that opens on a running chat hears who it is talking to
   assert.ok(ready.indexOf('call("boot"') < ready.indexOf("startedEvent"), "after boot, so the page is ready for it");
 });
 
-test("found live: a Chat tab reads as a chat in its folder in the sidebar", () => {
+test("found live: a Chat tab reads as its thread in the sidebar", () => {
+  // Phase 3a gave a chat tab its own row ("Chat", its folder); since Phase 5b
+  // its thread's row stands for it, titled by its first request.
   const pseudo = read("sources/TerminalView/PseudoTerminal.m");
-  assert.match(
-    pseudo,
-    /if \(chatID\) \{\s+NSString \*chatFolder = \[iTermChatStore directoryForChatID:chatID\];\s+rowTitle = tab\.titleOverride\.length \? tab\.titleOverride : @"Chat";\s+subtitle = [^;]*stringByAbbreviatingWithTildeInPath\][^;]*;\s+rowKind = @"chat";/,
-  );
+  assert.match(pseudo, /\/\/ A Chat tab is a thread: its thread's row stands for it \(Phase 5b\)\.\s+if \(\[self workspaceChatIDForSession:session\]\) \{\s+continue;/);
   assert.match(read("sources/Browser/Chat/iTermChatStore.swift"), /@objc\(directoryForChatID:\)/);
   // The sidebar draws a new tab before its page loads; a ready page redraws it.
   const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");

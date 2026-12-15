@@ -1663,6 +1663,9 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
         @"zoom": @(iTermWorkspaceChromeScale()),
         @"hairlines": @(iTermWorkspaceChromeShowsHairlines()),
         @"rooms": self.sidebarRoomItems ?: @[],
+        @"threads": self.sidebarThreadItems ?: @[],
+        // What the New chat row says ⌘T does: nothing when ⌘T opens terminals.
+        @"newChatShortcut": [iTermNewTabKind opensChats] ? @"⌘T" : @"",
         // While Settings is open the sidebar is its index.
         @"settings": self.sidebarSettings ?: @{},
         @"createOpen": @([self.delegate respondsToSelector:@selector(workspaceRailViewCreateVisible:)] &&
@@ -1837,6 +1840,19 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     if ([action isEqualToString:@"newRoom"]) {
         if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestNewRoom:)]) {
             [self.delegate workspaceRailViewDidRequestNewRoom:self];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"newChat"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestNewChat:)]) {
+            [self.delegate workspaceRailViewDidRequestNewChat:self];
+        }
+        return;
+    }
+    if ([action isEqualToString:@"openThread"]) {
+        NSString *chatID = [msg[@"id"] isKindOfClass:NSString.class] ? msg[@"id"] : nil;
+        if (chatID.length && [self.delegate respondsToSelector:@selector(workspaceRailView:didRequestOpenThread:)]) {
+            [self.delegate workspaceRailView:self didRequestOpenThread:chatID];
         }
         return;
     }

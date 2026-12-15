@@ -249,6 +249,28 @@ struct ChatNativeTest {
         check(iTermChatStore.save(record) && iTermChatStore.load(id)?.model == "gpt-6.1-terra", "a chat's model is kept")
         check(iTermChatStore.createChat(inDirectory: "/tmp", agent: "codex") != nil, "Codex is a chat agent")
 
+        // Phase 5b: a chat's title is its first request, its time its last activity.
+        check(iTermChatStore.title(from: "\n  Markdown   in the\tmain view \nand more") == "Markdown in the main view", "the first line with words, spaces collapsed")
+        check(iTermChatStore.title(from: "  \n\t ") == nil, "a request of spaces is no title")
+        check(iTermChatStore.title(from: "a\u{7}b") == "ab", "no control characters")
+        let long = iTermChatStore.title(from: String(repeating: "word ", count: 40)) ?? ""
+        check(long.count == iTermChatStore.maximumTitleLength && long.hasSuffix("…"), "a long request is cut, and says so")
+        let morning = Date(timeIntervalSince1970: 1_800_000_000)
+        iTermChatStore.noteRequest(id, text: "First, this", at: morning)
+        iTermChatStore.noteRequest(id, text: "Then that", at: morning.addingTimeInterval(60))
+        check(iTermChatStore.load(id)?.title == "First, this", "the first request names it")
+        check(iTermChatStore.load(id)?.updated == morning.addingTimeInterval(60), "each request is activity")
+        iTermChatStore.noteActivity(id, at: morning.addingTimeInterval(120))
+        check(iTermChatStore.load(id)?.updated == morning.addingTimeInterval(120), "so is a turn's end")
+        let recent = iTermChatStore.recentRecords()
+        check(recent.first?.id == id, "the most recently active first")
+        check(recent.count >= 2 && zip(recent, recent.dropFirst()).allSatisfy { ($0.updated ?? $0.created) >= ($1.updated ?? $1.created) },
+              "latest first, all the way down")
+        let threads = iTermChatStore.recentThreads()
+        check(threads.first?["title"] as? String == "First, this" && threads.first?["updated"] as? Double == (morning.addingTimeInterval(120).timeIntervalSince1970 * 1000),
+              "as the sidebar takes them: title, and the time in ms")
+        check(threads.contains { $0["title"] as? String == "New chat" }, "an untitled chat is a New chat")
+
         check(iTermChatStore.createChat(inDirectory: "relative/path", agent: "claude") == nil, "a folder must be absolute")
         check(iTermChatStore.createChat(inDirectory: "/tmp", agent: "shell") == nil, "only a known agent")
         check(iTermChatStore.load("../\(id)") == nil, "an id can't name another file")

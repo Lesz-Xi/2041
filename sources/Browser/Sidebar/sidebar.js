@@ -1,7 +1,10 @@
 "use strict";
 /**
  * Aurelian Sidebar TypeScript surface (Hara / japanese-design).
- * Create (opens the brief), the Workspace / Operator facets, then the matching index.
+ * Sumi × Factory (plan 2026-12-15-chat-mode, Phase 5b, canvas n1250f7): Search
+ * or jump to, New chat, Rooms, then Projects (+), each holding its chats and
+ * terminals, and Today, the day's chats with the one waiting on you first.
+ * A thread is one of Sumi's chats; a chat tab is its thread's row.
  * While Settings is open, the rail is its index instead (plan 2026-12-15, Phase 3):
  * Back to work, the search, and the pages; the page itself is native's, in the well.
  * Native owns menus, popovers, persistence, Open Quickly, and Settings.
@@ -228,7 +231,6 @@ const subtitleObserver = new ResizeObserver((entries) => {
 let current = {
     theme: "dark",
     workspaceName: "Aurelian",
-    facet: "workspace",
     primaryActions: [],
     projects: [],
     unfiled: [],
@@ -236,23 +238,11 @@ let current = {
     nodesFilter: "all",
     zoom: 1,
 };
-let localFacet = "workspace";
 let activeRename = null;
 let activeRenameFinisher = null;
 let rendering = false;
 let renderGeneration = 0;
 let lastAppliedStateRevision = 0;
-function activeFacet() {
-    return localFacet;
-}
-function setFacet(facet) {
-    if (localFacet === facet)
-        return;
-    localFacet = facet;
-    current = { ...current, facet };
-    post({ action: "setFacet", facet });
-    render();
-}
 function allNodes() {
     const rows = [];
     for (const project of current.projects) {
@@ -260,11 +250,6 @@ function allNodes() {
     }
     rows.push(...current.unfiled);
     return rows;
-}
-function operatorRows() {
-    if (current.operators && current.operators.length)
-        return current.operators;
-    return allNodes().filter((row) => row.kind === "agent");
 }
 function renameKey(section, id) {
     return `${section}:${id}`;
@@ -543,8 +528,9 @@ function makeProjectSection(project, reorderable = false) {
         if (project.subtitle)
             title.title = project.subtitle;
         header.appendChild(title);
-        // Collapsed, the project speaks for its sessions; open, each row does.
-        const urgent = project.collapsed ? mostUrgentAttention(project.items) : null;
+        // Collapsed, the project speaks for its chats and sessions; open, each row does.
+        const threads = projectThreads(project.id);
+        const urgent = project.collapsed ? mostUrgentAttention([...project.items, ...threads.map(threadAsAttentionRow)]) : null;
         if (urgent) {
             header.appendChild(makeAttentionMark(`project:${project.id}`, urgent));
         }
@@ -552,9 +538,11 @@ function makeProjectSection(project, reorderable = false) {
             shownAttention.set(`project:${project.id}`, "");
             attentionArrivedAt.delete(`project:${project.id}`);
         }
-        if (project.items.length) {
+        // Its thread count, as the design has it: the chats kept in this project.
+        if (threads.length) {
             const count = el("span", "count");
-            count.textContent = String(project.items.length);
+            count.textContent = String(threads.length);
+            count.title = `${threads.length} chat${threads.length === 1 ? "" : "s"}`;
             header.appendChild(count);
         }
     }
@@ -579,14 +567,16 @@ function makeProjectSection(project, reorderable = false) {
     header.addEventListener("click", () => post({ action: "toggleProjectCollapse", id: project.id }));
     section.appendChild(header);
     if (!project.collapsed) {
+        // Its chats, the latest few, then its terminals.
+        const threads = projectThreads(project.id).slice(0, MAX_PROJECT_THREADS);
         const items = project.items;
-        if (items.length) {
-            for (const r of items)
-                section.appendChild(makeTerminalNodeRow(r, true));
-        }
-        else {
+        for (const thread of threads)
+            section.appendChild(makeThreadRow(thread, true));
+        for (const r of items)
+            section.appendChild(makeTerminalNodeRow(r, true));
+        if (!threads.length && !items.length) {
             const hint = el("div", "empty-hint");
-            hint.textContent = "No sessions yet — click + to add one.";
+            hint.textContent = "No chats or terminals yet — click + for a terminal.";
             section.appendChild(hint);
         }
     }
@@ -811,39 +801,43 @@ function wireReorder() {
         event.preventDefault();
     }, true);
 }
-function renderFacets() {
-    const facet = activeFacet();
-    // While the brief is open it is what is in front: only Create shows pressed.
-    const briefOpen = current.createOpen === true;
-    document.querySelectorAll(".facet").forEach((btn) => {
-        const on = !briefOpen && btn.dataset.facet === facet;
-        btn.setAttribute("aria-selected", on ? "true" : "false");
-    });
-    const createAction = document.getElementById("createAction");
-    if (createAction) {
-        createAction.setAttribute("aria-pressed", current.createOpen ? "true" : "false");
-    }
-    const newFolder = document.getElementById("newFolder");
-    if (newFolder) {
-        newFolder.hidden = facet !== "workspace";
-    }
+/** The New chat and Rooms rows: what ⌘T does, and how many rooms, with the ember while one waits. */
+function renderToprail() {
+    const shortcut = document.getElementById("newChatShortcut");
+    if (shortcut)
+        shortcut.textContent = current.newChatShortcut ?? "";
+    const rooms = roomRows();
+    const toggle = document.getElementById("roomsToggle");
+    if (toggle)
+        toggle.setAttribute("aria-expanded", roomsOpen ? "true" : "false");
+    const count = document.getElementById("roomsCount");
+    if (count)
+        count.textContent = rooms.length ? String(rooms.length) : "";
+    const ember = document.getElementById("roomsEmber");
+    if (ember)
+        ember.hidden = !rooms.some((room) => room.state === "waiting");
 }
 /* ── Render ─────────────────────────────────────────────────── */
-function makeEyebrow(label, withFilter = false) {
+function makeEyebrow(label) {
     const eye = el("div", "eyebrow");
     const title = el("span", "title");
     title.textContent = label;
     eye.appendChild(title);
-    if (withFilter) {
-        const filterBtn = el("span", `filter${current.nodesFilter !== "all" ? " on" : ""}`);
-        filterBtn.innerHTML = GLYPHS.filter;
-        filterBtn.title = "Filter terminal nodes";
-        filterBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            post({ action: "nodesFilter", rect: rectOf(filterBtn), current: current.nodesFilter });
-        });
-        eye.appendChild(filterBtn);
-    }
+    return eye;
+}
+/** Projects' header: its + adds a project (a folder, or a GitHub repository). */
+function makeProjectsEyebrow() {
+    const eye = makeEyebrow("Projects");
+    const add = el("span", "filter");
+    add.innerHTML = GLYPHS.plusSmall;
+    add.title = "Add a project";
+    add.setAttribute("role", "button");
+    add.setAttribute("aria-label", "Add a project");
+    add.addEventListener("click", (e) => {
+        e.stopPropagation();
+        post({ action: "addProject", rect: rectOf(add) });
+    });
+    eye.appendChild(add);
     return eye;
 }
 function pinnedProjects() {
@@ -872,6 +866,140 @@ function pinnedSessions() {
 function recentSessions() {
     return current.unfiled.filter((row) => !row.pinned);
 }
+const MAX_THREAD_TITLE = 80;
+const MAX_PROJECT_THREADS = 5;
+const MAX_JUMP_QUERY = 200;
+/** Rooms' list opens under its row, as the design has it; its count and ember say when to look. */
+let roomsOpen = false;
+/** What the search field holds, lowercased; empty shows the index. */
+let jumpQuery = "";
+/** A thread from native, held to its shape; null when it has no id. */
+function sanitizeThread(raw) {
+    if (!raw || typeof raw !== "object")
+        return null;
+    const t = raw;
+    if (typeof t.id !== "string" || !t.id)
+        return null;
+    const title = typeof t.title === "string" && t.title.trim() ? t.title.trim() : "New chat";
+    return {
+        id: t.id,
+        title: title.length > MAX_THREAD_TITLE ? `${title.slice(0, MAX_THREAD_TITLE - 1)}…` : title,
+        subtitle: typeof t.subtitle === "string" ? t.subtitle : "",
+        updated: typeof t.updated === "number" && Number.isFinite(t.updated) ? t.updated : 0,
+        open: t.open === true,
+        active: t.active === true,
+        projectId: typeof t.projectId === "string" && t.projectId ? t.projectId : undefined,
+        attentionState: typeof t.attentionState === "string" ? t.attentionState : undefined,
+        attentionReason: typeof t.attentionReason === "string" ? t.attentionReason : undefined,
+    };
+}
+function threadRows() {
+    return current.threads ?? [];
+}
+function projectThreads(projectId) {
+    return threadRows().filter((thread) => thread.projectId === projectId);
+}
+/** A thread as the attention helpers read rows. */
+function threadAsAttentionRow(thread) {
+    return { id: `thread:${thread.id}`, title: thread.title, attentionState: thread.attentionState };
+}
+function isWaiting(thread) {
+    return attentionStateOf(thread.attentionState) === "waiting";
+}
+/** The day's threads: those active today, and any waiting on you, waiting first, then latest. */
+function todayThreads(nowMs = Date.now()) {
+    if (!threadRows().length)
+        return [];
+    const now = new Date(nowMs);
+    const sameDay = (ms) => {
+        const d = new Date(ms);
+        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    };
+    return threadRows()
+        .filter((thread) => isWaiting(thread) || sameDay(thread.updated))
+        .sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a)) || b.updated - a.updated);
+}
+/** How long ago, as the design writes it: now, 2m, 1h, 3d. */
+function ago(ms, now = Date.now()) {
+    const seconds = Math.max(0, Math.floor((now - ms) / 1000));
+    if (seconds < 60)
+        return "now";
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60)
+        return `${minutes}m`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24)
+        return `${hours}h`;
+    return `${Math.floor(hours / 24)}d`;
+}
+/** A thread's row: the ember while it waits on you, the mark turning while it works, its title and its time. */
+function makeThreadRow(thread, nested = false) {
+    const node = el("div", `row thread${thread.active ? " active" : ""}${nested ? " nested" : ""}${thread.open ? " open" : ""}`);
+    node.setAttribute("role", "button");
+    node.tabIndex = 0;
+    const attention = attentionStateOf(thread.attentionState);
+    const lead = el("span", `thread-mark${attention === "waiting" ? " waiting" : ""}`);
+    if (attention === "working" && typeof SumiMark !== "undefined") {
+        const phase = -Math.round(performance.now() % 2400);
+        lead.classList.add("working");
+        lead.style.setProperty("--sumi-phase", `${phase}ms`);
+        lead.innerHTML = SumiMark.svg(10);
+    }
+    node.appendChild(lead);
+    const text = el("div", "rtext");
+    const title = el("div", "rtitle");
+    title.textContent = thread.title;
+    title.title = thread.subtitle ? `${thread.title}\n${thread.subtitle}` : thread.title;
+    text.appendChild(title);
+    if (attention === "waiting" && thread.attentionReason) {
+        const sub = el("div", "rsub reason");
+        sub.textContent = thread.attentionReason;
+        text.appendChild(sub);
+    }
+    node.appendChild(text);
+    const time = el("span", "thread-time");
+    time.textContent = ago(thread.updated);
+    node.appendChild(time);
+    const open = () => post({ action: "openThread", id: thread.id });
+    node.addEventListener("click", open);
+    node.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            open();
+        }
+    });
+    return node;
+}
+/** What the search finds: chats, terminals and rooms whose name or place holds every word. */
+function jumpMatches(query) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const holds = (...texts) => {
+        const hay = texts.filter(Boolean).join(" ").toLowerCase();
+        return words.every((word) => hay.includes(word));
+    };
+    return {
+        threads: threadRows().filter((t) => holds(t.title, t.subtitle)),
+        nodes: allNodes().filter((n) => holds(n.title, n.subtitle)),
+        rooms: roomRows().filter((r) => holds(r.title, r.subtitle)),
+    };
+}
+function renderJumpResults(scroll) {
+    const found = jumpMatches(jumpQuery);
+    const section = el("div", "section");
+    section.appendChild(makeEyebrow("Results"));
+    scroll.appendChild(section);
+    for (const thread of found.threads)
+        scroll.appendChild(makeThreadRow(thread));
+    for (const row of found.nodes)
+        scroll.appendChild(makeTerminalNodeRow(row));
+    for (const room of found.rooms)
+        scroll.appendChild(makeRoomRow(room));
+    if (!found.threads.length && !found.nodes.length && !found.rooms.length) {
+        const hint = el("div", "empty-hint");
+        hint.textContent = "Nothing here has that name.";
+        section.appendChild(hint);
+    }
+}
 function roomRows() {
     return current.rooms ?? [];
 }
@@ -892,21 +1020,6 @@ function sanitizeRoom(raw) {
         finding: room.finding === true,
         reason: typeof room.reason === "string" ? room.reason : "",
     };
-}
-/** Rooms' header: its + opens a brief in Room mode. */
-function makeRoomsEyebrow() {
-    const eye = makeEyebrow("Rooms");
-    const add = el("span", "filter");
-    add.innerHTML = GLYPHS.plusSmall;
-    add.title = "New room";
-    add.setAttribute("role", "button");
-    add.setAttribute("aria-label", "New room");
-    add.addEventListener("click", (e) => {
-        e.stopPropagation();
-        post({ action: "newRoom" });
-    });
-    eye.appendChild(add);
-    return eye;
 }
 function makeRoomRow(room) {
     const state = room.state && ROOM_STATES.includes(room.state) ? room.state : "idle";
@@ -962,6 +1075,26 @@ function makeRoomRow(room) {
 }
 function renderWorkspaceIndex(scroll) {
     reorderUnits = { projects: [], recents: [], rooms: [] };
+    // Rooms, once its row opens it: what is happening away from here. The row
+    // above is its heading, and carries its +.
+    if (roomsOpen) {
+        const rooms = withPendingOrder("rooms", roomRows());
+        const roomsSection = el("div", "section rooms-list");
+        if (rooms.length) {
+            for (const room of rooms) {
+                const node = makeRoomRow(room);
+                if (rooms.length > 1)
+                    armReorder(node, node, "rooms", room.id);
+                roomsSection.appendChild(node);
+            }
+        }
+        else {
+            const hint = el("div", "empty-hint");
+            hint.textContent = "No rooms yet.";
+            roomsSection.appendChild(hint);
+        }
+        scroll.appendChild(roomsSection);
+    }
     const pinned = pinnedProjects();
     const pinnedNodes = pinnedSessions();
     if (pinned.length || pinnedNodes.length) {
@@ -975,7 +1108,7 @@ function renderWorkspaceIndex(scroll) {
     }
     const projects = withPendingOrder("projects", unpinnedProjects());
     const projectsSection = el("div", "section");
-    projectsSection.appendChild(makeEyebrow("Projects", true));
+    projectsSection.appendChild(makeProjectsEyebrow());
     scroll.appendChild(projectsSection);
     if (projects.length) {
         for (const project of projects)
@@ -986,36 +1119,20 @@ function renderWorkspaceIndex(scroll) {
         hint.textContent = current.emptyProjectsHint;
         projectsSection.appendChild(hint);
     }
-    // Rooms: what is happening away from here, between where work lives and what just happened.
-    const rooms = withPendingOrder("rooms", roomRows());
-    const roomsSection = el("div", "section loose");
-    roomsSection.appendChild(makeRoomsEyebrow());
-    if (rooms.length) {
-        for (const room of rooms) {
-            const node = makeRoomRow(room);
-            if (rooms.length > 1)
-                armReorder(node, node, "rooms", room.id);
-            roomsSection.appendChild(node);
-        }
+    // Today: the day's chats, the one waiting on you first.
+    const today = todayThreads();
+    const todaySection = el("div", "section loose");
+    todaySection.appendChild(makeEyebrow("Today"));
+    if (today.length) {
+        for (const thread of today)
+            todaySection.appendChild(makeThreadRow(thread));
     }
     else {
         const hint = el("div", "empty-hint");
-        hint.textContent = "No rooms yet.";
-        roomsSection.appendChild(hint);
+        hint.textContent = "No chats yet today. ⌘T starts one.";
+        todaySection.appendChild(hint);
     }
-    scroll.appendChild(roomsSection);
-    const recents = withPendingOrder("recents", recentSessions());
-    if (recents.length) {
-        const recentsSection = el("div", "section loose");
-        recentsSection.appendChild(makeEyebrow("Recents"));
-        for (const row of recents) {
-            const node = makeTerminalNodeRow(row);
-            if (recents.length > 1 && !row.editing)
-                armReorder(node, node, "recents", row.id);
-            recentsSection.appendChild(node);
-        }
-        scroll.appendChild(recentsSection);
-    }
+    scroll.appendChild(todaySection);
 }
 /* ── Settings index ─────────────────────────────────────────── */
 const SETTINGS_GROUPS = ["You", "Work", "Projects", "More"];
@@ -1149,25 +1266,6 @@ function renderSettingsIndex(scroll) {
     if (hadFocus)
         settingsSearchInput?.focus();
 }
-function renderOperatorIndex(scroll) {
-    const section = el("div", "section");
-    const eye = el("div", "eyebrow");
-    const title = el("span", "title");
-    title.textContent = "Operators";
-    eye.appendChild(title);
-    section.appendChild(eye);
-    scroll.appendChild(section);
-    const operators = operatorRows();
-    if (!operators.length) {
-        const hint = el("div", "empty-hint");
-        hint.textContent = "You are the operator. Agent sessions appear here when they run.";
-        section.appendChild(hint);
-        return;
-    }
-    for (const row of operators) {
-        scroll.appendChild(makeTerminalNodeRow(row));
-    }
-}
 function renderScroll() {
     const scroll = document.getElementById("scroll");
     if (!scroll)
@@ -1179,9 +1277,8 @@ function renderScroll() {
         renderSettingsIndex(scroll);
         return;
     }
-    const facet = activeFacet();
-    if (facet === "operator") {
-        renderOperatorIndex(scroll);
+    if (jumpQuery) {
+        renderJumpResults(scroll);
     }
     else {
         renderWorkspaceIndex(scroll);
@@ -1198,7 +1295,7 @@ function render() {
         document.documentElement.style.setProperty("--sb-zoom", String(zoom));
         document.documentElement.setAttribute("data-hairlines", current.hairlines ? "on" : "off");
         document.documentElement.setAttribute("data-settings", settingsOpen() ? "open" : "closed");
-        renderFacets();
+        renderToprail();
         renderScroll();
         if (allNodes().length)
             attentionPrimed = true;
@@ -1233,28 +1330,34 @@ function wireChrome() {
             post({ action: "addProject", rect: rectOf(newFolder) });
         });
     }
-    document.querySelectorAll(".facet").forEach((btn) => {
-        const glyphName = btn.querySelector("[data-glyph]")?.getAttribute("data-glyph");
-        if (glyphName && GLYPHS[glyphName]) {
-            const host = btn.querySelector("[data-glyph]");
-            if (host)
-                host.innerHTML = GLYPHS[glyphName];
-        }
-        btn.addEventListener("click", () => {
-            const facet = btn.dataset.facet;
-            if (facet === "workspace" || facet === "operator") {
-                setFacet(facet);
-            }
-        });
-    });
-    const createAction = document.getElementById("createAction");
-    if (createAction) {
-        const host = createAction.querySelector("[data-glyph]");
-        if (host && GLYPHS.create)
-            host.innerHTML = GLYPHS.create;
-        // Opens the brief in the well. Native owns it, and ⇧⌘N.
-        createAction.addEventListener("click", () => post({ action: "openCreate" }));
+    const newChat = document.getElementById("newChatAction");
+    if (newChat) {
+        const host = newChat.querySelector("[data-glyph]");
+        if (host)
+            host.innerHTML = GLYPHS.plusSmall;
+        // As ⌘T's New Chat: in this window's folder, with the agent last chosen.
+        newChat.addEventListener("click", () => post({ action: "newChat" }));
     }
+    const roomsToggle = document.getElementById("roomsToggle");
+    if (roomsToggle) {
+        const host = roomsToggle.querySelector("[data-glyph]");
+        if (host)
+            host.innerHTML = SETTINGS_GLYPHS.door;
+        roomsToggle.addEventListener("click", () => {
+            roomsOpen = !roomsOpen;
+            render();
+        });
+    }
+    const newRoom = document.getElementById("newRoom");
+    if (newRoom) {
+        newRoom.innerHTML = GLYPHS.plusSmall;
+        // Opens the brief in Room mode, as the Rooms header's + did.
+        newRoom.addEventListener("click", (e) => {
+            e.stopPropagation();
+            post({ action: "newRoom" });
+        });
+    }
+    wireJump();
     document.addEventListener("keydown", (event) => {
         if (settingsOpen()) {
             // ⌘F finds a setting; Esc goes back to work (the search's own Esc first clears it).
@@ -1268,12 +1371,36 @@ function wireChrome() {
             }
             return;
         }
-        if (event.target && event.target.tagName === "INPUT")
-            return;
-        if (event.key === "1")
-            setFacet("workspace");
-        if (event.key === "2")
-            setFacet("operator");
+    });
+}
+/** Search or jump to: filters chats, terminals and rooms by name; ⏎ opens the first, ⎋ clears. */
+function wireJump() {
+    const input = document.getElementById("jumpInput");
+    const field = document.getElementById("jump");
+    if (!input || !field)
+        return;
+    const glyphHost = field.querySelector("[data-glyph]");
+    if (glyphHost)
+        glyphHost.innerHTML = SETTINGS_GLYPHS.find;
+    input.maxLength = MAX_JUMP_QUERY;
+    input.addEventListener("input", () => {
+        jumpQuery = input.value.trim().slice(0, MAX_JUMP_QUERY);
+        renderScroll();
+    });
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            input.value = "";
+            jumpQuery = "";
+            input.blur();
+            renderScroll();
+        }
+        else if (event.key === "Enter" && jumpQuery) {
+            event.preventDefault();
+            const first = document.querySelector("#scroll .row");
+            first?.click();
+        }
     });
 }
 function setState(state) {
@@ -1286,15 +1413,10 @@ function setState(state) {
     if (revision !== null) {
         lastAppliedStateRevision = revision;
     }
-    const facet = state.facet === "operator" || state.facet === "workspace"
-        ? state.facet
-        : localFacet;
-    localFacet = facet;
     current = {
         theme: sidebarThemeFrom(state.theme),
         workspaceName: state.workspaceName || state.profileName || "Aurelian",
         profileName: state.profileName || "",
-        facet,
         primaryActions: Array.isArray(state.primaryActions) ? state.primaryActions : [],
         projects: Array.isArray(state.projects) ? state.projects : [],
         unfiled: Array.isArray(state.unfiled) ? state.unfiled : [],
@@ -1305,6 +1427,8 @@ function setState(state) {
         hairlines: state.hairlines === true,
         createOpen: state.createOpen === true,
         rooms: Array.isArray(state.rooms) ? state.rooms.map(sanitizeRoom).filter((room) => room !== null) : [],
+        threads: Array.isArray(state.threads) ? state.threads.map(sanitizeThread).filter((thread) => thread !== null) : [],
+        newChatShortcut: typeof state.newChatShortcut === "string" ? state.newChatShortcut.slice(0, 8) : "",
         settings: sanitizeSettingsIndex(state.settings),
     };
     // Each time Settings opens, its search starts empty.
