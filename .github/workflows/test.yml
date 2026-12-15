@@ -49,7 +49,7 @@ jobs:
         run: |
           for pair in \
             sources/Browser/Shared/tsconfig.json:sources/Browser/Shared/sumi-markdown.js \
-            sources/Browser/Shared/tsconfig.bloom.json:sources/Browser/Shared/bloom.js \
+            sources/Browser/Shared/tsconfig.mark.json:sources/Browser/Shared/mark.js \
             sources/Browser/Document/tsconfig.json:sources/Browser/Document/document.js \
             sources/Browser/Chat/tsconfig.json:sources/Browser/Chat/chat.js; do
             config="${pair%%:*}"

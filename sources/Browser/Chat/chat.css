@@ -55,7 +55,7 @@ button {
   padding: 36px 28px 200px;
 }
 
-/* ── A new chat: the bloom, and the message box under it ── */
+/* ── A new chat: the mark, and the message box under it ── */
 
 .empty {
   display: none;
@@ -406,52 +406,61 @@ body.is-empty .dock {
   color: var(--sb-ink-muted);
 }
 
-/* ── The bloom: still at rest; a ring runs out when it moves ── */
+/* ── The mark, One breath in halftone: still at rest ── */
 
-.bloom {
+/* Solid ink, with the theme's alpha on the mark as a whole: shapes that
+   overlap (the brush's end on the ink) mustn't darken where they meet. */
+:root,
+[data-theme="light"] {
+  --mark-ink: rgb(20, 20, 20);
+  --mark-alpha: 0.92;
+}
+[data-theme="dark"] {
+  --mark-ink: rgb(231, 226, 216);
+  --mark-alpha: 0.94;
+}
+[data-theme="graphite"] {
+  --mark-ink: rgb(221, 220, 218);
+  --mark-alpha: 0.94;
+}
+[data-theme="carbon"] {
+  --mark-ink: rgb(225, 222, 218);
+  --mark-alpha: 0.87;
+}
+.mark {
   display: block;
-  fill: var(--sb-ink);
+  fill: var(--mark-ink);
+  opacity: var(--mark-alpha);
   overflow: visible;
 }
-.bloom circle {
-  transform-box: fill-box;
-  transform-origin: center;
+/* A fresh page: drawn again in one breath, landing as ink and lifting as
+   dots. The reveal's ring (r 29.2) is 183.47 round; it starts at the brush's
+   end and sweeps the way the brush went. Without the animation it is whole. */
+.mark-reveal {
+  stroke-dasharray: 183.47;
+  stroke-dashoffset: 0;
 }
-@keyframes sumi-bloom-core {
-  0% { transform: scale(1); }
-  30% { transform: scale(0.92); }
-  100% { transform: scale(1); }
+.mark.draws .mark-reveal {
+  animation: sumi-mark-draw 780ms cubic-bezier(0.3, 0.6, 0.35, 1) both;
 }
-@keyframes sumi-bloom-dot {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.55); }
-  100% { transform: scale(1); }
+@keyframes sumi-mark-draw {
+  from { stroke-dashoffset: 183.47; }
+  to { stroke-dashoffset: 0; }
 }
-/* Once, when a request is sent: "heard you" (480 ms). */
-.bloom.heard .bloom-core { animation: sumi-bloom-core 480ms ease-out; }
-.bloom.heard .bloom-ring-0 circle { animation: sumi-bloom-dot 240ms ease-out 0ms; }
-.bloom.heard .bloom-ring-1 circle { animation: sumi-bloom-dot 240ms ease-out 80ms; }
-.bloom.heard .bloom-ring-2 circle { animation: sumi-bloom-dot 240ms ease-out 160ms; }
-.bloom.heard .bloom-ring-3 circle { animation: sumi-bloom-dot 240ms ease-out 240ms; }
-/* While an agent works: the same bloom, once every 2.4 s. The live turn is
-   redrawn as it streams, so the page gives each new bloom the clock's phase
-   (--sumi-phase, a negative delay) and the cycle runs on unbroken. */
-@keyframes sumi-bloom-cycle {
-  0% { transform: scale(1); }
-  4% { transform: scale(1.6); }
-  10%,
-  100% { transform: scale(1); }
-}
-.line-mark.is-working .bloom-ring-0 circle {
-  animation: sumi-bloom-cycle 2.4s ease-out infinite;
+/* While a step works: the mark turns, once every 2.4 s. The live turn is
+   redrawn as it streams, so the page gives each new mark the clock's phase
+   (--sumi-phase, a negative delay) and the turn runs on unbroken. */
+.line-mark.is-working .mark {
+  transform-origin: 50% 50%;
+  animation: sumi-mark-turn 2.4s linear infinite;
   animation-delay: var(--sumi-phase, 0ms);
 }
-.line-mark.is-working .bloom-ring-1 circle {
-  animation: sumi-bloom-cycle 2.4s ease-out infinite;
-  animation-delay: calc(var(--sumi-phase, 0ms) + 80ms);
+@keyframes sumi-mark-turn {
+  to { transform: rotate(360deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bloom *,
+  .mark,
+  .mark *,
   .group-summary::before {
     animation: none !important;
     transition: none !important;

@@ -379,7 +379,8 @@ function sumiChatView() {
     const applyTheme = () => (document.documentElement.dataset.theme = dark.matches ? "dark" : "light");
     dark.addEventListener("change", applyTheme);
     applyTheme();
-    markEl.innerHTML = SumiBloom.svg(88, "Sumi");
+    // A fresh page: the mark is drawn in one breath as the chat opens.
+    markEl.innerHTML = SumiMark.svg(88, { label: "Sumi", draw: !reducedMotion.matches });
     // ── Drawing ──
     const el = (tag, className = "", text = "") => {
         const node = document.createElement(tag);
@@ -402,10 +403,10 @@ function sumiChatView() {
         other: '<circle cx="8" cy="8" r="1.5"/>',
     };
     const glyph = (kind) => `<svg class="glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${GLYPHS[kind] ?? GLYPHS.other}</svg>`;
-    /** A working bloom, in phase with the clock, so a redraw doesn't restart it. */
+    /** The working mark, turning in phase with the clock, so a redraw doesn't restart it. */
     function working() {
         const phase = -Math.round(performance.now() % 2400);
-        return `<span class="line-mark is-working" style="--sumi-phase: ${phase}ms">${SumiBloom.svg(12)}</span>`;
+        return `<span class="line-mark is-working" style="--sumi-phase: ${phase}ms">${SumiMark.svg(12)}</span>`;
     }
     function firstLine(text, max = 120) {
         const line = text.split("\n").find((l) => l.trim()) ?? "";
@@ -684,24 +685,11 @@ function sumiChatView() {
         input.value = "";
         resize();
         state.notice = null;
-        const first = state.turns.length === 0;
         if (SumiChatModel.isWorking(state)) {
             // Waits for the turn in progress, then goes as its own turn.
             state.queued.push(text);
             SumiChatModel.request(state, text);
             redraw();
-            return;
-        }
-        if (first && !reducedMotion.matches) {
-            // Heard you: the bloom blooms once, then the conversation takes the page.
-            const bloom = markEl.querySelector(".bloom");
-            bloom?.classList.remove("heard");
-            void bloom?.getBoundingClientRect();
-            bloom?.classList.add("heard");
-            window.setTimeout(() => {
-                sendNow(text);
-                redraw();
-            }, 280);
             return;
         }
         sendNow(text);

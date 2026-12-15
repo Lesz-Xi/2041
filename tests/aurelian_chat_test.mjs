@@ -19,10 +19,10 @@ function model() {
   return context.SumiChatModel;
 }
 
-function bloom() {
+function mark() {
   const context = vm.createContext({});
-  vm.runInContext(`${read("sources/Browser/Shared/bloom.js")}\nthis.SumiBloom = SumiBloom;`, context, { filename: "bloom.js" });
-  return context.SumiBloom;
+  vm.runInContext(`${read("sources/Browser/Shared/mark.js")}\nthis.SumiMark = SumiMark;`, context, { filename: "mark.js" });
+  return context.SumiMark;
 }
 
 const fixture = (name) =>
@@ -213,21 +213,33 @@ test("folded summaries read as a sentence", () => {
 
 // ── The mark ──────────────────────────────────────────────────────────────
 
-test("the bloom keeps two rings when small and four when large", () => {
-  const B = bloom();
-  const rings = (svg) => (svg.match(/class="bloom-ring bloom-ring-\d"/g) ?? []).length;
-  const small = B.svg(12);
-  const large = B.svg(88, "Sumi");
-  assert.equal(rings(small), 2);
-  assert.equal(rings(large), 4);
-  assert.match(small, /aria-hidden="true"/, "a working bloom is decoration");
+test("the mark is One breath in halftone: ink and brush end always, dots only when large", () => {
+  const M = mark();
+  const large = M.svg(88, { label: "Sumi" });
+  const small = M.svg(12);
+  // The canvas's own geometry (Sumi, page 2, b4bb140): the brush's end, the
+  // outline as clip, the ink, and 87 dots where the brush lifts.
+  assert.match(large, /<circle class="mark-cap" cx="36\.29" cy="75\.78" r="8\.8"\/>/);
+  assert.match(large, /<clipPath id="(sumi-mark-\d+)-clip"><path d="M32\.16 83\.55L/);
+  assert.match(large, /<path class="mark-ink" d="M/);
+  const dots = (svg) => (svg.split('class="mark-ink"')[1].match(/<circle /g) ?? []).length;
+  assert.equal(dots(large), 87);
+  assert.equal(dots(small), 0, "at 12 px the dots would be dust");
+  assert.match(small, /class="mark-ink"/, "the ink stays at every size");
+  assert.match(large, /viewBox="11 11 78 78" width="88" height="88"/);
   assert.match(large, /role="img" aria-label="Sumi"/, "the mark has a name");
-  assert.match(large, /width="88" height="88"/);
-  assert.match(large, /class="bloom-core" cx="50" cy="50" r="15.5"/);
-  // Dots on a 7-unit pitch: 18, 24, 30 and 35 around the four rings.
-  const dots = (svg, i) => (svg.split(`bloom-ring-${i}"`)[1].split("</g>")[0].match(/<circle/g) ?? []).length;
-  assert.deepEqual([0, 1, 2, 3].map((i) => dots(large, i)), [18, 24, 30, 35]);
-  assert.doesNotMatch(B.svg(20, 'a"b'), /aria-label="a"b"/, "a label can't break out of its attribute");
+  assert.match(small, /aria-hidden="true"/, "a working mark is decoration");
+  assert.doesNotMatch(M.svg(20, { label: 'a"b<c' }), /aria-label="a"b/, "a label can't break out of its attribute");
+  // Every mark on a page has its own ids, so one's clip never cuts another.
+  const ids = [M.svg(88), M.svg(88), M.svg(12)].map((svg) => svg.match(/id="(sumi-mark-\d+)-clip"/)[1]);
+  assert.equal(new Set(ids).size, 3);
+  // Only a drawn mark carries the reveal, starting at the brush's end (118°).
+  assert.doesNotMatch(large, /mask/);
+  const drawn = M.svg(88, { label: "Sumi", draw: true });
+  assert.match(drawn, /class="mark draws"/);
+  assert.match(drawn, /<circle class="mark-reveal" cx="50" cy="50" r="29\.2" fill="none" stroke="#fff" stroke-width="20" transform="rotate\(118 50 50\)"\/>/);
+  assert.match(drawn, /<g mask="url\(#sumi-mark-\d+-reveal\)"><g clip-path=/);
+  assert.doesNotMatch(M.svg(12, { draw: true }), /mask/, "a small mark is never drawn");
 });
 
 // ── The page's bounds ─────────────────────────────────────────────────────
@@ -245,7 +257,7 @@ test("the page fetches nothing and runs only its own scripts", () => {
   for (const tag of scripts) {
     assert.equal(tag, '<script nonce="{{NONCE}}">', "every script carries the nonce, none has a src");
   }
-  for (const include of ["tokens.css", "sumi-prose.css", "chat.css", "markdown-it.min.js", "sumi-markdown.js", "bloom.js", "chat.js"]) {
+  for (const include of ["tokens.css", "sumi-prose.css", "chat.css", "markdown-it.min.js", "sumi-markdown.js", "mark.js", "chat.js"]) {
     assert.ok(html.includes(`{{INCLUDE:${include}}}`), include);
   }
   assert.ok(html.indexOf("sumi-prose.css") < html.indexOf("chat.css"), "the chat's rules come after the shared prose");
@@ -278,15 +290,28 @@ test("square edges, one colour, and stillness under reduced motion", () => {
   }
   assert.equal((css.match(/var\(--sb-waiting\)/g) ?? []).length, 1, "the ember is the only colour, used once");
   const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-  assert.match(reduced, /\.bloom \*[^{]*\{[^}]*animation: none !important;/);
-  assert.match(css, /\.bloom\.heard \.bloom-core \{ animation: sumi-bloom-core 480ms/);
-  assert.match(css, /sumi-bloom-cycle 2\.4s/);
-  assert.match(css, /animation-delay: var\(--sumi-phase, 0ms\)/, "a redrawn bloom keeps its phase");
+  assert.match(reduced, /\.mark,\s+\.mark \*,[^{]*\{[^}]*animation: none !important;/);
+  // A fresh page: drawn in one breath; the reveal's ring is 2π × 29.2 round.
+  assert.equal(Math.round(2 * Math.PI * 29.2 * 100) / 100, 183.47);
+  assert.match(css, /\.mark-reveal \{\s+stroke-dasharray: 183\.47;\s+stroke-dashoffset: 0;/, "whole when it doesn't move");
+  assert.match(css, /\.mark\.draws \.mark-reveal \{\s+animation: sumi-mark-draw 780ms/);
+  assert.match(css, /from \{ stroke-dashoffset: 183\.47; \}/);
+  // Solid ink with the theme's alpha on the whole mark: the brush's end
+  // darkened where it overlapped the ink when each shape carried the alpha.
+  assert.match(css, /\.mark \{\s+display: block;\s+fill: var\(--mark-ink\);\s+opacity: var\(--mark-alpha\);/);
+  for (const theme of ["light", "dark", "graphite", "carbon"]) {
+    assert.match(css, new RegExp(`\\[data-theme="${theme}"\\] \\{\\s+--mark-ink: rgb\\(`), theme);
+  }
+  // Working: it turns, once every 2.4 s, in phase across redraws.
+  assert.match(css, /\.line-mark\.is-working \.mark \{[^}]*animation: sumi-mark-turn 2\.4s linear infinite;\s+animation-delay: var\(--sumi-phase, 0ms\);/);
+  const ts = read("sources/Browser/Chat/chat.ts");
+  assert.match(ts, /SumiMark\.svg\(88, \{ label: "Sumi", draw: !reducedMotion\.matches \}\)/, "drawn only when motion is welcome");
+  assert.doesNotMatch(ts, /setTimeout\(\(\) => \{\s+sendNow/, "a request isn't held back for an animation");
 });
 
 test("the app ships the chat page, its font and the agent host", () => {
   const project = read("iTerm2.xcodeproj/project.pbxproj");
-  for (const name of ["chat.html", "chat.css", "chat.js", "bloom.js", "sumi-prose.css", "Newsreader.ttf", "Newsreader-OFL.txt"]) {
+  for (const name of ["chat.html", "chat.css", "chat.js", "mark.js", "sumi-prose.css", "Newsreader.ttf", "Newsreader-OFL.txt"]) {
     const ref = project.match(new RegExp(`(\\w{24}) /\\* ${name.replace(".", "\\.")} in Resources \\*/ = \\{`));
     assert.ok(ref, `${name} is a resource`);
     assert.equal(project.split(`${ref[1]} /* ${name} in Resources */,`).length - 1, 3, `${name} in all three apps`);
@@ -306,7 +331,7 @@ test("the app ships the chat page, its font and the agent host", () => {
   assert.match(host, /agent-host\/src\/main\.ts/);
 });
 
-test("found in WebKit: a hidden banner stays hidden; the agent is named; a question stops the bloom", () => {
+test("found in WebKit: a hidden banner stays hidden; the agent is named; a question stops the working mark", () => {
   const css = read("sources/Browser/Chat/chat.css");
   // .stopped sets display: flex, which beat the hidden attribute: the banner showed on every new chat.
   assert.match(css, /\[hidden\] \{\n  display: none !important;\n\}/);

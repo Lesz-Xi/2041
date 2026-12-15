@@ -5,7 +5,7 @@
     "strict": true,
     "types": [],
     "noEmitOnError": true,
-    "outFile": "bloom.js"
+    "outFile": "mark.js"
   },
-  "files": ["bloom.ts"]
+  "files": ["mark.ts"]
 }

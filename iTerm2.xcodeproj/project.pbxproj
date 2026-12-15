@@ -3951,7 +3951,7 @@
 		A6F1CHT00000000000000101 /* chat.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000001 /* chat.html */; };
 		A6F1CHT00000000000000102 /* chat.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000002 /* chat.css */; };
 		A6F1CHT00000000000000103 /* chat.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000003 /* chat.js */; };
-		A6F1CHT00000000000000104 /* bloom.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000004 /* bloom.js */; };
+		A6F1CHT00000000000000104 /* mark.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000004 /* mark.js */; };
 		A6F1CHT00000000000000105 /* sumi-prose.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000005 /* sumi-prose.css */; };
 		A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000006 /* Newsreader.ttf */; };
 		A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000007 /* Newsreader-OFL.txt */; };
@@ -5842,7 +5842,7 @@
 		A6F1CHT00000000000000001 /* chat.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Chat/chat.html"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000002 /* chat.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Chat/chat.css"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000003 /* chat.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Chat/chat.js"; sourceTree = SOURCE_ROOT; };
-		A6F1CHT00000000000000004 /* bloom.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Shared/bloom.js"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000004 /* mark.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Shared/mark.js"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000005 /* sumi-prose.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Shared/sumi-prose.css"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000006 /* Newsreader.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "sources/Browser/Shared/fonts/Newsreader.ttf"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000007 /* Newsreader-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "sources/Browser/Shared/fonts/Newsreader-OFL.txt"; sourceTree = SOURCE_ROOT; };
@@ -15877,7 +15877,7 @@
 				A6F1CHT00000000000000001 /* chat.html */,
 				A6F1CHT00000000000000002 /* chat.css */,
 				A6F1CHT00000000000000003 /* chat.js */,
-				A6F1CHT00000000000000004 /* bloom.js */,
+				A6F1CHT00000000000000004 /* mark.js */,
 				A6F1CHT00000000000000005 /* sumi-prose.css */,
 				A6F1CHT00000000000000006 /* Newsreader.ttf */,
 				A6F1CHT00000000000000007 /* Newsreader-OFL.txt */,
@@ -18215,7 +18215,7 @@
 				A6F1CHT00000000000000101 /* chat.html in Resources */,
 				A6F1CHT00000000000000102 /* chat.css in Resources */,
 				A6F1CHT00000000000000103 /* chat.js in Resources */,
-				A6F1CHT00000000000000104 /* bloom.js in Resources */,
+				A6F1CHT00000000000000104 /* mark.js in Resources */,
 				A6F1CHT00000000000000105 /* sumi-prose.css in Resources */,
 				A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */,
 				A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */,
@@ -18742,7 +18742,7 @@
 				A6F1CHT00000000000000101 /* chat.html in Resources */,
 				A6F1CHT00000000000000102 /* chat.css in Resources */,
 				A6F1CHT00000000000000103 /* chat.js in Resources */,
-				A6F1CHT00000000000000104 /* bloom.js in Resources */,
+				A6F1CHT00000000000000104 /* mark.js in Resources */,
 				A6F1CHT00000000000000105 /* sumi-prose.css in Resources */,
 				A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */,
 				A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */,
@@ -19816,7 +19816,7 @@
 				A6F1CHT00000000000000101 /* chat.html in Resources */,
 				A6F1CHT00000000000000102 /* chat.css in Resources */,
 				A6F1CHT00000000000000103 /* chat.js in Resources */,
-				A6F1CHT00000000000000104 /* bloom.js in Resources */,
+				A6F1CHT00000000000000104 /* mark.js in Resources */,
 				A6F1CHT00000000000000105 /* sumi-prose.css in Resources */,
 				A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */,
 				A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */,
