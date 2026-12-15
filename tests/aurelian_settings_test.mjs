@@ -525,17 +525,20 @@ test("the Plugins destination is gone from the sidebar; Settings has it", () => 
 const controller = read("sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift");
 const rail = read("sources/TerminalView/iTermWorkspaceRailView.m");
 
-test("MCP rows say scope and configuration, never a live connection", () => {
+test("MCP rows say scope and configuration; sign-in state comes from Twin-Sparrow, never a token", () => {
   const plugins = controller.slice(controller.indexOf("private func pluginRows()"), controller.indexOf("private static let projectColours"));
   for (const word of ['"This folder"', '"User-wide"', '"Not in MCP config"', '"disabled"', '"invalid"', '"not listed"', '"listed"',
     '"key saved"', '"no saved key"', '"key unavailable"']) {
     assert.ok(plugins.includes(word), word);
   }
+  // States are what Twin-Sparrow's `mcp status` reports (tests/aurelian_mcp_sign_in_test.mjs),
+  // not a claim that a session is connected.
   assert.doesNotMatch(plugins, /connected|authorized|online/i);
-  assert.match(plugins, /\/mcp status checks the live session/);
+  assert.match(plugins, /Sign in here; a running session picks it up on \/mcp reload\./);
   assert.match(plugins, /let issue = source\.settingsMcpIssue\(\)\n\s*if !issue\.isEmpty \{\n\s*note \+= " " \+ issue/, "a configuration error is said");
   assert.match(plugins, /key: "plugins\.mcp\.firecrawl"[\s\S]{0,200}control: \.action\("Manage Key…"\)/);
-  assert.match(plugins, /key: "plugins\.mcp\.\\\(id\)"[\s\S]{0,160}control: \.info/, "other connections are facts, not buttons");
+  assert.match(plugins, /key: "plugins\.mcp\.\\\(id\)"[\s\S]{0,160}control: \.info/,
+    "a connection with nothing to sign in to is a fact, not a button");
   assert.match(plugins, /section: "TUI integrations",\s*title: "Pinterest",[\s\S]{0,200}\/pinterest status[\s\S]{0,80}control: \.info, meta: "TUI"/);
   assert.match(plugins, /control: \.action\("Run"\),\s*perform: \{ \[weak source\] in source\?\.settingsRunScript\(atPath: path\) \}/);
 });

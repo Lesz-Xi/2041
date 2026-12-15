@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A6F1MSI00000000000000101 /* iTermMcpSignInModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1MSI00000000000000001 /* iTermMcpSignInModel.swift */; };
+		A6F1MSI00000000000000102 /* iTermMcpSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1MSI00000000000000002 /* iTermMcpSignIn.swift */; };
 		A6F1WSH00000000000000101 /* iTermWeakScriptMessageHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1WSH00000000000000002 /* iTermWeakScriptMessageHandler.m */; };
 		A6F1AGT00000000000000204 /* RoomToolCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000008 /* RoomToolCore.swift */; };
 		A6F1AGT00000000000000205 /* RoomToolMCP.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000009 /* RoomToolMCP.swift */; };
@@ -5763,6 +5765,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A6F1MSI00000000000000001 /* iTermMcpSignInModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Settings/iTermMcpSignInModel.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1MSI00000000000000002 /* iTermMcpSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Settings/iTermMcpSignIn.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1WSH00000000000000001 /* iTermWeakScriptMessageHandler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWeakScriptMessageHandler.h; sourceTree = "<group>"; };
 		A6F1WSH00000000000000002 /* iTermWeakScriptMessageHandler.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWeakScriptMessageHandler.m; sourceTree = "<group>"; };
 		A6F1AGT00000000000000008 /* RoomToolCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/RoomTool/RoomToolCore.swift"; sourceTree = SOURCE_ROOT; };
@@ -13919,6 +13923,8 @@
 				A6F1SET00000000000000004 /* iTermWorkspaceSettingsModel.swift */,
 				A6F1SET00000000000000005 /* iTermWorkspaceSettingsController.swift */,
 				A6F1SET00000000000000006 /* iTermWorkspaceSettingsView.swift */,
+				A6F1MSI00000000000000001 /* iTermMcpSignInModel.swift */,
+				A6F1MSI00000000000000002 /* iTermMcpSignIn.swift */,
 				A6F1SET00000000000000007 /* iTermWorkspaceSettingsAccess.h */,
 			);
 			name = Settings;
@@ -20772,6 +20778,8 @@
 				A6F1SET00000000000000104 /* iTermWorkspaceSettingsModel.swift in Sources */,
 				A6F1SET00000000000000105 /* iTermWorkspaceSettingsController.swift in Sources */,
 				A6F1SET00000000000000106 /* iTermWorkspaceSettingsView.swift in Sources */,
+				A6F1MSI00000000000000101 /* iTermMcpSignInModel.swift in Sources */,
+				A6F1MSI00000000000000102 /* iTermMcpSignIn.swift in Sources */,
 				A6A3CE172E3844CC00710B09 /* TerminalWindowSizeHelper.swift in Sources */,
 				A6A4867220B67AB800493302 /* PointerPreferencesViewController.m in Sources */,
 				A67C44E8211E24F6004EDB1C /* PSMMinimalTabStyle.m in Sources */,

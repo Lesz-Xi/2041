@@ -2679,6 +2679,10 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     return self.sidebarMcpDirectory.length > 0;
 }
 
+- (NSString *)settingsMcpDirectory {
+    return self.sidebarMcpDirectory.length ? self.sidebarMcpDirectory : nil;
+}
+
 - (NSArray<NSDictionary *> *)settingsScriptPlugins {
     return [self sidebarDerivedPlugins];
 }
