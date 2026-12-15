@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A6F1AGT00000000000000101 /* iTermRoomAgentWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000001 /* iTermRoomAgentWire.swift */; };
+		A6F1AGT00000000000000102 /* iTermRoomAgentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000002 /* iTermRoomAgentService.swift */; };
+		A6F1AGT00000000000000103 /* iTermRoomAgentSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000003 /* iTermRoomAgentSocket.swift */; };
+		A6F1AGT00000000000000104 /* iTermRoomAgentRoomsBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000004 /* iTermRoomAgentRoomsBackend.swift */; };
+		A6F1AGT00000000000000105 /* iTermRoomAgentServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000005 /* iTermRoomAgentServer.swift */; };
+		A6F1AGT00000000000000201 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000006 /* main.swift */; };
+		A6F1AGT00000000000000202 /* iTermRoomAgentWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000001 /* iTermRoomAgentWire.swift */; };
+		A6F1AGT00000000000000203 /* 2041-room in CopyFiles */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000007 /* 2041-room */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		01A01787661B9E1F5177DAB7 /* iTermJobTerminationMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677BAE3BF6167A6719904C54 /* iTermJobTerminationMonitor.swift */; };
 		01D8567525D898E2B0DB6FF1 /* iTermWindowBorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77FCEB05FACE33F5F7947261 /* iTermWindowBorderView.swift */; };
 		02B907EBABFCDE0B68A178AF /* iTermDockBadgeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1179CD897A4780286BB29AAC /* iTermDockBadgeController.swift */; };
@@ -5450,6 +5458,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		A6F1AGT00000000000000309 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0464AB0C006CD2EC7F000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A6F1AGT00000000000000301;
+			remoteInfo = "2041-room";
+		};
 		1D6ED85419AEA20D005A7799 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0464AB0C006CD2EC7F000001 /* Project object */;
@@ -5703,6 +5718,7 @@
 				DB42A165C1B25A2BD5FC2BB8 /* iterm2-test-adapter in CopyFiles */,
 				A6A5BE0D2A070D4A00F5FD44 /* iTerm2ImportStatus.app in CopyFiles */,
 				A60593CC257DFAE400CACEE6 /* ShellLauncher in CopyFiles */,
+				A6F1AGT00000000000000203 /* 2041-room in CopyFiles */,
 				A63F2A3923FA5698008DDEA4 /* iTermServer in CopyFiles */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -5744,6 +5760,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A6F1AGT00000000000000001 /* iTermRoomAgentWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/iTermRoomAgentWire.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1AGT00000000000000002 /* iTermRoomAgentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/iTermRoomAgentService.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1AGT00000000000000003 /* iTermRoomAgentSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/iTermRoomAgentSocket.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1AGT00000000000000004 /* iTermRoomAgentRoomsBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/iTermRoomAgentRoomsBackend.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1AGT00000000000000005 /* iTermRoomAgentServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/iTermRoomAgentServer.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1AGT00000000000000006 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/RoomTool/main.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1AGT00000000000000007 /* 2041-room */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "2041-room"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A6F1LES0000000000000004 /* sidebar.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Sidebar/sidebar.html"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000005 /* sidebar.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Sidebar/sidebar.css"; sourceTree = SOURCE_ROOT; };
 		A6F1LES0000000000000006 /* sidebar.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Sidebar/sidebar.js"; sourceTree = SOURCE_ROOT; };
@@ -9764,6 +9787,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		A6F1AGT00000000000000303 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1D6EDAF419AEA20D005A7799 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -9946,6 +9976,27 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		A6F1AGT00000000000000021 /* Agents */ = {
+			isa = PBXGroup;
+			children = (
+				A6F1AGT00000000000000001 /* iTermRoomAgentWire.swift */,
+				A6F1AGT00000000000000002 /* iTermRoomAgentService.swift */,
+				A6F1AGT00000000000000003 /* iTermRoomAgentSocket.swift */,
+				A6F1AGT00000000000000004 /* iTermRoomAgentRoomsBackend.swift */,
+				A6F1AGT00000000000000005 /* iTermRoomAgentServer.swift */,
+				A6F1AGT00000000000000022 /* RoomTool */,
+			);
+			name = Agents;
+			sourceTree = "<group>";
+		};
+		A6F1AGT00000000000000022 /* RoomTool */ = {
+			isa = PBXGroup;
+			children = (
+				A6F1AGT00000000000000006 /* main.swift */,
+			);
+			name = RoomTool;
+			sourceTree = "<group>";
+		};
 		0464AB0D006CD2EC7F000001 = {
 			isa = PBXGroup;
 			children = (
@@ -10165,6 +10216,7 @@
 				A6866B6723CAA10A00ACD94C /* pidinfo.xpc */,
 				A663197822FF349700C502BD /* iTermServer */,
 				A60593B2257DF9A500CACEE6 /* ShellLauncher */,
+				A6F1AGT00000000000000007 /* 2041-room */,
 				7596379A2593AE0700E278CC /* iTerm2SandboxedWorker.xpc */,
 				A6A5BDF72A070C3800F5FD44 /* iTerm2ImportStatus.app */,
 				A6A723AE2DC04C2200A8115D /* ModernTests.xctest */,
@@ -13843,6 +13895,7 @@
 				A6F1LES0000000000000043 /* iTermAurelianProjectsModel.h */,
 				A6F1LES0000000000000041 /* iTermAurelianProjectsModel.m */,
 				A6F1RMS00000000000000021 /* Rooms */,
+				A6F1AGT00000000000000021 /* Agents */,
 				A6F1SET00000000000000021 /* Settings */,
 			);
 			name = Aurelian;
@@ -17396,6 +17449,22 @@
 /* End PBXHeadersBuildPhase section */
 
 /* Begin PBXNativeTarget section */
+		A6F1AGT00000000000000301 /* 2041-room */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A6F1AGT00000000000000304 /* Build configuration list for PBXNativeTarget "2041-room" */;
+			buildPhases = (
+				A6F1AGT00000000000000302 /* Sources */,
+				A6F1AGT00000000000000303 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "2041-room";
+			productName = "2041-room";
+			productReference = A6F1AGT00000000000000007 /* 2041-room */;
+			productType = "com.apple.product-type.tool";
+		};
 		1D6ED85219AEA20D005A7799 /* iTerm2ForApplescriptTesting */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1D6EDB0519AEA20D005A7799 /* Build configuration list for PBXNativeTarget "iTerm2ForApplescriptTesting" */;
@@ -17520,6 +17589,7 @@
 			dependencies = (
 				A6A5BE0F2A070F9C00F5FD44 /* PBXTargetDependency */,
 				A60593DE257DFB0900CACEE6 /* PBXTargetDependency */,
+				A6F1AGT00000000000000310 /* PBXTargetDependency */,
 				A64FCD52238DDF61001D8199 /* PBXTargetDependency */,
 				A667195E1DCE36EF000CE608 /* PBXTargetDependency */,
 				A6C763D11B45C55200E3C992 /* PBXTargetDependency */,
@@ -17748,6 +17818,11 @@
 						DevelopmentTeam = H7V7XYVQ7D;
 						ProvisioningStyle = Automatic;
 					};
+					A6F1AGT00000000000000301 = {
+						CreatedOnToolsVersion = 26.0;
+						DevelopmentTeam = H7V7XYVQ7D;
+						ProvisioningStyle = Automatic;
+					};
 					A663197722FF349700C502BD = {
 						CreatedOnToolsVersion = 10.2;
 						DevelopmentTeam = H7V7XYVQ7D;
@@ -17812,6 +17887,7 @@
 				A6866B6623CAA10A00ACD94C /* pidinfo */,
 				A663197722FF349700C502BD /* iTermServer */,
 				A60593B1257DF9A500CACEE6 /* ShellLauncher */,
+				A6F1AGT00000000000000301 /* 2041-room */,
 				759637992593AE0700E278CC /* iTerm2SandboxedWorker */,
 				A6A5BDF62A070C3800F5FD44 /* iTerm2ImportStatus */,
 				A6A723AD2DC04C2200A8115D /* ModernTests */,
@@ -20191,6 +20267,15 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		A6F1AGT00000000000000302 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A6F1AGT00000000000000201 /* main.swift in Sources */,
+				A6F1AGT00000000000000202 /* iTermRoomAgentWire.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		02DFDB5F1CE596C1BB2E6FF3 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -20666,6 +20751,11 @@
 				A6F1RMS00000000000000102 /* iTermRoomsStore.swift in Sources */,
 				A6F1RMS00000000000000103 /* iTermRoomFactory.swift in Sources */,
 				A6F1RMS00000000000000104 /* iTermRoomActions.swift in Sources */,
+				A6F1AGT00000000000000101 /* iTermRoomAgentWire.swift in Sources */,
+				A6F1AGT00000000000000102 /* iTermRoomAgentService.swift in Sources */,
+				A6F1AGT00000000000000103 /* iTermRoomAgentSocket.swift in Sources */,
+				A6F1AGT00000000000000104 /* iTermRoomAgentRoomsBackend.swift in Sources */,
+				A6F1AGT00000000000000105 /* iTermRoomAgentServer.swift in Sources */,
 				A6F1SET00000000000000104 /* iTermWorkspaceSettingsModel.swift in Sources */,
 				A6F1SET00000000000000105 /* iTermWorkspaceSettingsController.swift in Sources */,
 				A6F1SET00000000000000106 /* iTermWorkspaceSettingsView.swift in Sources */,
@@ -22108,6 +22198,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		A6F1AGT00000000000000310 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A6F1AGT00000000000000301 /* 2041-room */;
+			targetProxy = A6F1AGT00000000000000309 /* PBXContainerItemProxy */;
+		};
 		1D6ED85319AEA20D005A7799 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 1DFA7C661923E83500DF1410 /* SSKeychain */;
@@ -22258,6 +22353,259 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		A6F1AGT00000000000000305 /* Development */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@loader_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 12.4;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				OTHER_CODE_SIGN_FLAGS = "";
+				OTHER_LDFLAGS = "";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = RoomTool;
+				SWIFT_COMPILATION_MODE = singlefile;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SDKROOT = macosx;
+				VALID_ARCHS = "$(ARCHS_STANDARD)";
+			};
+			name = Development;
+		};
+		A6F1AGT00000000000000306 /* Deployment */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@loader_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 12.4;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				OTHER_LDFLAGS = "";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = RoomTool;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				SDKROOT = macosx;
+				VALID_ARCHS = "$(ARCHS_STANDARD)";
+			};
+			name = Deployment;
+		};
+		A6F1AGT00000000000000307 /* Beta */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@loader_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 12.4;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				OTHER_LDFLAGS = "";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = RoomTool;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				SDKROOT = macosx;
+				VALID_ARCHS = "$(ARCHS_STANDARD)";
+			};
+			name = Beta;
+		};
+		A6F1AGT00000000000000308 /* Nightly */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@loader_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 12.4;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				OTHER_LDFLAGS = "";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = RoomTool;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				SDKROOT = macosx;
+				VALID_ARCHS = "$(ARCHS_STANDARD)";
+			};
+			name = Nightly;
+		};
 		01C2D3E4F5061829394A5B6C /* Beta */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -26803,6 +27151,17 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		A6F1AGT00000000000000304 /* Build configuration list for PBXNativeTarget "2041-room" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A6F1AGT00000000000000305 /* Development */,
+				A6F1AGT00000000000000306 /* Deployment */,
+				A6F1AGT00000000000000307 /* Beta */,
+				A6F1AGT00000000000000308 /* Nightly */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Development;
+		};
 		1D6EDB0519AEA20D005A7799 /* Build configuration list for PBXNativeTarget "iTerm2ForApplescriptTesting" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

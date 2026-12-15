@@ -37,13 +37,14 @@ struct RoomsTest {
             .appendingPathComponent("aurelian-rooms-\(UUID().uuidString)", isDirectory: true)
             .resolvingSymlinksInPath()
         try fm.createDirectory(at: temp, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: temp) }
 
         try templates(temp)
         names()
         try store(temp)
         try factory(temp)
 
+        // exit() skips defer: the folder is removed here, before it.
+        try? fm.removeItem(at: temp)
         print("\(passes) passed, \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

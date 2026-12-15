@@ -43,7 +43,6 @@ struct CreateBriefTest {
             .appendingPathComponent("aurelian-create-test-\(UUID().uuidString)", isDirectory: true)
         let fm = FileManager.default
         try fm.createDirectory(at: temp, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: temp) }
 
         let originals = temp.appendingPathComponent("originals", isDirectory: true)
         try fm.createDirectory(at: originals, withIntermediateDirectories: true)
@@ -64,6 +63,8 @@ struct CreateBriefTest {
         try pruning(temp: temp)
         try commands(temp: temp, picture: picture, pdf: pdf, folder: folder)
 
+        // exit() skips defer: the folder is removed here, before it.
+        try? fm.removeItem(at: temp)
         print("\(passes) passed, \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
