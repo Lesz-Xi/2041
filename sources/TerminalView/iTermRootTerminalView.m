@@ -52,6 +52,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <Vision/Vision.h>
 #import <WebKit/WebKit.h>
+#import "iTermWeakScriptMessageHandler.h"
 
 static const CGFloat iTermWindowBorderRadius = 12;
 
@@ -1671,28 +1672,6 @@ static const CGFloat kWorkspaceSidecarLadderHeight = kWorkspaceSidecarLadderRung
 
 @end
 
-@interface iTermWorkspaceSidecarWeakScriptMessageHandler : NSObject<WKScriptMessageHandler>
-- (instancetype)initWithDelegate:(id<WKScriptMessageHandler>)delegate;
-@end
-
-@implementation iTermWorkspaceSidecarWeakScriptMessageHandler {
-    __weak id<WKScriptMessageHandler> _delegate;
-}
-
-- (instancetype)initWithDelegate:(id<WKScriptMessageHandler>)delegate {
-    self = [super init];
-    if (self) {
-        _delegate = delegate;
-    }
-    return self;
-}
-
-- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
-    [_delegate userContentController:userContentController didReceiveScriptMessage:message];
-}
-
-@end
-
 #pragma mark - Shared markdown renderer
 
 // Stateless-per-call markdown → attributed-string renderer. This is the
@@ -2265,7 +2244,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
     NSButton *_documentChip;
     WKWebView *_designLabSidecarWebView;
     WKWebView *_designLabExtractionWebView;
-    iTermWorkspaceSidecarWeakScriptMessageHandler *_designLabScriptMessageHandler;
+    iTermWeakScriptMessageHandler *_designLabScriptMessageHandler;
     NSURL *_designLabExtractionSourceURL;
     NSString *_designLabExtractionScript;
     NSString *_designLabSerializeSourceScript;
@@ -2867,7 +2846,7 @@ static iTermConsoleLensDescriptor iTermConsoleLensDescriptorForArtifactType(NSSt
         if (!designLabConfiguration.userContentController) {
             designLabConfiguration.userContentController = [[WKUserContentController alloc] init];
         }
-        _designLabScriptMessageHandler = [[iTermWorkspaceSidecarWeakScriptMessageHandler alloc] initWithDelegate:self];
+        _designLabScriptMessageHandler = [[iTermWeakScriptMessageHandler alloc] initWithDelegate:self];
         [designLabConfiguration.userContentController addScriptMessageHandler:_designLabScriptMessageHandler
                                                                          name:iTermWorkspaceDesignLabMessageHandlerName];
         // Apply the Aurelian chrome theme at documentStart so the panel never flashes

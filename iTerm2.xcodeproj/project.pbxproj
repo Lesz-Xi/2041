@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A6F1WSH00000000000000101 /* iTermWeakScriptMessageHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = A6F1WSH00000000000000002 /* iTermWeakScriptMessageHandler.m */; };
 		A6F1AGT00000000000000204 /* RoomToolCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000008 /* RoomToolCore.swift */; };
 		A6F1AGT00000000000000205 /* RoomToolMCP.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000009 /* RoomToolMCP.swift */; };
 		A6F1AGT00000000000000101 /* iTermRoomAgentWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1AGT00000000000000001 /* iTermRoomAgentWire.swift */; };
@@ -5762,6 +5763,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A6F1WSH00000000000000001 /* iTermWeakScriptMessageHandler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iTermWeakScriptMessageHandler.h; sourceTree = "<group>"; };
+		A6F1WSH00000000000000002 /* iTermWeakScriptMessageHandler.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = iTermWeakScriptMessageHandler.m; sourceTree = "<group>"; };
 		A6F1AGT00000000000000008 /* RoomToolCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/RoomTool/RoomToolCore.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1AGT00000000000000009 /* RoomToolMCP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/RoomTool/RoomToolMCP.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1AGT00000000000000001 /* iTermRoomAgentWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Aurelian/Agents/iTermRoomAgentWire.swift"; sourceTree = SOURCE_ROOT; };
@@ -13985,6 +13988,8 @@
 				A6F000132F99000100ABCDEF /* iTermWorkspaceController.m */,
 				A6F000142F99000100ABCDEF /* iTermWorkspaceRailView.h */,
 				A6F000152F99000100ABCDEF /* iTermWorkspaceRailView.m */,
+				A6F1WSH00000000000000001 /* iTermWeakScriptMessageHandler.h */,
+				A6F1WSH00000000000000002 /* iTermWeakScriptMessageHandler.m */,
 				A6F1LES00000000000000B0 /* iTermWorkspaceFilesTreeModel.h */,
 				A6F1LES00000000000000B1 /* iTermWorkspaceFilesTreeModel.m */,
 				A6F1LES00000000000000B2 /* iTermWorkspaceFilesTreeView.h */,
@@ -20874,6 +20879,7 @@
 				A6F000162F99000100ABCDEF /* iTermWorkspace.m in Sources */,
 				A6F000172F99000100ABCDEF /* iTermWorkspaceController.m in Sources */,
 				A6F000182F99000100ABCDEF /* iTermWorkspaceRailView.m in Sources */,
+				A6F1WSH00000000000000101 /* iTermWeakScriptMessageHandler.m in Sources */,
 				A6F1LES00000000000000B6 /* iTermWorkspaceFilesTreeModel.m in Sources */,
 				A6F1LES00000000000000B7 /* iTermWorkspaceFilesTreeView.m in Sources */,
 				A6F1LES00000000000000B8 /* iTermWorkspaceFileViewerView.m in Sources */,
