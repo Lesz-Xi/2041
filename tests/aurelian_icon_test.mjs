@@ -40,10 +40,10 @@ test("every build's icon package is One breath: ink on white, and light ink in d
 });
 
 test("each build names its package, as Xcode compiles it", () => {
+  // plists/iTerm2.plist is made by the build from one of these (and ignored by git).
   const named = {
     "plists/dev-iTerm2.plist": "Nightly",
     "plists/nightly-iTerm2.plist": "Nightly",
-    "plists/iTerm2.plist": "Nightly",
     "plists/beta-iTerm2.plist": "Beta",
     "plists/preview-iTerm2.plist": "Beta",
     "plists/release-iTerm2.plist": "Release",
