@@ -6681,7 +6681,11 @@ webViewConfiguration:(WKWebViewConfiguration *)webViewConfiguration
         }];
     }
     if (includeContents) {
-        result[SESSION_ARRANGEMENT_ENVIRONMENT] = self.environment ?: @{};
+        // A tab's room token (Phase 4, iTermRoomAgentServer) lives in memory
+        // only: it is never saved, so a restored tab has none until relaunched.
+        NSMutableDictionary *environment = [[self.environment ?: @{} mutableCopy] autorelease];
+        [environment removeObjectsForKeys:@[ @"AURELIAN_ROOM_TOKEN", @"AURELIAN_ROOM_SOCKET", @"AURELIAN_ROOM_TOOL" ]];
+        result[SESSION_ARRANGEMENT_ENVIRONMENT] = environment;
     }
     result[SESSION_ARRANGEMENT_IS_UTF_8] = @(self.isUTF8);
     result[SESSION_ARRANGEMENT_SHORT_LIVED_SINGLE_USE] = @(self.shortLivedSingleUse);

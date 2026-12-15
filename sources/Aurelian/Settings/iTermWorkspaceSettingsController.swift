@@ -53,6 +53,7 @@ final class iTermWorkspaceSettingsController: NSObject {
             .iTermWorkspaceChromeZoomDidChange,
             .iTermWorkspaceTransparencyDidChange,
             .iTermAurelianProjectsDidChange,
+            iTermRoomAgentServer.stateDidChangeNotification,
         ]
         for name in names {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -308,6 +309,26 @@ final class iTermWorkspaceSettingsController: NSObject {
     private static let agentCommandMaxLength = 300
 
     private func agentsRows() -> [iTermSettingsRow] {
+        return agentCommandRows() + agentRoomsRows()
+    }
+
+    /// Phase 4: off by default. On, a tab 2041 opens in a project can ask for
+    /// rooms in that project with 2041-room; nothing else can.
+    private func agentRoomsRows() -> [iTermSettingsRow] {
+        let server = iTermRoomAgentServer.shared
+        let section = "Rooms made by agents"
+        return [
+            iTermSettingsRow(key: "agents.rooms", page: "agents", section: section, title: "Let agents make rooms",
+                             detail: "An agent in a project’s tab can make rooms in that project, list them, read their findings and mark them finished: ten a tab, thirty open in a project. Archiving stays yours. Tabs opened after it’s on.",
+                             control: .toggle, value: server.isEnabled, meta: server.stateLine,
+                             set: { value in server.setEnabled((value as? Bool) ?? false) }),
+            iTermSettingsRow(key: "agents.roomsTool", page: "agents", section: section, title: "How an agent asks",
+                             detail: "$AURELIAN_ROOM_TOOL new --title “…” [--brief “…”], then list, read and finish. It works only in the tab it was given to.",
+                             control: .info, meta: "2041-room"),
+        ]
+    }
+
+    private func agentCommandRows() -> [iTermSettingsRow] {
         return Self.agents.map { agent in
             let key = "NoSyncAurelianAgentCommand.\(agent.id)"
             let inBrief = iTermCreateAgent(rawValue: agent.id) != nil

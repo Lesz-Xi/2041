@@ -44,6 +44,9 @@ struct iTermRoom: Codable, Equatable {
     let projectTitle: String
     let createdAt: Date
     var finishedAt: Date?
+    /// Who made it, when an agent asked for it (Phase 4): the agent and its
+    /// project. Nil when Chief made it. Older rooms.json files have no such key.
+    var madeBy: String?
 
     var contextPath: String {
         return (workPath as NSString).appendingPathComponent(".context")
@@ -73,6 +76,9 @@ struct iTermRoom: Codable, Equatable {
 @objc(iTermRoomsStore)
 final class iTermRoomsStore: NSObject {
     static let version = 1
+    /// Posted after every change, so each window's sidebar draws it (an agent
+    /// can make a room while no window is acting).
+    @objc static let didChangeNotification = Notification.Name("iTermRoomsStoreDidChange")
 
     let fileURL: URL
     private(set) var rooms: [iTermRoom] = []
@@ -118,7 +124,7 @@ final class iTermRoomsStore: NSObject {
             var row: [String: Any] = [
                 "id": room.id,
                 "title": room.title,
-                "subtitle": "\(room.projectTitle) · \(room.branch ?? "copy")",
+                "subtitle": "\(room.projectTitle) · \(room.branch ?? "copy")" + (room.madeBy == nil ? "" : " · by an agent"),
                 "state": phase,
                 "finding": finding,
             ]
@@ -143,6 +149,7 @@ final class iTermRoomsStore: NSObject {
         ]
         details["branch"] = room.branch
         details["resultPath"] = room.resultPath
+        details["madeBy"] = room.madeBy
         return details
     }
 
@@ -220,5 +227,6 @@ final class iTermRoomsStore: NSObject {
         } catch {
             XLog("Rooms: could not save the registry: \(error)")
         }
+        NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
     }
 }

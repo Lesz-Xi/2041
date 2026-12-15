@@ -410,6 +410,42 @@ static NSString *iTermWorkspaceLaunchCommandLine(NSString *directory, NSString *
     return [NSString stringWithFormat:@"%@ -l -i -c '%@'", shell, script];
 }
 
+// Phase 4, agent control: when "Let agents make rooms" is on and the tab is in
+// a project, its environment also gets AURELIAN_ROOM_TOKEN and the socket
+// (iTermRoomAgentServer). `*token` is the token, or nil when none was issued;
+// hand it to iTermWorkspaceLaunchSettleRoomToken once the tab exists or fails.
+static NSDictionary *iTermWorkspaceLaunchEnvironmentAddingRoomToken(NSDictionary *environment,
+                                                                    NSString *directory,
+                                                                    NSString *projectIdentifier,
+                                                                    NSString *agent,
+                                                                    NSString **token) {
+    *token = nil;
+    NSDictionary<NSString *, NSString *> *rooms =
+        [[iTermRoomAgentServer shared] environmentForTabInDirectory:directory ?: NSHomeDirectory()
+                                                  projectIdentifier:projectIdentifier
+                                                              agent:agent];
+    if (!rooms.count) {
+        return environment;
+    }
+    *token = rooms[iTermRoomAgentServer.tokenVariable];
+    NSMutableDictionary *merged = [[environment ?: @{} mutableCopy] autorelease];
+    [merged addEntriesFromDictionary:rooms];
+    return merged;
+}
+
+// The token is the tab's from now on (revoked when its session ends), or
+// given back when the tab never started.
+static void iTermWorkspaceLaunchSettleRoomToken(NSString *token, PTYSession *session) {
+    if (!token.length) {
+        return;
+    }
+    if (session.guid.length) {
+        [[iTermRoomAgentServer shared] bindToken:token toSessionGUID:session.guid];
+    } else {
+        [[iTermRoomAgentServer shared] revokeToken:token];
+    }
+}
+
 @implementation PseudoTerminal {
     ////////////////////////////////////////////////////////////////////////////
     // Aurelian Console: live watcher for <workspace>/.aurelian/ledger so a
@@ -893,6 +929,12 @@ static NSString *iTermWorkspaceLaunchCommandLine(NSString *directory, NSString *
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(workspaceSidebarProjectsDidChange:)
                                                  name:iTermAurelianProjectsDidChangeNotification
+                                               object:nil];
+    // A room can be made, finished or archived from outside this window: by
+    // an agent (Phase 4) or another window. Every rail redraws its rooms.
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(workspaceSidebarRoomsDidChange:)
+                                                 name:iTermRoomsStore.didChangeNotification
                                                object:nil];
     [self updateWorkspaceRail];
     self.window.contentView = _contentView;
@@ -10788,6 +10830,12 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
     [self updateWorkspaceSidebarLists];
 }
 
+- (void)workspaceSidebarRoomsDidChange:(NSNotification *)notification {
+    // On the next turn: the change may come mid-way through an action that
+    // updates the rail itself (a drag, an archive).
+    [self scheduleWorkspaceSidebarListsRefresh];
+}
+
 #pragma mark - Sidebar (Projects + Unfiled) delegate
 
 - (void)workspaceRailViewDidRequestCollapse:(iTermWorkspaceRailView *)railView {
@@ -10950,6 +10998,16 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
         return nil;
     }
     NSMenu *menu = [[[NSMenu alloc] initWithTitle:@"Room"] autorelease];
+    NSString *madeBy = [details[@"madeBy"] isKindOfClass:NSString.class] ? details[@"madeBy"] : nil;
+    if (madeBy.length) {
+        // A fact, not an action: an agent asked for this room (Phase 4).
+        NSMenuItem *provenance = [[[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"Made by %@", madeBy]
+                                                             action:nil
+                                                      keyEquivalent:@""] autorelease];
+        provenance.enabled = NO;
+        [menu addItem:provenance];
+        [menu addItem:[NSMenuItem separatorItem]];
+    }
     [menu addItem:[self workspaceRoomMenuItem:@"Open Terminal Here" action:@selector(workspaceRoomOpenTerminal:) room:roomID]];
     if ([details[@"hasFinding"] boolValue]) {
         [menu addItem:[self workspaceRoomMenuItem:@"Open Finding" action:@selector(workspaceRoomOpenFinding:) room:roomID]];
@@ -11916,6 +11974,8 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
 
     NSDictionary *launchEnvironment = nil;
     NSString *command = iTermWorkspaceLaunchCommandLine(directory, nil, &launchEnvironment);
+    NSString *roomToken = nil;
+    launchEnvironment = iTermWorkspaceLaunchEnvironmentAddingRoomToken(launchEnvironment, directory, projectID, nil, &roomToken);
     __weak __typeof(self) weakSelf = self;
     PTYSession *created = [self createTabWithProfile:profile
                                         withCommand:command
@@ -11924,6 +11984,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
                                   previousDirectory:directory
                                              parent:sourceSession
                                          completion:^(PTYSession *newSession, BOOL ok) {
+        iTermWorkspaceLaunchSettleRoomToken(roomToken, ok ? newSession : nil);
         __strong __typeof(weakSelf) strongSelf = weakSelf;
         if (!ok || !strongSelf || !newSession) {
             return;
@@ -12409,6 +12470,15 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     // from the environment, and the fallback shell follows it either way.
     NSDictionary *launchEnvironment = nil;
     NSString *wrapped = iTermWorkspaceLaunchCommandLine(dir, command, &launchEnvironment);
+    NSString *launchedAgent = nil;
+    if (command.length) {
+        launchedAgent = agentIdentifier.length ? agentIdentifier
+            : [NSUserDefaults.standardUserDefaults stringForKey:@"NoSyncAurelianLaunchLastAgent"];
+    }
+    NSString *roomToken = nil;
+    launchEnvironment = iTermWorkspaceLaunchEnvironmentAddingRoomToken(launchEnvironment, dir,
+                                                                       self.pendingNewTabProjectIdentifier,
+                                                                       launchedAgent, &roomToken);
 
     __weak __typeof(self) weakSelf = self;
     [self createTabWithProfile:profile
@@ -12418,6 +12488,7 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
              previousDirectory:dir
                         parent:self.currentSession
                     completion:^(PTYSession *newSession, BOOL ok) {
+        iTermWorkspaceLaunchSettleRoomToken(roomToken, ok ? newSession : nil);
         __strong __typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) {
             return;
