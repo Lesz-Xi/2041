@@ -80,6 +80,12 @@ final class iTermChatStore: NSObject {
         }
     }
 
+    /// The folder a chat runs in, or nil when there's no such chat.
+    @objc(directoryForChatID:)
+    static func directory(forChatID id: String) -> String? {
+        return load(id)?.cwd
+    }
+
     /// A new chat in `directory`, saved; its id, or nil when it couldn't be.
     @objc(createChatInDirectory:agent:)
     static func createChat(inDirectory directory: String, agent: String) -> String? {

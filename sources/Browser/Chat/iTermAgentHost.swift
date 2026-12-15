@@ -45,6 +45,9 @@ final class iTermAgentHost: NSObject {
     private var attachments: [String: Int] = [:]
     /// Conversations the current process has started and not ended.
     private var running: Set<String> = []
+    /// Each running conversation's session.started, for a page that opens
+    /// after it (a reopened tab, a reload): the agent says it only once.
+    private var started: [String: [String: Any]] = [:]
 
     /// The host as bundled: Resources/agent-host/src/main.ts.
     static var mainScript: URL? {
@@ -53,6 +56,11 @@ final class iTermAgentHost: NSObject {
 
     func isRunning(_ session: String) -> Bool {
         running.contains(session)
+    }
+
+    /// The running conversation's session.started, if it has said it.
+    func startedEvent(_ session: String) -> [String: Any]? {
+        started[session]
     }
 
     func attach(_ session: String, listener: @escaping Listener) {
@@ -99,6 +107,7 @@ final class iTermAgentHost: NSObject {
                 running.insert(session)
             case "session.stop":
                 running.remove(session)
+                started.removeValue(forKey: session)
             default:
                 break
             }
@@ -181,8 +190,14 @@ final class iTermAgentHost: NSObject {
             }
             return
         }
-        if event["type"] as? String == "session.ended" {
+        switch event["type"] as? String {
+        case "session.started":
+            started[session] = event
+        case "session.ended":
             running.remove(session)
+            started.removeValue(forKey: session)
+        default:
+            break
         }
         listeners[session]?(event)
     }
@@ -195,6 +210,7 @@ final class iTermAgentHost: NSObject {
         input = nil
         let stopped = running
         running.removeAll()
+        started.removeAll()
         for session in stopped {
             listeners[session]?(["type": "host.stopped", "session": session, "reason": reason])
         }

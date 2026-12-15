@@ -168,6 +168,13 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                                 "cwd": (record.cwd as NSString).abbreviatingWithTildeInPath,
                                 "folder": folder.isEmpty ? record.cwd : folder,
                                 "running": iTermAgentHost.shared.isRunning(chatID)])
+        if let started = iTermAgentHost.shared.startedEvent(chatID) {
+            // The conversation was already running: say who it is talking to.
+            receive(started)
+        }
+        // The sidebar first drew this tab before it was a page at all: now it
+        // can say it is a chat, and in which folder.
+        terminal?.updateWorkspaceSidebarLists()
         startIfNeeded()
     }
 

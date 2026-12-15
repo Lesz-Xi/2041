@@ -1723,17 +1723,29 @@ didRequestAttachFilesPath:(NSString *)path {
     [self focusCurrentSessionAfterWorkspaceChromeToggle];
 }
 
-// The file a Document tab shows, or nil for any other session.
-- (NSString *)workspaceDocumentPathForSession:(PTYSession *)session {
-    if (!session.isBrowserSession) {
-        return nil;
-    }
+// The Sumi page a session shows, or nil for any other session. A Sumi page
+// is a session whose view hosts a browser. Not -isBrowserSession: 2041
+// retired main-view browsing, so that always says NO (PTYSession.m).
+- (NSString *)workspaceSumiPageURLStringForSession:(PTYSession *)session {
     if (@available(macOS 11, *)) {
-        NSString *shown = session.view.browserViewController.currentURL.absoluteString ?:
+        iTermBrowserViewController *browser = session.view.browserViewController;
+        if (!browser) {
+            return nil;
+        }
+        return browser.currentURL.absoluteString ?:
             [iTermProfilePreferences stringForKey:KEY_INITIAL_URL inProfile:session.profile];
-        return [iTermSumiPages documentPathFromURLString:shown];
     }
     return nil;
+}
+
+// The file a Document tab shows, or nil for any other session.
+- (NSString *)workspaceDocumentPathForSession:(PTYSession *)session {
+    return [iTermSumiPages documentPathFromURLString:[self workspaceSumiPageURLStringForSession:session]];
+}
+
+// The chat a Chat tab shows, or nil for any other session.
+- (NSString *)workspaceChatIDForSession:(PTYSession *)session {
+    return [iTermSumiPages chatIDFromURLString:[self workspaceSumiPageURLStringForSession:session]];
 }
 
 - (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenDocumentAtPath:(NSString *)path {
@@ -10715,6 +10727,14 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
                 rowTitle = tab.titleOverride.length ? tab.titleOverride : documentPath.lastPathComponent;
                 subtitle = [documentPath.stringByDeletingLastPathComponent stringByAbbreviatingWithTildeInPath];
                 rowKind = @"document";
+            }
+            // A Chat tab reads as a chat, in the folder its agent works in.
+            NSString *chatID = [self workspaceChatIDForSession:session];
+            if (chatID) {
+                NSString *chatFolder = [iTermChatStore directoryForChatID:chatID];
+                rowTitle = tab.titleOverride.length ? tab.titleOverride : @"Chat";
+                subtitle = chatFolder.length ? [chatFolder stringByAbbreviatingWithTildeInPath] : @"";
+                rowKind = @"chat";
             }
             NSMutableDictionary *row = [@{
                 @"id": guid,

@@ -316,3 +316,29 @@ test("found in WebKit: a hidden banner stays hidden; the agent is named; a quest
   assert.match(ts, /const live = !turn\.finished && turn\.startedAt > 0 && !turn\.permission;/, "waiting on the user isn't working");
   assert.match(ts, /item\.toolKind !== "edit"/, "a finished edit shows its file, not the tool's raw result");
 });
+
+test("found live: a page that opens on a running chat hears who it is talking to", () => {
+  // The agent says session.started once; a reopened tab or a reload missed it
+  // and showed the agent with no model.
+  const host = read("sources/Browser/Chat/iTermAgentHost.swift");
+  assert.match(host, /case "session\.started":\n\s+started\[session\] = event/);
+  assert.match(host, /case "session\.ended":\n\s+running\.remove\(session\)\n\s+started\.removeValue\(forKey: session\)/);
+  assert.match(host, /running\.removeAll\(\)\n\s+started\.removeAll\(\)/, "a host that exits forgets them all");
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  const ready = handler.slice(handler.indexOf("private func ready()"), handler.indexOf("private func startIfNeeded()"));
+  assert.match(ready, /if let started = iTermAgentHost\.shared\.startedEvent\(chatID\) \{\n\s+[^\n]*\n\s+receive\(started\)/);
+  assert.ok(ready.indexOf('call("boot"') < ready.indexOf("startedEvent"), "after boot, so the page is ready for it");
+});
+
+test("found live: a Chat tab reads as a chat in its folder in the sidebar", () => {
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  assert.match(
+    pseudo,
+    /if \(chatID\) \{\s+NSString \*chatFolder = \[iTermChatStore directoryForChatID:chatID\];\s+rowTitle = tab\.titleOverride\.length \? tab\.titleOverride : @"Chat";\s+subtitle = [^;]*stringByAbbreviatingWithTildeInPath\][^;]*;\s+rowKind = @"chat";/,
+  );
+  assert.match(read("sources/Browser/Chat/iTermChatStore.swift"), /@objc\(directoryForChatID:\)/);
+  // The sidebar draws a new tab before its page loads; a ready page redraws it.
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  const ready = handler.slice(handler.indexOf("private func ready()"), handler.indexOf("private func startIfNeeded()"));
+  assert.match(ready, /terminal\?\.updateWorkspaceSidebarLists\(\)/);
+});
