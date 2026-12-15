@@ -356,3 +356,28 @@ test("Create's files are in every bundle the Library is in", () => {
     assert.equal(project.split(`/* ${name} in Sources */,`).length - 1, 1, `${name} compiled once`);
   }
 });
+
+test("a tab's command line is a constant; folder and command travel in the environment", () => {
+  // Audit 2026-12-15: iTerm2 unescapes a tab's command line as an interpolated
+  // string and splits it treating a backslash inside single quotes as an
+  // escape, so POSIX quoting nested inside it fell out of step: an attachment
+  // named x\'$(cmd)\'.png ran cmd, and an apostrophe broke the launch.
+  const pt = read("sources/TerminalView/PseudoTerminal.m");
+  const start = pt.indexOf("static NSString *iTermWorkspaceLaunchCommandLine(");
+  const builder = pt.slice(start, pt.indexOf("@implementation PseudoTerminal {"));
+  const literals = [...builder.matchAll(/@"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\"/g, '"'));
+  const script = literals.filter((l) => l.includes("$AURELIAN_LAUNCH")).join("");
+  assert.ok(script.length > 0, "the script is in the builder");
+  assert.doesNotMatch(script, /'/, "no quote in the script: it sits inside one pair of single quotes");
+  assert.doesNotMatch(script.replace(/\\"/g, ""), /\\/, "no backslash for iTerm2 to unescape");
+  assert.match(builder, /variables\[iTermWorkspaceLaunchDirectoryVariable\] = directory/);
+  assert.match(builder, /variables\[iTermWorkspaceLaunchCommandVariable\] = command;/);
+  assert.match(builder, /return \[NSString stringWithFormat:@"%@ -l -i -c '%@'", shell, script\];/);
+  // The shell's path is the one value on the line: plain characters only, else zsh.
+  const shell = pt.slice(pt.indexOf("static NSString *iTermWorkspaceLaunchShell(void) {"), start);
+  assert.match(shell, /abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\/\._-\+/);
+  assert.match(shell, /return @"\/bin\/zsh";/);
+  // Every launch that used to nest quotes goes through it.
+  assert.equal(pt.split("iTermWorkspaceLaunchCommandLine(").length - 1, 3, "defined once, used twice");
+  assert.doesNotMatch(pt, /workspaceRailShellQuoted:inner\]/);
+});
