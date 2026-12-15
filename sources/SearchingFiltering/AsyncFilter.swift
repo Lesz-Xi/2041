@@ -389,6 +389,19 @@ class AsyncFilter: NSObject {
         while callUpdater() { }
     }
 
+    /// Enters the first state (catching up, or searching) without doing any
+    /// work and without scheduling the timer, so a test decides when work
+    /// happens. `start()` instead does a first pass at once, bounded by wall
+    /// time, so what it leaves undone depends on the machine. For testing only.
+    func startWithoutFirstPass() {
+        enterFirstState()
+    }
+
+    /// The state's name ("catchingUp", "searching", …). For testing only.
+    var stateDescriptionForTesting: String {
+        return state.description
+    }
+
     @objc(initWithQuery:lineBuffer:grid:mode:destination:cadence:refining:absLineRange:cumulativeOverflow:progress:)
     init(query: String,
          lineBuffer: LineBuffer,
@@ -447,6 +460,15 @@ class AsyncFilter: NSObject {
     }
 
     @objc func start() {
+        enterFirstState()
+
+        timer = Timer.scheduledTimer(withTimeInterval: cadence, repeats: true) { [weak self] _ in
+            self?.timerFired()
+        }
+        timerFired()
+    }
+
+    private func enterFirstState() {
         guard case .idle = state else {
             it_fatalError("start() called in state \(state)")
         }
@@ -486,11 +508,6 @@ class AsyncFilter: NSObject {
             state = .searching
         }
         self.refiningUpdater = nil
-
-        timer = Timer.scheduledTimer(withTimeInterval: cadence, repeats: true) { [weak self] _ in
-            self?.timerFired()
-        }
-        timerFired()
     }
 
     @objc func cancel() {
