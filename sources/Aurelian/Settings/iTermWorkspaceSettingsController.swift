@@ -117,7 +117,7 @@ final class iTermWorkspaceSettingsController: NSObject {
     func pages() -> [iTermSettingsPage] {
         var out = [
             iTermSettingsPage(id: "general", group: "You", title: "General",
-                              detail: "What a new brief starts with.", glyph: "sliders"),
+                              detail: "What ⌘T opens, and who a brief goes to.", glyph: "sliders"),
             iTermSettingsPage(id: "appearance", group: "You", title: "Appearance",
                               detail: "How 2041 looks: the window, the sidebar, its scale and its lines.", glyph: "palette"),
             iTermSettingsPage(id: "terminal", group: "You", title: "Terminal",
@@ -164,6 +164,14 @@ final class iTermWorkspaceSettingsController: NSObject {
                              set: { value in
                                  iTermUserDefaults.userDefaults().set(value as? String, forKey: Self.briefAgentDefaultsKey)
                                  NotificationCenter.default.post(name: Self.briefAgentDidChangeNotification, object: nil)
+                             }),
+            iTermSettingsRow(key: "general.newTabs", page: "general", title: "New tabs open as",
+                             detail: "Chat: ⌘T opens a chat and ⇧⌘T a terminal. Terminal: ⌘T opens a terminal and ⇧⌘T reopens a closed tab.",
+                             control: .choice([iTermSettingsOption(value: "chat", title: "Chat"),
+                                               iTermSettingsOption(value: "terminal", title: "Terminal")]),
+                             value: iTermNewTabKind.opensChats ? "chat" : "terminal",
+                             set: { value in
+                                 iTermNewTabKind.setOpensChats((value as? String) != "terminal")
                              }),
         ]
     }
@@ -226,7 +234,7 @@ final class iTermWorkspaceSettingsController: NSObject {
 
     /// 2041's menu items, read from the menu bar as it is now; only those with a key.
     private static let shortcutIdentifiers = [
-        "New Brief", "Settings...", "Show Workspace Sidebar", "Show Files", "Show Workspace Sidecar",
+        "New Chat", "New Tab", "New Brief", "Settings...", "Show Workspace Sidebar", "Show Files", "Show Workspace Sidecar",
         "Show Inline Chat", "Composer", "Make Interface Bigger", "Make Interface Smaller",
     ]
 

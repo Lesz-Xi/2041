@@ -463,6 +463,7 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 // Returns YES when the owning rail has deferred New Tab long enough to commit
 // an active inline rename through its WebKit bridge.
 - (BOOL)commitActiveSidebarRenameAndRequestNewSessionIfNeeded;
+- (BOOL)commitActiveSidebarRenameAndRequestNewChatIfNeeded;
 
 // Opens a shell in the selected tab's Project root or unfiled local directory.
 // Returns NO when no valid local context exists, so New Tab can use its usual path.
@@ -475,6 +476,11 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 // nil: the terminal opens with nothing typed.
 - (void)openDocumentTabAtPath:(NSString *)path NS_SWIFT_NAME(openDocumentTab(atPath:));
 - (void)openChatTabInDirectory:(NSString *)directory agent:(NSString *)agent NS_SWIFT_NAME(openChatTab(inDirectory:agent:));
+// Where a new chat from ⌘T works: the folder of the chat in front, else the
+// tab's project, else the session's directory, else home.
+- (NSString *)directoryForNewChat;
+// A new window showing a new chat, for ⌘T with no window open.
++ (void)openChatInNewWindowInDirectory:(NSString *)directory agent:(NSString *)agent;
 - (void)openTerminalTabInDirectory:(NSString *)directory typing:(nullable NSString *)text NS_SWIFT_NAME(openTerminalTab(inDirectory:typing:));
 // A chat page's state, said as an agent in a terminal says it (OSC 21337):
 // "Waiting", "Working", "Idle" or "Failed", with a one-line detail. Every

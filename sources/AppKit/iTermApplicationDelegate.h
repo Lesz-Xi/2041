@@ -90,6 +90,7 @@ void TurnOnDebugLoggingAutomatically(void);
 
 - (void)toggleToolbeltTool:(id)sender;
 - (void)newSession:(id)sender;
+- (IBAction)newChat:(id)sender;
 - (void)undo:(id)sender;
 - (void)showPrefWindow:(id)sender;
 - (IBAction)showWorkspaceSettings:(id)sender;

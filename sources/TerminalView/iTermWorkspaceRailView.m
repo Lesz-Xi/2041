@@ -542,16 +542,21 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 
 - (void)rebuildRows {
     switch (_panel) {
-        case iTermWorkspaceNewMenuPanelRoot:
+        case iTermWorkspaceNewMenuPanelRoot: {
+            // Each says the shortcut the Shell menu gives it (plan
+            // 2026-12-15-chat-mode, Phase 5a): ⌘T opens a chat unless
+            // Settings › General gives it back to terminals.
+            const BOOL chats = [iTermNewTabKind opensChats];
             _rows = @[
-                // A chat with Twin-Sparrow (plan 2026-12-15-chat-mode, Phase 3).
-                @{ @"symbol": @"bubble.left", @"label": @"Chat", @"chat": @YES, @"chevron": @YES },
-                @{ @"symbol": @"terminal", @"label": @"Shell", @"kind": @(iTermWorkspaceBranchKindShell), @"chevron": @YES },
+                @{ @"symbol": @"bubble.left", @"label": @"Chat", @"chat": @YES, @"chevron": @YES, @"shortcut": chats ? @"⌘T" : @"" },
+                @{ @"symbol": @"terminal", @"label": @"Terminal", @"kind": @(iTermWorkspaceBranchKindShell), @"chevron": @YES,
+                   @"shortcut": chats ? @"⇧⌘T" : @"⌘T" },
                 @{ @"symbol": @"hexagon", @"label": @"Agent", @"kind": @(iTermWorkspaceBranchKindAgent), @"chevron": @YES },
                 @{ @"symbol": @"globe", @"label": @"Browser", @"kind": @(iTermWorkspaceBranchKindBrowser) },
                 @{ @"symbol": @"square.stack", @"label": @"Canvas", @"kind": @(iTermWorkspaceBranchKindCanvas) },
             ];
             break;
+        }
         case iTermWorkspaceNewMenuPanelShellFolder:
         case iTermWorkspaceNewMenuPanelChatFolder:
         case iTermWorkspaceNewMenuPanelAgentFolder: {
@@ -730,7 +735,13 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
             NSFontAttributeName: [NSFont systemFontOfSize:12 weight:NSFontWeightRegular]
         };
         CGFloat labelY = hasSubtitle ? NSMidY(rowFrame) - 12 : NSMidY(rowFrame) - 8;
-        CGFloat labelWidth = NSWidth(rowFrame) - 44 - ([item[@"chevron"] boolValue] ? 14 : 0);
+        NSString *shortcut = [item[@"shortcut"] isKindOfClass:NSString.class] ? item[@"shortcut"] : @"";
+        NSDictionary *shortcutAttributes = @{
+            NSForegroundColorAttributeName: muted,
+            NSFontAttributeName: [NSFont systemFontOfSize:11 weight:NSFontWeightRegular]
+        };
+        const CGFloat shortcutWidth = shortcut.length ? ceil([shortcut sizeWithAttributes:shortcutAttributes].width) + 8 : 0;
+        CGFloat labelWidth = NSWidth(rowFrame) - 44 - ([item[@"chevron"] boolValue] ? 14 : 0) - shortcutWidth;
         [item[@"label"] drawInRect:NSMakeRect(NSMaxX(glyphFrame) + 10, labelY, labelWidth, 16)
                     withAttributes:labelAttributes];
         if (hasSubtitle) {
@@ -740,6 +751,10 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
             };
             [subtitle drawInRect:NSMakeRect(NSMaxX(glyphFrame) + 10, NSMidY(rowFrame) + 2, labelWidth, 12)
                   withAttributes:subAttrs];
+        }
+        if (shortcut.length) {
+            const CGFloat right = NSMaxX(rowFrame) - ([item[@"chevron"] boolValue] ? 24 : 10);
+            [shortcut drawAtPoint:NSMakePoint(right - (shortcutWidth - 8), NSMidY(rowFrame) - 7) withAttributes:shortcutAttributes];
         }
         if ([item[@"chevron"] boolValue]) {
             NSImage *chev = [NSImage imageWithSystemSymbolName:@"chevron.forward" accessibilityDescription:nil];

@@ -606,3 +606,38 @@ test("every page showing a chat hears it; the conversation stops when none does"
   assert.match(handler, /detach\(chatID, page: ObjectIdentifier\(self\)\)/);
   assert.match(handler, /let page = ObjectIdentifier\(self\)[^}]*detach\(chatID, page: page\)/);
 });
+
+// ── Phase 5a: ⌘T opens a chat ───────────────────────────────────────────────
+
+test("⌘T is New Chat and ⇧⌘T a terminal, unless Settings gives ⌘T back", () => {
+  const xib = read("sources/MainMenu/MainMenu.xib");
+  assert.match(xib, /<menuItem title="New Chat" identifier="New Chat" id="Cht-Nw-T5a">\s+<connections>\s+<action selector="newChat:" target="201"/);
+  assert.match(xib, /identifier="New Chat"[^]*identifier="New Tab" id="867"[^]*identifier="New Tab Next to Current Tab"/, "New Chat first; New Tab keeps its alternate");
+  const kind = read("sources/Browser/Chat/iTermNewTabKind.swift");
+  assert.match(kind, /iTermUserDefaults\.userDefaults\(\)\.string\(forKey: defaultsKey\) != "terminal"/, "a chat unless set back");
+  const delegate = read("sources/AppKit/iTermApplicationDelegate.m");
+  assert.match(delegate, /\[iTermNewTabKind applyToMenu:\[NSApp mainMenu\]\];/, "the menu takes the setting's keys at launch");
+  assert.match(delegate, /- \(IBAction\)newChat:\(id\)sender \{[^}]*commitActiveSidebarRenameAndRequestNewChatIfNeeded[^]*openChatTabInDirectory:\[term directoryForNewChat\] agent:agent\][^]*openChatInNewWindowInDirectory:NSHomeDirectory\(\) agent:agent\]/);
+  assert.match(read("sources/MainMenu/MainMenuMangler.swift"), /"New Chat": "bubble\.left",/);
+});
+
+test("a new chat works where you are, and a rename in progress keeps the shortcut it was for", () => {
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  const where = pseudo.slice(pseudo.indexOf("- (NSString *)directoryForNewChat {"), pseudo.indexOf("// A shell in `directory` with `text` typed"));
+  assert.match(where, /iTermChatStore directoryForChatID:chatID\][^]*projectForIdentifier:projectID\][^]*currentLocalWorkingDirectory[^]*return NSHomeDirectory\(\);/,
+    "the chat in front's folder, the project, the session's directory, then home");
+  assert.match(pseudo, /- \(BOOL\)commitActiveSidebarRenameAndRequestNewChatIfNeeded \{\s+_sidebarRenameWantsChat = YES;/);
+  assert.match(pseudo, /- \(BOOL\)commitActiveSidebarRenameAndRequestNewSessionIfNeeded \{\s+_sidebarRenameWantsChat = NO;/);
+  assert.match(pseudo, /if \(_sidebarRenameWantsChat\) \{\s+_sidebarRenameWantsChat = NO;\s+\[applicationDelegate newChat:nil\];\s+\} else \{\s+\[applicationDelegate newSession:nil\];/);
+  assert.match(pseudo, /\+ \(void\)openChatInNewWindowInDirectory:[^]*iTermSessionLauncher launchBookmark:profile inTerminal:nil respectTabbingMode:NO completion:nil\]/);
+});
+
+test("Settings › General says what ⌘T opens, and the New menu shows it", () => {
+  const settings = read("sources/Aurelian/Settings/iTermWorkspaceSettingsController.swift");
+  assert.match(settings, /key: "general\.newTabs", page: "general", title: "New tabs open as"/);
+  assert.match(settings, /set: \{ value in\s+iTermNewTabKind\.setOpensChats\(\(value as\? String\) != "terminal"\)/);
+  assert.match(settings, /"New Chat", "New Tab", "New Brief"/, "Settings › Keyboard lists both");
+  const rail = read("sources/TerminalView/iTermWorkspaceRailView.m");
+  assert.match(rail, /@"label": @"Chat", @"chat": @YES, @"chevron": @YES, @"shortcut": chats \? @"⌘T" : @""/);
+  assert.match(rail, /@"label": @"Terminal", @"kind": @\(iTermWorkspaceBranchKindShell\), @"chevron": @YES,\s+@"shortcut": chats \? @"⇧⌘T" : @"⌘T"/);
+});
