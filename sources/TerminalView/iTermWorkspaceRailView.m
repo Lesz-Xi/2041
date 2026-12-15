@@ -1586,8 +1586,11 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
         return;
     }
     NSString *b64 = [data base64EncodedStringWithOptions:0];
+    // atob gives one character per byte: the bytes are decoded as UTF-8, or
+    // every non-ASCII character (a room's "·", "é" in a project's name)
+    // arrives as Latin-1 mojibake.
     NSString *js = [NSString stringWithFormat:
-                    @"try{var s=JSON.parse(atob('%@'));if(window.AurelianSidebar){window.AurelianSidebar.setState(s);}}catch(e){throw e;}",
+                    @"try{var s=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('%@'),function(c){return c.charCodeAt(0);})));if(window.AurelianSidebar){window.AurelianSidebar.setState(s);}}catch(e){throw e;}",
                     b64];
     [self.filesWebView evaluateJavaScript:js completionHandler:^(__unused id result, NSError *error) {
         if (error) {
