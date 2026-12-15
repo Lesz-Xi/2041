@@ -10,8 +10,22 @@
     {
       "layers": [
         {
-          "image-name": "aurelian-lacquer.png",
-          "name": "aurelian-lacquer",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.85490,0.83922,0.80000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,1.00000"
+              }
+            }
+          ],
+          "image-name": "one-breath.png",
+          "name": "one-breath",
           "position": {
             "scale": 1,
             "translation-in-points": [
