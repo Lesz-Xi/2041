@@ -938,7 +938,12 @@ static void iTermWorkspaceLaunchSettleRoomToken(NSString *token, PTYSession *ses
                                              selector:@selector(workspaceSidebarRoomsDidChange:)
                                                  name:iTermRoomsStore.didChangeNotification
                                                object:nil];
-    // A chat's title and time, and what ⌘T opens, show in every sidebar (Phase 5b).
+    // A chat's title and time, what ⌘T opens (Phase 5b), and the agents' own
+    // sessions (Phase 5c) show in every sidebar.
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(workspaceSidebarRoomsDidChange:)
+                                                 name:iTermOutsideThreads.didChangeNotification
+                                               object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(workspaceSidebarRoomsDidChange:)
                                                  name:iTermChatStore.didChangeNotification
@@ -11005,7 +11010,19 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
         }
     }
     NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
-    for (NSDictionary *thread in [iTermChatStore recentThreads]) {
+    // Sumi's chats, then (Phase 5c) the agents' own sessions in these
+    // projects' folders that no chat continues yet, all newest first.
+    NSArray<NSDictionary *> *chats = [iTermChatStore recentThreads];
+    // Listed only in projects' folders, so asked for only once there is one.
+    if (projects.count) {
+        [[iTermOutsideThreads shared] refreshIfStale];
+    }
+    NSMutableArray<NSDictionary *> *threads = [[chats mutableCopy] autorelease];
+    [threads addObjectsFromArray:[[iTermOutsideThreads shared] threadRowsExcludingChats:chats]];
+    [threads sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        return [b[@"updated"] compare:a[@"updated"]];
+    }];
+    for (NSDictionary *thread in threads) {
         NSString *chatID = thread[@"id"];
         NSString *cwd = thread[@"cwd"];
         if (![chatID isKindOfClass:NSString.class] || ![cwd isKindOfClass:NSString.class]) {
@@ -11013,24 +11030,39 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
         }
         NSString *projectID = nil;
         NSUInteger deepest = 0;
+        // Both sides standardized: it drops /private from /private/tmp (found
+        // live: a project's path lost it and an agent's folder kept it).
+        NSString *folder = cwd.stringByStandardizingPath;
         for (iTermAurelianProject *project in projects) {
             NSString *path = project.path.stringByStandardizingPath;
             if (path.length > deepest &&
-                ([cwd isEqualToString:path] || [cwd hasPrefix:[path stringByAppendingString:@"/"]])) {
+                ([folder isEqualToString:path] || [folder hasPrefix:[path stringByAppendingString:@"/"]])) {
                 projectID = project.identifier;
                 deepest = path.length;
             }
         }
-        NSMutableDictionary *row = [@{
+        const BOOL outside = [thread[@"outside"] boolValue];
+        // An agent's own session is listed only where you keep its folder as a project.
+        if (outside && !projectID.length) {
+            continue;
+        }
+        // This file is MRC: the copy is autoreleased.
+        NSMutableDictionary *row = [[@{
             @"id": chatID,
             @"title": thread[@"title"] ?: @"New chat",
             @"subtitle": [cwd stringByAbbreviatingWithTildeInPath],
             @"updated": thread[@"updated"] ?: @0,
             @"open": @NO,
             @"active": @NO,
-        } mutableCopy];
+        } mutableCopy] autorelease];
         if (projectID.length) {
             row[@"projectId"] = projectID;
+        }
+        if (outside) {
+            row[@"outside"] = @YES;
+            row[@"agent"] = [thread[@"agent"] isKindOfClass:NSString.class] ? thread[@"agent"] : @"";
+            [rows addObject:row];
+            continue;
         }
         PTYSession *session = openChats[chatID];
         if (session.guid.length) {
@@ -11045,8 +11077,11 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
 
 // Brings the tab showing `chatID` forward, in whichever window has it, or
 // reopens the chat in a new tab here.
-- (void)workspaceOpenThread:(NSString *)chatID {
-    if (![iTermChatStore directoryForChatID:chatID]) {
+- (void)workspaceOpenThread:(NSString *)threadID {
+    // An agent's own session (Phase 5c) is continued in a new chat that resumes it.
+    NSUUID *uuid = [[[NSUUID alloc] initWithUUIDString:threadID] autorelease];
+    NSString *chatID = uuid ? threadID : [[iTermOutsideThreads shared] chatIDForThreadID:threadID];
+    if (!chatID.length || ![iTermChatStore directoryForChatID:chatID]) {
         return;
     }
     for (PseudoTerminal *term in [[iTermController sharedInstance] terminals]) {

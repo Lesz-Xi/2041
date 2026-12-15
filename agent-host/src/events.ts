@@ -106,7 +106,20 @@ export type HostEvent =
    *  with when it happened: what a reopened or reloaded chat draws first. */
   | { type: "history"; session: string; entries: HistoryEntry[] }
   | { type: "session.ended"; session: string; reason: string }
+  /** An agent's own recent sessions, newest first (Phase 5c); error says why there are none. */
+  | { type: "threads"; session: string; agent: AgentId; entries: ThreadEntry[]; error: string | null }
   | { type: "error"; session: string | null; message: string };
+
+/** A session an agent keeps, as the sidebar lists it. */
+export interface ThreadEntry {
+  /** What session.start's resume takes to continue it. */
+  resume: string;
+  title: string;
+  /** The folder it works in. */
+  cwd: string;
+  /** When it was last active, in milliseconds since 1970. */
+  updated: number;
+}
 
 export interface HistoryEntry {
   /** When it happened, in milliseconds since 1970. */
@@ -123,7 +136,9 @@ export type HostCommand =
   | { type: "permission.answer"; session: string; id: string; decision: PermissionDecision; note?: string }
   | { type: "tool.output"; session: string; id: string }
   | { type: "history"; session: string }
-  | { type: "session.stop"; session: string };
+  | { type: "session.stop"; session: string }
+  /** The agent's own recent sessions, answered on `session` (a channel, not a conversation). */
+  | { type: "threads.list"; session: string; agent: AgentId; limit: number };
 
 const AGENTS: readonly AgentId[] = ["twin-sparrow", "claude", "codex"];
 const DECISIONS: readonly PermissionDecision[] = ["once", "project", "deny"];
@@ -193,6 +208,14 @@ export function parseCommand(value: unknown): HostCommand | null {
       return { type: "history", session };
     case "session.stop":
       return { type: "session.stop", session };
+    case "threads.list": {
+      const agent = AGENTS.find((a) => a === v.agent);
+      const limit = v.limit === undefined ? 50 : v.limit;
+      if (!agent || typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 200) {
+        return null;
+      }
+      return { type: "threads.list", session, agent, limit };
+    }
     default:
       return null;
   }

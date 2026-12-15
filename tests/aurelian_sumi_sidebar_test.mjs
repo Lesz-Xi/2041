@@ -288,13 +288,15 @@ test("native's threads are held to their shape", () => {
 test("native: threads are the chat records, with their project, their tab and its state", () => {
   const pseudo = read("sources/TerminalView/PseudoTerminal.m");
   const rows = pseudo.slice(pseudo.indexOf("- (NSArray<NSDictionary *> *)workspaceSidebarThreadRowsWithProjects:"), pseudo.indexOf("// Brings the tab showing"));
-  assert.match(rows, /for \(NSDictionary \*thread in \[iTermChatStore recentThreads\]\)/);
-  assert.match(rows, /\[cwd isEqualToString:path\] \|\| \[cwd hasPrefix:\[path stringByAppendingString:@"\/"\]\]/, "a project holds what is inside its folder");
+  assert.match(rows, /NSArray<NSDictionary \*> \*chats = \[iTermChatStore recentThreads\];/);
+  assert.match(rows, /for \(NSDictionary \*thread in threads\)/);
+  assert.match(rows, /\[folder isEqualToString:path\] \|\| \[folder hasPrefix:\[path stringByAppendingString:@"\/"\]\]/, "a project holds what is inside its folder");
+  assert.match(rows, /NSString \*folder = cwd\.stringByStandardizingPath;/, "both sides standardized (found live: /private/tmp)");
   assert.match(rows, /path\.length > deepest/, "the deepest project wins");
   assert.match(rows, /for \(PseudoTerminal \*term in \[\[iTermController sharedInstance\] terminals\]\)/, "a chat open in any window is open");
   assert.match(rows, /workspaceSidebarAddAttentionToRow:row guid:session\.guid live:!session\.exited/);
-  const open = pseudo.slice(pseudo.indexOf("- (void)workspaceOpenThread:(NSString *)chatID {"), pseudo.indexOf("- (void)workspaceSidebarAddAttentionToRow"));
-  assert.match(open, /if \(!\[iTermChatStore directoryForChatID:chatID\]\) \{\s+return;/, "only a chat that exists");
+  const open = pseudo.slice(pseudo.indexOf("- (void)workspaceOpenThread:(NSString *)threadID {"), pseudo.indexOf("- (void)workspaceSidebarAddAttentionToRow"));
+  assert.match(open, /if \(!chatID\.length \|\| !\[iTermChatStore directoryForChatID:chatID\]\) \{\s+return;/, "only a chat that exists");
   assert.match(open, /\[term workspaceLibraryRevealSession:session\]/, "its tab comes forward, in its window");
   assert.match(open, /\[self openSumiPageTabWithURLString:urlString\]/, "else it reopens here");
   assert.match(pseudo, /rail\.sidebarThreadItems = \[self workspaceSidebarThreadRowsWithProjects:registeredProjects currentGUID:currentGUID\];/);
@@ -313,4 +315,40 @@ test("native: a chat's first request is its title, and each request and turn its
   assert.match(handler, /if event\["type"\] as\? String == "turn\.finished" \{\s+iTermChatStore\.noteActivity\(chatID\)/);
   const store = read("sources/Browser/Chat/iTermChatStore.swift");
   assert.match(store, /if record\.title == nil \{\s+record\.title = title\(from: text\)/, "the first request only");
+});
+
+// ── Phase 5c: threads started outside Sumi ──────────────────────────────
+
+test("an agent's own session is listed where you keep its folder as a project, and says whose it is", () => {
+  const { setState, scroll, messages } = loadSidebar();
+  const project = { id: "p", title: "Aurelian_v2", collapsed: false, kind: "local", items: [] };
+  setState(state({ projects: [project], threads: [
+    thread("Sumi's own", { projectId: "p", updated: NOW - 5 * MINUTE }),
+    thread("From the TUI", { projectId: "p", outside: true, agent: "twin-sparrow", updated: NOW - MINUTE }),
+  ] }));
+  const section = scroll.children.find((s) => s.children[0]?.className === "project-header");
+  const rows = threadRowsIn(section);
+  assert.deepEqual(rows.map(titleOf), ["From the TUI", "Sumi's own"]);
+  assert.equal(rows[0].className, "row thread nested outside");
+  assert.match(find(rows[0], (n) => n.className === "rtitle")[0].title, /Twin-Sparrow session · opens as a chat$/);
+  rows[0].dispatch("click");
+  assert.deepEqual(messages, [{ action: "openThread", id: "From the TUI" }]);
+});
+
+test("native: outside threads merge with Sumi's chats, newest first, only in projects; opening one continues it in a chat", () => {
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  const rows = pseudo.slice(pseudo.indexOf("- (NSArray<NSDictionary *> *)workspaceSidebarThreadRowsWithProjects:"), pseudo.indexOf("// Brings the tab showing"));
+  assert.match(rows, /if \(projects\.count\) \{\s+\[\[iTermOutsideThreads shared\] refreshIfStale\];/, "asked for only once there is a project");
+  assert.match(rows, /\[threads addObjectsFromArray:\[\[iTermOutsideThreads shared\] threadRowsExcludingChats:chats\]\];/);
+  assert.match(rows, /return \[b\[@"updated"\] compare:a\[@"updated"\]\];/, "newest first");
+  assert.match(rows, /if \(outside && !projectID\.length\) \{\s+continue;/, "only where you keep the folder");
+  assert.match(rows, /\[\[@\{[^]*?\} mutableCopy\] autorelease\];/, "this file is MRC");
+  const open = pseudo.slice(pseudo.indexOf("- (void)workspaceOpenThread:(NSString *)threadID {"), pseudo.indexOf("- (void)workspaceSidebarAddAttentionToRow"));
+  assert.match(open, /NSUUID \*uuid = \[\[\[NSUUID alloc\] initWithUUIDString:threadID\] autorelease\];\s+NSString \*chatID = uuid \? threadID : \[\[iTermOutsideThreads shared\] chatIDForThreadID:threadID\];/);
+  assert.match(pseudo, /name:iTermOutsideThreads\.didChangeNotification/);
+  const outside = read("sources/Browser/Chat/iTermOutsideThreads.swift");
+  assert.match(outside, /\["type": "threads\.list", "session": Self\.channel, "agent": agent, "limit": Self\.limit\]/);
+  assert.match(outside, /static let maximumAge: TimeInterval = 60/, "at most once a minute");
+  assert.match(outside, /iTermChatStore\.createChat\(inDirectory: entry\.cwd, agent: entry\.agent, resume: entry\.resume, title: entry\.title,/);
+  assert.match(read("iTerm2.xcodeproj/project.pbxproj"), /iTermOutsideThreads\.swift in Sources/);
 });

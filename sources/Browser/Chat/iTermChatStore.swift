@@ -173,25 +173,40 @@ final class iTermChatStore: NSObject {
     }
 
     /// The same, as the sidebar takes them: id, title, cwd, and when it was
-    /// last active in milliseconds since 1970.
+    /// last active in milliseconds since 1970; with its agent and, once it has
+    /// one, the session it resumes (so a session continued here isn't listed
+    /// again as an outside thread).
     @objc static func recentThreads() -> [[String: Any]] {
         return recentRecords().map { record in
-            [
+            var thread: [String: Any] = [
                 "id": record.id,
                 "title": record.title.map { String($0.prefix(maximumTitleLength)) } ?? "New chat",
                 "cwd": record.cwd,
                 "updated": ((record.updated ?? record.created).timeIntervalSince1970 * 1000).rounded(),
+                "agent": record.agent,
             ]
+            if let resume = record.resume {
+                thread["resume"] = resume
+            }
+            return thread
         }
     }
 
     /// A new chat in `directory`, saved; its id, or nil when it couldn't be.
     @objc(createChatInDirectory:agent:)
     static func createChat(inDirectory directory: String, agent: String) -> String? {
+        return createChat(inDirectory: directory, agent: agent, resume: nil, title: nil, updated: nil)
+    }
+
+    /// A new chat that continues an agent's own session (Phase 5c): it resumes
+    /// `resume`, and keeps the session's title and time until it does more.
+    static func createChat(inDirectory directory: String, agent: String, resume: String?, title: String?, updated: Date?) -> String? {
         guard directory.hasPrefix("/"), agents.contains(agent) else {
             return nil
         }
-        let record = iTermChatRecord(id: UUID().uuidString, agent: agent, cwd: directory, created: Date(), resume: nil)
+        var record = iTermChatRecord(id: UUID().uuidString, agent: agent, cwd: directory, created: Date(), resume: resume)
+        record.title = title
+        record.updated = updated
         return save(record) ? record.id : nil
     }
 }

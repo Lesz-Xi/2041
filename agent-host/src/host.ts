@@ -5,8 +5,9 @@
  * can be tested without starting one (tests/aurelian_agent_host_test.mjs).
  */
 
-import { parseCommand, type HostCommand, type HostEvent } from "./events.ts";
+import { parseCommand, type AgentId, type HostCommand, type HostEvent } from "./events.ts";
 import type { AgentSession, SessionContext } from "./sessions/types.ts";
+import type { ThreadLister } from "./threads.ts";
 
 export type StartCommand = Extract<HostCommand, { type: "session.start" }>;
 export type SessionFactory = (command: StartCommand, context: SessionContext) => AgentSession;
@@ -16,11 +17,18 @@ export class Host {
   private readonly factory: SessionFactory;
   private readonly emitEvent: (event: HostEvent) => void;
   private readonly log: (message: string) => void;
+  private readonly lister: ThreadLister | null;
 
-  constructor(factory: SessionFactory, emit: (event: HostEvent) => void, log: (message: string) => void) {
+  constructor(
+    factory: SessionFactory,
+    emit: (event: HostEvent) => void,
+    log: (message: string) => void,
+    lister: ThreadLister | null = null,
+  ) {
     this.factory = factory;
     this.emitEvent = emit;
     this.log = log;
+    this.lister = lister;
   }
 
   /** One line from the app. */
@@ -44,6 +52,10 @@ export class Host {
     }
     if (command.type === "session.start") {
       this.start(command);
+      return;
+    }
+    if (command.type === "threads.list") {
+      this.listThreads(command.session, command.agent, command.limit);
       return;
     }
     const session = this.sessions.get(command.session);
@@ -71,6 +83,19 @@ export class Host {
         session.stop();
         break;
     }
+  }
+
+  /** An agent's own sessions, answered on the asker's channel; a failure says why, never throws. */
+  private listThreads(session: string, agent: AgentId, limit: number): void {
+    if (!this.lister) {
+      this.emitEvent({ type: "threads", session, agent, entries: [], error: "This host lists no threads." });
+      return;
+    }
+    this.lister(agent, limit).then(
+      (entries) => this.emitEvent({ type: "threads", session, agent, entries, error: null }),
+      (error: unknown) =>
+        this.emitEvent({ type: "threads", session, agent, entries: [], error: error instanceof Error ? error.message : String(error) }),
+    );
   }
 
   /** The app is going away: end every conversation. */

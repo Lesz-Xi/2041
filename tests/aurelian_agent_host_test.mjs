@@ -644,3 +644,128 @@ test("the host process runs a turn: start, ask, answer, finish, stop", { timeout
   assert.match(stderr, /"type":"extension_ui_response","id":"d2","cancelled":true/, "another extension's dialog is cancelled");
   assert.match(stderr, /"type":"extension_ui_response","id":"d1","confirmed":true/, "the answer reaches the gate");
 });
+
+// ── Threads started outside Sumi (Phase 5c) ──────────────────────────────
+
+const { threadTitle, claudeThreadEntries, codexThreadEntries, twinSparrowThreadEntry, listTwinSparrowThreads } =
+  await import(here("src/threads.ts"));
+
+test("threads.list is a command: an agent, and how many", () => {
+  assert.deepEqual(parseCommand({ type: "threads.list", session: "sumi.threads", agent: "codex", limit: 30 }),
+    { type: "threads.list", session: "sumi.threads", agent: "codex", limit: 30 });
+  assert.equal(parseCommand({ type: "threads.list", session: "sumi.threads", agent: "claude" }).limit, 50, "50 unless asked");
+  for (const bad of [{ agent: "gemini" }, { agent: "codex", limit: 0 }, { agent: "codex", limit: 500 }, { agent: "codex", limit: 2.5 }, { agent: "codex", limit: "9" }]) {
+    assert.equal(parseCommand({ type: "threads.list", session: "s", ...bad }), null, JSON.stringify(bad));
+  }
+});
+
+test("the host answers threads.list on the asker's channel, and a failure says why", async () => {
+  const events = [];
+  const entries = [{ resume: "r", title: "t", cwd: "/p", updated: 1 }];
+  const lister = async (agent, limit) => {
+    if (agent === "codex") throw new Error("Codex isn't installed");
+    return entries.slice(0, limit);
+  };
+  const host = new Host(() => { throw new Error("no sessions here"); }, (e) => events.push(e), () => {}, lister);
+  host.handle({ type: "threads.list", session: "sumi.threads", agent: "claude", limit: 5 });
+  host.handle({ type: "threads.list", session: "sumi.threads", agent: "codex", limit: 5 });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(events, [
+    { type: "threads", session: "sumi.threads", agent: "claude", entries, error: null },
+    { type: "threads", session: "sumi.threads", agent: "codex", entries: [], error: "Codex isn't installed" },
+  ]);
+  const bare = [];
+  new Host(() => null, (e) => bare.push(e), () => {}).handle({ type: "threads.list", session: "s", agent: "claude" });
+  assert.equal(bare[0].error, "This host lists no threads.");
+});
+
+test("a thread's title: its first line with words, on one line, kept short", () => {
+  assert.equal(threadTitle("\n  Fix   the\tbuild \nand more"), "Fix the build");
+  assert.equal(threadTitle("   "), "");
+  assert.equal(threadTitle(7), "");
+  assert.equal(threadTitle("x".repeat(300)).length, 200);
+});
+
+test("Claude's sessions, from its SDK's listSessions: its title, else its summary, newest first, each once", () => {
+  const entries = claudeThreadEntries([
+    { sessionId: "a", summary: "Summary A", firstPrompt: "prompt A", cwd: "/p/a", lastModified: 100 },
+    { sessionId: "b", customTitle: "Named B", summary: "Summary B", cwd: "/p/b", lastModified: 300 },
+    { sessionId: "c", firstPrompt: "Only a prompt", cwd: "/p/c", lastModified: 200 },
+    { sessionId: "b", customTitle: "Named B", cwd: "/p/b", lastModified: 300 },
+    { sessionId: "d", summary: "No folder", lastModified: 400 },
+    { sessionId: "e", summary: "Relative", cwd: "p/e", lastModified: 500 },
+    { sessionId: "f", summary: "Untimed", cwd: "/p/f" },
+  ]);
+  assert.deepEqual(entries.map((e) => [e.resume, e.title, e.cwd, e.updated]), [
+    ["b", "Named B", "/p/b", 300],
+    ["c", "Only a prompt", "/p/c", 200],
+    ["a", "Summary A", "/p/a", 100],
+  ]);
+  assert.equal(claudeThreadEntries("not a list").length, 0);
+  assert.equal(claudeThreadEntries([{ sessionId: "a", cwd: "/p", lastModified: 1 }])[0].title, "Untitled");
+});
+
+test("Codex's threads, from thread/list: its name, else its first message; no sub-agents; seconds become ms", () => {
+  const entries = codexThreadEntries({ data: [
+    { id: "t1", name: null, preview: "Which file is the plan?", cwd: "/p", updatedAt: 1_800_000_000, parentThreadId: null, ephemeral: false },
+    { id: "t2", name: "Named", preview: "x", cwd: "/q", updatedAt: 1_800_000_100, parentThreadId: null, ephemeral: false },
+    { id: "t3", preview: "a helper", cwd: "/p", updatedAt: 1_800_000_200, parentThreadId: "t1" },
+    { id: "t4", preview: "fleeting", cwd: "/p", updatedAt: 1_800_000_300, ephemeral: true },
+  ], nextCursor: null });
+  assert.deepEqual(entries.map((e) => [e.resume, e.title, e.updated]), [
+    ["t2", "Named", 1_800_000_100_000],
+    ["t1", "Which file is the plan?", 1_800_000_000_000],
+  ]);
+  assert.deepEqual(codexThreadEntries({ error: "no" }), []);
+});
+
+test("Twin-Sparrow's sessions: read only as far as their opening lines, newest written first, its name over its first request", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, utimesSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const root = mkdtempSync(`${tmpdir()}/sumi-tws-sessions-`);
+  try {
+    const line = (value) => `${JSON.stringify(value)}\n`;
+    const header = (cwd) => line({ type: "session", version: 3, id: "h", timestamp: "2026-12-15T10:00:00.000Z", cwd });
+    const user = (content) => line({ type: "message", id: "m", message: { role: "user", content } });
+    mkdirSync(`${root}/--p-one--`);
+    mkdirSync(`${root}/--p-two--`);
+    const one = `${root}/--p-one--/2026-12-15T10-00-00-000Z_a.jsonl`;
+    const two = `${root}/--p-two--/2026-12-15T11-00-00-000Z_b.jsonl`;
+    const named = `${root}/--p-two--/2026-12-15T12-00-00-000Z_c.jsonl`;
+    writeFileSync(one, header("/p/one") + line({ type: "model_change", id: "x" }) + user("Markdown in the main view\nmore"));
+    writeFileSync(two, header("/p/two") + user([{ type: "text", text: "Sign in to" }, { type: "image", data: "…" }, { type: "text", text: "MCP servers" }]));
+    writeFileSync(named, header("/p/two") + user("first words") + line({ type: "session_info", id: "i", name: "Rooms under their project" }));
+    writeFileSync(`${root}/--p-two--/notes.txt`, "not a session");
+    writeFileSync(`${root}/--p-two--/empty.jsonl`, "");
+    writeFileSync(`${root}/--p-two--/stray.jsonl`, line({ type: "message", id: "m" }));
+    utimesSync(one, 1000, 1000);
+    utimesSync(two, 3000, 3000);
+    utimesSync(named, 2000, 2000);
+    const entries = await listTwinSparrowThreads(50, root);
+    assert.deepEqual(entries.map((e) => [e.resume, e.title, e.cwd, e.updated]), [
+      [two, "Sign in to MCP servers", "/p/two", 3_000_000],
+      [named, "Rooms under their project", "/p/two", 2_000_000],
+      [one, "Markdown in the main view", "/p/one", 1_000_000],
+    ]);
+    assert.deepEqual((await listTwinSparrowThreads(1, root)).map((e) => e.resume), [two], "the newest, up to the limit");
+    assert.deepEqual(await listTwinSparrowThreads(5, `${root}/missing`), [], "no folder, no threads");
+    // A head cut mid-line: the whole lines before the cut still count.
+    const cut = header("/p/x") + user("kept") + '{"type":"message","message":{"role":"user","content":"lo';
+    assert.equal(twinSparrowThreadEntry("/s.jsonl", cut, 5).title, "kept");
+    assert.equal(twinSparrowThreadEntry("/s.jsonl", line({ type: "message" }), 5), null, "a file that isn't a session");
+    assert.equal(twinSparrowThreadEntry("/s.jsonl", header("/p/x") + line({ type: "model_change", id: "x" }), 5), null,
+      "an empty session (no name, no request) isn't a thread");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("threads come from each agent's own code, except Twin-Sparrow's opening lines; no sign-in is read", () => {
+  const threads = read("src/threads.ts");
+  const code = threads.replace(/\/\*[^]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  assert.match(code, /sdk\.listSessions\(\{ limit \}\)/);
+  assert.match(code, /method: "thread\/list", params: \{ limit, sortKey: "updated_at", sortDirection: "desc" \}/);
+  assert.match(code, /join\(homedir\(\), "\.twin-sparrow", "agent", "sessions"\)/);
+  assert.match(code, /const HEAD_BYTES = 64 \* 1024;/, "only the opening lines");
+  assert.doesNotMatch(code, /\.claude|\.codex|auth\.json|credentials|readFile\(/, "never Claude's or Codex's store, nor a sign-in, nor a whole file");
+});
