@@ -6,6 +6,7 @@
 //
 
 #import "iTermWorkspaceRailView.h"
+#import "iTermWeakScriptMessageHandler.h"
 
 #import "NSAppearance+iTerm.h"
 #import "iTermWorkspaceChromeMetrics.h"
@@ -1151,7 +1152,10 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
         self.layer.masksToBounds = YES;
 
         WKUserContentController *userContent = [[WKUserContentController alloc] init];
-        [userContent addScriptMessageHandler:self name:@"sidebar"];
+        // Not self: the content controller keeps its handlers, and the rail
+        // keeps the web view, so registering self kept every rail alive.
+        [userContent addScriptMessageHandler:[[iTermWeakScriptMessageHandler alloc] initWithDelegate:self]
+                                        name:@"sidebar"];
         WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
         config.userContentController = userContent;
         if (@available(macOS 11.0, *)) {
