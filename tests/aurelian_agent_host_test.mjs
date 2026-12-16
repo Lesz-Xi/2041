@@ -916,7 +916,9 @@ test("a forked Codex thread: read from the original, forked at the first prompt,
   );
   try {
     session.history();
-    await until(() => events.some((e) => e.type === "history"), "history");
+    // The stand-in logs on stderr and answers on stdout, which aren't ordered:
+    // wait for both, or the answer can come before the log says it was asked.
+    await until(() => events.some((e) => e.type === "history") && requests().some((r) => r.method === "thread/read"), "history");
     assert.deepEqual(requests().map((r) => r.method), ["initialize", "thread/read"], "opened only to read: no resume, no fork");
     assert.equal(requests()[1].params.threadId, "thread-original");
     session.prompt("go on");
