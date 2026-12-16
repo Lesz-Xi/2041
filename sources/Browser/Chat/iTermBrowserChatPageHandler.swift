@@ -52,6 +52,7 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         self.secret = secret
         self.nonce = nonce
         super.init()
+        iTermSumiTiming.mark("chat.page", detail: chatID)
     }
 
     deinit {
@@ -116,6 +117,7 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         }
         switch action {
         case "ready":
+            iTermSumiTiming.mark("chat.ready", detail: chatID)
             self.webView = webView
             ready()
         case "prompt":
@@ -226,6 +228,8 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         // Whether any MCP server is usable, for Connect your tools; at most once a minute.
         iTermMcpSignIn.shared.refreshIfStale(directory: record.cwd)
         let folder = (record.cwd as NSString).lastPathComponent
+        // Phase 0's timing, only when launched to measure.
+        let afterBoot: (() -> Void)? = iTermSumiTiming.enabled ? { [weak self] in self?.markTypeable() } : nil
         call("boot", argument: ["state": "ok",
                                 "agent": record.agent,
                                 "cwd": (record.cwd as NSString).abbreviatingWithTildeInPath,
@@ -244,7 +248,8 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                                 "connectTools": iTermMcpSignIn.shared.showsConnectYourTools == true,
                                 "draft": iTermChatStore.takeDraft(forChatID: chatID) ?? NSNull(),
                                 // The in-use guard: the page says it continues a copy.
-                                "fork": record.fork == true && record.resume != nil])
+                                "fork": record.fork == true && record.resume != nil],
+             completion: afterBoot)
         if let started = iTermAgentHost.shared.startedEvent(chatID) {
             // The conversation was already running: say who it is talking to.
             receive(started)
@@ -535,14 +540,33 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
 
     // MARK: - Talking to the page
 
-    private func call(_ function: String, argument: Any) {
+    private func call(_ function: String, argument: Any, completion: (() -> Void)? = nil) {
         guard let webView,
               let data = try? JSONSerialization.data(withJSONObject: argument, options: [.fragmentsAllowed]),
               let json = String(data: data, encoding: .utf8) else {
             return
         }
         let script = "window.SumiChat && window.SumiChat.\(function)(\(json)); return true;"
-        webView.safelyEvaluateJavaScript(iife(script), contentWorld: .page, completionHandler: nil)
+        webView.safelyEvaluateJavaScript(iife(script),
+                                         contentWorld: .page,
+                                         completionHandler: completion.map { done in { _, _ in done() } })
+    }
+
+    /// Phase 0's timing, only when the app was launched to measure: the boot
+    /// has been applied (booted), then a frame has been drawn with it
+    /// (painted). A window nobody can see draws no frames, so that gives up
+    /// after two seconds and says so.
+    private func markTypeable() {
+        iTermSumiTiming.mark("chat.booted", detail: chatID)
+        guard let webView else {
+            return
+        }
+        let chatID = chatID
+        let twoFrames = "return await new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(() => r(1))); setTimeout(() => r(0), 2000); });"
+        webView.callAsyncJavaScript(twoFrames, arguments: [:], in: nil, in: .page) { result in
+            let drawn = ((try? result.get()) as? NSNumber)?.intValue == 1
+            iTermSumiTiming.mark("chat.painted", detail: drawn ? chatID : chatID + " unseen")
+        }
     }
 
     /// A JavaScript string literal that is safe inside a <script> element.
