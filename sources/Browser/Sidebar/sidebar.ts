@@ -90,6 +90,9 @@ interface ThreadRow {
   /** An agent's own session, not yet a chat (Phase 5c): opening it continues it in one. */
   outside?: boolean;
   agent?: string;
+  /** Written to moments ago, so maybe open elsewhere: it opens as a copy, or (canOpen false) not yet. */
+  inUse?: boolean;
+  canOpen?: boolean;
 }
 
 /** A page of Settings, as the index lists it (iTermWorkspaceSettingsController). */
@@ -1108,6 +1111,9 @@ function sanitizeThread(raw: unknown): ThreadRow | null {
     attentionReason: typeof t.attentionReason === "string" ? t.attentionReason : undefined,
     outside: t.outside === true,
     agent: typeof t.agent === "string" ? t.agent : undefined,
+    // A boolean, or a number from a boxed BOOL: only false (or 0) can't open.
+    inUse: t.inUse === true || t.inUse === 1,
+    canOpen: !(t.canOpen === false || t.canOpen === 0),
   };
 }
 
@@ -1159,9 +1165,11 @@ function ago(ms: number, now: number = Date.now()): string {
 
 /** A thread's row: the ember while it waits on you, the mark turning while it works, its title and its time. */
 function makeThreadRow(thread: ThreadRow, nested = false): HTMLElement {
-  const node = el("div", `row thread${thread.active ? " active" : ""}${nested ? " nested" : ""}${thread.open ? " open" : ""}${thread.outside ? " outside" : ""}`);
+  const unavailable = thread.canOpen === false;
+  const node = el("div", `row thread${thread.active ? " active" : ""}${nested ? " nested" : ""}${thread.open ? " open" : ""}${thread.outside ? " outside" : ""}${unavailable ? " unavailable" : ""}`);
   node.setAttribute("role", "button");
   node.tabIndex = 0;
+  if (unavailable) node.setAttribute("aria-disabled", "true");
   const attention = attentionStateOf(thread.attentionState);
   const lead = el("span", `thread-mark${attention === "waiting" ? " waiting" : ""}`);
   if (attention === "working" && typeof SumiMark !== "undefined") {
@@ -1174,8 +1182,10 @@ function makeThreadRow(thread: ThreadRow, nested = false): HTMLElement {
   const text = el("div", "rtext");
   const title = el("div", "rtitle");
   title.textContent = thread.title;
-  // An agent's own session says whose it is: opening it continues it in a chat.
-  const origin = thread.outside && thread.agent ? `\n${AGENT_NAMES[thread.agent] ?? thread.agent} session · opens as a chat` : "";
+  // An agent's own session says whose it is, and what opening it does: it
+  // continues it in a chat, or, while it is in use elsewhere, a copy of it.
+  const opens = unavailable ? "in use elsewhere · opens once it isn't" : thread.inUse ? "in use elsewhere · opens as a copy" : "opens as a chat";
+  const origin = thread.outside && thread.agent ? `\n${AGENT_NAMES[thread.agent] ?? thread.agent} session · ${opens}` : "";
   title.title = `${thread.subtitle ? `${thread.title}\n${thread.subtitle}` : thread.title}${origin}`;
   text.appendChild(title);
   if (attention === "waiting" && thread.attentionReason) {
@@ -1184,10 +1194,12 @@ function makeThreadRow(thread: ThreadRow, nested = false): HTMLElement {
     text.appendChild(sub);
   }
   node.appendChild(text);
-  const time = el("span", "thread-time");
-  time.textContent = ago(thread.updated);
+  const time = el("span", `thread-time${thread.outside && thread.inUse ? " in-use" : ""}`);
+  time.textContent = thread.outside && thread.inUse ? "in use" : ago(thread.updated);
   node.appendChild(time);
-  const open = (): void => post({ action: "openThread", id: thread.id });
+  const open = (): void => {
+    if (!unavailable) post({ action: "openThread", id: thread.id });
+  };
   node.addEventListener("click", open);
   node.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {

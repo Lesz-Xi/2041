@@ -25,6 +25,12 @@ export interface CodexOptions {
   effort?: string;
   /** A thread to continue (session.started's `resume`: Codex's thread id). */
   resume?: string;
+  /**
+   * Continue `resume` as a new thread (thread/fork), leaving the original as
+   * it was. Forked at the first prompt, so a chat only opened to be read
+   * makes no copy.
+   */
+  fork?: boolean;
   /** The launcher; SUMI_CODEX, else codex on the PATH. */
   command?: string;
   /** Sees every raw entry, for the recorder. */
@@ -42,6 +48,10 @@ export class CodexSession implements AgentSession {
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly pending = new Map<number, string>();
   private threadId: string | null = null;
+  /** The thread params Codex starts, resumes or forks with. */
+  private readonly thread: { [key: string]: unknown };
+  /** Asked for thread/fork, and waiting for its answer. */
+  private forking = false;
   /** What the next turns run on (the model card); Codex keeps a turn's choice for the turns after. */
   private model: string | null;
   private effort: string | null;
@@ -78,19 +88,26 @@ export class CodexSession implements AgentSession {
     this.child.on("exit", (code, signal) => this.finish(signal ? `signal ${signal}` : `exit ${code ?? 0}`));
     this.call("initialize", { clientInfo: { name: "sumi", title: "Sumi", version: "1" }, capabilities: null });
     this.notify("initialized", undefined);
-    const thread = {
+    this.thread = {
       cwd: options.cwd,
       approvalPolicy: "untrusted",
       sandbox: "workspace-write",
       ...(options.model ? { model: options.model } : {}),
     };
-    this.call(options.resume ? "thread/resume" : "thread/start", options.resume ? { threadId: options.resume, ...thread } : thread);
+    if (options.resume && options.fork) {
+      return; // Forked at the first prompt.
+    }
+    this.call(options.resume ? "thread/resume" : "thread/start", options.resume ? { threadId: options.resume, ...this.thread } : this.thread);
   }
 
   prompt(text: string): void {
     this.take({ kind: "prompt", text, at: Date.now() });
     if (!this.threadId) {
       this.early.push(text);
+      if (this.options.resume && this.options.fork && !this.forking) {
+        this.forking = true;
+        this.call("thread/fork", { threadId: this.options.resume, ...this.thread, ...(this.model ? { model: this.model } : {}) });
+      }
       return;
     }
     this.send(text);
@@ -177,8 +194,14 @@ export class CodexSession implements AgentSession {
         return;
       }
       const result = line.result as { thread?: { id?: unknown } } | undefined;
-      if ((answers === "thread/start" || answers === "thread/resume") && typeof result?.thread?.id === "string") {
+      if ((answers === "thread/start" || answers === "thread/resume" || answers === "thread/fork") && typeof result?.thread?.id === "string") {
         this.threadId = result.thread.id;
+      }
+      // A fork that failed says so (an error event); its prompts go with it,
+      // and the next prompt asks again.
+      if (answers === "thread/fork" && !this.threadId) {
+        this.forking = false;
+        this.early.length = 0;
       }
       this.take({ kind: "rpc", line: { ...line, answers }, at: Date.now() });
       if (this.threadId && this.early.length) {

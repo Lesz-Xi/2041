@@ -1330,6 +1330,10 @@ function sumiChatView(): void {
         state.folder = typeof i.folder === "string" ? i.folder : "";
         placeEl.textContent = state.folder ? `This Mac · ${state.folder}` : "This Mac";
         placeEl.title = state.cwd;
+        // The in-use guard: until the first message, say what it will continue.
+        if (i.fork === true) {
+          state.notice = "This session was in use elsewhere, so the chat continues it as a copy. The original stays as it is.";
+        }
       }
       redraw();
       input.focus();

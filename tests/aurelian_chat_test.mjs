@@ -715,5 +715,13 @@ test("the composer's label opens the card; the handler asks the agent and keeps 
   assert.match(handler, /guard effort\.map\(iTermChatStore\.efforts\.contains\) \?\? true else \{/);
   assert.match(handler, /record\.model = model\s+record\.effort = effort\s+iTermChatStore\.save\(record\)\s+iTermChatStore\.noteRecentModel\(model, agent: record\.agent\)/);
   assert.match(handler, /if let effort = record\.effort \{\s+command\["effort"\] = effort/, "a reopened chat keeps its effort");
-  assert.match(handler, /"recentModels": iTermChatStore\.recentModels\(agent: record\.agent\)\]/);
+  assert.match(handler, /"recentModels": iTermChatStore\.recentModels\(agent: record\.agent\),/);
+});
+
+test("a chat continuing a session in use elsewhere says it is a copy, until the first message", () => {
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /"fork": record\.fork == true && record\.resume != nil\]\)/);
+  const ts = read("sources/Browser/Chat/chat.ts");
+  assert.match(ts, /if \(i\.fork === true\) \{\s+state\.notice = "This session was in use elsewhere, so the chat continues it as a copy\. The original stays as it is\.";/);
+  assert.match(ts, /input\.value = "";\s+resize\(\);\s+state\.notice = null;/, "sending clears it");
 });

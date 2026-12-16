@@ -211,7 +211,9 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                                 // The model card: what it runs on, and what was chosen lately.
                                 "model": record.model ?? NSNull(),
                                 "effort": record.effort ?? NSNull(),
-                                "recentModels": iTermChatStore.recentModels(agent: record.agent)])
+                                "recentModels": iTermChatStore.recentModels(agent: record.agent),
+                                // The in-use guard: the page says it continues a copy.
+                                "fork": record.fork == true && record.resume != nil])
         if let started = iTermAgentHost.shared.startedEvent(chatID) {
             // The conversation was already running: say who it is talking to.
             receive(started)
@@ -239,6 +241,10 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         var command: [String: Any] = ["type": "session.start", "session": chatID, "agent": record.agent, "cwd": record.cwd]
         if let resume = record.resume {
             command["resume"] = resume
+            // In use elsewhere when the chat was made: continued as a copy.
+            if record.fork == true && record.agent != "twin-sparrow" {
+                command["fork"] = true
+            }
         }
         if let model = record.model {
             command["model"] = model
@@ -269,6 +275,8 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
            let resume = event["resume"] as? String,
            var record, record.resume != resume {
             record.resume = resume
+            // A copy, once made, is this chat's own session: continued, not copied again.
+            record.fork = nil
             iTermChatStore.save(record)
         }
         pending.append(event)

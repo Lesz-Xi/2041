@@ -1156,6 +1156,10 @@ html.reordering [data-reorder].dragging {
 .row.thread .rsub.reason {
   font-family: inherit;
 }
+/* An agent's session in use elsewhere that can't be copied: grey, not now. */
+.row.thread.unavailable .rtitle {
+  color: var(--sb-ink-muted);
+}
 
 /* The mark, as the chat page draws it: solid ink with the theme's alpha. */
 .thread-mark .mark {

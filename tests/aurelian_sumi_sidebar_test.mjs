@@ -335,6 +335,32 @@ test("an agent's own session is listed where you keep its folder as a project, a
   assert.deepEqual(messages, [{ action: "openThread", id: "From the TUI" }]);
 });
 
+test("an agent's session in use elsewhere says so: Claude's and Codex's open as a copy, Twin-Sparrow's not yet", () => {
+  const { setState, scroll, messages } = loadSidebar();
+  const project = { id: "p", title: "Aurelian_v2", collapsed: false, kind: "local", items: [] };
+  setState(state({ projects: [project], threads: [
+    thread("Claude, busy", { projectId: "p", outside: true, agent: "claude", inUse: true, canOpen: true, updated: NOW - MINUTE }),
+    // As a boxed BOOL can arrive from native: 1 and 0 (found live).
+    thread("Twin-Sparrow, busy", { projectId: "p", outside: true, agent: "twin-sparrow", inUse: 1, canOpen: 0, updated: NOW - 2 * MINUTE }),
+    thread("Codex, quiet", { projectId: "p", outside: true, agent: "codex", inUse: false, canOpen: true, updated: NOW - 9 * MINUTE }),
+  ] }));
+  const section = scroll.children.find((s) => s.children[0]?.className === "project-header");
+  const rows = threadRowsIn(section);
+  const time = (row) => find(row, (n) => n.className?.startsWith("thread-time"))[0];
+  const tip = (row) => find(row, (n) => n.className === "rtitle")[0].title;
+  assert.deepEqual(rows.map((row) => time(row).textContent), ["in use", "in use", "9m"]);
+  assert.equal(time(rows[0]).className, "thread-time in-use");
+  assert.match(tip(rows[0]), /Claude session · in use elsewhere · opens as a copy$/);
+  assert.match(tip(rows[1]), /Twin-Sparrow session · in use elsewhere · opens once it isn't$/);
+  assert.match(tip(rows[2]), /Codex session · opens as a chat$/);
+  assert.equal(rows[1].className, "row thread nested outside unavailable", "grey: not now");
+  assert.equal(rows[1].getAttribute("aria-disabled"), "true");
+  rows[1].dispatch("click");
+  assert.deepEqual(messages, [], "a session that can't be copied doesn't open while in use");
+  rows[0].dispatch("click");
+  assert.deepEqual(messages, [{ action: "openThread", id: "Claude, busy" }]);
+});
+
 test("native: outside threads merge with Sumi's chats, newest first, only in projects; opening one continues it in a chat", () => {
   const pseudo = read("sources/TerminalView/PseudoTerminal.m");
   const rows = pseudo.slice(pseudo.indexOf("- (NSArray<NSDictionary *> *)workspaceSidebarThreadRowsWithProjects:"), pseudo.indexOf("// Brings the tab showing"));
@@ -351,4 +377,11 @@ test("native: outside threads merge with Sumi's chats, newest first, only in pro
   assert.match(outside, /static let maximumAge: TimeInterval = 60/, "at most once a minute");
   assert.match(outside, /iTermChatStore\.createChat\(inDirectory: entry\.cwd, agent: entry\.agent, resume: entry\.resume, title: entry\.title,/);
   assert.match(read("iTerm2.xcodeproj/project.pbxproj"), /iTermOutsideThreads\.swift in Sources/);
+  // The in-use guard, natively: the rows carry it, and a chat made as a copy forks until it has its own session.
+  assert.match(rows, /const BOOL canOpen = thread\[@"canOpen"\] \? \[thread\[@"canOpen"\] boolValue\] : YES;\s+row\[@"inUse"\] = @\(inUse\);\s+row\[@"canOpen"\] = @\(canOpen\);/, "boxed as BOOLs: true and false, not 1 and 0");
+  assert.match(outside, /guard entry\.canOpen\(at: now\) else \{\s+return nil\s+\}/, "re-checked when it is opened");
+  assert.match(outside, /fork: entry\.isInUse\(at: now\)\)/);
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /if record\.fork == true && record\.agent != "twin-sparrow" \{\s+command\["fork"\] = true/);
+  assert.match(handler, /record\.resume = resume\s+\/\/ [^\n]*\n\s+record\.fork = nil\s+iTermChatStore\.save\(record\)/, "the copy, once made, is the chat's own");
 });

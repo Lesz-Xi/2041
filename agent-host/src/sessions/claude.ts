@@ -26,6 +26,8 @@ export interface ClaudeOptions {
   model?: string;
   /** A session id to continue (session.started's `resume`). */
   resume?: string;
+  /** Continue `resume` as a new session (its own id), leaving the original as it was. */
+  fork?: boolean;
   /** How hard Claude works at each turn; the composer's effort. Claude's default when unset or not Claude's. */
   effort?: string;
   /** The `claude` executable; SUMI_CLAUDE, else ~/.local/bin/claude. */
@@ -114,6 +116,8 @@ export class ClaudeSession implements AgentSession {
         stderr: (data: string) => context.log(`claude: ${data.trimEnd()}`),
         ...(options.model ? { model: options.model } : {}),
         ...(options.resume ? { resume: options.resume } : {}),
+        // A new session id; session.started (after the first prompt) says it.
+        ...(options.resume && options.fork ? { forkSession: true } : {}),
         ...(isClaudeEffort(options.effort) ? { effort: options.effort } : {}),
         ...(options.isolated ? { settingSources: [], persistSession: false } : {}),
       },

@@ -31,13 +31,15 @@ const factory: SessionFactory = (command, context) => {
   if (command.agent === "twin-sparrow") {
     return new TwinSparrowSession(options, context);
   }
+  // Twin-Sparrow never forks (parseCommand refuses it); the others can.
+  const fork = command.fork ? { fork: true } : {};
   if (command.agent === "codex") {
-    return new CodexSession(options, context);
+    return new CodexSession({ ...options, ...fork }, context);
   }
   if (!claude) {
     throw new Error("the Claude Agent SDK isn't installed (run npm ci in agent-host)");
   }
-  return new claude.ClaudeSession(options, context);
+  return new claude.ClaudeSession({ ...options, ...fork }, context);
 };
 
 const host = new Host(

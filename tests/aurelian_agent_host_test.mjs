@@ -864,3 +864,72 @@ test("the host passes models.list and model.set to the conversation", () => {
   host.handle({ type: "model.set", session: "c", model: "gpt-6.1-terra", effort: "high" });
   assert.deepEqual(calls, [["models"], ["setModel", "gpt-6.1-terra", "high"]]);
 });
+
+// ── The in-use guard: a session in use elsewhere continues as a copy ──────
+
+test("session.start forks only a session it resumes, and never Twin-Sparrow's", () => {
+  assert.deepEqual(parseCommand({ type: "session.start", session: "c", agent: "claude", cwd: "/p", resume: "abc", fork: true }),
+    { type: "session.start", session: "c", agent: "claude", cwd: "/p", resume: "abc", fork: true });
+  assert.equal(parseCommand({ type: "session.start", session: "c", agent: "codex", cwd: "/p", resume: "t1", fork: false }).fork, undefined);
+  for (const bad of [
+    { agent: "claude", fork: true },
+    { agent: "codex", resume: "t1", fork: "yes" },
+    { agent: "twin-sparrow", resume: "/s/a.jsonl", fork: true },
+  ]) {
+    assert.equal(parseCommand({ type: "session.start", session: "c", cwd: "/p", ...bad }), null, JSON.stringify(bad));
+  }
+  const claude = read("src/sessions/claude.ts");
+  assert.match(claude, /\.\.\.\(options\.resume && options\.fork \? \{ forkSession: true \} : \{\}\)/, "Claude forks with its SDK's forkSession");
+  assert.match(read("src/main.ts"), /return new TwinSparrowSession\(options, context\);/, "Twin-Sparrow is never given fork");
+});
+
+test("a forked Codex thread: read from the original, forked at the first prompt, continued in the fork", { timeout: 20_000 }, async () => {
+  const { tmpdir } = await import("node:os");
+  const { CodexSession } = await import(here("src/sessions/codex.ts"));
+  const events = [];
+  let log = "";
+  const waiting = [];
+  const context = {
+    emit(event) {
+      events.push(event);
+      for (const waiter of waiting.splice(0)) waiter();
+    },
+    log(message) {
+      log += `${message}\n`;
+      for (const waiter of waiting.splice(0)) waiter();
+    },
+  };
+  const until = async (ready, what) => {
+    const deadline = Date.now() + 8000;
+    while (!ready()) {
+      if (Date.now() > deadline) throw new Error(`no ${what}; got ${types(events)}; ${log}`);
+      await new Promise((resolve) => {
+        waiting.push(resolve);
+        setTimeout(resolve, 100);
+      });
+    }
+  };
+  const requests = () => [...log.matchAll(/fake (\{.*\})/g)].map((match) => JSON.parse(match[1]));
+  const session = new CodexSession(
+    { session: "c", cwd: tmpdir(), resume: "thread-original", fork: true, command: here("test-support/fake-codex.mjs").pathname },
+    context,
+  );
+  try {
+    session.history();
+    await until(() => events.some((e) => e.type === "history"), "history");
+    assert.deepEqual(requests().map((r) => r.method), ["initialize", "thread/read"], "opened only to read: no resume, no fork");
+    assert.equal(requests()[1].params.threadId, "thread-original");
+    session.prompt("go on");
+    await until(() => requests().some((r) => r.method === "turn/start"), "turn/start");
+    const fork = requests().find((r) => r.method === "thread/fork");
+    assert.equal(fork.params.threadId, "thread-original");
+    assert.equal(fork.params.approvalPolicy, "untrusted");
+    assert.equal(fork.params.sandbox, "workspace-write");
+    assert.equal(requests().find((r) => r.method === "turn/start").params.threadId, "thread-fork", "the prompt goes to the copy");
+    assert.ok(!requests().some((r) => r.method === "thread/resume"), "the original is never resumed");
+    const started = events.find((e) => e.type === "session.started");
+    assert.equal(started.resume, "thread-fork", "the chat continues the copy from now on");
+  } finally {
+    session.stop();
+  }
+});
