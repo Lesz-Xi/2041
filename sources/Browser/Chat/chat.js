@@ -529,15 +529,35 @@ const SumiChatModel = (() => {
 const NAMED_THEMES = ["sumi", "graphite", "carbon"];
 /** The chat's papers (papers.css); "none" draws none. */
 const PAPERS = ["none", "stipple", "felt", "washi", "inkstone"];
-function sumiChatView() {
-    const byId = (id) => {
-        const element = document.getElementById(id);
+function documentFrame() {
+    return {
+        root: document.body,
+        stateEl: document.body,
+        lookEl: document.documentElement,
+        events: document,
+        viewportHeight: () => window.innerHeight,
+        nearEnd: (slack) => window.innerHeight + window.scrollY >= document.body.scrollHeight - slack,
+        scrollToEnd: () => window.scrollTo(0, document.body.scrollHeight),
+    };
+}
+/** The page's own bridge: WebKit's message handler, with the page's secret. */
+function webkitBridge() {
+    return {
+        post(action, extra) {
+            const handlers = window.webkit?.messageHandlers;
+            handlers?.[SUMI_CHAT_BRIDGE.handler]?.postMessage({ action, sessionSecret: SUMI_CHAT_BRIDGE.secret, ...extra });
+        },
+    };
+}
+function mountChat(frame, bridge) {
+    const byId = (part) => {
+        const element = frame.root.querySelector(`[data-part="${part}"]`);
         if (!element) {
-            throw new Error(`Chat page is missing #${id}`);
+            throw new Error(`Chat is missing its ${part}`);
         }
         return element;
     };
-    const body = document.body;
+    const body = frame.stateEl;
     const turnsEl = byId("sumi-turns");
     const markEl = byId("sumi-mark");
     const noticeEl = byId("sumi-notice");
@@ -610,7 +630,7 @@ function sumiChatView() {
     }
     placeEl.addEventListener("click", () => (placeMenuShown ? closePlaceMenu() : openPlaceMenu()));
     connectEl.addEventListener("click", () => post("connectTools"));
-    document.addEventListener("mousedown", (event) => {
+    frame.events.addEventListener("mousedown", (event) => {
         if (placeMenuShown && !placeMenuEl.contains(event.target) && !placeEl.contains(event.target)) {
             closePlaceMenu();
         }
@@ -630,8 +650,7 @@ function sumiChatView() {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let copyButton = null;
     function post(action, extra = {}) {
-        const handlers = window.webkit?.messageHandlers;
-        handlers?.[SUMI_CHAT_BRIDGE.handler]?.postMessage({ action, sessionSecret: SUMI_CHAT_BRIDGE.secret, ...extra });
+        bridge.post(action, extra);
     }
     // ── The model card (Chief, 2026-12-16) ──
     // The chat's own agent's models, Claude's and ChatGPT's, and the effort its
@@ -677,7 +696,7 @@ function sumiChatView() {
             return;
         }
         const above = box.top - 12;
-        const below = window.innerHeight - box.bottom - 12;
+        const below = frame.viewportHeight() - box.bottom - 12;
         const down = below > above;
         cardEl.classList.toggle("opens-down", down);
         cardEl.style.maxHeight = `${Math.max(160, Math.min(420, down ? below : above))}px`;
@@ -818,7 +837,7 @@ function sumiChatView() {
         }
     }
     agentEl.addEventListener("click", () => (cardOpen ? closeCard() : openCard()));
-    document.addEventListener("mousedown", (event) => {
+    frame.events.addEventListener("mousedown", (event) => {
         if (cardOpen && !cardEl.contains(event.target) && !agentEl.contains(event.target)) {
             closeCard(false);
         }
@@ -827,14 +846,14 @@ function sumiChatView() {
     // web view follows the window's appearance.
     const dark = window.matchMedia("(prefers-color-scheme: dark)");
     let namedTheme = null;
-    const applyTheme = () => (document.documentElement.dataset.theme = namedTheme ?? (dark.matches ? "dark" : "light"));
+    const applyTheme = () => (frame.lookEl.dataset.theme = namedTheme ?? (dark.matches ? "dark" : "light"));
     dark.addEventListener("change", applyTheme);
     applyTheme();
     const applyLook = (look) => {
         namedTheme = typeof look.theme === "string" && NAMED_THEMES.includes(look.theme) ? look.theme : null;
         applyTheme();
         if (typeof look.paper === "string" && PAPERS.includes(look.paper)) {
-            document.documentElement.dataset.paper = look.paper;
+            frame.lookEl.dataset.paper = look.paper;
         }
     };
     // A fresh page: the mark is drawn in one breath as the chat opens.
@@ -1083,7 +1102,7 @@ function sumiChatView() {
         }
     }
     function nearBottom() {
-        return window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+        return frame.nearEnd(120);
     }
     /** Finished turns, as drawn. The live turn is drawn afresh each time. */
     const drawn = new Map();
@@ -1148,7 +1167,7 @@ function sumiChatView() {
         body.classList.toggle("is-working", working);
         reportStatus();
         if (follow) {
-            window.scrollTo(0, document.body.scrollHeight);
+            frame.scrollToEnd();
         }
     }
     // ── Actions ──
@@ -1195,7 +1214,7 @@ function sumiChatView() {
     }
     function resize() {
         input.style.height = "auto";
-        input.style.height = `${Math.min(input.scrollHeight, Math.round(window.innerHeight * 0.4))}px`;
+        input.style.height = `${Math.min(input.scrollHeight, Math.round(frame.viewportHeight() * 0.4))}px`;
     }
     input.addEventListener("input", () => {
         resize();
@@ -1203,7 +1222,8 @@ function sumiChatView() {
     });
     send.addEventListener("click", submit);
     restart.addEventListener("click", () => post("restart"));
-    document.addEventListener("keydown", (event) => {
+    frame.events.addEventListener("keydown", (rawEvent) => {
+        const event = rawEvent;
         const turn = SumiChatModel.live(state);
         const permission = turn?.permission ?? null;
         const empty = !input.value.trim();
@@ -1378,10 +1398,12 @@ function sumiChatView() {
             }
         },
     };
-    window.SumiChat = api;
     redraw();
     post("ready");
+    return api;
 }
 if (typeof document !== "undefined" && document.getElementById("sumi-chat")) {
-    sumiChatView();
+    // A chat alone in its page: the document is its frame, and the host calls
+    // it as window.SumiChat, as before.
+    window.SumiChat = mountChat(documentFrame(), webkitBridge());
 }
