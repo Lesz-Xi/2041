@@ -309,6 +309,8 @@ Sumi's interface for the workload (the app plus WebKit) is **527 MB**, against C
 ### Next, ranked by what it gains for what it costs
 
 1. **Start a chat's agent when the chat needs it:** its first message, the model card, or a conversation already running. Not merely because its page opened. This saves about 0.5–0.7 GB per idle chat. *Chief to decide:* the agent's card then appears with the first message instead of on opening.
+   - **Decided by Chief, and built (2026-12-16).** A chat with nothing behind it (no `resume`) starts its agent at its first message, when its model card opens, or on a restart. A conversation with something behind it still starts as its page opens, because the host can only send its history from a live session.
+   - **Verified live:** three new chats booted with no agent host and no agent at all, at 824 MB for the instance (2,415 MB before). Opening the model card then started exactly one session, for that chat.
 2. **Stop formatting call stacks on every profile change.** Keep the addresses, and turn them into text only when a decree is printed. A small diff in iTerm2's own code, saving about 30% of the native new-chat time in this build.
 3. **A lighter chat tab:** no Metal renderer, no terminal grid resize and no find view for a Sumi page, and one rail update instead of three. Taken further, a chat tab that isn't a terminal session is the native form of what Electron would have bought.
 4. **Then measure again,** with the same probe and tool, and decide on one page per window by those numbers.
