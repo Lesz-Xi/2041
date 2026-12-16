@@ -84,6 +84,7 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
             substitutions: ["NONCE": nonce,
                             "HANDLER": Self.scriptLiteral(urlString),
                             "SECRET": Self.scriptLiteral(secret),
+                            "CHAT": Self.scriptLiteral(chatID),
                             "NEWSREADER": Self.newsreader])
         let data = Data(html.utf8)
         let response = URLResponse(url: url, mimeType: "text/html", expectedContentLength: data.count, textEncodingName: "utf-8")
@@ -109,10 +110,13 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
     // MARK: - Messages from the page
 
     func handleMessage(_ message: [String: Any], webView: iTermBrowserWebView) {
+        // A message names its chat and carries that chat's secret: when a
+        // window's chats share one page, this is what keeps them apart.
         guard let action = message["action"] as? String,
               let sessionSecret = message["sessionSecret"] as? String,
-              sessionSecret == secret else {
-            DLog("Chat page: message without the page's secret")
+              sessionSecret == secret,
+              message["chat"] as? String == chatID else {
+            DLog("Chat page: message without this chat's id and secret")
             return
         }
         switch action {
@@ -552,7 +556,8 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
               let json = String(data: data, encoding: .utf8) else {
             return
         }
-        let script = "window.SumiChat && window.SumiChat.\(function)(\(json)); return true;"
+        // Addressed to this chat, among any others in the page.
+        let script = "const chat = window.SumiChats && window.SumiChats[\(Self.scriptLiteral(chatID))]; chat && chat.\(function)(\(json)); return true;"
         webView.safelyEvaluateJavaScript(iife(script),
                                          contentWorld: .page,
                                          completionHandler: completion.map { done in { _, _ in done() } })
