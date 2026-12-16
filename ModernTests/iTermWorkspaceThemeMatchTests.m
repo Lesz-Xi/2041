@@ -37,6 +37,7 @@ static NSString *const kAppearanceKey = @"NoSyncWorkspaceChromeTheme";
 }
 
 - (void)testEachAppearanceHasItsOwnTerminal {
+    XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(@"sumi", YES), @"paper");
     XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(@"material-light", YES), @"white");
     XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(@"light", YES), @"white");
     XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(@"material-dark", NO), @"black");
@@ -45,11 +46,18 @@ static NSString *const kAppearanceKey = @"NoSyncWorkspaceChromeTheme";
     XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(@"carbon", NO), @"carbon");
 }
 
-- (void)testAutoAndUnknownFollowTheSystemsLook {
+- (void)testAutoFollowsTheSystemsLook {
     XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(@"auto", YES), @"black");
     XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(@"auto", NO), @"white");
-    XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(nil, NO), @"white");
-    XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(@"sepia", YES), @"black");
+}
+
+// Unset or unknown, the Appearance is Sumi, the default (2026-12-16), so its
+// terminal is Sumi's white paper whatever the system's look: a pale Sumi sheet
+// around a black well would be no theme at all.
+- (void)testUnsetOrUnknownIsSumisPaper {
+    XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(nil, NO), @"paper");
+    XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(nil, YES), @"paper");
+    XCTAssertEqualObjects(iTermWorkspaceMainViewThemeForAppearance(@"sepia", YES), @"paper");
 }
 
 - (void)testUnsetOrUnknownMeansMatchAppearance {

@@ -74,7 +74,8 @@ extern NSString *const iTermWorkspaceMainViewThemeMatchAppearance;
 // The Appearance's own terminal sits one tonal step from its sheet: brighter
 // on a light Appearance, deeper on a dark one. Material Light and Light take
 // White, Material Dark and Dark take Black, a paired theme takes itself, and
-// Auto (or anything unknown) follows the system's look.
+// Auto follows the system's look. Unset or unknown, the Appearance is Sumi,
+// the default, which takes Paper.
 NSString *iTermWorkspaceMainViewThemeForAppearance(NSString * _Nullable appearance, BOOL systemIsDark);
 
 // The stored choice: an explicit terminal theme, or Match Appearance.
