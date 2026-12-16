@@ -9,6 +9,9 @@
 //  Then each mark is one line in that file (wall-clock milliseconds, name,
 //  detail), and `notifyutil -p sumi.timing.<pid>.newchat` asks for a chat as
 //  ⌘T does, through the menu's action, without the app having the keyboard.
+//  `…closetab` closes the current window's current tab as ⌘W does: closing
+//  from a debugger leaves what it autoreleased in a pool that never drains,
+//  which looks like a leak (Phase 0's follow-ups found this).
 //
 
 import AppKit
@@ -29,6 +32,7 @@ final class iTermSumiTiming: NSObject {
 
     private static var handle: FileHandle?
     private static var token: Int32 = 0
+    private static var closeToken: Int32 = 0
 
     @objc static var enabled: Bool {
         logPath != nil
@@ -49,6 +53,10 @@ final class iTermSumiTiming: NSObject {
             mark("chat.asked")
             // The menu's own path: the responder chain, then the app's delegate.
             NSApp.sendAction(Selector(("newChat:")), to: nil, from: nil)
+        }
+        notify_register_dispatch("sumi.timing.\(getpid()).closetab", &closeToken, DispatchQueue.main) { _ in
+            mark("tab.close")
+            iTermController.sharedInstance()?.currentTerminal?.closeCurrentTab(nil)
         }
     }
 

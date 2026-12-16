@@ -7934,6 +7934,11 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     if (!_workspaceApplyingTabProjection) {
         [_workspaceController noteTabRemoved:[tabViewItem identifier]];
         [self updateWorkspaceRail];
+        // The rail's projection runs while this item is still in the tab view,
+        // finds its tab in no workspace, and detaches it as if it belonged to
+        // a hidden one. A tab that is leaving is in no workspace: keeping it
+        // kept its tab, browser and web content process alive for good.
+        [_workspaceDetachedTabViewItems removeObject:tabViewItem];
         [self saveAffinitiesLater:[tabViewItem identifier]];
     }
 }

@@ -17,7 +17,10 @@ class iTermBrowserTriggerHandler: NSObject {
     private let sessionSecret: String
     static let messageHandlerName = "iTerm2Trigger"
     private var triggers: [String: (NSDictionary, BrowserTrigger)]!
-    var delegate: iTermBrowserTriggerHandlerDelegate?
+    // Weak, as iTermBrowserManager's is: the delegate is the browser view
+    // controller, which owns the manager that owns this. Strong, it kept every
+    // closed browser tab's controller, web view and web content process alive.
+    weak var delegate: iTermBrowserTriggerHandlerDelegate?
     var webView: iTermBrowserWebView?
 
     init?(profileObserver: iTermProfilePreferenceObserver) {
