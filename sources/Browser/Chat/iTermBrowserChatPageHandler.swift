@@ -119,6 +119,25 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                 iTermAgentHost.shared.send(["type": "prompt", "session": chatID, "text": text])
                 iTermChatStore.noteRequest(chatID, text: text)
             }
+        case "models":
+            // The model card opened: its agent says what it can run.
+            startIfNeeded()
+            iTermAgentHost.shared.send(["type": "models.list", "session": chatID])
+        case "setModel":
+            if let model = message["model"] as? String, iTermChatStore.isModelName(model) {
+                let effort = message["effort"] as? String
+                guard effort.map(iTermChatStore.efforts.contains) ?? true else {
+                    break
+                }
+                startIfNeeded()
+                iTermAgentHost.shared.send(["type": "model.set", "session": chatID, "model": model, "effort": effort ?? NSNull()])
+                if var record {
+                    record.model = model
+                    record.effort = effort
+                    iTermChatStore.save(record)
+                    iTermChatStore.noteRecentModel(model, agent: record.agent)
+                }
+            }
         case "abort":
             iTermAgentHost.shared.send(["type": "abort", "session": chatID])
         case "answer":
@@ -188,7 +207,11 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                                 "agent": record.agent,
                                 "cwd": (record.cwd as NSString).abbreviatingWithTildeInPath,
                                 "folder": folder.isEmpty ? record.cwd : folder,
-                                "running": iTermAgentHost.shared.isRunning(chatID)])
+                                "running": iTermAgentHost.shared.isRunning(chatID),
+                                // The model card: what it runs on, and what was chosen lately.
+                                "model": record.model ?? NSNull(),
+                                "effort": record.effort ?? NSNull(),
+                                "recentModels": iTermChatStore.recentModels(agent: record.agent)])
         if let started = iTermAgentHost.shared.startedEvent(chatID) {
             // The conversation was already running: say who it is talking to.
             receive(started)
@@ -219,6 +242,9 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         }
         if let model = record.model {
             command["model"] = model
+        }
+        if let effort = record.effort {
+            command["effort"] = effort
         }
         if !iTermAgentHost.shared.send(command) {
             receive(["type": "host.stopped", "session": chatID, "reason": "The agent host couldn't start."])

@@ -12,6 +12,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import type { PermissionDecision } from "../events.ts";
 import { JsonLineReader, toLine } from "../jsonl.ts";
+import { codexModelChoices } from "../models.ts";
 import { CodexNormalizer, isUnanswerableRequest, type CodexEntry } from "../normalize/codex.ts";
 import { agentEnvironment } from "./environment.ts";
 import type { AgentSession, SessionContext } from "./types.ts";
@@ -20,6 +21,8 @@ export interface CodexOptions {
   session: string;
   cwd: string;
   model?: string;
+  /** The reasoning effort turns run at; Codex's default for the model when unset. */
+  effort?: string;
   /** A thread to continue (session.started's `resume`: Codex's thread id). */
   resume?: string;
   /** The launcher; SUMI_CODEX, else codex on the PATH. */
@@ -39,6 +42,9 @@ export class CodexSession implements AgentSession {
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly pending = new Map<number, string>();
   private threadId: string | null = null;
+  /** What the next turns run on (the model card); Codex keeps a turn's choice for the turns after. */
+  private model: string | null;
+  private effort: string | null;
   /** Prompts written before Codex had its thread: sent once it has. */
   private readonly early: string[] = [];
   private ended = false;
@@ -46,6 +52,8 @@ export class CodexSession implements AgentSession {
 
   constructor(options: CodexOptions, context: SessionContext) {
     this.options = options;
+    this.model = options.model ?? null;
+    this.effort = options.effort ?? null;
     this.context = context;
     this.normalizer = new CodexNormalizer(options.session, options.cwd);
     this.child = spawn(options.command ?? codexCommand(), ["app-server"], {
@@ -98,7 +106,12 @@ export class CodexSession implements AgentSession {
     if (turn) {
       this.call("turn/steer", { threadId: this.threadId, input, expectedTurnId: turn });
     } else {
-      this.call("turn/start", { threadId: this.threadId, input });
+      this.call("turn/start", {
+        threadId: this.threadId,
+        input,
+        ...(this.model ? { model: this.model } : {}),
+        ...(this.effort ? { effort: this.effort } : {}),
+      });
     }
   }
 
@@ -131,6 +144,18 @@ export class CodexSession implements AgentSession {
     this.call("thread/read", { threadId: this.threadId ?? this.options.resume, includeTurns: true });
   }
 
+  models(): void {
+    // Answered by a models event, from model/list (receive).
+    this.call("model/list", {});
+  }
+
+  setModel(model: string, effort: string | null): void {
+    // Codex takes them on the next turn/start and keeps them after.
+    this.model = model;
+    this.effort = effort;
+    this.context.emit({ type: "model.changed", session: this.options.session, model, effort });
+  }
+
   stop(): void {
     if (!this.ended) {
       this.child.kill("SIGTERM");
@@ -146,6 +171,11 @@ export class CodexSession implements AgentSession {
     if (line.method === undefined && typeof line.id === "number" && this.pending.has(line.id)) {
       const answers = this.pending.get(line.id);
       this.pending.delete(line.id);
+      if (answers === "model/list") {
+        const error = line.error && typeof line.error === "object" ? String((line.error as { message?: unknown }).message ?? "model/list failed") : null;
+        this.context.emit({ type: "models", session: this.options.session, models: error ? [] : codexModelChoices(line.result), error });
+        return;
+      }
       const result = line.result as { thread?: { id?: unknown } } | undefined;
       if ((answers === "thread/start" || answers === "thread/resume") && typeof result?.thread?.id === "string") {
         this.threadId = result.thread.id;

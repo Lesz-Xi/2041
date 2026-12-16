@@ -366,7 +366,8 @@ test("found in WebKit: a hidden banner stays hidden; the agent is named; a quest
   assert.match(css, /\[hidden\] \{\n  display: none !important;\n\}/);
   const ts = read("sources/Browser/Chat/chat.ts");
   assert.match(ts, /state\.agent = i\.agent === "claude" \? "Claude" : i\.agent === "codex" \? "Codex" : "Twin-Sparrow";/, "the record's agent, not a constant");
-  assert.match(ts, /`\$\{state\.agent\} · \$\{state\.model\.split\("\/"\)\.pop\(\)\}`/);
+  // Since the model card: the model's name (its id's last part until the agent lists it), then the agent.
+  assert.match(ts, /agentEl\.append\(name \? `\$\{name\} · \$\{state\.agent\}` : state\.agent\);/);
   assert.match(ts, /const live = !turn\.finished && turn\.startedAt > 0 && !turn\.permission;/, "waiting on the user isn't working");
   assert.match(ts, /item\.toolKind !== "edit"/, "a finished edit shows its file, not the tool's raw result");
 });
@@ -639,4 +640,80 @@ test("Settings › General says what ⌘T opens, and the New menu shows it", () 
   const rail = read("sources/TerminalView/iTermWorkspaceRailView.m");
   assert.match(rail, /@"label": @"Chat", @"chat": @YES, @"chevron": @YES, @"shortcut": chats \? @"⌘T" : @""/);
   assert.match(rail, /@"label": @"Terminal", @"kind": @\(iTermWorkspaceBranchKindShell\), @"chevron": @YES,\s+@"shortcut": chats \? @"⇧⌘T" : @"⌘T"/);
+});
+
+// ── The model card (Chief, 2026-12-16) ───────────────────────────────────
+
+const MODELS = [
+  { id: "anthropic/claude-opus-5-5", name: "Claude Opus 5.5", provider: "Claude", description: "", efforts: ["off", "low", "medium", "high", "xhigh"], defaultEffort: null },
+  { id: "openai-codex/gpt-6.3-astra", name: "GPT-6.3 Astra", provider: "ChatGPT", description: "Most capable", efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "medium" },
+  { id: "openai-codex/gpt-6.1-terra", name: "GPT-6.1 Terra", provider: "ChatGPT", description: "Efficient", efforts: [], defaultEffort: null },
+];
+
+test("the card's model: the agent's models, held to their shape; the model and effort a turn runs on", () => {
+  const M = model();
+  const state = M.create();
+  assert.equal(state.models, null, "not asked yet");
+  M.apply(state, { type: "session.started", model: "openai-codex/gpt-6.3-astra" }, 1);
+  assert.equal(M.modelName(state), "gpt-6.3-astra", "before the list, its id's last part");
+  M.apply(state, { type: "models", models: [...MODELS, { id: "x", provider: "Gemini" }, { provider: "Claude" }, "nope",
+    { id: "y", name: "Y", provider: "Claude", efforts: ["ludicrous", "high"], defaultEffort: "ludicrous" }], error: null }, 2);
+  assert.deepEqual(plain(state.models.map((m) => m.id)), [...MODELS.map((m) => m.id), "y"], "only Claude's and ChatGPT's, with ids");
+  assert.deepEqual(plain(state.models[3].efforts), ["high"]);
+  assert.equal(state.models[3].defaultEffort, null);
+  assert.equal(M.modelName(state), "GPT-6.3 Astra");
+  M.apply(state, { type: "model.changed", model: "anthropic/claude-opus-5-5", effort: "xhigh" }, 3);
+  assert.equal(M.modelName(state), "Claude Opus 5.5");
+  assert.equal(M.effortName(state.effort), "Extra High");
+  M.apply(state, { type: "models", models: [], error: "Twin-Sparrow didn't answer" }, 4);
+  assert.equal(state.modelsError, "Twin-Sparrow didn't answer");
+});
+
+test("the card's sections: Recent first, then Claude's and ChatGPT's; a search keeps what holds every word", () => {
+  const M = model();
+  const state = M.create();
+  M.apply(state, { type: "models", models: MODELS, error: null }, 1);
+  state.recentModels = ["openai-codex/gpt-6.1-terra", "gone/model"];
+  assert.deepEqual(plain(M.modelSections(state).map((s) => [s.title, s.models.map((m) => m.name)])), [
+    ["Recent", ["GPT-6.1 Terra"]],
+    ["Claude", ["Claude Opus 5.5"]],
+    ["ChatGPT", ["GPT-6.3 Astra", "GPT-6.1 Terra"]],
+  ]);
+  assert.deepEqual(plain(M.modelSections(state, "gpt astra").map((s) => [s.title, s.models.map((m) => m.name)])), [
+    ["ChatGPT", ["GPT-6.3 Astra"]],
+  ], "a search drops Recent and keeps what holds every word");
+  assert.deepEqual(plain(M.modelSections(state, "nothing")), []);
+});
+
+test("switching model keeps the effort when the new one takes it, else its default", () => {
+  const M = model();
+  const state = M.create();
+  state.effort = "xhigh";
+  assert.equal(M.effortFor(state, MODELS[1]), "xhigh");
+  state.effort = "off";
+  assert.equal(M.effortFor(state, MODELS[1]), "medium", "Astra takes no off: its default");
+  assert.equal(M.effortFor(state, MODELS[2]), null, "Terra takes none");
+  assert.deepEqual(["off", "minimal", "low", "medium", "high", "xhigh", "max"].map(M.effortName),
+    ["Off", "Minimal", "Low", "Medium", "High", "Extra High", "Max"]);
+});
+
+test("the composer's label opens the card; the handler asks the agent and keeps what is chosen", () => {
+  const html = read("sources/Browser/Chat/chat.html");
+  assert.match(html, /<button type="button" class="agent" id="sumi-agent" aria-haspopup="dialog" aria-expanded="false"/);
+  assert.match(html, /<div class="model-card" id="sumi-model-card" role="dialog" aria-label="Choose a model" hidden><\/div>/);
+  const ts = read("sources/Browser/Chat/chat.ts");
+  assert.match(ts, /if \(state\.models === null \|\| state\.modelsError\) \{\s+state\.modelsError = null;\s+post\("models"\);/, "asks once, and again after a failure");
+  assert.match(ts, /post\("setModel", \{ model: model\.id, effort: chosen \}\);/);
+  const css = read("sources/Browser/Chat/chat.css");
+  const card = css.slice(css.indexOf("/* The model and effort: a button"), css.indexOf(".model-effort-stop:focus-visible"));
+  assert.ok(card.length > 1000);
+  assert.doesNotMatch(card, /--sb-waiting|#E0823A/i, "the ember is only for 'needs you'");
+  assert.doesNotMatch(card, /border-radius/, "square");
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /case "models":\s+\/\/[^\n]*\n\s+startIfNeeded\(\)\s+iTermAgentHost\.shared\.send\(\["type": "models\.list", "session": chatID\]\)/);
+  assert.match(handler, /case "setModel":\s+if let model = message\["model"\] as\? String, iTermChatStore\.isModelName\(model\) \{/);
+  assert.match(handler, /guard effort\.map\(iTermChatStore\.efforts\.contains\) \?\? true else \{/);
+  assert.match(handler, /record\.model = model\s+record\.effort = effort\s+iTermChatStore\.save\(record\)\s+iTermChatStore\.noteRecentModel\(model, agent: record\.agent\)/);
+  assert.match(handler, /if let effort = record\.effort \{\s+command\["effort"\] = effort/, "a reopened chat keeps its effort");
+  assert.match(handler, /"recentModels": iTermChatStore\.recentModels\(agent: record\.agent\)\]/);
 });

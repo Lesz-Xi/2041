@@ -9,6 +9,7 @@
  * (twin-sparrow/sumi-permissions.ts), titled PERMISSION_TITLE.
  */
 
+import { twinSparrowModelChoices } from "../models.ts";
 import { firstLine, previewOutput, type HistoryEntry, type HostEvent, type TurnUsage } from "../events.ts";
 import { describeTool } from "../tools.ts";
 import { resultText, TurnLedger } from "./ledger.ts";
@@ -174,6 +175,9 @@ export class TwinSparrowNormalizer {
   private acceptResponse(line: Obj): HostEvent[] {
     if (line.success === false) {
       return [{ type: "error", session: this.session, message: `${str(line.command) ?? "command"}: ${str(line.error) ?? "failed"}` }];
+    }
+    if (line.command === "get_available_models") {
+      return [{ type: "models", session: this.session, models: twinSparrowModelChoices(obj(line.data)?.models), error: null }];
     }
     if (line.command === "get_messages") {
       const messages = obj(line.data)?.messages;

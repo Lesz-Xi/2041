@@ -22,6 +22,8 @@ struct iTermChatRecord: Codable, Equatable {
     var resume: String?
     /// The model the chat asks for; nil for the agent's own default.
     var model: String?
+    /// The effort it runs at (the model card); nil for the model's default.
+    var effort: String?
     /// What the sidebar calls it: the first request, on one line.
     var title: String?
     /// When it last did something: a request, or a turn's end.
@@ -66,15 +68,31 @@ final class iTermChatStore: NSObject {
               record.id == id,
               agents.contains(record.agent),
               record.cwd.hasPrefix("/"),
-              record.model.map(isModelName) ?? true else {
+              record.model.map(isModelName) ?? true,
+              record.effort.map(efforts.contains) ?? true else {
             return nil
         }
         return record
     }
 
-    /// A model's name as agents write them ("gpt-6.1-terra", "claude-opus-5-5").
+    /// A model's name as agents write them ("gpt-6.1-terra", "claude-opus-5-5",
+    /// Twin-Sparrow's "openai-codex/gpt-6.3-astra").
     static func isModelName(_ name: String) -> Bool {
-        return name.range(of: #"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}\z"#, options: .regularExpression) != nil
+        return name.range(of: #"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,159}\z"#, options: .regularExpression) != nil
+    }
+
+    /// Every effort an agent names, lowest first (agent-host/src/models.ts).
+    static let efforts: Set<String> = ["off", "minimal", "low", "medium", "high", "xhigh", "max"]
+
+    /// The models last chosen for chats with `agent`, latest first, at most four.
+    static func recentModels(agent: String) -> [String] {
+        let list = iTermUserDefaults.userDefaults().stringArray(forKey: "AurelianRecentModels.\(agent)") ?? []
+        return Array(list.filter(isModelName).prefix(4))
+    }
+
+    static func noteRecentModel(_ model: String, agent: String) {
+        let list = [model] + recentModels(agent: agent).filter { $0 != model }
+        iTermUserDefaults.userDefaults().set(Array(list.prefix(4)), forKey: "AurelianRecentModels.\(agent)")
     }
 
     @discardableResult

@@ -93,6 +93,7 @@ body.is-empty .dock {
   margin-right: auto;
 }
 .composer {
+  position: relative;
   border: 1px solid var(--chat-edge);
   background: var(--chat-box);
 }
@@ -124,8 +125,166 @@ body.is-empty .dock {
 .controls .spacer {
   flex: 1;
 }
+/* The model and effort: a button that opens the model card. */
 .controls .agent {
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
   color: var(--sb-ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: default;
+}
+.controls .agent:hover,
+.controls .agent[aria-expanded="true"] {
+  background: var(--chat-hover, rgba(127, 127, 127, 0.12));
+}
+.controls .agent:focus-visible {
+  outline: 1px solid var(--sb-ink-secondary);
+  outline-offset: 0;
+}
+.controls .agent .agent-effort {
+  margin-left: 6px;
+  color: var(--sb-ink-secondary);
+}
+
+/* ── The model card (Chief, 2026-12-16): square, hairlined, ink only ── */
+.model-card {
+  position: absolute;
+  right: 6px;
+  bottom: calc(100% + 6px);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-height: min(420px, 70vh);
+  border: 1px solid var(--chat-edge);
+  /* Opaque: the box's own colour is a tint in the dark themes. */
+  background: linear-gradient(var(--chat-box), var(--chat-box)), var(--chat-ground);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  font-size: 13px;
+}
+.model-card[hidden] {
+  display: none;
+}
+.model-card.opens-down {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+.model-search {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--chat-edge);
+  background: transparent;
+  color: var(--sb-ink);
+  font: inherit;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.model-search::placeholder {
+  color: var(--sb-ink-muted);
+}
+.model-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.model-section {
+  padding: 10px 12px 4px;
+  color: var(--sb-ink-muted);
+  font-size: 11px;
+}
+.model-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--sb-ink);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.model-row.is-active {
+  background: var(--chat-hover, rgba(127, 127, 127, 0.12));
+}
+.model-row .model-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-row[aria-selected="true"] .model-name {
+  font-weight: 600;
+}
+.model-row .model-check {
+  flex: 0 0 auto;
+}
+.model-row .model-provider {
+  flex: 0 0 auto;
+  color: var(--sb-ink-muted);
+  font-size: 11px;
+}
+.model-empty {
+  padding: 12px;
+  color: var(--sb-ink-secondary);
+}
+/* Effort: stops along a line, lowest first; the chosen one and those below in ink. */
+.model-effort {
+  flex: 0 0 auto;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--chat-edge);
+}
+.model-effort-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.model-effort-value {
+  color: var(--sb-ink-secondary);
+}
+.model-effort-stops {
+  display: flex;
+  align-items: center;
+  height: 14px;
+  background: linear-gradient(var(--chat-edge), var(--chat-edge)) center / 100% 1px no-repeat;
+}
+.model-effort-stop {
+  flex: 1 1 0;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+  position: relative;
+}
+.model-effort-stop::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: var(--chat-edge);
+}
+.model-effort-stop.is-on::before {
+  background: var(--sb-ink-secondary);
+}
+.model-effort-stop.is-current::before {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  background: var(--sb-ink);
+}
+.model-effort-stop:focus-visible {
+  outline: 1px solid var(--sb-ink-secondary);
 }
 .controls .mode {
   white-space: nowrap;

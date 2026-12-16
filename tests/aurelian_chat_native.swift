@@ -314,6 +314,17 @@ struct ChatNativeTest {
         check(iTermChatStore.save(record) && iTermChatStore.load(id)?.model == "gpt-6.1-terra", "a chat's model is kept")
         check(iTermChatStore.createChat(inDirectory: "/tmp", agent: "codex") != nil, "Codex is a chat agent")
 
+        // The model card: the models last chosen, per agent, latest first, four at most.
+        for model in ["a", "b", "c", "d", "e", "b"] {
+            iTermChatStore.noteRecentModel(model, agent: "codex")
+        }
+        check(iTermChatStore.recentModels(agent: "codex") == ["b", "e", "d", "c"], "latest first, once each, four at most")
+        check(iTermChatStore.recentModels(agent: "claude").isEmpty, "each agent its own")
+        testDefaults.set(["--flag", "ok-model"], forKey: "AurelianRecentModels.claude")
+        check(iTermChatStore.recentModels(agent: "claude") == ["ok-model"], "only models' names")
+        testDefaults.removeObject(forKey: "AurelianRecentModels.codex")
+        testDefaults.removeObject(forKey: "AurelianRecentModels.claude")
+
         // Phase 5b: a chat's title is its first request, its time its last activity.
         check(iTermChatStore.title(from: "\n  Markdown   in the\tmain view \nand more") == "Markdown in the main view", "the first line with words, spaces collapsed")
         check(iTermChatStore.title(from: "  \n\t ") == nil, "a request of spaces is no title")
@@ -361,6 +372,9 @@ struct ChatNativeTest {
         check(tamper { $0["created"] = "yesterday" } == nil, "a malformed date doesn't load")
         check(tamper { $0["model"] = "gpt-6.1-terra\n--yolo" } == nil, "a model that isn't a model's name doesn't load")
         check(tamper { $0["model"] = "claude-opus-5-5" } != nil, "a model's name loads")
+        // The model card: a Twin-Sparrow model is provider/id; an effort is a known one.
+        check(tamper { $0["model"] = "openai-codex/gpt-6.3-astra"; $0["effort"] = "xhigh" } != nil, "a Twin-Sparrow model, at an effort")
+        check(tamper { $0["effort"] = "ludicrous" } == nil, "an effort no agent names doesn't load")
         check(tamper { $0["model"] = "gpt-6.1-terra\n" } == nil, "not even a line break at its end")
         let mismatched = UUID().uuidString
         if let data = try? Data(contentsOf: file) {

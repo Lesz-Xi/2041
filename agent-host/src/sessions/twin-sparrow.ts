@@ -18,6 +18,8 @@ export interface TwinSparrowOptions {
   session: string;
   cwd: string;
   model?: string;
+  /** Twin-Sparrow's thinking level (--thinking); its own default when unset. */
+  effort?: string;
   /** A session file to continue (session.started's `resume`). */
   resume?: string;
   /** The launcher; SUMI_TWIN_SPARROW, else ~/.local/bin/tws. */
@@ -59,6 +61,9 @@ export class TwinSparrowSession implements AgentSession {
     }
     if (options.model) {
       args.push("--model", options.model);
+    }
+    if (options.effort) {
+      args.push("--thinking", options.effort);
     }
     this.child = spawn(options.command ?? twinSparrowCommand(), args, {
       cwd: options.cwd,
@@ -106,6 +111,23 @@ export class TwinSparrowSession implements AgentSession {
   history(): void {
     // Answered by a history event (TwinSparrowNormalizer.replay).
     this.send({ type: "get_messages" });
+  }
+
+  models(): void {
+    // Answered by a models event (TwinSparrowNormalizer, get_available_models).
+    this.send({ type: "get_available_models" });
+  }
+
+  setModel(model: string, effort: string | null): void {
+    // A Twin-Sparrow model is provider/id (as session.started says it).
+    const slash = model.indexOf("/");
+    if (slash > 0) {
+      this.send({ type: "set_model", provider: model.slice(0, slash), modelId: model.slice(slash + 1) });
+    }
+    if (effort) {
+      this.send({ type: "set_thinking_level", level: effort });
+    }
+    this.context.emit({ type: "model.changed", session: this.options.session, model, effort });
   }
 
   stop(): void {

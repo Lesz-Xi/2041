@@ -25,6 +25,7 @@ const factory: SessionFactory = (command, context) => {
     session: command.session,
     cwd: command.cwd,
     ...(command.model ? { model: command.model } : {}),
+    ...(command.effort ? { effort: command.effort } : {}),
     ...(command.resume ? { resume: command.resume } : {}),
   };
   if (command.agent === "twin-sparrow") {

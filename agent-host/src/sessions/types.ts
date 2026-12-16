@@ -13,6 +13,10 @@ export interface AgentSession {
   output(id: string): string | null;
   /** Emit the conversation so far as one history event. */
   history(): void;
+  /** Emit the models its agent can run, as one models event (the model card). */
+  models(): void;
+  /** Run the next turns on `model`, at `effort` when it takes one; answered with model.changed. */
+  setModel(model: string, effort: string | null): void;
   /** End the conversation and its process. */
   stop(): void;
 }

@@ -769,3 +769,98 @@ test("threads come from each agent's own code, except Twin-Sparrow's opening lin
   assert.match(code, /const HEAD_BYTES = 64 \* 1024;/, "only the opening lines");
   assert.doesNotMatch(code, /\.claude|\.codex|auth\.json|credentials|readFile\(/, "never Claude's or Codex's store, nor a sign-in, nor a whole file");
 });
+
+// ── The model card (Chief, 2026-12-16) ───────────────────────────────────
+
+const { claudeModelChoices, codexModelChoices, twinSparrowModelChoices, isModelId, EFFORTS, modelVersion } = await import(here("src/models.ts"));
+
+test("a model's version, for Twin-Sparrow's newest-first order", () => {
+  assert.deepEqual(["anthropic/claude-opus-5-5", "openai-codex/gpt-6.3-astra", "anthropic/claude-3-haiku-20240307", "anthropic/claude-3-5-sonnet-20241022",
+    "openai-codex/gpt-5.1-codex-max", "anthropic/claude-fable-5", "x/no-version"].map(modelVersion), [5.05, 6.03, 3, 3.05, 5.01, 5, 0]);
+});
+
+test("models.list and model.set are commands; a model is an id and an effort a known one", () => {
+  assert.deepEqual(parseCommand({ type: "models.list", session: "c" }), { type: "models.list", session: "c" });
+  assert.deepEqual(parseCommand({ type: "model.set", session: "c", model: "gpt-6.1-terra", effort: "low" }),
+    { type: "model.set", session: "c", model: "gpt-6.1-terra", effort: "low" });
+  assert.equal(parseCommand({ type: "model.set", session: "c", model: "openai-codex/gpt-6.3-astra" }).effort, null);
+  for (const bad of [{ model: "--yolo" }, { model: "a b" }, { model: "" }, { model: "x", effort: "extreme" }, { model: "x", effort: 3 }]) {
+    assert.equal(parseCommand({ type: "model.set", session: "c", ...bad }), null, JSON.stringify(bad));
+  }
+  assert.equal(parseCommand({ type: "session.start", session: "c", agent: "codex", cwd: "/p", effort: "xhigh" }).effort, "xhigh");
+  assert.equal(parseCommand({ type: "session.start", session: "c", agent: "codex", cwd: "/p", effort: "ludicrous" }), null);
+  assert.deepEqual(EFFORTS, ["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+  assert.ok(isModelId("claude-code/claude-opus-5-5") && isModelId("anthropic.claude-opus-4-7@v1:0") && !isModelId("-x"));
+});
+
+test("Claude's models, from its own supportedModels(): name, the efforts it takes, lowest first", () => {
+  const choices = claudeModelChoices([
+    { value: "claude-opus-5-5", displayName: "Opus 5.5", description: "Most capable", supportedEffortLevels: ["max", "low", "high", "medium", "xhigh"] },
+    { value: "claude-haiku-5-5", displayName: "Haiku 5.5", description: "Fast" },
+    { value: "--bad", displayName: "Bad" },
+  ]);
+  assert.deepEqual(choices.map((c) => [c.id, c.name, c.provider, c.efforts.join(",")]), [
+    ["claude-opus-5-5", "Opus 5.5", "Claude", "low,medium,high,xhigh,max"],
+    ["claude-haiku-5-5", "Haiku 5.5", "Claude", ""],
+  ]);
+});
+
+test("Codex's models, from model/list: ChatGPT's, not the hidden ones, with their efforts and default", () => {
+  const choices = codexModelChoices({ data: [
+    { id: "a", model: "gpt-6.3-astra", displayName: "GPT-6.3 Astra", description: "Most capable", hidden: false,
+      supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "medium" }, { reasoningEffort: "high" }, { reasoningEffort: "xhigh" }],
+      defaultReasoningEffort: "medium" },
+    { id: "t", model: "gpt-6.1-terra", displayName: "GPT-6.1 Terra", hidden: false, supportedReasoningEfforts: [], defaultReasoningEffort: "none" },
+    { id: "h", model: "gpt-internal", displayName: "Hidden", hidden: true },
+  ] });
+  assert.deepEqual(choices.map((c) => [c.id, c.provider, c.efforts.join(","), c.defaultEffort]), [
+    ["gpt-6.3-astra", "ChatGPT", "low,medium,high,xhigh", "medium"],
+    ["gpt-6.1-terra", "ChatGPT", "", null],
+  ]);
+  assert.deepEqual(codexModelChoices({ error: "x" }), []);
+});
+
+test("Twin-Sparrow's models, kept to Chief's subscriptions: Claude (anthropic, claude-code) and ChatGPT (openai-codex)", () => {
+  const choices = twinSparrowModelChoices([
+    { provider: "openai-codex", id: "gpt-6.3-astra", name: "GPT-6.3 Astra", reasoning: true },
+    { provider: "anthropic", id: "claude-opus-5-5", name: "Claude Opus 5.5", reasoning: true },
+    { provider: "claude-code", id: "claude-opus-5-5", name: "Opus 5.5 (Claude Code)", reasoning: true },
+    { provider: "anthropic", id: "claude-3-haiku-20240307", name: "Claude Haiku 3", reasoning: false },
+    { provider: "openrouter", id: "anthropic/claude-opus-4.5", name: "via OpenRouter", reasoning: true },
+    { provider: "google", id: "gemini-3.1-pro", reasoning: true },
+  ]);
+  assert.deepEqual(choices.map((c) => [c.id, c.provider, c.efforts.length]), [
+    ["openai-codex/gpt-6.3-astra", "ChatGPT", 6],
+    ["anthropic/claude-opus-5-5", "Claude", 6],
+    ["claude-code/claude-opus-5-5", "Claude", 6],
+    ["anthropic/claude-3-haiku-20240307", "Claude", 0],
+  ], "newest version first (Twin-Sparrow lists them by id, oldest first)");
+  assert.deepEqual(choices[0].efforts, ["off", "minimal", "low", "medium", "high", "xhigh"]);
+});
+
+test("each agent changes model the way it can: Claude live, Codex on its next turn, Twin-Sparrow by RPC", () => {
+  const claude = read("src/sessions/claude.ts");
+  assert.match(claude, /this\.conversation\.supportedModels\(\)\.then\(/);
+  assert.match(claude, /await this\.conversation\.setModel\(model\);\s+if \(isClaudeEffort\(effort\)\) \{\s+await this\.conversation\.applyFlagSettings\(\{ effortLevel: effort \}\);/);
+  assert.match(claude, /\.\.\.\(isClaudeEffort\(options\.effort\) \? \{ effort: options\.effort \} : \{\}\)/, "an effort Claude doesn't take isn't passed");
+  const codex = read("src/sessions/codex.ts");
+  assert.match(codex, /this\.call\("model\/list", \{\}\);/);
+  assert.match(codex, /\.\.\.\(this\.model \? \{ model: this\.model \} : \{\}\),\s+\.\.\.\(this\.effort \? \{ effort: this\.effort \} : \{\}\),/, "turn/start carries them");
+  assert.match(codex, /if \(answers === "model\/list"\) \{/);
+  const tws = read("src/sessions/twin-sparrow.ts");
+  assert.match(tws, /this\.send\(\{ type: "set_model", provider: model\.slice\(0, slash\), modelId: model\.slice\(slash \+ 1\) \}\);/);
+  assert.match(tws, /this\.send\(\{ type: "set_thinking_level", level: effort \}\);/);
+  assert.match(tws, /args\.push\("--thinking", options\.effort\);/, "a reopened chat keeps its effort");
+  assert.match(read("src/normalize/twin-sparrow.ts"), /if \(line\.command === "get_available_models"\) \{\s+return \[\{ type: "models", session: this\.session, models: twinSparrowModelChoices\(obj\(line\.data\)\?\.models\), error: null \}\];/);
+});
+
+test("the host passes models.list and model.set to the conversation", () => {
+  const calls = [];
+  const fake = { prompt() {}, abort() {}, answer() {}, output() { return null; }, history() {}, stop() {},
+    models() { calls.push(["models"]); }, setModel(model, effort) { calls.push(["setModel", model, effort]); } };
+  const host = new Host(() => fake, () => {}, () => {});
+  host.handle({ type: "session.start", session: "c", agent: "codex", cwd: "/p" });
+  host.handle({ type: "models.list", session: "c" });
+  host.handle({ type: "model.set", session: "c", model: "gpt-6.1-terra", effort: "high" });
+  assert.deepEqual(calls, [["models"], ["setModel", "gpt-6.1-terra", "high"]]);
+});
