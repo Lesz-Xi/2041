@@ -2,7 +2,7 @@
 
 Date: 2026-12-16
 
-Status: a proposal for Chief to decide. Nothing is built. Phase 0 measures, and Phase 1 is a spike with a kill criterion; everything after it waits on that result.
+Status: Chief decided the direction on 2026-12-16 (§5): no Electron yet. Sumi's interface becomes one web page per window behind one typed bridge, still hosted natively, with iTerm2 as the terminal; Electron waits behind three triggers. Phase 0 is measured (§6). It found that WebKit isn't where the weight is: idle agent sessions are, and the iTerm2 machinery each chat tab is built from. Nothing else is built.
 
 Asked by Chief: "turn our Sumi application into an Electron architecture (same from Conductor, which is less heavy, responsive and such) without losing the quality and aesthetic theme of our Sumi."
 
@@ -144,7 +144,7 @@ One PR each. Phase 1 decides whether Phases 2 to 5 happen.
   - key-to-glyph latency in a terminal;
   - CPU while idle and while an agent streams.
 - Conductor is measured the same way, for reference.
-- **Accepted when:** the numbers and how they were taken are in this document.
+- **Accepted when:** the numbers and how they were taken are in this document. **Done: §6.**
 
 ### Phase 1: the spike (time-boxed; may be thrown away)
 
@@ -191,3 +191,127 @@ One PR each. Phase 1 decides whether Phases 2 to 5 happen.
 2. **The cut list** in §1: which iTerm2 features you would miss.
 3. **Where it lives:** a folder in this repo during the spike, then either this repo or a new one.
 4. **The renderer:** plain TypeScript as today, or React if the window grows past what modules carry.
+
+---
+
+## 5. Decided by Chief (2026-12-16)
+
+After the tradeoff brief, Chief agreed: the spec chose the right shape (one web app per window, with native code only where the Mac does it better), but the host came too soon.
+
+- **One page per window** draws Sumi's interface: chat, sidebar, Document and Settings, mounted as modules (§2.2). It sits behind one typed bridge, `window.sumi.*`, with an adapter for each host: WebKit's message handlers today, Electron's bridge if it is ever chosen.
+- **Product logic moves to TypeScript**, in the page or the agent host. Swift keeps only what the Mac must do: windows, the terminal, shells, files, the Dock and notifications.
+- **The terminal stays iTerm2**, coloured from `tokens.css`.
+- **Electron waits behind three triggers**, any one of which reopens it:
+  1. one page per window still misses the targets;
+  2. Chief decides the iTerm2 fork itself is the burden;
+  3. Sumi needs to run somewhere other than a Mac.
+
+  Phase 1, the spike, stays as written for that case.
+
+## 6. Phase 0, measured (2026-12-16)
+
+**In one line:** Sumi's interface is already lighter than Conductor's, and WebKit isn't where its weight is. The weight is the agent session every open chat starts, and the iTerm2 terminal session each chat tab is built as.
+
+### How it was measured
+
+- **The build:** a Development build of `main` plus the probe below. Every run was a separate instance on its own suite (`-suite sumi-check -NSAppSleepDisabled YES`), launched in the background, never activated, and removed afterwards.
+- **The probe:** `iTermSumiTiming` (`sources/Browser/Chat/iTermSumiTiming.swift`). It is off unless a launch's own arguments carry `-SumiTimingLog <file>`. Then it writes wall-clock marks:
+  - `app.launched`;
+  - `chat.asked`, when `notifyutil -p sumi.timing.<pid>.newchat` asks for a chat through the menu's own action, as ⌘T does, without the keyboard;
+  - `chat.page`, when the chat's page handler is made;
+  - `chat.ready`, when the page's script has run;
+  - `chat.booted`, when the boot call has been applied, at which point the chat can be typed in;
+  - `chat.painted`, two frames later. If the window can't be seen, no frame comes, and the mark gives up after 2 s and says so.
+- **The tool:** `tools/sumi-measure.swift` reads from outside and changes nothing.
+  - `launch` opens the app and times its first window.
+  - `family` lists every process an app answers for: what macOS holds it responsible for (WebKit's and Electron's helpers) and its descendants (the agent host and its agents). It reports each one's footprint (the memory Activity Monitor shows) and its CPU over a window of time.
+- **Profiles** came from `sample`, attached before the chat was asked for.
+- **The workload** is the acceptance test's, with no chat working: one window holding three chats in a plain folder, two terminals and one Document, plus the sidebar.
+
+### New chat, from asking to a chat you can type in
+
+| From the request to… | Median | Range (n = 10) |
+|---|---|---|
+| the page handler exists (native work) | **383 ms** | 326–759 |
+| the page's script has run | 470 ms | 419–890 |
+| **booted: the chat can be typed in** | **490 ms** | 435–907 |
+| painted (the 7 samples whose window could be seen) | 525 ms | 465–571 |
+
+- **Split by stage:**
+  - native work before the page exists: 383 ms (78%);
+  - WebKit loading and running the page: 88 ms;
+  - applying the boot: 17 ms;
+  - the first frame: 36 ms.
+- **Where the native time goes.** One new chat was profiled. Sampling slows the app, so these are shares of 399 ms of main-thread work:
+  - **~29%, turning call stacks into text for logging.** `-[PTYSession setIsDivorced:withDecree:]` and `ProfileModel` format `[NSThread callStackSymbols]` on every profile change, and `backtrace_symbols` → `dladdr` is the cost. iTerm2 does this unconditionally. A release build with fewer symbols may pay less; that wasn't measured.
+  - **~47%, iTerm2's tab machinery around a chat.** A chat tab is a full terminal session whose content happens to be a browser. Opening one resizes split views and a terminal grid (`VT100Screen setSize:`), creates a Metal renderer, loads a find view from a nib, and runs `updateWorkspaceRail` three times.
+  - **~11%, iTerm2's own browser scripts.** The find and copy-mode scripts are prepared from templates for every chat's web view.
+
+### Memory, with the workload open and idle (20 s to settle; CPU over 10 s)
+
+| Part | Processes | Footprint | Share | CPU |
+|---|---|---|---|---|
+| **3 agent sessions** (Twin-Sparrow `pi`, each with its own MCP servers: `rea`, `reducto` via `uv` and Python, `paper`) | 15 | 1,516 MB | 72% | ~0% |
+| App (iTerm2 and Sumi's native code) | 1 | 405 MB | 19% | 8.3% |
+| WebKit: 4 pages, plus GPU and network | 6 | 122 MB | 6% | 1.3% |
+| Agent host | 1 | 35 MB | 2% | 0% |
+| Others (shells, helpers) | 7 | 33 MB | 2% | 0% |
+| **Total** | **30** | **2,111 MB** | | |
+
+- **Every chat whose page opens starts its agent at once,** with every configured MCP server, even when no message is ever sent. That's the `startIfNeeded()` in the chat handler's `ready()`.
+  - One session cost 505–725 MB across three readings; under memory pressure Node gives memory back between readings.
+  - A closed chat's agent ended about 4 s later, every time (8 of 8).
+- **Restored tabs load lazily.** After a restart the same window had all 6 tabs, but only the selected chat had loaded, with one agent. The instance held 1,373 MB:
+  - the agent session, 725 MB (53%);
+  - the app, 478 MB (35%);
+  - WebKit, 95 MB (7%).
+- **WebKit stays small.** Each chat page's content process held about 25–50 MB, and the shared GPU and network processes about 25 MB.
+- **The app process's own CPU was 8.3% while idle with its window in view,** and 1.3% when it couldn't be seen. That is worth a look, and wasn't followed up here.
+
+### Startup, restoring the workload (warm; n = 2)
+
+| From the process starting to… | Run 1 | Run 2 |
+|---|---|---|
+| the app finished launching | 814 ms | 886 ms |
+| its window exists | 996 ms | 1,057 ms |
+| the restored chat's page exists | 2,538 ms | 2,741 ms |
+| **that chat can be typed in** | **2,679 ms** | **2,911 ms** |
+
+- **An unexplained gap.** About 1.6 s passes between the window appearing and the chat's page being made. It wasn't profiled.
+- **No window on a fresh launch.** A fresh suite launched in the background opens no window at all.
+
+### Conductor, for reference
+
+Measured at the same hour with the same tool. It runs its own workload, this session included, and couldn't be relaunched, so it isn't a like-for-like comparison.
+
+- **Total:** 3,818 MB in 34 processes.
+- **Interface:** 1,322 MB:
+  - Chromium's renderer, 1,067 MB (it held 1,402 MB an hour earlier, and 732 MB in the morning, §0);
+  - GPU, 114 MB;
+  - main, 115 MB.
+- **Server and runtime:** 698 MB.
+- **Agents and their tools:** 1,798 MB.
+
+Sumi's interface for the workload (the app plus WebKit) is **527 MB**, against Conductor's **1,322 MB**.
+
+### What it means for the decision
+
+- **Fact:** WebKit is 6–7% of Sumi's memory and about a quarter of new-chat latency (the page loading, the boot and the first frame: 141 of 525 ms). Most of Sumi's weight is elsewhere:
+  - idle agent sessions, 53–72% of its memory;
+  - native work before a chat's page exists, 78% of new-chat latency.
+- **Inference:** one page per window would save about 25–50 MB and under ~100 ms per chat. That is real, but it isn't where "heavy" comes from. An Electron Sumi would hold more for its interface, not less (Conductor's renderer alone is 0.7–1.4 GB). Any host would run the same agents.
+- **Not measured:**
+  - a chat working (no model was run);
+  - key-to-glyph latency in a terminal (the terminal stays iTerm2);
+  - a truly cold start (no cache purge);
+  - a release build.
+
+### Next, ranked by what it gains for what it costs
+
+1. **Start a chat's agent when the chat needs it:** its first message, the model card, or a conversation already running. Not merely because its page opened. This saves about 0.5–0.7 GB per idle chat. *Chief to decide:* the agent's card then appears with the first message instead of on opening.
+2. **Stop formatting call stacks on every profile change.** Keep the addresses, and turn them into text only when a decree is printed. A small diff in iTerm2's own code, saving about 30% of the native new-chat time in this build.
+3. **A lighter chat tab:** no Metal renderer, no terminal grid resize and no find view for a Sumi page, and one rail update instead of three. Taken further, a chat tab that isn't a terminal session is the native form of what Electron would have bought.
+4. **Then measure again,** with the same probe and tool, and decide on one page per window by those numbers.
+
+Not yet built: these are proposals.
+

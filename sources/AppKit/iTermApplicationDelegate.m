@@ -1466,6 +1466,8 @@ void TurnOnDebugLoggingAutomatically(void) {
                                     window:nil];
     }
     DLog(@"didFinishLaunching");
+    // Phase 0's timing probe: does nothing unless launched with -SumiTimingLog.
+    [iTermSumiTiming start];
 
     [iTermLaunchExperienceController applicationDidFinishLaunching];
     [[iTermLaunchServices sharedInstance] registerForiTerm2Scheme];

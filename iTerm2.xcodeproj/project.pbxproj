@@ -3961,6 +3961,7 @@
 		A6F1CHT00000000000000110 /* iTermBrowserChatPageHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000010 /* iTermBrowserChatPageHandler.swift */; };
 		A6F1CHT00000000000000114 /* iTermChatAgents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000014 /* iTermChatAgents.swift */; };
 		A6F1CHT00000000000000116 /* iTermNewTabKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000016 /* iTermNewTabKind.swift */; };
+		A6F1TIM00000000000000101 /* iTermSumiTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1TIM00000000000000001 /* iTermSumiTiming.swift */; };
 		A6F1CHT00000000000000117 /* iTermOutsideThreads.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000017 /* iTermOutsideThreads.swift */; };
 		A6F1CHT00000000000000111 /* src in Copy agent host */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000011 /* src */; };
 		A6F1CHT00000000000000112 /* twin-sparrow in Copy agent host */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000012 /* twin-sparrow */; };
@@ -5868,6 +5869,7 @@
 		A6F1CHT00000000000000010 /* iTermBrowserChatPageHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermBrowserChatPageHandler.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000014 /* iTermChatAgents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermChatAgents.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000016 /* iTermNewTabKind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermNewTabKind.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1TIM00000000000000001 /* iTermSumiTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermSumiTiming.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000017 /* iTermOutsideThreads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermOutsideThreads.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000011 /* src */ = {isa = PBXFileReference; lastKnownFileType = folder; name = src; path = "agent-host/src"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000012 /* twin-sparrow */ = {isa = PBXFileReference; lastKnownFileType = folder; name = twin-sparrow; path = "agent-host/twin-sparrow"; sourceTree = SOURCE_ROOT; };
@@ -15908,6 +15910,7 @@
 				A6F1CHT00000000000000010 /* iTermBrowserChatPageHandler.swift */,
 				A6F1CHT00000000000000014 /* iTermChatAgents.swift */,
 				A6F1CHT00000000000000016 /* iTermNewTabKind.swift */,
+				A6F1TIM00000000000000001 /* iTermSumiTiming.swift */,
 				A6F1CHT00000000000000017 /* iTermOutsideThreads.swift */,
 				A6F1CHT00000000000000011 /* src */,
 				A6F1CHT00000000000000012 /* twin-sparrow */,
@@ -20931,6 +20934,7 @@
 				A6F1CHT00000000000000110 /* iTermBrowserChatPageHandler.swift in Sources */,
 				A6F1CHT00000000000000114 /* iTermChatAgents.swift in Sources */,
 				A6F1CHT00000000000000116 /* iTermNewTabKind.swift in Sources */,
+				A6F1TIM00000000000000101 /* iTermSumiTiming.swift in Sources */,
 				A6F1CHT00000000000000117 /* iTermOutsideThreads.swift in Sources */,
 				A6F1CRE00000000000000108 /* iTermCreateBriefStore.swift in Sources */,
 				A6F1CRE00000000000000109 /* iTermCreateLaunchCommand.swift in Sources */,
