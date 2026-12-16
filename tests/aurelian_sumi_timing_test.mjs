@@ -21,6 +21,10 @@ test("the timing probe is off unless this launch asks for it", () => {
   // Asking for a chat takes the menu's own path; closing one takes ⌘W's.
   assert.match(probe, /NSApp\.sendAction\(Selector\(\("newChat:"\)\), to: nil, from: nil\)/);
   assert.match(probe, /"sumi\.timing\.\\\(getpid\(\)\)\.closetab"[^]*currentTerminal\?\.closeCurrentTab\(nil\)/);
+  // The one-page spike: a new chat loaded into the current tab's running page.
+  assert.match(probe, /"sumi\.timing\.\\\(getpid\(\)\)\.reusechat"[^]*browser\.loadURL\(url\)/);
+  // All three are registered only after the guard that keeps the probe off.
+  assert.ok(probe.indexOf("guard let logPath else") < probe.indexOf(".reusechat"));
 });
 
 test("the probe marks a chat on its way to being typed in", () => {

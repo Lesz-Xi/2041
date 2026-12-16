@@ -360,3 +360,45 @@ Sumi's interface for the workload (the app plus WebKit) is **527 MB**, against C
 
 Not yet built: these are proposals.
 
+
+## 7. One page per window: the spike, and the plan
+
+### The spike (2026-12-16)
+
+The probe's `reusechat` makes a new chat and loads it into the current chat tab's web view, whose content process is already running. That is a chat in a page that exists. The same instance alternated it with a new chat in a new tab, 8 of each:
+
+| From asking to… | New tab (new process) | Same page (running process) |
+|---|---|---|
+| the page handler exists | 168 ms | **5 ms** |
+| the chat can be typed in | 209 ms | **70 ms** |
+| a frame is drawn | 237 ms | **101 ms** |
+
+- **Fact:** about two-thirds of a new chat's wait is its tab's own page and process.
+- **Inference:** mounting a chat into a loaded page would be faster than 70 ms, since this still reloads the whole page (markdown-it, the inline font, every script). But a new tab's own iTerm2 work comes on top. A realistic target for ⌘T to typeable is about 100 ms (275 ms today).
+- **Memory:** one content process per window instead of one per chat, which saves about 25–50 MB for each chat after the first.
+
+### The plan
+
+One PR per stage, each measured with the probe, as above.
+
+1. **The page, mountable.**
+   - `sumiChatView()` becomes `mountChat(root, bridge)`. Its 13 ids become parts found inside `root`; the `body` and `html` classes it sets become classes on `root`; the CSS's 19 document-level rules are scoped to the chat's root.
+   - The single-chat page mounts one chat and keeps `window.SumiChat` as it is, so nothing native changes.
+   - **Acceptance:** captures of a chat, before and after, show no difference a person would point at, papers included. Every test passes.
+2. **One typed bridge.**
+   - A `SumiBridge` interface (`post(action)`, and the calls the page receives) with a WebKit adapter.
+   - Every message names its chat and carries that chat's secret. The native side routes each message by chat to its handler.
+   - Still one chat per page.
+3. **One page per window.**
+   - Each window owns one page in one web view, and the chats in its tabs mount into it.
+   - Selecting a chat tab moves that web view into the tab and shows its chat. Hidden chats stay mounted, so they keep their scroll and drafts, up to a limit, past which the least recent is unmounted.
+   - A chat tab stops making a web view of its own.
+   - **Kill criterion:** ⌘T to typeable ≤ ~100 ms, and memory for each extra chat ≤ ~10 MB. If not, stage 3 is reverted. Stages 1–2 stay, because Electron or any other host needs them too.
+4. **The sidebar and Document tabs join the page.** Only once stage 3 holds.
+
+### Risks, named before building
+
+- **One crash blanks a window.** A page that crashes blanks every chat in its window, where today it blanks one. Recovery reloads the page and remounts the chats; their state is in the agent host and on disk.
+- **One origin.** Chats in one page share an origin, so one chat's script could post as another. Every chat is Sumi's own code drawing agent output through the sanitising Markdown renderer. Per-chat secrets keep messages honest, though not against a script that already runs in the page. This is the trade for one process.
+- **Moving the web view.** Moving a web view between tabs must keep focus, IME composition, find and the scroll position. Stage 3 checks each.
+- **Restoration and the sidebar's tab rows** must not change. Tabs stay iTerm2 tabs, and only their content is shared.

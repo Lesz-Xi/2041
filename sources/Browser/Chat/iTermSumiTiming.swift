@@ -11,7 +11,10 @@
 //  ⌘T does, through the menu's action, without the app having the keyboard.
 //  `…closetab` closes the current window's current tab as ⌘W does: closing
 //  from a debugger leaves what it autoreleased in a pool that never drains,
-//  which looks like a leak (Phase 0's follow-ups found this).
+//  which looks like a leak (Phase 0's follow-ups found this). `…reusechat`
+//  makes a new chat and loads it into the current tab's web view, whose web
+//  content process is already running: what a chat costs in a page that
+//  exists, for the one-page-per-window decision (§5).
 //
 
 import AppKit
@@ -33,6 +36,7 @@ final class iTermSumiTiming: NSObject {
     private static var handle: FileHandle?
     private static var token: Int32 = 0
     private static var closeToken: Int32 = 0
+    private static var reuseToken: Int32 = 0
 
     @objc static var enabled: Bool {
         logPath != nil
@@ -57,6 +61,18 @@ final class iTermSumiTiming: NSObject {
         notify_register_dispatch("sumi.timing.\(getpid()).closetab", &closeToken, DispatchQueue.main) { _ in
             mark("tab.close")
             iTermController.sharedInstance()?.currentTerminal?.closeCurrentTab(nil)
+        }
+        notify_register_dispatch("sumi.timing.\(getpid()).reusechat", &reuseToken, DispatchQueue.main) { _ in
+            mark("chat.asked", detail: "reuse")
+            guard let terminal = iTermController.sharedInstance()?.currentTerminal,
+                  let browser = terminal.currentSession()?.view?.browserViewController,
+                  let chatID = iTermChatStore.createChat(inDirectory: terminal.directoryForNewChat(),
+                                                         agent: iTermNewTabKind.agentForNewChat()),
+                  let url = iTermSumiPages.chatURLString(forID: chatID) else {
+                mark("chat.reuse-failed")
+                return
+            }
+            browser.loadURL(url)
         }
     }
 
