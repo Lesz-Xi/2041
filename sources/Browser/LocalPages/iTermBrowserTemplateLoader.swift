@@ -19,15 +19,37 @@ class iTermBrowserTemplateLoader: NSObject {
     static func loadTemplate(named templateName: String,
                              type: String,
                              substitutions: [String: String] = [:]) -> String {
+        return substitute(expandedTemplate(named: templateName, type: type), substitutions: substitutions)
+    }
+
+    // Bundle files don't change while the app runs, so a template's shared
+    // part (the common CSS and its includes) is expanded once per file. Only
+    // the {{KEY}} substitutions, such as a session's secret, are made on every
+    // call: re-expanding was most of the cost of each Sumi page's find and
+    // copy-mode scripts (Phase 0, docs/plans/2026-12-16-sumi-electron.md §6).
+    private static let expandedLock = NSLock()
+    nonisolated(unsafe) private static var expanded: [String: String] = [:]
+
+    private static func expandedTemplate(named templateName: String, type: String) -> String {
+        let key = templateName + "." + type
+        expandedLock.lock()
+        let cached = expanded[key]
+        expandedLock.unlock()
+        if let cached {
+            return cached
+        }
         guard let path = Bundle.main.path(forResource: templateName, ofType: type),
               let template = try? String(contentsOfFile: path) else {
             it_fatalError(templateName)
         }
-        
-        return performSubstitutions(template: template, substitutions: substitutions)
+        let result = expandShared(template: template)
+        expandedLock.lock()
+        expanded[key] = result
+        expandedLock.unlock()
+        return result
     }
-    
-    private static func performSubstitutions(template: String, substitutions: [String: String]) -> String {
+
+    private static func expandShared(template: String) -> String {
         var result = template
         
         // Replace {{COMMON_CSS}} with the actual CSS content
@@ -65,6 +87,11 @@ class iTermBrowserTemplateLoader: NSObject {
             }
         }
         
+        return result
+    }
+
+    private static func substitute(_ template: String, substitutions: [String: String]) -> String {
+        var result = template
         // Replace all other {{KEY}} substitutions
         for (key, value) in substitutions {
             let placeholder = "{{\(key)}}"

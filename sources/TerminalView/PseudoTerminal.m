@@ -628,6 +628,9 @@ static void iTermWorkspaceLaunchSettleRoomToken(NSString *token, PTYSession *ses
     iTermWorkspaceController *_workspaceController;
     NSMutableArray<NSTabViewItem *> *_workspaceDetachedTabViewItems;
     BOOL _workspaceApplyingTabProjection;
+    // A new tab is announced as it will be inserted, as it is, and as it is
+    // selected: the rail is updated once, on the next turn (Phase 0, §6).
+    BOOL _workspaceRailUpdateScheduled;
     NSUInteger _pendingCurrentSessionFirstResponderRetries;
 
 }
@@ -7796,7 +7799,11 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     [_contentView setCurrentSessionAlpha:self.currentSession.textview.transparencyAlpha];
     if (!_workspaceApplyingTabProjection) {
         [_workspaceController noteTabSelected:tab];
-        [self updateWorkspaceRail];
+        if (!_workspaceRailUpdateScheduled) {
+            // A tab chosen by itself updates at once; a new one's selection
+            // is covered by the update its insertion scheduled.
+            [self updateWorkspaceRail];
+        }
         [_contentView restoreWorkspaceSidecarFromExpandedModeForTerminalTabSelection];
         // Choosing a terminal tab means looking at it: the Library, the brief and Settings step aside.
         [_contentView hideWorkspaceLibrary];
@@ -7948,7 +7955,7 @@ hidingToolbeltShouldResizeWindow:(BOOL)hidingToolbeltShouldResizeWindow
     theTab.delegate = self;
     if (!_workspaceApplyingTabProjection) {
         [_workspaceController noteTabInserted:theTab];
-        [self updateWorkspaceRail];
+        [self scheduleWorkspaceRailUpdate];
     }
 #if BETA
     [self sanityCheckTabGUIDs];
@@ -10773,6 +10780,18 @@ static const NSUInteger kAurelianRecentsOrderLimit = 500;
     for (PseudoTerminal *terminal in [[iTermController sharedInstance] terminals]) {
         [terminal updateWorkspaceSidebarLists];
     }
+}
+
+- (void)scheduleWorkspaceRailUpdate {
+    if (_workspaceRailUpdateScheduled) {
+        return;
+    }
+    _workspaceRailUpdateScheduled = YES;
+    // The block retains self until it runs (this file is not ARC).
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self->_workspaceRailUpdateScheduled = NO;
+        [self updateWorkspaceRail];
+    });
 }
 
 - (void)scheduleWorkspaceSidebarListsRefresh {
@@ -17702,7 +17721,7 @@ static BOOL iTermApproximatelyEqualRects(NSRect lhs, NSRect rhs, double epsilon)
         if (_automaticallySelectNewTabs || _contentView.tabView.tabViewItems.count == 1) {
             [_contentView.tabView selectTabViewItemAtIndex:safeIndex];
         }
-        [self updateWorkspaceRail];
+        [self scheduleWorkspaceRailUpdate];
         [self scheduleWorkspaceSidebarListsRefresh];
         if (self.windowInitialized && !_restoringWindow) {
             if (self.tabs.count == 1) {

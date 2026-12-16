@@ -57,3 +57,25 @@ test("a profile change logs return addresses, not symbols (Phase 0, next step 2)
   assert.match(model, /Replace bookmark at index %@ \(%@\) with %@\\n%@",[^;]*\[NSThread it_callStackAddresses\]\]\];/);
   assert.doesNotMatch(model, /callStackSymbols/);
 });
+
+test("a lighter chat tab: one rail update, no Metal, templates expanded once (Phase 0, next step 3)", () => {
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  // 3a: will-insert and inserted schedule one update; a selection during an
+  // insertion is covered by it, and a tab chosen by itself updates at once.
+  assert.match(pseudo, /- \(void\)scheduleWorkspaceRailUpdate \{\s+if \(_workspaceRailUpdateScheduled\) \{\s+return;\s+\}\s+_workspaceRailUpdateScheduled = YES;/);
+  assert.match(pseudo, /\[_workspaceController noteTabInserted:theTab\];\s+\[self scheduleWorkspaceRailUpdate\];/);
+  assert.match(pseudo, /\[_workspaceController noteTabSelected:tab\];\s+if \(!_workspaceRailUpdateScheduled\) \{\s+(\/\/[^\n]*\n\s+)*\[self updateWorkspaceRail\];/);
+  const insert = pseudo.slice(pseudo.indexOf("- (void)insertTab:(PTYTab*)aTab atIndex:(int)anIndex"), pseudo.indexOf("[self scheduleWorkspaceSidebarListsRefresh];", pseudo.indexOf("- (void)insertTab:(PTYTab*)aTab atIndex:(int)anIndex")));
+  assert.match(insert, /\[self scheduleWorkspaceRailUpdate\];/);
+  assert.doesNotMatch(insert, /\[self updateWorkspaceRail\]/);
+  // 3b: a browser profile is refused Metal before its session becomes a browser.
+  assert.match(read("sources/PTYSession/PTYSession.m"), /if \(_view\.isBrowser \|\| \[self\.profile profileIsBrowser\]\) \{\s+if \(reason\) \{\s+\*reason = iTermMetalUnavailableReasonNotATerminal;/);
+  // 3c: a template's shared part is expanded once per file; keys every call.
+  const loader = read("sources/Browser/LocalPages/iTermBrowserTemplateLoader.swift");
+  assert.match(loader, /return substitute\(expandedTemplate\(named: templateName, type: type\), substitutions: substitutions\)/);
+  assert.match(loader, /private static func expandedTemplate[^]*expandedLock\.lock\(\)[^]*if let cached \{\s+return cached/);
+  const shared = loader.slice(loader.indexOf("private static func expandShared"), loader.indexOf("private static func substitute"));
+  assert.match(shared, /COMMON_CSS/);
+  assert.match(shared, /INCLUDE/);
+  assert.doesNotMatch(shared, /for \(key, value\) in substitutions/, "a session's keys are never cached");
+});
