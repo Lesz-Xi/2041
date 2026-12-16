@@ -485,6 +485,13 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 // A new window showing a new chat, for ⌘T with no window open.
 + (void)openChatInNewWindowInDirectory:(NSString *)directory agent:(NSString *)agent;
 - (void)openTerminalTabInDirectory:(NSString *)directory typing:(nullable NSString *)text NS_SWIFT_NAME(openTerminalTab(inDirectory:typing:));
+// Settings, open at `page` (a Settings page's id): a chat's Connect your tools
+// opens Plugins & MCP.
+- (void)showWorkspaceSettingsAtPage:(NSString *)page NS_SWIFT_NAME(showWorkspaceSettings(atPage:));
+// A Document tab's Ask about this document (plan 2026-12-15 §1): the document
+// as an @mention in a chat's message box, not sent. The chat is the newest this
+// window shows in a folder holding the document, or a new one.
+- (void)askAboutDocumentAtPath:(NSString *)path NS_SWIFT_NAME(askAboutDocument(atPath:));
 // A chat page's state, said as an agent in a terminal says it (OSC 21337):
 // "Waiting", "Working", "Idle" or "Failed", with a one-line detail. Every
 // session in this window showing that page carries it to its sidebar mark,

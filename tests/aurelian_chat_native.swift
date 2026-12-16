@@ -70,6 +70,7 @@ struct ChatNativeTest {
         store()
         agents()
         papers()
+        asks()
         newTabs()
         outsideThreads()
         print("\(passes) passed, \(failures) failed")
@@ -363,6 +364,37 @@ struct ChatNativeTest {
         check(iTermChatStore.chatPaper() == "stipple", "a stored value that isn't a paper reads as the default")
         check(iTermChatStore.papers == ["none", "stipple", "felt", "washi", "inkstone"], "none first")
         check(iTermChatStore.papers.map(iTermChatStore.paperTitle) == ["None", "Stipple", "Felt", "Washi", "Inkstone"], "their names")
+    }
+
+    // MARK: - Ask about this document (Phase 7b)
+
+    static func asks() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("aurelian-ask-test-\(UUID().uuidString)", isDirectory: true)
+        iTermChatStore.directoryOverride = directory
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            iTermChatStore.directoryOverride = nil
+        }
+        // A draft waits for its chat's page, once.
+        iTermChatStore.setDraft("@a.md ", forChatID: "X")
+        check(iTermChatStore.takeDraft(forChatID: "X") == "@a.md " && iTermChatStore.takeDraft(forChatID: "X") == nil, "taken once")
+
+        let older = iTermChatStore.createChat(inDirectory: "/work/site", agent: "claude", resume: nil, title: nil,
+                                              updated: Date(timeIntervalSince1970: 100))!
+        let newer = iTermChatStore.createChat(inDirectory: "/work/site", agent: "codex", resume: nil, title: nil,
+                                              updated: Date(timeIntervalSince1970: 200))!
+        let elsewhere = iTermChatStore.createChat(inDirectory: "/other", agent: "codex")!
+        let ask = iTermChatStore.askAboutDocument("/work/site/docs/plan.md", openChatIDs: [older, elsewhere, newer], projectPaths: ["/work"])
+        check(ask["chat"] == newer, "the newest open chat whose folder holds the document")
+        check(ask["draft"] == "@docs/plan.md ", "the document from that chat's folder")
+        let fresh = iTermChatStore.askAboutDocument("/work/site/docs/plan.md", openChatIDs: [elsewhere], projectPaths: ["/work", "/work/site"])
+        check(fresh["chat"] == nil && fresh["folder"] == "/work/site", "no such chat: a new one in the deepest project holding it")
+        check(fresh["draft"] == "@docs/plan.md ", "and the document from there")
+        let loose = iTermChatStore.askAboutDocument("/tmp/notes/My File.md", openChatIDs: [], projectPaths: ["/work"])
+        check(loose["folder"] == "/tmp/notes" && loose["draft"] == "@\"My File.md\" ", "no project: its own folder; a space is quoted")
+        check(iTermChatStore.askAboutDocument("/work/sitemap.md", openChatIDs: [newer], projectPaths: [])["chat"] == nil,
+              "a folder holds a document only below it, not beside it")
     }
 
     // MARK: - The record

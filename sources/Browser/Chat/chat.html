@@ -60,7 +60,11 @@
           <button type="button" class="send" id="sumi-send" aria-label="Send" disabled>&#8593;</button>
         </div>
       </div>
-      <div class="place" id="sumi-place"></div>
+      <div class="place-row">
+        <button type="button" class="place" id="sumi-place" aria-haspopup="menu" aria-expanded="false" disabled></button>
+        <button type="button" class="connect" id="sumi-connect" hidden>Connect your tools</button>
+        <div class="place-menu" id="sumi-place-menu" role="menu" aria-label="Where this chat runs" hidden></div>
+      </div>
     </footer>
     <script nonce="{{NONCE}}">
 {{INCLUDE:markdown-it.min.js}}

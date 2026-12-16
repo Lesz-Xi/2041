@@ -121,7 +121,7 @@ test("the chat wears its paper in full before the first message, and a trace of 
   assert.match(handler, /"theme": iTermWorkspaceSettingsPageTheme\(\),\s*"paper": iTermChatStore\.chatPaper\(\),/);
   assert.match(handler, /let names = \[Notification\.Name\("iTermWorkspaceChromeThemeDidChangeNotification"\), iTermChatStore\.paperDidChangeNotification\]/,
     "a new theme or paper is drawn without reloading the chat");
-  assert.match(handler, /observeLooks\(\)\n\s*let folder/);
+  assert.match(handler, /observeLooks\(\)\n[\s\S]{0,240}?let folder/);
 });
 
 test("the header's needs-you mark and the bundle follow", () => {

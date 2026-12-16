@@ -104,7 +104,7 @@ test("a Claude turn: the trail, the question, the answer and the receipt", () =>
   const kinds = parts[0].items.map((item) => (item.kind === "step" ? item.toolKind : item.kind));
   assert.deepEqual(plain(kinds), ["shell", "edit", "note", "thinking", "shell"]);
   assert.equal(parts[0].items[2].text, "Always allowed in this project", "the answer stays in the trail");
-  assert.equal(M.summarize(parts[0].items), "Ran 2 commands and changed 1 file · thought for 1 s");
+  assert.equal(M.summarize(parts[0].items), "Ran 2 commands and changed notes.txt · thought for 1 s");
   const receipt = M.receipt(turn);
   assert.deepEqual(plain(receipt.changed), ["/tmp/sumi-scratch/notes.txt"]);
   assert.equal(receipt.ran, 2);
@@ -238,6 +238,26 @@ test("folded summaries read as a sentence", () => {
   );
   assert.equal(M.summarize([{ kind: "thinking", ms: 400 }]), "Thought for 1 s");
   assert.equal(M.summarize([{ kind: "note", text: "x" }]), "Worked");
+});
+
+test("a folded line names a step when it is the only one of its kind (Chief, 2026-12-16)", () => {
+  const M = model();
+  const step = (toolKind, title, target) => ({ kind: "step", toolKind, title, target });
+  // The acceptance run's turn: one command, one write, one read.
+  assert.equal(M.summarize([step("shell", "Ran", "ls"), step("edit", "Wrote", "/p/planets.md"), step("read", "Read", "/p/planets.md")]),
+    "Ran ls, changed planets.md and read planets.md");
+  assert.equal(M.summarize([step("edit", "Edited", "src/a.ts/")]), "Changed a.ts", "a file by its name, not its path");
+  // Two of a kind are counted, named or not.
+  assert.equal(M.summarize([step("shell", "Ran", "ls"), step("shell", "Ran", "pwd"), step("read", "Read", "/p/a.md")]),
+    "Ran 2 commands and read a.md");
+  // Counted, not named: a step that isn't plainly a command or a file.
+  assert.equal(M.summarize([step("shell", "Read the output of", "bash_1")]), "Ran 1 command");
+  assert.equal(M.summarize([step("read", "Listed", ".")]), "Read 1 file");
+  assert.equal(M.summarize([step("shell", "Ran", null)]), "Ran 1 command", "nothing to name");
+  assert.equal(M.summarize([step("shell", "Ran", "make\ninstall")]), "Ran 1 command", "more than one line");
+  assert.equal(M.summarize([step("shell", "Ran", `python3 -c "${"x".repeat(40)}"`)]), "Ran 1 command", "too long for the line");
+  assert.equal(M.summarize([step("search", "Searched", "TODO")]), "Searched once", "searches keep their count");
+  assert.equal(M.summarize([step("shell", "Ran", "ls"), { kind: "thinking", ms: 2000 }]), "Ran ls · thought for 2 s");
 });
 
 // ── The mark ──────────────────────────────────────────────────────────────
@@ -439,7 +459,7 @@ test("a reopened chat draws its history: requests, trails, answers, receipts", (
   const [read, refused, bang] = state.turns;
   assert.equal(read.finished.ok, true);
   const parts = M.groups(read);
-  assert.equal(M.summarize(parts[0].items), "Read 1 file · thought", "a thought without its time says only that");
+  assert.equal(M.summarize(parts[0].items), "Read plan.md · thought", "a thought without its time says only that");
   assert.match(parts[1].text, /two items: \*\*try the chat\*\*/);
   assert.equal(read.finished.ms, 5000, "the receipt's time comes from the messages, not from now");
   assert.equal(refused.finished.ok, false);
@@ -739,4 +759,63 @@ test("found in the acceptance run: a file named relative to the chat's folder op
   assert.ok(clear.length > 100);
   assert.match(clear, /\[session clearTabStatus\];/, "cleared as a session clears it, the Dock badge included");
   assert.match(read("sources/TerminalView/PseudoTerminal.h"), /- \(void\)clearSumiPageStatusForURLString:\(NSString \*\)urlString NS_SWIFT_NAME\(clearSumiPageStatus\(forURLString:\)\);/);
+});
+
+// ── Phase 7: where a new chat runs, Ask about this document, Connect your tools ──
+
+test("7a: before the first message the place row chooses this folder or a new room, made when the message goes", () => {
+  const html = read("sources/Browser/Chat/chat.html");
+  assert.match(html, /<button type="button" class="place" id="sumi-place" aria-haspopup="menu" aria-expanded="false" disabled><\/button>/);
+  assert.match(html, /<div class="place-menu" id="sumi-place-menu" role="menu" aria-label="Where this chat runs" hidden><\/div>/);
+  const ts = read("sources/Browser/Chat/chat.ts");
+  assert.match(ts, /const choosable = placeOpen && state\.turns\.length === 0 && state\.status !== "missing";/, "only before the first message");
+  assert.match(ts, /if \(!roomOption\) \{\s+post\("placeOptions"\);/, "what a room would be is asked, not assumed");
+  assert.match(ts, /post\("place", \{ place: value \}\);/);
+  assert.match(ts, /noticeEl\.textContent = state\.notice \?\? "";\s+drawPlace\(\);/, "every redraw redraws the row");
+  assert.match(ts, /roomFailed\(failure: unknown\): void \{[\s\S]*?state\.turns = \[\];[\s\S]*?input\.value = words\.join/, "a room that fails takes back the turn and gives back the words");
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /private var isNew: Bool \{\s+return record\?\.title == nil\s+\}/);
+  assert.match(handler, /if let value = message\["place"\] as\? String, value == "folder" \|\| value == "room", isNew, movingToRoom == nil \{/);
+  assert.match(handler, /if place == "room", isNew, movingToRoom == nil \{\s+moveToRoom\(thenSend: text\)/);
+  assert.match(handler, /let probe = factory\.probe\(folder: folder\)/, "probed off the main thread");
+  assert.match(handler, /factory\.makeRoom\(folder: folder, projectTitle: projectTitle, title: title, template: template\)/);
+  assert.match(handler, /iTermRoomTemplates\.defaults\.first\(where: \{ \$0\.name == "Blank" \}\)/, "no instruction before the chat's own words");
+  assert.match(handler, /iTermRoomsStore\.shared\.add\(room\)\s+if var record \{\s+record\.cwd = room\.workPath\s+record\.resume = nil/);
+  assert.match(handler, /iTermAgentHost\.shared\.send\(\["type": "session\.stop", "session": chatID\]\)/, "the agent leaves the old folder");
+  assert.match(handler, /if event\["type"\] as\? String == "session\.ended", movingToRoom != nil \{[\s\S]*?sendMovedPrompt\(\)[\s\S]*?return\s+\}/,
+    "and starts in the room once it has ended, then the message goes");
+  assert.match(handler, /call\("roomFailed", argument: \["message": "The room couldn't be made: \\\(reason\)", "text": text\]\)/);
+});
+
+test("7b: Ask about this document puts the document in a chat's box, not sent", () => {
+  assert.match(read("sources/Browser/Document/document.html"), /<button class="action" id="sumi-ask" type="button"[^>]*>Ask about this document<\/button>/);
+  assert.match(read("sources/Browser/Document/document.ts"), /askButton\.addEventListener\("click", \(\) => post\("ask"\)\);/);
+  assert.match(read("sources/Browser/Document/iTermBrowserDocumentPageHandler.swift"),
+    /case "ask":[\s\S]{0,160}\(webView\.window\?\.windowController as\? PseudoTerminal\)\?\.askAboutDocument\(atPath: path\)/);
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  const ask = pseudo.slice(pseudo.indexOf("- (void)askAboutDocumentAtPath:(NSString *)path {"), pseudo.indexOf("- (void)rootTerminalViewDidRequestToggleWorkspaceSidecar"));
+  assert.match(ask, /\[iTermChatStore askAboutDocument:path openChatIDs:open projectPaths:projects\]/);
+  assert.match(ask, /\[iTermChatStore createChatInDirectory:ask\[@"folder"\] agent:\[iTermNewTabKind agentForNewChat\]\]/);
+  assert.match(ask, /\[iTermChatStore setDraft:ask\[@"draft"\] forChatID:chatID\];\s+\[self workspaceOpenThread:chatID\];/, "put first, then shown");
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /"draft": iTermChatStore\.takeDraft\(forChatID: chatID\) \?\? NSNull\(\),/, "a new chat takes it as it boots");
+  assert.match(handler, /forName: iTermChatStore\.draftDidChangeNotification[\s\S]*?note\.userInfo\?\["chat"\] as\? String == self\.chatID/, "an open one as it is put");
+  assert.match(read("sources/Browser/Chat/chat.ts"), /input\.value = input\.value\.trim\(\) \? `\$\{input\.value\.replace\(\/\\s\+\$\/, ""\)\} \$\{text\}` : text;/,
+    "after what is already there, never over it");
+});
+
+test("7c: Connect your tools shows only while no MCP server can be used, and opens Plugins & MCP", () => {
+  assert.match(read("sources/Browser/Chat/chat.html"), /<button type="button" class="connect" id="sumi-connect" hidden>Connect your tools<\/button>/);
+  const ts = read("sources/Browser/Chat/chat.ts");
+  assert.match(ts, /connectEl\.hidden = !\(connectTools && state\.turns\.length === 0 && state\.status !== "missing"\);/, "an empty chat only");
+  assert.match(ts, /connectEl\.addEventListener\("click", \(\) => post\("connectTools"\)\);/);
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /case "connectTools":\s+terminal\?\.showWorkspaceSettings\(atPage: "plugins"\)/);
+  assert.match(handler, /"connectTools": iTermMcpSignIn\.shared\.showsConnectYourTools == true,/);
+  assert.match(handler, /iTermMcpSignIn\.shared\.refreshIfStale\(directory: record\.cwd\)/, "asked at most once a minute");
+  assert.match(handler, /forName: iTermMcpSignIn\.didChangeNotification[\s\S]*?self\?\.call\("connectTools", argument: iTermMcpSignIn\.shared\.showsConnectYourTools == true\)/,
+    "it goes when a server is signed in");
+  assert.match(read("sources/Aurelian/Settings/iTermMcpSignIn.swift"), /refreshing = false\s+statusKnown = true/);
+  assert.match(read("sources/TerminalView/PseudoTerminal.m"), /- \(void\)showWorkspaceSettingsAtPage:\(NSString \*\)page \{\s+\[self workspaceShowRailForSettings\];[\s\S]*?\[_contentView showWorkspaceSettingsAtPage:page\];/);
+  assert.match(read("sources/Browser/Chat/chat.css"), /\[data-theme="sumi"\] \.connect::after \{\s+content: " \\2192";\s+color: var\(--sb-signal\);/, "in Sumi, its way on in the one orange");
 });

@@ -12,7 +12,8 @@
  * actions to the host.
  *
  * Bridge: inbound  window.SumiChat.boot(info), .apply(events), .notice(text), .copied(),
- *                  .look({theme, paper})
+ *                  .look({theme, paper}), .draft(text), .connectTools(shown),
+ *                  .placeOptions(options), .place({folder, cwd, room}), .roomFailed({message, text})
  *         outbound window.webkit.messageHandlers[handler].postMessage({action, sessionSecret, ...})
  */
 const SumiChatModel = (() => {
@@ -451,9 +452,32 @@ const SumiChatModel = (() => {
         const m = Math.floor(s / 60);
         return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
     }
-    /** A folded group in one line: "Read 3 files and ran 2 commands · thought for 9 s". */
+    /** The titles a step has when it plainly ran a command, or read or changed a file. */
+    const NAMED_TITLES = { shell: ["Ran"], read: ["Read"], edit: ["Wrote", "Edited"] };
+    const MAX_NAME = 40;
+    /**
+     * What a step alone of its kind is called in the folded line (Chief,
+     * 2026-12-16): the command it ran, or the file it read or changed, by name.
+     * Null when it should be counted: another kind of step (reading a command's
+     * output, listing a folder), no target, more than one line, or too long.
+     */
+    function stepName(step) {
+        const titles = NAMED_TITLES[step.toolKind];
+        const target = typeof step.target === "string" ? step.target.trim() : "";
+        if (!titles || !titles.includes(step.title) || !target || /[\r\n]/.test(target)) {
+            return null;
+        }
+        const name = step.toolKind === "shell" ? target : (target.replace(/\/+$/, "").split("/").pop() ?? "");
+        return name && name.length <= MAX_NAME ? name : null;
+    }
+    /**
+     * A folded group in one line: "Read 3 files and ran 2 commands · thought
+     * for 9 s", naming a step when it is the only one of its kind: "Ran ls,
+     * changed planets.md and read planets.md".
+     */
     function summarize(items) {
         const counts = new Map();
+        const firsts = new Map();
         let thought = 0;
         let thoughts = 0;
         let timed = 0;
@@ -461,6 +485,9 @@ const SumiChatModel = (() => {
             if (item.kind === "step") {
                 const key = PHRASES[item.toolKind] ? item.toolKind : "other";
                 counts.set(key, (counts.get(key) ?? 0) + 1);
+                if (!firsts.has(key)) {
+                    firsts.set(key, item);
+                }
             }
             else if (item.kind === "thinking") {
                 thoughts += 1;
@@ -473,7 +500,9 @@ const SumiChatModel = (() => {
         const parts = [];
         for (const [kind, n] of counts) {
             const [verb, noun] = PHRASES[kind];
-            const what = kind === "search" ? (n === 1 ? "once" : `${n} times`) : `${n} ${noun}${n === 1 ? "" : "s"}`;
+            const lone = n === 1 ? firsts.get(kind) : undefined;
+            const name = lone ? stepName(lone) : null;
+            const what = name ?? (kind === "search" ? (n === 1 ? "once" : `${n} times`) : `${n} ${noun}${n === 1 ? "" : "s"}`);
             parts.push(`${verb} ${what}`);
         }
         let text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "";
@@ -517,6 +546,83 @@ function sumiChatView() {
     const agentEl = byId("sumi-agent");
     const cardEl = byId("sumi-model-card");
     const placeEl = byId("sumi-place");
+    const placeMenuEl = byId("sumi-place-menu");
+    const connectEl = byId("sumi-connect");
+    // ── Where a new chat runs, and Connect your tools (Phase 7) ──
+    /** Before the first message: this folder, or a new room made when it is sent. */
+    let place = "folder";
+    let placeOpen = false;
+    let placeMenuShown = false;
+    let roomOption = null;
+    let roomTitle = "";
+    let connectTools = false;
+    function drawPlace() {
+        const where = state.folder ? `This Mac · ${state.folder}` : "This Mac";
+        const choosable = placeOpen && state.turns.length === 0 && state.status !== "missing";
+        placeEl.textContent = roomTitle ? `${where} · room` : place === "room" ? `${where} · a new room` : where;
+        placeEl.title = roomTitle ? `${state.cwd}\n${roomTitle}` : state.cwd;
+        placeEl.disabled = !choosable;
+        placeEl.classList.toggle("is-choosable", choosable);
+        if (!choosable && placeMenuShown) {
+            closePlaceMenu();
+        }
+        connectEl.hidden = !(connectTools && state.turns.length === 0 && state.status !== "missing");
+    }
+    function drawPlaceMenu() {
+        placeMenuEl.replaceChildren();
+        const option = (value, title, detail, enabled) => {
+            const button = el("button", `place-option${place === value ? " is-chosen" : ""}`);
+            button.type = "button";
+            button.setAttribute("role", "menuitemradio");
+            button.setAttribute("aria-checked", String(place === value));
+            button.disabled = !enabled;
+            button.append(el("span", "place-option-title", title), el("span", "place-option-detail", detail));
+            button.addEventListener("click", () => {
+                place = value;
+                post("place", { place: value });
+                closePlaceMenu();
+                drawPlace();
+                input.focus();
+            });
+            placeMenuEl.appendChild(button);
+        };
+        option("folder", state.folder ? `This folder · ${state.folder}` : "This folder", "The chat works in the folder itself.", true);
+        if (roomOption) {
+            option("room", "A new room", roomOption.detail, roomOption.available);
+        }
+        else {
+            placeMenuEl.appendChild(el("div", "place-option-detail", "Asking what a room would be…"));
+        }
+    }
+    function openPlaceMenu() {
+        placeMenuShown = true;
+        placeMenuEl.hidden = false;
+        placeEl.setAttribute("aria-expanded", "true");
+        if (!roomOption) {
+            post("placeOptions");
+        }
+        drawPlaceMenu();
+    }
+    function closePlaceMenu() {
+        placeMenuShown = false;
+        placeMenuEl.hidden = true;
+        placeEl.setAttribute("aria-expanded", "false");
+    }
+    placeEl.addEventListener("click", () => (placeMenuShown ? closePlaceMenu() : openPlaceMenu()));
+    connectEl.addEventListener("click", () => post("connectTools"));
+    document.addEventListener("mousedown", (event) => {
+        if (placeMenuShown && !placeMenuEl.contains(event.target) && !placeEl.contains(event.target)) {
+            closePlaceMenu();
+        }
+    });
+    /** Words put in the box: at the start when it is empty, else after what is there. */
+    function putDraft(text) {
+        input.value = input.value.trim() ? `${input.value.replace(/\s+$/, "")} ${text}` : text;
+        resize();
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+        send.disabled = !input.value.trim() || state.status === "missing";
+    }
     const stoppedEl = byId("sumi-stopped");
     const stoppedText = byId("sumi-stopped-text");
     const restart = byId("sumi-restart");
@@ -1038,6 +1144,7 @@ function sumiChatView() {
         stoppedText.textContent = state.stoppedReason ?? "The agent stopped.";
         noticeEl.hidden = !state.notice;
         noticeEl.textContent = state.notice ?? "";
+        drawPlace();
         body.classList.toggle("is-working", working);
         reportStatus();
         if (follow) {
@@ -1172,8 +1279,13 @@ function sumiChatView() {
                 applyLook(i);
                 state.cwd = typeof i.cwd === "string" ? i.cwd : "";
                 state.folder = typeof i.folder === "string" ? i.folder : "";
-                placeEl.textContent = state.folder ? `This Mac · ${state.folder}` : "This Mac";
-                placeEl.title = state.cwd;
+                place = i.place === "room" ? "room" : "folder";
+                placeOpen = i.placeOpen === true;
+                connectTools = i.connectTools === true;
+                drawPlace();
+                if (typeof i.draft === "string" && i.draft) {
+                    putDraft(i.draft);
+                }
                 // The in-use guard: until the first message, say what it will continue.
                 if (i.fork === true) {
                     state.notice = "This session was in use elsewhere, so the chat continues it as a copy. The original stays as it is.";
@@ -1217,6 +1329,46 @@ function sumiChatView() {
             if (look && typeof look === "object") {
                 applyLook(look);
             }
+        },
+        draft(text) {
+            if (typeof text === "string" && text) {
+                putDraft(text);
+            }
+        },
+        connectTools(shown) {
+            connectTools = shown === true;
+            drawPlace();
+        },
+        placeOptions(options) {
+            const room = options && typeof options === "object" ? options.room : null;
+            if (room && typeof room === "object") {
+                const r = room;
+                roomOption = { available: r.available === true, detail: typeof r.detail === "string" ? r.detail : "" };
+            }
+            if (placeMenuShown) {
+                drawPlaceMenu();
+            }
+        },
+        place(moved) {
+            const m = moved && typeof moved === "object" ? moved : {};
+            state.folder = typeof m.folder === "string" ? m.folder : state.folder;
+            state.cwd = typeof m.cwd === "string" ? m.cwd : state.cwd;
+            roomTitle = typeof m.room === "string" ? m.room : "";
+            placeOpen = false;
+            drawPlace();
+        },
+        roomFailed(failure) {
+            const f = failure && typeof failure === "object" ? failure : {};
+            // The message never went: take back its turn, and give back its words.
+            const words = [typeof f.text === "string" ? f.text : "", ...state.queued].filter((t) => t.trim());
+            state.turns = [];
+            state.queued = [];
+            place = "folder";
+            state.notice = typeof f.message === "string" ? f.message : "The room couldn't be made.";
+            input.value = words.join("\n\n");
+            resize();
+            redraw();
+            input.focus();
         },
         copied() {
             if (copyButton) {

@@ -94,6 +94,55 @@ final class iTermChatStore: NSObject {
         return Array(list.filter(isModelName).prefix(4))
     }
 
+    // MARK: - Drafts: words another surface puts in a chat's message box
+
+    /// Held until the chat's page takes them (plan 2026-12-15 §1, Ask about
+    /// this document); never saved.
+    private static var drafts: [String: String] = [:]
+    /// Posted with the chat's id (userInfo "chat") when one is put.
+    @objc static let draftDidChangeNotification = Notification.Name("iTermChatDraftDidChange")
+
+    @objc(setDraft:forChatID:)
+    static func setDraft(_ text: String, forChatID chatID: String) {
+        drafts[chatID] = text
+        NotificationCenter.default.post(name: draftDidChangeNotification, object: nil, userInfo: ["chat": chatID])
+    }
+
+    static func takeDraft(forChatID chatID: String) -> String? {
+        return drafts.removeValue(forKey: chatID)
+    }
+
+    /// Where Ask about this document asks, and what it writes: the newest of
+    /// `openChatIDs` whose folder holds the document ("chat"), else a new chat
+    /// in the deepest of `projectPaths` that holds it, else in the document's
+    /// own folder ("folder"); and "draft", the document as an @mention relative
+    /// to that chat's folder, quoted when it has a space.
+    @objc(askAboutDocument:openChatIDs:projectPaths:)
+    static func askAboutDocument(_ path: String, openChatIDs: [String], projectPaths: [String]) -> [String: String] {
+        let document = (path as NSString).standardizingPath
+        let holds = { (folder: String) -> Bool in
+            let standardized = (folder as NSString).standardizingPath
+            return document.hasPrefix(standardized == "/" ? "/" : standardized + "/")
+        }
+        let chats = openChatIDs.compactMap { load($0) }.filter { holds($0.cwd) }
+        let chat = chats.max { ($0.updated ?? $0.created) < ($1.updated ?? $1.created) }
+        let folder: String
+        if let chat {
+            folder = (chat.cwd as NSString).standardizingPath
+        } else if let project = projectPaths.map({ ($0 as NSString).standardizingPath }).filter(holds).max(by: { $0.count < $1.count }) {
+            folder = project
+        } else {
+            folder = (document as NSString).deletingLastPathComponent
+        }
+        let relative = document.hasPrefix(folder + "/") ? String(document.dropFirst(folder.count + 1)) : document
+        let mention = relative.contains(where: \.isWhitespace) ? "@\"\(relative)\"" : "@\(relative)"
+        var result = ["folder": folder, "draft": mention + " "]
+        if let chat {
+            result["chat"] = chat.id
+        }
+        return result
+    }
+
     // MARK: - The chat's paper (Settings › Appearance › Background)
 
     /// The papers a chat is drawn on (papers.css), none first.

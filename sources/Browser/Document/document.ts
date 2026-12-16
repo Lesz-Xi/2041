@@ -49,6 +49,7 @@ const pathEl = byId<HTMLButtonElement>("sumi-path");
 const renderedTab = byId<HTMLButtonElement>("sumi-rendered");
 const sourceTab = byId<HTMLButtonElement>("sumi-source");
 const openButton = byId<HTMLButtonElement>("sumi-open");
+const askButton = byId<HTMLButtonElement>("sumi-ask");
 const docEl = byId<HTMLElement>("sumi-doc");
 const sourceEl = byId<HTMLPreElement>("sumi-src");
 const stateEl = byId<HTMLDivElement>("sumi-state");
@@ -236,6 +237,8 @@ for (const tab of [renderedTab, sourceTab]) {
 // ── Actions ──
 
 openButton.addEventListener("click", () => post("openInEditor"));
+// The document, as an @mention in a chat's message box, for a question about it.
+askButton.addEventListener("click", () => post("ask"));
 pathEl.addEventListener("click", () => {
   copyButton = null;
   post("copyPath");

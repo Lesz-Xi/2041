@@ -53,6 +53,34 @@ enum iTermMcpSignInState: Equatable {
     }
 }
 
+extension iTermMcpSignInState {
+    /// A server an agent can use now: signed in, or one that needs no sign-in.
+    var isConnected: Bool {
+        switch self {
+        case .signedIn, .local, .key, .open:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+/// Whether an empty chat offers Connect your tools (plan 2026-12-15 §1): only
+/// while no MCP server can be used. Nil until that is known (no status yet, or
+/// a server still being checked), so the line never shows and then vanishes.
+func iTermMcpShowsConnectYourTools(_ states: [String: iTermMcpSignInState], statusKnown: Bool) -> Bool? {
+    guard statusKnown else {
+        return nil
+    }
+    if states.values.contains(where: { $0.isConnected }) {
+        return false
+    }
+    if states.values.contains(.checking) {
+        return nil
+    }
+    return true
+}
+
 /// One line of `login --json`.
 enum iTermMcpSignInEvent: Equatable {
     case authorize(URL)

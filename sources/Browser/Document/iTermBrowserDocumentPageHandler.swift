@@ -108,6 +108,9 @@ final class iTermBrowserDocumentPageHandler: NSObject, iTermBrowserPageHandler {
             }
         case "openInEditor":
             NSWorkspace.shared.open(URL(fileURLWithPath: path))
+        case "ask":
+            // The window that shows this document chooses the chat (PseudoTerminal).
+            (webView.window?.windowController as? PseudoTerminal)?.askAboutDocument(atPath: path)
         case "openLink":
             if let href = message["href"] as? String {
                 openLink(href)
