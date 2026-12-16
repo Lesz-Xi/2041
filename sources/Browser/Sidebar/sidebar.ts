@@ -288,6 +288,7 @@ const w = window as unknown as {
     setState: (s: SidebarState) => void;
     commitActiveRenameAndNewSession: () => boolean;
     focusSettingsSearch: () => void;
+    focusJump: () => void;
   };
 };
 
@@ -1614,6 +1615,8 @@ function wireJump(): void {
       jumpQuery = "";
       input.blur();
       renderScroll();
+      // Back to the tab you were in.
+      post({ action: "jumpDone" });
     } else if (event.key === "Enter" && jumpQuery) {
       event.preventDefault();
       const first = document.querySelector<HTMLElement>("#scroll .row");
@@ -1666,11 +1669,19 @@ function setState(state: SidebarState): void {
   render();
 }
 
+/** ⇧⌘O: the cursor into Search or jump to, its text selected to type over. */
+function focusJump(): void {
+  const input = document.getElementById("jumpInput") as HTMLInputElement | null;
+  if (!input || settingsOpen()) return;
+  input.focus();
+  input.select();
+}
+
 function commitActiveRenameAndNewSession(): boolean {
   return activeRenameFinisher?.(false, true) ?? false;
 }
 
-w.AurelianSidebar = { setState, commitActiveRenameAndNewSession, focusSettingsSearch };
+w.AurelianSidebar = { setState, commitActiveRenameAndNewSession, focusSettingsSearch, focusJump };
 
 wireChrome();
 wireReorder();

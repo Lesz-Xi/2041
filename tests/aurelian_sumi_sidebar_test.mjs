@@ -352,3 +352,30 @@ test("native: outside threads merge with Sumi's chats, newest first, only in pro
   assert.match(outside, /iTermChatStore\.createChat\(inDirectory: entry\.cwd, agent: entry\.agent, resume: entry\.resume, title: entry\.title,/);
   assert.match(read("iTerm2.xcodeproj/project.pbxproj"), /iTermOutsideThreads\.swift in Sources/);
 });
+
+// ── ⇧⌘O: Search or jump to (Chief, 2026-12-16) ───────────────────────────
+
+test("⇧⌘O puts the cursor in Search or jump to; ⎋ clears it and goes back to the tab", () => {
+  const xib = read("sources/MainMenu/MainMenu.xib");
+  assert.match(xib, /<menuItem title="Search or Jump To" keyEquivalent="O" identifier="Open Quickly" id="Knm-gZ-dFc">\s+<connections>\s+<action selector="openQuickly:"/,
+    "Open Quickly's key and item, renamed for what it does");
+  const delegate = read("sources/AppKit/iTermApplicationDelegate.m");
+  assert.match(delegate, /- \(IBAction\)openQuickly:\(id\)sender \{\s+PseudoTerminal \*term = [^;]+;\s+if \(\[term focusWorkspaceJump\]\) \{\s+return;\s+\}\s+\[\[iTermOpenQuicklyWindowController sharedInstance\] presentWindow\];/,
+    "with no window, iTerm2's Open Quickly still answers");
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  const focus = pseudo.slice(pseudo.indexOf("- (BOOL)focusWorkspaceJump {"), pseudo.indexOf("// ⎋ in Search or jump to"));
+  assert.match(focus, /if \(!_contentView\.shouldShowWorkspaceRail\) \{\s+\[self toggleWorkspaceRailVisibility:nil\];/, "a hidden sidebar shows");
+  assert.match(focus, /if \(_contentView\.workspaceSettingsVisible\) \{\s+\[_contentView hideWorkspaceSettings\];/, "Settings gives way");
+  assert.match(focus, /\[rail focusSidebarJump\];/);
+  assert.match(read("sources/TerminalView/iTermWorkspaceRailView.m"), /window\.AurelianSidebar\.focusJump\(\)/);
+  assert.match(read("sources/Browser/Sidebar/sidebar.html"), /<span class="settings-search-key" aria-hidden="true">⇧⌘O<\/span>/);
+
+  const { setState, nodes, messages, scroll } = loadSidebar();
+  setState(state({ threads: [thread("Markdown in the main view")] }));
+  nodes.jumpInput.value = "markdown";
+  nodes.jumpInput.dispatch("input");
+  nodes.jumpInput.dispatch("keydown", { key: "Escape" });
+  assert.deepEqual(messages, [{ action: "jumpDone" }]);
+  assert.equal(nodes.jumpInput.value, "");
+  assert.ok(!find(scroll, (n) => n.className === "eyebrow").some((e) => e.children[0]?.textContent === "Results"));
+});

@@ -12252,6 +12252,27 @@ didRequestEngineWithIdentifier:(NSString *)identifier {
     [self refreshWorkspaceSidebarListsForAllTerminals];
 }
 
+- (BOOL)focusWorkspaceJump {
+    iTermWorkspaceRailView *rail = _contentView.workspaceRailView;
+    if (!rail) {
+        return NO;
+    }
+    if (!_contentView.shouldShowWorkspaceRail) {
+        [self toggleWorkspaceRailVisibility:nil];
+    }
+    if (_contentView.workspaceSettingsVisible) {
+        [_contentView hideWorkspaceSettings];
+    }
+    [self.window makeKeyAndOrderFront:nil];
+    [rail focusSidebarJump];
+    return YES;
+}
+
+// ⎋ in Search or jump to: back to the tab you were in.
+- (void)workspaceRailViewDidFinishJump:(iTermWorkspaceRailView *)railView {
+    [self focusCurrentSessionAfterWorkspaceChromeToggle];
+}
+
 - (void)workspaceRailViewDidFinishSidebarRename:(iTermWorkspaceRailView *)railView {
     [self updateWorkspaceSidebarLists];
     [self focusCurrentSessionAfterWorkspaceChromeToggle];

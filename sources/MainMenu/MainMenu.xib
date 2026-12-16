@@ -1108,7 +1108,7 @@ Gw
                             <menuItem isSeparatorItem="YES" id="gzL-UV-S2y">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>
-                            <menuItem title="Open Quickly" keyEquivalent="O" identifier="Open Quickly" id="Knm-gZ-dFc">
+                            <menuItem title="Search or Jump To" keyEquivalent="O" identifier="Open Quickly" id="Knm-gZ-dFc">
                                 <connections>
                                     <action selector="openQuickly:" target="201" id="B7o-gt-d3A"/>
                                 </connections>
