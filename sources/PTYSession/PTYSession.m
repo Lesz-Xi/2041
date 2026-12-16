@@ -7759,7 +7759,8 @@ static NSString *const PTYSessionComposerPrefixUserDataKeyDetectedByTrigger = @"
     if (guid) {
         [[ProfileModel sessionsInstance] addGuidToDebug:guid];
     }
-    [self setDivorceDecree:[NSString stringWithFormat:@"isDivorced=%@ Decree=%@ guid=%@ Stack:\n%@", @(isDivorced), decree, guid, [NSThread callStackSymbols]]];
+    // Addresses, not symbols: naming them cost ~30% of opening a Sumi chat (Phase 0).
+    [self setDivorceDecree:[NSString stringWithFormat:@"isDivorced=%@ Decree=%@ guid=%@ Stack:\n%@", @(isDivorced), decree, guid, [NSThread it_callStackAddresses]]];
 }
 
 - (void)setDivorceDecree:(NSString *)decree {
@@ -7821,7 +7822,7 @@ DLog(args); \
     [_overriddenFields addObjectsFromArray:@[ KEY_GUID, KEY_ORIGINAL_GUID] ];
     [self setProfile:[[ProfileModel sessionsInstance] bookmarkWithGuid:guid]];
     [logs addObject:@"Stack trace:"];
-    [logs addObject:[[NSThread callStackSymbols] componentsJoinedByString:@"\n"]];
+    [logs addObject:[NSThread it_callStackAddresses]];
     [self setDivorceDecree:[logs componentsJoinedByString:@"\n"]];
     DLog(@"%p: divorce. overridden fields are now %@", self, _overriddenFields);
     return guid;

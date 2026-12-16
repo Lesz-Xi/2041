@@ -42,3 +42,18 @@ test("the measuring tool only reads", () => {
   // It opens the app it is asked to time, and touches no other process.
   assert.doesNotMatch(tool, /\bkill\(|task_for_pid|setpriority|SIGTERM|terminate\(/);
 });
+
+test("a profile change logs return addresses, not symbols (Phase 0, next step 2)", () => {
+  const thread = read("sources/Categories/NSThread+iTerm.m");
+  assert.match(thread, /\+ \(NSString \*\)it_callStackAddresses \{\s+NSArray<NSNumber \*> \*addresses = \[self callStackReturnAddresses\];/);
+  const session = read("sources/PTYSession/PTYSession.m");
+  const decree = session.slice(session.indexOf("- (void)setIsDivorced:(BOOL)isDivorced withDecree:"), session.indexOf("- (void)setDivorceDecree:"));
+  assert.match(decree, /\[NSThread it_callStackAddresses\]/);
+  assert.doesNotMatch(decree, /callStackSymbols/);
+  const divorce = session.slice(session.indexOf("- (NSString *)divorceAddressBookEntryFromPreferences"), session.indexOf("- (void)refreshOverriddenFields"));
+  assert.match(divorce, /\[logs addObject:\[NSThread it_callStackAddresses\]\];/);
+  assert.doesNotMatch(divorce.slice(divorce.indexOf("Stack trace:")), /callStackSymbols/);
+  const model = read("sources/Settings/Profiles/ProfileModel.m");
+  assert.match(model, /Replace bookmark at index %@ \(%@\) with %@\\n%@",[^;]*\[NSThread it_callStackAddresses\]\]\];/);
+  assert.doesNotMatch(model, /callStackSymbols/);
+});
