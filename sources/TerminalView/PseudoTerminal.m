@@ -1780,6 +1780,23 @@ didRequestAttachFilesPath:(NSString *)path {
     }
 }
 
+// Found in the acceptance run (2026-12-16): quitting while a chat waited on a
+// card brought its tab back saying "Waiting", with the card's question, and the
+// sidebar kept its ember. A reopened page draws its history quietly, so it
+// never said otherwise. Cleared, the waiting and working marks go; an unseen
+// result stays until it is looked at (iTermWorkspaceAttention).
+- (void)clearSumiPageStatusForURLString:(NSString *)urlString {
+    for (PTYTab *tab in [self workspaceAllTabs]) {
+        for (PTYSession *session in tab.sessions) {
+            if (![[self workspaceSumiPageURLStringForSession:session] isEqualToString:urlString]) {
+                continue;
+            }
+            // Also tells the Dock badge it is no longer waiting.
+            [session clearTabStatus];
+        }
+    }
+}
+
 - (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenDocumentAtPath:(NSString *)path {
     (void)sender;
     [self openDocumentTabAtPath:path];

@@ -225,6 +225,9 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
             // A reloaded or second page draws what came before.
             requestHistory()
         } else {
+            // Not running: a new chat, or one reopened after a restart. No card
+            // or turn outlives its agent, so what the tab last said is stale.
+            terminal?.clearSumiPageStatus(forURLString: urlString)
             startIfNeeded()
         }
     }
@@ -304,8 +307,11 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
         webView?.window?.windowController as? PseudoTerminal
     }
 
-    private func openFile(_ path: String) {
-        guard path.hasPrefix("/"), path.count <= 4096, !path.contains("\0"),
+    /// A file the page names: in the receipt or the trail, or a link. Found in
+    /// the acceptance run (2026-12-16): Twin-Sparrow names a file it wrote
+    /// relative to the chat's folder, and the receipt's planets.md opened nothing.
+    private func openFile(_ named: String) {
+        guard let record, let path = iTermSumiPages.filePath(named, inFolder: record.cwd),
               FileManager.default.fileExists(atPath: path) else {
             return
         }
@@ -327,10 +333,7 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                 path = String(path[..<cut])
             }
             path = path.removingPercentEncoding ?? path
-            if let record, !path.isEmpty {
-                let absolute = path.hasPrefix("/") ? path : (record.cwd as NSString).appendingPathComponent(path)
-                openFile((absolute as NSString).standardizingPath)
-            }
+            openFile(path)
             return
         }
         switch scheme {

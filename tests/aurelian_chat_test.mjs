@@ -509,7 +509,7 @@ test("a reopened chat asks for its history; a chat whose folder is gone isn't st
   const start = handler.slice(handler.indexOf("private func startIfNeeded()"), handler.indexOf("private func requestHistory()"));
   assert.match(start, /receive\(\["type": "host\.stopped"[^]*return\n\s+\}\n[^]*requestHistory\(\)/);
   const ready = handler.slice(handler.indexOf("private func ready()"), handler.indexOf("private static func folderExists"));
-  assert.match(ready, /if iTermAgentHost\.shared\.isRunning\(chatID\) \{[^}]*requestHistory\(\)\s+\} else \{\s+startIfNeeded\(\)/);
+  assert.match(ready, /if iTermAgentHost\.shared\.isRunning\(chatID\) \{[^}]*requestHistory\(\)\s+\} else \{\s+(\/\/[^\n]*\n\s+)*terminal\?\.clearSumiPageStatus\(forURLString: urlString\)\s+startIfNeeded\(\)/);
   const receive = handler.slice(handler.indexOf("private func receive("), handler.indexOf("// MARK: - Files, links and terminals"));
   assert.doesNotMatch(receive, /"history"/, "not on session.started");
   assert.match(handler, /guard Self\.folderExists\(record\.cwd\) else \{[^}]*"no-folder"/);
@@ -724,4 +724,19 @@ test("a chat continuing a session in use elsewhere says it is a copy, until the 
   const ts = read("sources/Browser/Chat/chat.ts");
   assert.match(ts, /if \(i\.fork === true\) \{\s+state\.notice = "This session was in use elsewhere, so the chat continues it as a copy\. The original stays as it is\.";/);
   assert.match(ts, /input\.value = "";\s+resize\(\);\s+state\.notice = null;/, "sending clears it");
+});
+
+test("found in the acceptance run: a file named relative to the chat's folder opens, and a restart leaves no stale mark", () => {
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  assert.match(handler, /private func openFile\(_ named: String\) \{\s+(\/\/[^\n]*\n\s+)*guard let record, let path = iTermSumiPages\.filePath\(named, inFolder: record\.cwd\),\s+FileManager\.default\.fileExists\(atPath: path\) else \{/,
+    "the receipt's planets.md, as Twin-Sparrow named it, resolves against the chat's folder");
+  assert.match(handler, /path = path\.removingPercentEncoding \?\? path\s+openFile\(path\)\s+return/, "a link's path goes the same way");
+  assert.doesNotMatch(handler, /guard path\.hasPrefix\("\/"\), path\.count <= 4096/, "no longer only absolute paths");
+  assert.match(handler, /\} else \{\s+(\/\/[^\n]*\n\s+)+terminal\?\.clearSumiPageStatus\(forURLString: urlString\)\s+startIfNeeded\(\)/,
+    "a chat whose agent isn't running clears what its tab said before");
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  const clear = pseudo.slice(pseudo.indexOf("- (void)clearSumiPageStatusForURLString:"), pseudo.indexOf("- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenDocumentAtPath:"));
+  assert.ok(clear.length > 100);
+  assert.match(clear, /\[session clearTabStatus\];/, "cleared as a session clears it, the Dock badge included");
+  assert.match(read("sources/TerminalView/PseudoTerminal.h"), /- \(void\)clearSumiPageStatusForURLString:\(NSString \*\)urlString NS_SWIFT_NAME\(clearSumiPageStatus\(forURLString:\)\);/);
 });
