@@ -51,6 +51,8 @@ static BOOL iTermWorkspaceChromeThemeIsValidForEnvironment(NSString *theme) {
            iTermWorkspaceThemeIsPaired(theme);
 }
 
+// Unset, the chrome is Sumi, which a terminal program is told as light (its
+// contract predates Sumi; iTermWorkspaceThemeNameForEnvironment).
 static NSString *iTermWorkspaceChromeThemeForEnvironment(void) {
     NSString *theme = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     return iTermWorkspaceChromeThemeIsValidForEnvironment(theme) ? theme : iTermWorkspaceChromeThemeLight;
@@ -59,7 +61,7 @@ static NSString *iTermWorkspaceChromeThemeForEnvironment(void) {
 // What the TUI is told the main view wears: the Appearance's own terminal
 // unless one was chosen (iTermWorkspacePairedTheme.h).
 static NSString *iTermWorkspaceMainViewThemeForEnvironment(void) {
-    return iTermWorkspaceMainViewResolvedTheme();
+    return iTermWorkspaceThemeNameForEnvironment(iTermWorkspaceMainViewResolvedTheme());
 }
 
 static BOOL iTermWorkspaceCursorStyleIsValidForEnvironment(NSString *style) {

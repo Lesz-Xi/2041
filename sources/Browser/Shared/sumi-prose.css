@@ -7,6 +7,10 @@
 [data-theme="light"] {
   --sumi-tile: #f3f1ec;
 }
+/* Sumi: the study's Ground, neutral, as every grey in Sumi is. */
+[data-theme="sumi"] {
+  --sumi-tile: #f0f0f0;
+}
 [data-theme="dark"],
 [data-theme="graphite"],
 [data-theme="carbon"] {

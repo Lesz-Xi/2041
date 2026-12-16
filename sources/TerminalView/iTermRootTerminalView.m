@@ -136,19 +136,22 @@ static BOOL iTermWorkspaceChromeThemeIsValid(NSString *theme) {
            [theme isEqualToString:iTermWorkspaceChromeThemeDark] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark] ||
-           iTermWorkspaceThemeIsPaired(theme);
+           iTermWorkspaceThemeIsPaired(theme) ||
+           iTermWorkspaceThemeIsSumi(theme);
 }
 
+// Unset or unknown, the chrome wears Sumi, the default.
 static NSString *iTermWorkspaceChromeCurrentTheme(void) {
     NSString *theme = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceChromeThemePreferenceKey];
     if (iTermWorkspaceChromeThemeIsValid(theme)) {
         return theme;
     }
-    return iTermWorkspaceChromeThemeLight;
+    return iTermWorkspaceThemeSumi;
 }
 
 static BOOL iTermWorkspaceMainViewThemeIsValid(NSString *theme) {
-    return [theme isEqualToString:iTermWorkspaceMainViewThemeWhite] ||
+    return [theme isEqualToString:iTermWorkspaceMainViewThemePaper] ||
+           [theme isEqualToString:iTermWorkspaceMainViewThemeWhite] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemePorcelain] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeMercury] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeSilver] ||
@@ -178,7 +181,8 @@ static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
         return [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
-        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
+        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight] ||
+        iTermWorkspaceThemeIsSumi(theme)) {
         return [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     }
     return nil;
@@ -192,7 +196,8 @@ static BOOL iTermWorkspaceChromeUsesLightThemeForView(NSView *view) {
         return NO;
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
-        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
+        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight] ||
+        iTermWorkspaceThemeIsSumi(theme)) {
         return YES;
     }
     return !(view.effectiveAppearance ?: NSApp.effectiveAppearance).it_isDark;
@@ -228,6 +233,9 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     if (iTermWorkspaceThemeIsPaired(theme)) {
         return iTermWorkspacePairedThemeRailColor(theme, alpha);
     }
+    if (iTermWorkspaceThemeIsSumi(theme)) {
+        return iTermWorkspaceSumiRailColor(alpha);
+    }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
         return [NSColor colorWithCalibratedRed:232.0 / 255.0
                                          green:232.0 / 255.0
@@ -255,6 +263,9 @@ static NSColor *iTermWorkspaceMainViewBackgroundColorForView(NSView *view, CGFlo
     NSString *theme = iTermWorkspaceMainViewCurrentTheme();
     if (iTermWorkspaceThemeIsPaired(theme)) {
         return iTermWorkspacePairedThemeGroundColor(theme, alpha);
+    }
+    if ([theme isEqualToString:iTermWorkspaceMainViewThemePaper]) {
+        return iTermWorkspaceSumiPaperColor(alpha);
     }
     if ([theme isEqualToString:iTermWorkspaceMainViewThemeWhite]) {
         return [NSColor colorWithCalibratedRed:250.0 / 255.0
@@ -12379,8 +12390,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     _workspaceLibraryWindow.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
     _workspaceLibraryWindow.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
     NSString *chromeTheme = iTermWorkspaceChromeCurrentTheme();
-    NSString *theme = iTermWorkspaceThemeIsPaired(chromeTheme) ? chromeTheme
-        : (iTermWorkspaceChromeUsesLightThemeForView(self) ? @"light" : @"dark");
+    NSString *theme = iTermWorkspacePageThemeToken(chromeTheme, iTermWorkspaceChromeUsesLightThemeForView(self));
     [_workspaceLibraryView setPageTheme:theme
                                    zoom:iTermWorkspaceChromeScale()
                               hairlines:iTermWorkspaceChromeShowsHairlines()
@@ -12529,8 +12539,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     _workspaceCreateWindow.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
     _workspaceCreateWindow.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
     NSString *chromeTheme = iTermWorkspaceChromeCurrentTheme();
-    NSString *theme = iTermWorkspaceThemeIsPaired(chromeTheme) ? chromeTheme
-        : (iTermWorkspaceChromeUsesLightThemeForView(self) ? @"light" : @"dark");
+    NSString *theme = iTermWorkspacePageThemeToken(chromeTheme, iTermWorkspaceChromeUsesLightThemeForView(self));
     [_workspaceCreateView setPageTheme:theme
                                   zoom:iTermWorkspaceChromeScale()
                              hairlines:iTermWorkspaceChromeShowsHairlines()
@@ -12713,8 +12722,7 @@ static const CGFloat kWorkspaceMainHeaderHeight = 33;
     _workspaceSettingsWindow.opaque = (iTermWorkspaceTransparencyPercentForWindow(self.window) <= 0.0);
     _workspaceSettingsWindow.backgroundColor = iTermWorkspaceChromeBackgroundColorForView(self, iTermWorkspaceAlphaForBaseAlpha(self, iTermWorkspaceChromeBaseAlphaForView(self)));
     NSString *chromeTheme = iTermWorkspaceChromeCurrentTheme();
-    NSString *theme = iTermWorkspaceThemeIsPaired(chromeTheme) ? chromeTheme
-        : (iTermWorkspaceChromeUsesLightThemeForView(self) ? @"light" : @"dark");
+    NSString *theme = iTermWorkspacePageThemeToken(chromeTheme, iTermWorkspaceChromeUsesLightThemeForView(self));
     [_workspaceSettingsView setPageTheme:theme
                                     zoom:iTermWorkspaceChromeScale()
                                hairlines:iTermWorkspaceChromeShowsHairlines()

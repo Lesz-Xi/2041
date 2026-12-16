@@ -12,7 +12,7 @@
    Native → page: window.AurelianSettings.setState / setAppearance / notice
    Page → native: window.webkit.messageHandlers.settings.postMessage({action, …}) */
 
-type SettingsControl = "looks" | "choice" | "segments" | "swatches" | "slider" | "toggle" | "text" | "action" | "info" | "link";
+type SettingsControl = "looks" | "choice" | "segments" | "swatches" | "papers" | "slider" | "toggle" | "text" | "action" | "info" | "link";
 
 interface SettingsOption {
   value: string;
@@ -67,8 +67,10 @@ interface SettingsMessage {
   value?: string | number | boolean;
 }
 
-const SETTINGS_CONTROLS: readonly string[] = ["looks", "choice", "segments", "swatches", "slider", "toggle", "text", "action", "info", "link"];
-const SETTINGS_THEMES: readonly string[] = ["light", "dark", "graphite", "carbon"];
+const SETTINGS_CONTROLS: readonly string[] = ["looks", "choice", "segments", "swatches", "papers", "slider", "toggle", "text", "action", "info", "link"];
+/** The papers a tile may wear (papers.css). */
+const SETTINGS_PAPERS: readonly string[] = ["none", "stipple", "felt", "washi", "inkstone"];
+const SETTINGS_THEMES: readonly string[] = ["sumi", "light", "dark", "graphite", "carbon"];
 const MAX_ROWS = 2000;
 
 function isString(value: unknown): value is string {
@@ -339,6 +341,29 @@ function settingsBoot(): void {
     return host;
   }
 
+  /** The chat's papers, each tile wearing its own grain, the way Factory shows its backgrounds. */
+  function papersControl(row: SettingsRow): HTMLElement {
+    const host = el("div", "papers");
+    host.setAttribute("role", "group");
+    host.setAttribute("aria-label", row.title);
+    const tiles = row.options.map((option) => {
+      const tile = el("button", "paper-tile");
+      tile.type = "button";
+      const plate = el("span", "paper-plate wears-paper");
+      if (SETTINGS_PAPERS.includes(option.value) && option.value !== "none") plate.dataset.paper = option.value;
+      const label = el("span", "paper-label");
+      label.textContent = option.title;
+      tile.append(plate, label);
+      tile.addEventListener("click", () => set(row, option.value));
+      host.appendChild(tile);
+      return { tile, option };
+    });
+    updaters.set(row.key, (next) => {
+      for (const { tile, option } of tiles) tile.setAttribute("aria-pressed", next.value === option.value ? "true" : "false");
+    });
+    return host;
+  }
+
   function sliderControl(row: SettingsRow): HTMLElement {
     const host = el("div", "slider");
     const input = el("input");
@@ -438,7 +463,8 @@ function settingsBoot(): void {
 
   function rowNode(row: SettingsRow): HTMLElement {
     if (row.control === "link") return linkRow(row);
-    const node = el("div", "row");
+    // The papers want the page's width: their tiles go under the words.
+    const node = el("div", row.control === "papers" ? "row row-stacked" : "row");
     const words = el("div", "row-text");
     const title = el("span", "row-title");
     title.textContent = row.title;
@@ -467,6 +493,7 @@ function settingsBoot(): void {
       case "choice": control.appendChild(choiceControl(row)); break;
       case "segments": control.appendChild(segmentsControl(row)); break;
       case "swatches": control.appendChild(swatchesControl(row)); break;
+      case "papers": control.appendChild(papersControl(row)); break;
       case "slider": control.appendChild(sliderControl(row)); break;
       case "toggle": control.appendChild(toggleControl(row)); break;
       case "text": control.appendChild(textControl(row)); break;

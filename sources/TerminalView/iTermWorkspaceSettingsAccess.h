@@ -22,10 +22,13 @@ NSArray<NSString *> *iTermWorkspaceSettingsAppearanceThemes(void);
 NSString *iTermWorkspaceSettingsAppearanceTheme(void);
 void iTermWorkspaceSettingsSetAppearanceTheme(NSString *theme);
 
-// The whole window at once: light (Material Light and its own White well),
-// graphite or carbon. The current look is "" while the sidebar and the
+// The whole window at once: sumi (the default: Sumi's chrome and its Paper
+// well), light (Material Light and its own White well), graphite or carbon. The current look is "" while the sidebar and the
 // terminal are set apart.
 NSArray<NSString *> *iTermWorkspaceSettingsWindowLooks(void);
+// What a Sumi page's data-theme says now: sumi, a paired theme, or light or
+// dark as the chrome is drawn (iTermWorkspacePageThemeToken).
+NSString *iTermWorkspaceSettingsPageTheme(void);
 NSString *iTermWorkspaceSettingsWindowLook(void);
 void iTermWorkspaceSettingsSetWindowLook(NSString *look);
 

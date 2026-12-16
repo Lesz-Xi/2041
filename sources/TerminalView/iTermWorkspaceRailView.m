@@ -187,16 +187,19 @@ static BOOL iTermWorkspaceChromeThemeIsValid(NSString *theme) {
            [theme isEqualToString:iTermWorkspaceChromeThemeDark] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight] ||
            [theme isEqualToString:iTermWorkspaceChromeThemeMaterialDark] ||
-           iTermWorkspaceThemeIsPaired(theme);
+           iTermWorkspaceThemeIsPaired(theme) ||
+           iTermWorkspaceThemeIsSumi(theme);
 }
 
+// Unset or unknown, the chrome wears Sumi, the default.
 static NSString *iTermWorkspaceChromeCurrentTheme(void) {
     NSString *theme = [[iTermUserDefaults userDefaults] stringForKey:iTermWorkspaceChromeThemePreferenceKey];
-    return iTermWorkspaceChromeThemeIsValid(theme) ? theme : iTermWorkspaceChromeThemeLight;
+    return iTermWorkspaceChromeThemeIsValid(theme) ? theme : iTermWorkspaceThemeSumi;
 }
 
 static BOOL iTermWorkspaceMainViewThemeIsValid(NSString *theme) {
-    return [theme isEqualToString:iTermWorkspaceMainViewThemeWhite] ||
+    return [theme isEqualToString:iTermWorkspaceMainViewThemePaper] ||
+           [theme isEqualToString:iTermWorkspaceMainViewThemeWhite] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemePorcelain] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeMercury] ||
            [theme isEqualToString:iTermWorkspaceMainViewThemeSilver] ||
@@ -355,7 +358,8 @@ static NSAppearance *iTermWorkspaceChromeAppearanceForCurrentTheme(void) {
         return [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
-        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
+        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight] ||
+        iTermWorkspaceThemeIsSumi(theme)) {
         return [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     }
     return nil;
@@ -369,7 +373,8 @@ static BOOL iTermWorkspaceChromeUsesLightThemeForView(NSView *view) {
         return NO;
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeLight] ||
-        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
+        [theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight] ||
+        iTermWorkspaceThemeIsSumi(theme)) {
         return YES;
     }
     return !(view.effectiveAppearance ?: NSApp.effectiveAppearance).it_isDark;
@@ -381,6 +386,9 @@ static NSColor *iTermWorkspaceChromeBackgroundColorForView(NSView *view, CGFloat
     NSString *theme = iTermWorkspaceChromeCurrentTheme();
     if (iTermWorkspaceThemeIsPaired(theme)) {
         return iTermWorkspacePairedThemeRailColor(theme, alpha);
+    }
+    if (iTermWorkspaceThemeIsSumi(theme)) {
+        return iTermWorkspaceSumiRailColor(alpha);
     }
     if ([theme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
         return [NSColor colorWithCalibratedRed:232.0 / 255.0 green:232.0 / 255.0 blue:228.0 / 255.0 alpha:alpha];
@@ -652,7 +660,10 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     const BOOL light = _lightTheme;
     NSString *chromeTheme = iTermWorkspaceChromeCurrentTheme();
     NSColor *cardBG;
-    if ([chromeTheme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
+    if (iTermWorkspaceThemeIsSumi(chromeTheme)) {
+        // Sumi: a card is white paper on the rail's ground, edged by a hairline.
+        cardBG = iTermWorkspaceSumiPaperColor(1.0);
+    } else if ([chromeTheme isEqualToString:iTermWorkspaceChromeThemeMaterialLight]) {
         // One step lighter than Material Light rail (232) so the plate reads without shadow.
         cardBG = [NSColor colorWithCalibratedRed:238.0 / 255.0 green:238.0 / 255.0 blue:234.0 / 255.0 alpha:1.0];
     } else if (iTermWorkspaceThemeIsPaired(chromeTheme)) {
@@ -665,8 +676,9 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
     } else {
         cardBG = [NSColor colorWithCalibratedRed:31.0 / 255.0 green:29.0 / 255.0 blue:23.0 / 255.0 alpha:1.0];
     }
-    NSColor *borderColor = light ? [NSColor colorWithCalibratedWhite:0 alpha:0.12]
-                                 : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.12];
+    NSColor *borderColor = iTermWorkspaceThemeIsSumi(chromeTheme) ? iTermWorkspaceSumiHairlineColor()
+        : (light ? [NSColor colorWithCalibratedWhite:0 alpha:0.12]
+                 : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.12]);
     NSColor *ink = light ? [NSColor colorWithCalibratedWhite:0.12 alpha:0.90]
                          : [NSColor colorWithCalibratedRed:231.0 / 255.0 green:226.0 / 255.0 blue:216.0 / 255.0 alpha:0.88];
     NSColor *stone = light ? [NSColor colorWithCalibratedWhite:0.30 alpha:0.72]
@@ -1351,11 +1363,7 @@ static NSImage *iTermWorkspaceAgentMenuIconNamed(NSString *name) {
 }
 
 - (NSString *)filesRailThemeToken {
-    NSString *chromeTheme = iTermWorkspaceChromeCurrentTheme();
-    if (iTermWorkspaceThemeIsPaired(chromeTheme)) {
-        return chromeTheme;
-    }
-    return iTermWorkspaceChromeUsesLightThemeForView(self) ? @"light" : @"dark";
+    return iTermWorkspacePageThemeToken(iTermWorkspaceChromeCurrentTheme(), iTermWorkspaceChromeUsesLightThemeForView(self));
 }
 
 - (NSArray *)filesRailNormalizedRows:(NSArray<NSDictionary *> *)rows {
@@ -2674,7 +2682,8 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
 // The gear's right-click menu: the two settings reached for most, the whole
 // window's look and App zoom. Everything else is in Settings (⌘,).
 - (NSMenuItem *)workspaceLookMenuItemWithLook:(NSString *)look {
-    NSString *title = [look isEqualToString:@"light"] ? @"Light" : iTermWorkspacePairedThemeTitle(look);
+    NSString *title = iTermWorkspaceThemeIsSumi(look) ? @"Sumi"
+        : ([look isEqualToString:@"light"] ? @"Light" : iTermWorkspacePairedThemeTitle(look));
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title
                                                   action:@selector(workspaceLookMenuItemDidClick:)
                                            keyEquivalent:@""];
@@ -2845,7 +2854,8 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
 // value keeps one owner and one set of rules.
 
 NSArray<NSString *> *iTermWorkspaceSettingsAppearanceThemes(void) {
-    return [@[ iTermWorkspaceChromeThemeAuto,
+    return [@[ iTermWorkspaceThemeSumi,
+               iTermWorkspaceChromeThemeAuto,
                iTermWorkspaceChromeThemeLight,
                iTermWorkspaceChromeThemeDark,
                iTermWorkspaceChromeThemeMaterialLight,
@@ -2860,8 +2870,13 @@ void iTermWorkspaceSettingsSetAppearanceTheme(NSString *theme) {
     iTermWorkspaceChromeSetCurrentTheme(theme);
 }
 
+NSString *iTermWorkspaceSettingsPageTheme(void) {
+    return iTermWorkspacePageThemeToken(iTermWorkspaceChromeCurrentTheme(), iTermWorkspaceChromeUsesLightThemeForView(nil));
+}
+
+// Sumi first: the default.
 NSArray<NSString *> *iTermWorkspaceSettingsWindowLooks(void) {
-    return [@[ @"light" ] arrayByAddingObjectsFromArray:iTermWorkspacePairedThemeNames()];
+    return [@[ iTermWorkspaceThemeSumi, @"light" ] arrayByAddingObjectsFromArray:iTermWorkspacePairedThemeNames()];
 }
 
 // As the menu's check: a look is current only while the sidebar and the
@@ -2869,6 +2884,9 @@ NSArray<NSString *> *iTermWorkspaceSettingsWindowLooks(void) {
 NSString *iTermWorkspaceSettingsWindowLook(void) {
     NSString *appearance = iTermWorkspaceChromeCurrentTheme();
     NSString *terminal = iTermWorkspaceMainViewCurrentTheme();
+    if (iTermWorkspaceThemeIsSumi(appearance) && [terminal isEqualToString:iTermWorkspaceMainViewThemePaper]) {
+        return iTermWorkspaceThemeSumi;
+    }
     if ([appearance isEqualToString:iTermWorkspaceChromeThemeMaterialLight] &&
         [terminal isEqualToString:iTermWorkspaceMainViewThemeWhite]) {
         return @"light";
@@ -2886,10 +2904,11 @@ void iTermWorkspaceSettingsSetWindowLook(NSString *look) {
         iTermWorkspaceSetPairedTheme(look);
         return;
     }
-    if (![look isEqualToString:@"light"]) {
+    if (![look isEqualToString:@"light"] && !iTermWorkspaceThemeIsSumi(look)) {
         return;
     }
-    [[iTermUserDefaults userDefaults] setObject:iTermWorkspaceChromeThemeMaterialLight
+    // Sumi is itself with its terminal on paper; Light is Material Light with White.
+    [[iTermUserDefaults userDefaults] setObject:(iTermWorkspaceThemeIsSumi(look) ? iTermWorkspaceThemeSumi : iTermWorkspaceChromeThemeMaterialLight)
                                             forKey:iTermWorkspaceChromeThemePreferenceKey];
     [[iTermUserDefaults userDefaults] setObject:iTermWorkspaceMainViewThemeMatchAppearance
                                             forKey:iTermWorkspaceMainViewThemePreferenceKey];
@@ -2898,6 +2917,7 @@ void iTermWorkspaceSettingsSetWindowLook(NSString *look) {
 
 NSArray<NSString *> *iTermWorkspaceSettingsMainViewThemes(void) {
     return [@[ iTermWorkspaceMainViewThemeMatchAppearance,
+               iTermWorkspaceMainViewThemePaper,
                iTermWorkspaceMainViewThemeWhite,
                iTermWorkspaceMainViewThemePorcelain,
                iTermWorkspaceMainViewThemeMercury,

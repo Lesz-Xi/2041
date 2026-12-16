@@ -66,6 +66,7 @@ struct ChatNativeTest {
     static func main() {
         addresses()
         commands()
+        papers()
         store()
         agents()
         newTabs()
@@ -131,6 +132,29 @@ struct ChatNativeTest {
             check(!typed.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F || (0x80...0x9F).contains($0.value) },
                   "nothing typed holds a control: \(command.debugDescription)")
         }
+    }
+
+    // MARK: - The chat's paper (Settings › Appearance › Background)
+
+    static func papers() {
+        testDefaults.removeObject(forKey: iTermChatStore.paperDefaultsKey)
+        check(iTermChatStore.chatPaper() == "stipple", "Stipple until one is chosen")
+        var heard = 0
+        let observer = NotificationCenter.default.addObserver(forName: iTermChatStore.paperDidChangeNotification, object: nil, queue: nil) { _ in
+            heard += 1
+        }
+        defer {
+            NotificationCenter.default.removeObserver(observer)
+            testDefaults.removeObject(forKey: iTermChatStore.paperDefaultsKey)
+        }
+        iTermChatStore.setChatPaper("washi")
+        check(iTermChatStore.chatPaper() == "washi" && heard == 1, "chosen, and open chats are told")
+        iTermChatStore.setChatPaper("velvet")
+        check(iTermChatStore.chatPaper() == "washi" && heard == 1, "only a paper there is")
+        testDefaults.set("velvet", forKey: iTermChatStore.paperDefaultsKey)
+        check(iTermChatStore.chatPaper() == "stipple", "a stored value that isn't a paper reads as the default")
+        check(iTermChatStore.papers == ["none", "stipple", "felt", "washi", "inkstone"], "none first")
+        check(iTermChatStore.papers.map(iTermChatStore.paperTitle) == ["None", "Stipple", "Felt", "Washi", "Inkstone"], "their names")
     }
 
     // MARK: - Settings › Agents

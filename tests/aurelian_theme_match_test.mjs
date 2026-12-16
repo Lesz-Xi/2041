@@ -23,8 +23,10 @@ test("one rule: every reader of the main view's theme resolves it in one place",
     assert.match(fn(read(path), "static NSString *iTermWorkspaceMainViewCurrentTheme(void) {"),
       /return iTermWorkspaceMainViewResolvedTheme\(\);/, path);
   }
+  // A terminal program is told the resolved theme by the name its contract knows
+  // (Sumi's Paper as white; iTermWorkspaceThemeNameForEnvironment).
   assert.match(fn(read("sources/SessionCreation/iTermSessionFactory.m"), "static NSString *iTermWorkspaceMainViewThemeForEnvironment(void) {"),
-    /return iTermWorkspaceMainViewResolvedTheme\(\);/);
+    /return iTermWorkspaceThemeNameForEnvironment\(iTermWorkspaceMainViewResolvedTheme\(\)\);/);
   // No copy keeps its own fallback.
   for (const path of ["sources/PTYSession/PTYSession.m", "sources/SessionCreation/iTermSessionFactory.m",
     "sources/TerminalView/iTermRootTerminalView.m", "sources/TerminalView/iTermWorkspaceRailView.m"]) {

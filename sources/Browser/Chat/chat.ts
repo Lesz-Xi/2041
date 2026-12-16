@@ -10,7 +10,8 @@
  * without a page; and the view, which draws the state and sends the user's
  * actions to the host.
  *
- * Bridge: inbound  window.SumiChat.boot(info), .apply(events), .notice(text), .copied()
+ * Bridge: inbound  window.SumiChat.boot(info), .apply(events), .notice(text), .copied(),
+ *                  .look({theme, paper})
  *         outbound window.webkit.messageHandlers[handler].postMessage({action, sessionSecret, ...})
  */
 
@@ -627,7 +628,14 @@ interface SumiChatAPI {
   apply(events: unknown): void;
   notice(text: unknown): void;
   copied(): void;
+  /** The window's theme and the chat's paper, as Settings › Appearance has them. */
+  look(look: unknown): void;
 }
+
+/** Themes the page draws by name; light and dark follow the web view's appearance. */
+const NAMED_THEMES: readonly string[] = ["sumi", "graphite", "carbon"];
+/** The chat's papers (papers.css); "none" draws none. */
+const PAPERS: readonly string[] = ["none", "stipple", "felt", "washi", "inkstone"];
 
 type ChatHandlers = { [name: string]: { postMessage(message: unknown): void } | undefined };
 
@@ -859,11 +867,20 @@ function sumiChatView(): void {
     }
   });
 
-  // Theme: the web view follows the window's appearance.
+  // Theme: Sumi and the paired themes by name, as the host says; otherwise the
+  // web view follows the window's appearance.
   const dark = window.matchMedia("(prefers-color-scheme: dark)");
-  const applyTheme = () => (document.documentElement.dataset.theme = dark.matches ? "dark" : "light");
+  let namedTheme: string | null = null;
+  const applyTheme = () => (document.documentElement.dataset.theme = namedTheme ?? (dark.matches ? "dark" : "light"));
   dark.addEventListener("change", applyTheme);
   applyTheme();
+  const applyLook = (look: { [key: string]: unknown }): void => {
+    namedTheme = typeof look.theme === "string" && NAMED_THEMES.includes(look.theme) ? look.theme : null;
+    applyTheme();
+    if (typeof look.paper === "string" && PAPERS.includes(look.paper)) {
+      document.documentElement.dataset.paper = look.paper;
+    }
+  };
 
   // A fresh page: the mark is drawn in one breath as the chat opens.
   markEl.innerHTML = SumiMark.svg(88, { label: "Sumi", draw: !reducedMotion.matches });
@@ -1326,6 +1343,7 @@ function sumiChatView(): void {
         state.model = typeof i.model === "string" ? i.model : state.model;
         state.effort = typeof i.effort === "string" ? i.effort : state.effort;
         state.recentModels = Array.isArray(i.recentModels) ? i.recentModels.filter((m): m is string => typeof m === "string").slice(0, 4) : [];
+        applyLook(i);
         state.cwd = typeof i.cwd === "string" ? i.cwd : "";
         state.folder = typeof i.folder === "string" ? i.folder : "";
         placeEl.textContent = state.folder ? `This Mac · ${state.folder}` : "This Mac";
@@ -1368,6 +1386,11 @@ function sumiChatView(): void {
     notice(text: unknown): void {
       state.notice = typeof text === "string" ? text : null;
       redraw();
+    },
+    look(look: unknown): void {
+      if (look && typeof look === "object") {
+        applyLook(look as { [key: string]: unknown });
+      }
     },
     copied(): void {
       if (copyButton) {

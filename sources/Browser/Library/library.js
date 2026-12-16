@@ -10,7 +10,7 @@
    Native paints the ground; ink comes from tokens.css. Plan §5.1a. */
 const LIBRARY_VERSION = 1;
 const ARC_KINDS = ["arc", "greeting", "command-only", "empty"];
-const THEMES = ["light", "dark", "graphite", "carbon"];
+const THEMES = ["sumi", "light", "dark", "graphite", "carbon"];
 function isString(value) {
     return typeof value === "string";
 }

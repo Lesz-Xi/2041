@@ -37,6 +37,32 @@ NSColor *iTermWorkspacePairedThemeSecondaryInkColor(NSString *theme);
 // The accent both themes share: a warm orange.
 NSColor *iTermWorkspacePairedThemeAccentColor(NSString *theme);
 
+#pragma mark - Sumi, the house theme
+
+// Sumi: 2041's default theme, after Chief's study of Polestar's system (the
+// Canvas, untitled canvas p36, n925c9e), in our own ink: the rail on a pale
+// ground (#F0F0F0), the work on white paper (#FFFFFF), black for what matters
+// and grey for what can wait, and one orange (#E0762D) that only points. It is
+// a light theme: wherever native code asks whether the chrome is light, Sumi is.
+extern NSString *const iTermWorkspaceThemeSumi;
+BOOL iTermWorkspaceThemeIsSumi(NSString * _Nullable theme);
+// Sumi's grounds and its hairline, sRGB.
+NSColor *iTermWorkspaceSumiRailColor(CGFloat alpha);
+NSColor *iTermWorkspaceSumiPaperColor(CGFloat alpha);
+NSColor *iTermWorkspaceSumiHairlineColor(void);
+
+// The terminal ground Sumi matches: white paper.
+extern NSString *const iTermWorkspaceMainViewThemePaper;
+
+// What a page's data-theme says for a chrome theme: a paired theme or Sumi by
+// name, otherwise "light" or "dark" as the chrome is drawn.
+NSString *iTermWorkspacePageThemeToken(NSString * _Nullable chromeTheme, BOOL light);
+
+// The theme name a terminal program is told (AURELIAN_WORKSPACE_CHROME_THEME,
+// AURELIAN_TERMINAL_MAIN_VIEW_THEME): Sumi and Paper as the light and white
+// they extend, so programs that predate them keep their contract.
+NSString *iTermWorkspaceThemeNameForEnvironment(NSString *theme);
+
 #pragma mark - The main view matches the Appearance
 
 // Unless a terminal theme is chosen explicitly, the terminal main view takes

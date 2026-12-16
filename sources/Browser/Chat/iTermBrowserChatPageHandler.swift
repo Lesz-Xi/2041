@@ -34,6 +34,8 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
     private var attached = false
     private var pending: [[String: Any]] = []
     private var flushScheduled = false
+    /// The window's theme and the chat's paper change while the page is open.
+    private var lookObservers: [NSObjectProtocol] = []
 
     init?(urlString: String) {
         guard let chatID = iTermSumiPages.chatID(fromURLString: urlString),
@@ -49,6 +51,7 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
     }
 
     deinit {
+        lookObservers.forEach { NotificationCenter.default.removeObserver($0) }
         let chatID = chatID
         let page = ObjectIdentifier(self)
         if attached {
@@ -202,6 +205,7 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                 self?.receive(event)
             }
         }
+        observeLooks()
         let folder = (record.cwd as NSString).lastPathComponent
         call("boot", argument: ["state": "ok",
                                 "agent": record.agent,
@@ -212,6 +216,9 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                                 "model": record.model ?? NSNull(),
                                 "effort": record.effort ?? NSNull(),
                                 "recentModels": iTermChatStore.recentModels(agent: record.agent),
+                                // What the window wears: its theme (Sumi by default) and the chat's paper.
+                                "theme": iTermWorkspaceSettingsPageTheme(),
+                                "paper": iTermChatStore.chatPaper(),
                                 // The in-use guard: the page says it continues a copy.
                                 "fork": record.fork == true && record.resume != nil])
         if let started = iTermAgentHost.shared.startedEvent(chatID) {
@@ -226,6 +233,22 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
             requestHistory()
         } else {
             startIfNeeded()
+        }
+    }
+
+    /// Follows Settings › Appearance while the page is open: a new theme or
+    /// paper is drawn at once, without reloading the chat.
+    private func observeLooks() {
+        guard lookObservers.isEmpty else {
+            return
+        }
+        let names = [Notification.Name("iTermWorkspaceChromeThemeDidChangeNotification"), iTermChatStore.paperDidChangeNotification]
+        for name in names {
+            lookObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.call("look", argument: ["theme": iTermWorkspaceSettingsPageTheme(), "paper": iTermChatStore.chatPaper()])
+                }
+            })
         }
     }
 

@@ -13,7 +13,8 @@ html {
   --settings-on-ink: #1b1b19;
   --settings-lane: 46px;
 }
-html[data-theme="light"] {
+html[data-theme="light"],
+html[data-theme="sumi"] {
   --settings-well: rgba(255, 255, 255, 0.66);
   --settings-line: rgba(20, 20, 20, 0.16);
   --settings-on-ink: #ffffff;
@@ -233,6 +234,75 @@ select {
 .look-carbon .look-plate { background: #161410; }
 .look-carbon .look-sheet { background: #23211e; }
 .look-carbon .look-line { background: #dcdbda; }
+/* Sumi: the pale ground, white paper, black ink, a hairline for the edge. */
+.look-sumi .look-plate { background: #f0f0f0; border-color: #d9d9d9; }
+.look-sumi .look-sheet { background: #ffffff; }
+.look-sumi .look-line { background: #000000; }
+
+/* A row whose control wants the width: its tiles go under its words. */
+.row.row-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(16px * var(--z));
+}
+.row-stacked .row-control {
+  display: block;
+}
+
+/* The chat's papers, each tile wearing its own grain (papers.css). */
+.papers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(150px * var(--z)), 1fr));
+  gap: calc(14px * var(--z));
+}
+.paper-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(8px * var(--z));
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.paper-plate {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--settings-line);
+  background-color: var(--settings-well);
+}
+.paper-tile[aria-pressed="true"] .paper-plate {
+  outline: 1.5px solid var(--sb-ink);
+  outline-offset: 2px;
+}
+.paper-label {
+  font-size: calc(12.5px * var(--z));
+  color: var(--sb-ink-secondary);
+}
+.paper-tile[aria-pressed="true"] .paper-label {
+  color: var(--sb-ink);
+}
+
+/* ── Sumi, the default theme: the study's hierarchy (tokens.css) ──
+   Headings no bigger than 30px, the rank from where they sit; square
+   everywhere; the page is white paper on the pale ground. */
+html[data-theme="sumi"] {
+  --settings-well: #ffffff;
+  --settings-line: #d9d9d9;
+}
+html[data-theme="sumi"] .settings-well {
+  border-radius: 0;
+}
+html[data-theme="sumi"] .page-title {
+  font-size: calc(30px * var(--z));
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+html[data-theme="sumi"] .look-plate,
+html[data-theme="sumi"] .look-sheet,
+html[data-theme="sumi"] .look-line {
+  border-radius: 0;
+}
 
 /* A pop-up: square, the height of a line. */
 .select {
@@ -440,4 +510,23 @@ select {
   .switch-knob {
     transition: none;
   }
+}
+/* Square, as the study's actions are: pop-ups, segments, fields, buttons and
+   the switch. The slider's thumb and the colour swatches stay round, as the
+   study's own swatches are circles. A real action is black with white words;
+   the soft ask is a black outline. */
+html[data-theme="sumi"] .select select,
+html[data-theme="sumi"] .segments,
+html[data-theme="sumi"] .switch,
+html[data-theme="sumi"] .switch-knob,
+html[data-theme="sumi"] .text-input,
+html[data-theme="sumi"] .action-button {
+  border-radius: 0;
+}
+html[data-theme="sumi"] .action-button {
+  border-color: var(--sb-ink);
+}
+/* A link leads on: its words in black, its arrow the one orange. */
+html[data-theme="sumi"] .row.link .link-chevron {
+  color: var(--sb-signal);
 }

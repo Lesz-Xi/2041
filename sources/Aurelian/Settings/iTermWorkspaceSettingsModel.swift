@@ -30,6 +30,8 @@ enum iTermSettingsControl: Equatable {
     case segments([iTermSettingsOption])
     /// Colour swatches; the value "" is none.
     case swatches([iTermSettingsOption])
+    /// The chat's papers, each tile drawn in its own grain (papers.css).
+    case papers([iTermSettingsOption])
     /// A number in a range, moved in steps; the unit follows the value as shown.
     case slider(min: Double, max: Double, step: Double, unit: String)
     case toggle
@@ -48,6 +50,7 @@ enum iTermSettingsControl: Equatable {
         case .choice: return "choice"
         case .segments: return "segments"
         case .swatches: return "swatches"
+        case .papers: return "papers"
         case .slider: return "slider"
         case .toggle: return "toggle"
         case .text: return "text"
@@ -59,7 +62,7 @@ enum iTermSettingsControl: Equatable {
 
     var options: [iTermSettingsOption] {
         switch self {
-        case .looks(let options), .choice(let options), .segments(let options), .swatches(let options):
+        case .looks(let options), .choice(let options), .segments(let options), .swatches(let options), .papers(let options):
             return options
         default:
             return []
@@ -155,7 +158,7 @@ enum iTermWorkspaceSettingsModel {
             return .failure(.wrongType)
         }
         switch control {
-        case .looks(let options), .choice(let options), .segments(let options), .swatches(let options):
+        case .looks(let options), .choice(let options), .segments(let options), .swatches(let options), .papers(let options):
             guard let text = raw as? String, !isBoolean(raw) else {
                 return .failure(.wrongType)
             }
