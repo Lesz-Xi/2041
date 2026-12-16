@@ -10,13 +10,15 @@
  * without a page; and the view, which draws the state and sends the user's
  * actions to the host.
  *
- * Bridge: inbound  window.SumiChat.boot(info), .apply(events), .notice(text), .copied(),
- *                  .look({theme, paper}), .draft(text), .connectTools(shown),
- *                  .placeOptions(options), .place({folder, cwd, room}), .roomFailed({message, text})
- *         outbound window.webkit.messageHandlers[handler].postMessage({action, sessionSecret, ...})
+ * Bridge, addressed by chat so that several can share a page (one page per
+ * window, sumi-electron.md §7):
+ *   inbound  window.SumiChats[chat].boot(info), .apply(events), .notice(text), .copied(),
+ *            .look({theme, paper}), .draft(text), .connectTools(shown),
+ *            .placeOptions(options), .place({folder, cwd, room}), .roomFailed({message, text})
+ *   outbound window.webkit.messageHandlers[handler].postMessage({...extra, chat, action, sessionSecret})
  */
 
-declare const SUMI_CHAT_BRIDGE: { handler: string; secret: string };
+declare const SUMI_CHAT_BRIDGE: { handler: string; secret: string; chat: string };
 declare const SumiMarkdown: { render(source: string): { html: string; images: string[] } };
 declare const SumiMark: { svg(size: number, options?: { label?: string; draw?: boolean }): string };
 
@@ -723,7 +725,13 @@ function webkitBridge(): ChatBridge {
   return {
     post(action, extra) {
       const handlers = (window as unknown as { webkit?: { messageHandlers?: ChatHandlers } }).webkit?.messageHandlers;
-      handlers?.[SUMI_CHAT_BRIDGE.handler]?.postMessage({ action, sessionSecret: SUMI_CHAT_BRIDGE.secret, ...extra });
+      // Who is speaking comes last, so no payload can claim to be another chat.
+      handlers?.[SUMI_CHAT_BRIDGE.handler]?.postMessage({
+        ...extra,
+        chat: SUMI_CHAT_BRIDGE.chat,
+        action,
+        sessionSecret: SUMI_CHAT_BRIDGE.secret,
+      });
     },
   };
 }
@@ -1625,7 +1633,9 @@ function mountChat(frame: ChatFrame, bridge: ChatBridge): SumiChatAPI {
 }
 
 if (typeof document !== "undefined" && document.getElementById("sumi-chat")) {
-  // A chat alone in its page: the document is its frame, and the host calls
-  // it as window.SumiChat, as before.
-  (window as unknown as { SumiChat: SumiChatAPI }).SumiChat = mountChat(documentFrame(), webkitBridge());
+  // A chat alone in its page: the document is its frame. The host calls it
+  // by its id, as it will when a window's chats share one page.
+  const page = window as unknown as { SumiChats?: { [chat: string]: SumiChatAPI } };
+  const chats = (page.SumiChats ??= {});
+  chats[SUMI_CHAT_BRIDGE.chat] = mountChat(documentFrame(), webkitBridge());
 }

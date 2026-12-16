@@ -847,8 +847,26 @@ test("one page plan, stage 1: a chat mounts into a frame and speaks through a br
   for (const [, part] of view.matchAll(/byId<\w+>\("([a-z-]+)"\)/g)) {
     assert.ok(html.includes(`data-part="${part}"`), `chat.html lacks ${part}`);
   }
-  // Alone in its page, the document is the frame and the host calls window.SumiChat, as before.
-  assert.match(page, /\.SumiChat = mountChat\(documentFrame\(\), webkitBridge\(\)\);/);
+  // Alone in its page, the document is the frame.
+  assert.match(page, /chats\[SUMI_CHAT_BRIDGE\.chat\] = mountChat\(documentFrame\(\), webkitBridge\(\)\);/);
   assert.match(page, /function documentFrame\(\): ChatFrame \{\s+return \{\s+root: document\.body,\s+stateEl: document\.body,\s+lookEl: document\.documentElement,\s+events: document,/);
+});
+
+test("one page plan, stage 2: every message names its chat, and the host calls a chat by its id", () => {
+  const page = read("sources/Browser/Chat/chat.ts");
+  const html = read("sources/Browser/Chat/chat.html");
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  // Out: the chat's id and secret come after the payload, so no payload can claim another chat.
+  assert.match(page, /postMessage\(\{\s+\.\.\.extra,\s+chat: SUMI_CHAT_BRIDGE\.chat,\s+action,\s+sessionSecret: SUMI_CHAT_BRIDGE\.secret,\s+\}\)/);
+  assert.match(html, /const SUMI_CHAT_BRIDGE = \{ handler: \{\{HANDLER\}\}, secret: \{\{SECRET\}\}, chat: \{\{CHAT\}\} \};/);
+  assert.match(handler, /"CHAT": Self\.scriptLiteral\(chatID\),/);
+  // In the host: the id is checked with the secret, before any action.
+  const body = handler.slice(handler.indexOf("func handleMessage("));
+  const idCheck = body.indexOf('message["chat"] as? String == chatID');
+  assert.ok(idCheck > 0 && idCheck < body.indexOf("switch action"), "the chat's id is checked before any action");
+  // Back: the host calls this chat, among any others in the page; no one-chat global is left.
+  assert.match(handler, /window\.SumiChats\[\\\(Self\.scriptLiteral\(chatID\)\)\]; chat && chat\.\\\(function\)\(\\\(json\)\)/);
+  assert.doesNotMatch(handler, /window\.SumiChat\./);
+  assert.doesNotMatch(page, /\.SumiChat = /);
 });
 

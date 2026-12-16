@@ -394,6 +394,15 @@ One PR per stage, each measured with the probe, as above.
    - A `SumiBridge` interface (`post(action)`, and the calls the page receives) with a WebKit adapter.
    - Every message names its chat and carries that chat's secret. The native side routes each message by chat to its handler.
    - Still one chat per page.
+   - **Built (2026-12-16).**
+     - The page's bridge carries its chat's id, and every message ends with `chat`, `action` and `sessionSecret`, after any payload, so no payload can claim another chat.
+     - The host refuses a message unless both its id and its secret are this chat's, before any action.
+     - The host calls the chat as `window.SumiChats[chatID]`, not a one-chat global.
+     - Routing among several chats in a page is left to stage 3, which is the first stage with more than one. Until then each page's own message handler is its route.
+     - **Verified:**
+       - Captures of a chat, empty and with its model card open, matched those before the stages, pixel for pixel, in 4 of 6 captures over three runs. One run drew the composer without its placeholder: the page itself had it set, in grey, with the font loaded, and three later captures of that same window matched exactly, so it was a capture taken before the box repainted. One card capture differed faintly inside the model list (at most 17 of 255 per channel), as a pointer hovering there would.
+       - Live, with the page's real secret: a message with another chat's id was refused, as was one with no id; with its own id it was taken.
+       - Node 415 pass; ModernTests 2,625 run, 0 failures.
 3. **One page per window.**
    - Each window owns one page in one web view, and the chats in its tabs mount into it.
    - Selecting a chat tab moves that web view into the tab and shows its chat. Hidden chats stay mounted, so they keep their scroll and drafts, up to a limit, past which the least recent is unmounted.
