@@ -9,7 +9,8 @@ html {
   --create-radius: calc(4px * var(--sb-zoom));
   --create-hairline-strong: rgba(221, 220, 218, 0.16);
 }
-html[data-theme="light"] {
+html[data-theme="light"],
+html[data-theme="sumi"] {
   --create-on-ink: #ffffff;
   --create-hairline-strong: rgba(27, 27, 26, 0.16);
 }

@@ -11,7 +11,7 @@
    Native → page: window.AurelianCreate.setState / setAppearance / focus /
                   submitResult / setDropActive / insertText
    Page → native: window.webkit.messageHandlers.create.postMessage({action, …}) */
-const CREATE_THEMES = ["light", "dark", "graphite", "carbon"];
+const CREATE_THEMES = ["sumi", "light", "dark", "graphite", "carbon"];
 const ATTACHMENT_KINDS = ["image", "file", "folder"];
 const THUMB_PREFIXES = ["data:image/png;base64,", "data:image/jpeg;base64,"];
 const DEFAULT_MAX_TEXT = 32000;

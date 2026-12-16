@@ -58,6 +58,7 @@ final class iTermWorkspaceSettingsController: NSObject {
             iTermRoomAgentServer.stateDidChangeNotification,
             iTermMcpSignIn.didChangeNotification,
             iTermChatAgents.didChangeNotification,
+            iTermChatStore.paperDidChangeNotification,
         ]
         for name in names {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -184,6 +185,11 @@ final class iTermWorkspaceSettingsController: NSObject {
                              detail: "The whole window at once: sheet, rail and well.",
                              control: .looks(looks), value: iTermWorkspaceSettingsWindowLook(),
                              set: { iTermWorkspaceSettingsSetWindowLook(($0 as? String) ?? "") }),
+            iTermSettingsRow(key: "appearance.background", page: "appearance", title: "Background",
+                             detail: "The paper a chat is drawn on: in full before the first message, then a trace behind the conversation.",
+                             control: .papers(iTermChatStore.papers.map { iTermSettingsOption(value: $0, title: iTermChatStore.paperTitle($0)) }),
+                             value: iTermChatStore.chatPaper(),
+                             set: { iTermChatStore.setChatPaper(($0 as? String) ?? "") }),
             iTermSettingsRow(key: "appearance.sidebar", page: "appearance", title: "Sidebar theme",
                              detail: "The sidebar’s own look. The terminal matches it unless you choose its colours.",
                              control: .choice(sidebarThemes), value: iTermWorkspaceSettingsAppearanceTheme(),
@@ -635,6 +641,8 @@ final class iTermWorkspaceSettingsController: NSObject {
 
     private static func themeTitle(_ value: String) -> String {
         switch value {
+        case "sumi": return "Sumi"
+        case "paper": return "Paper"
         case "auto": return "Auto"
         case "light": return "Light"
         case "dark": return "Dark"

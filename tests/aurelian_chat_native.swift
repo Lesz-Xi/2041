@@ -69,6 +69,7 @@ struct ChatNativeTest {
         files()
         store()
         agents()
+        papers()
         newTabs()
         outsideThreads()
         print("\(passes) passed, \(failures) failed")
@@ -339,6 +340,29 @@ struct ChatNativeTest {
         check(iTermChatStore.createChat(inDirectory: "/p", agent: "twin-sparrow", resume: "/s/x.jsonl", title: nil, updated: nil, fork: true) == nil
               && iTermChatStore.createChat(inDirectory: "/p", agent: "claude", resume: nil, title: nil, updated: nil, fork: true) == nil,
               "only a Claude or Codex session that is continued is copied")
+    }
+
+    // MARK: - The chat's paper (Settings › Appearance › Background)
+
+    static func papers() {
+        testDefaults.removeObject(forKey: iTermChatStore.paperDefaultsKey)
+        check(iTermChatStore.chatPaper() == "stipple", "Stipple until one is chosen")
+        var heard = 0
+        let observer = NotificationCenter.default.addObserver(forName: iTermChatStore.paperDidChangeNotification, object: nil, queue: nil) { _ in
+            heard += 1
+        }
+        defer {
+            NotificationCenter.default.removeObserver(observer)
+            testDefaults.removeObject(forKey: iTermChatStore.paperDefaultsKey)
+        }
+        iTermChatStore.setChatPaper("washi")
+        check(iTermChatStore.chatPaper() == "washi" && heard == 1, "chosen, and open chats are told")
+        iTermChatStore.setChatPaper("velvet")
+        check(iTermChatStore.chatPaper() == "washi" && heard == 1, "only a paper there is")
+        testDefaults.set("velvet", forKey: iTermChatStore.paperDefaultsKey)
+        check(iTermChatStore.chatPaper() == "stipple", "a stored value that isn't a paper reads as the default")
+        check(iTermChatStore.papers == ["none", "stipple", "felt", "washi", "inkstone"], "none first")
+        check(iTermChatStore.papers.map(iTermChatStore.paperTitle) == ["None", "Stipple", "Felt", "Washi", "Inkstone"], "their names")
     }
 
     // MARK: - The record

@@ -3953,6 +3953,7 @@
 		A6F1CHT00000000000000103 /* chat.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000003 /* chat.js */; };
 		A6F1CHT00000000000000104 /* mark.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000004 /* mark.js */; };
 		A6F1CHT00000000000000105 /* sumi-prose.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000005 /* sumi-prose.css */; };
+		A6F1CHT00000000000000118 /* papers.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000018 /* papers.css */; };
 		A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000006 /* Newsreader.ttf */; };
 		A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000007 /* Newsreader-OFL.txt */; };
 		A6F1CHT00000000000000108 /* iTermAgentHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000008 /* iTermAgentHost.swift */; };
@@ -5859,6 +5860,7 @@
 		A6F1CHT00000000000000003 /* chat.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Chat/chat.js"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000004 /* mark.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Shared/mark.js"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000005 /* sumi-prose.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Shared/sumi-prose.css"; sourceTree = SOURCE_ROOT; };
+		A6F1CHT00000000000000018 /* papers.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Shared/papers.css"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000006 /* Newsreader.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "sources/Browser/Shared/fonts/Newsreader.ttf"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000007 /* Newsreader-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "sources/Browser/Shared/fonts/Newsreader-OFL.txt"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000008 /* iTermAgentHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermAgentHost.swift"; sourceTree = SOURCE_ROOT; };
@@ -15898,6 +15900,7 @@
 				A6F1CHT00000000000000003 /* chat.js */,
 				A6F1CHT00000000000000004 /* mark.js */,
 				A6F1CHT00000000000000005 /* sumi-prose.css */,
+				A6F1CHT00000000000000018 /* papers.css */,
 				A6F1CHT00000000000000006 /* Newsreader.ttf */,
 				A6F1CHT00000000000000007 /* Newsreader-OFL.txt */,
 				A6F1CHT00000000000000008 /* iTermAgentHost.swift */,
@@ -18241,6 +18244,7 @@
 				A6F1CHT00000000000000103 /* chat.js in Resources */,
 				A6F1CHT00000000000000104 /* mark.js in Resources */,
 				A6F1CHT00000000000000105 /* sumi-prose.css in Resources */,
+				A6F1CHT00000000000000118 /* papers.css in Resources */,
 				A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */,
 				A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */,
 				A6F1CRE00000000000000102 /* create.css in Resources */,
@@ -18768,6 +18772,7 @@
 				A6F1CHT00000000000000103 /* chat.js in Resources */,
 				A6F1CHT00000000000000104 /* mark.js in Resources */,
 				A6F1CHT00000000000000105 /* sumi-prose.css in Resources */,
+				A6F1CHT00000000000000118 /* papers.css in Resources */,
 				A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */,
 				A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */,
 				A6F1CRE00000000000000102 /* create.css in Resources */,
@@ -19842,6 +19847,7 @@
 				A6F1CHT00000000000000103 /* chat.js in Resources */,
 				A6F1CHT00000000000000104 /* mark.js in Resources */,
 				A6F1CHT00000000000000105 /* sumi-prose.css in Resources */,
+				A6F1CHT00000000000000118 /* papers.css in Resources */,
 				A6F1CHT00000000000000106 /* Newsreader.ttf in Resources */,
 				A6F1CHT00000000000000107 /* Newsreader-OFL.txt in Resources */,
 				A6F1CRE00000000000000102 /* create.css in Resources */,

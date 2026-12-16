@@ -21,7 +21,7 @@ static NSAppearance *iTermFilesTreeChromeAppearance(void) {
         iTermWorkspaceThemeIsPaired(theme)) {
         return [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     }
-    if ([theme isEqualToString:@"light"] || [theme isEqualToString:@"material-light"]) {
+    if ([theme isEqualToString:@"light"] || [theme isEqualToString:@"material-light"] || iTermWorkspaceThemeIsSumi(theme)) {
         return [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     }
     return [NSAppearance appearanceNamed:NSAppearanceNameAqua];
@@ -33,7 +33,8 @@ static BOOL iTermFilesTreeUsesLightTheme(NSView *view) {
         iTermWorkspaceThemeIsPaired(theme)) {
         return NO;
     }
-    if ([theme isEqualToString:@"light"] || [theme isEqualToString:@"material-light"]) {
+    // Unset is Sumi, the default: light.
+    if (theme == nil || [theme isEqualToString:@"light"] || [theme isEqualToString:@"material-light"] || iTermWorkspaceThemeIsSumi(theme)) {
         return YES;
     }
     return !(view.effectiveAppearance ?: NSApp.effectiveAppearance).it_isDark;
@@ -48,6 +49,9 @@ static NSColor *iTermFilesTreeBackground(NSView *view) {
     const CGFloat alpha = iTermWorkspaceChromeAlphaForWindow(light ? 0.98 : 1.0, view.window);
     if (iTermWorkspaceThemeIsPaired(theme)) {
         return iTermWorkspacePairedThemeRailColor(theme, alpha);
+    }
+    if (iTermWorkspaceThemeIsSumi(theme) || theme == nil) {
+        return iTermWorkspaceSumiRailColor(alpha);
     }
     if ([theme isEqualToString:@"material-light"]) {
         return [NSColor colorWithCalibratedRed:232.0 / 255.0 green:232.0 / 255.0 blue:228.0 / 255.0 alpha:alpha];

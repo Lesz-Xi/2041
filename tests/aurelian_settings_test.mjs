@@ -339,7 +339,7 @@ test("the page is external files only, on the shared tokens", () => {
   assert.match(html, /<script src="workspace-settings\.js"><\/script>/);
   assert.equal((html.match(/<script/g) ?? []).length, 1);
   assert.doesNotMatch(html, /\son[a-z]+=/i);
-  assert.match(html, /<link rel="stylesheet" href="tokens\.css" \/>\s*<link rel="stylesheet" href="workspace-settings\.css" \/>/);
+  assert.match(html, /<link rel="stylesheet" href="tokens\.css" \/>\s*<link rel="stylesheet" href="papers\.css" \/>\s*<link rel="stylesheet" href="workspace-settings\.css" \/>/);
   const css = read("sources/Browser/WorkspaceSettings/workspace-settings.css");
   assert.match(css, /font-family: var\(--sb-mono\)/, "mono for data");
   assert.match(css, /\.page-title \{[^}]*font-size: calc\(40px \* var\(--z\)\);[^}]*font-weight: 400;[^}]*letter-spacing: -0\.02em;/);
@@ -647,4 +647,26 @@ test("Settings' files are built and bundled", () => {
     assert.equal(project.split(`/* ${name} in Sources */,`).length - 1, 1, `${name} compiled once`);
   }
   assert.match(project, /A6F1SET00000000000000021 \/\* Settings \*\/ = \{\s*isa = PBXGroup;/);
+});
+
+test("Background: the chat's papers as tiles, each wearing its own grain, under the row's words", () => {
+  const { api, page, posted } = bootPage();
+  const papers = ["none", "stipple", "felt", "washi", "inkstone"];
+  api.setState(state({ rows: [
+    row("appearance.background", { title: "Background", control: "papers", value: "washi",
+      options: papers.map((value) => ({ value, title: value === "none" ? "None" : value[0].toUpperCase() + value.slice(1) })) }),
+  ] }));
+  const background = rowTitled(page, "Background");
+  assert.ok(background.className.split(" ").includes("row-stacked"), "the tiles want the page's width");
+  const tiles = byClass(page, "paper-tile");
+  assert.deepEqual(tiles.map((t) => t.find((n) => n.className === "paper-label").textContent), ["None", "Stipple", "Felt", "Washi", "Inkstone"]);
+  assert.deepEqual(tiles.map((t) => t.find((n) => n.className.startsWith("paper-plate")).dataset.paper), [undefined, "stipple", "felt", "washi", "inkstone"],
+    "None wears no paper");
+  assert.deepEqual(tiles.map((t) => t.getAttribute("aria-pressed")), ["false", "false", "false", "true", "false"]);
+  posted.length = 0;
+  tiles[4].dispatch("click");
+  assert.deepEqual(posted, [{ action: "set", key: "appearance.background", value: "inkstone" }], "native sets it");
+  const css = read("sources/Browser/WorkspaceSettings/workspace-settings.css");
+  assert.match(css, /\.look-sumi \.look-plate \{ background: #f0f0f0; border-color: #d9d9d9; \}/);
+  assert.match(read("sources/Browser/WorkspaceSettings/workspace-settings.ts"), /case "papers": control\.appendChild\(papersControl\(row\)\); break;/);
 });

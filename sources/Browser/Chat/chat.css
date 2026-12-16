@@ -295,7 +295,7 @@ body.is-empty .dock {
   text-align: center;
   line-height: 26px;
   background: var(--sb-ink);
-  color: var(--chat-ground);
+  color: var(--send-arrow, var(--chat-ground));
 }
 .send:disabled {
   background: var(--sb-field-bg);
@@ -635,4 +635,88 @@ body.is-empty .dock {
 }
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* ── Sumi, the default theme (tokens.css) ──
+   White paper for the work, a #D9D9D9 hairline for its edges, black ink in
+   one weight, and orange only where something points: the send arrow, Open
+   in terminal's way out, a changed file's way on. */
+[data-theme="sumi"] {
+  --chat-ground: #ffffff;
+  --chat-box: #ffffff;
+  --chat-edge: #d9d9d9;
+  --mark-ink: #000000;
+  --mark-alpha: 0.92;
+  --send-arrow: var(--sb-signal);
+}
+[data-theme="sumi"] .permission-question {
+  font-weight: 400;
+}
+[data-theme="sumi"] .permission-terminal::after {
+  content: " \2192";
+  color: var(--sb-signal);
+}
+[data-theme="sumi"] .receipt-file {
+  text-decoration-color: var(--sb-ink);
+}
+[data-theme="sumi"] .receipt-file:hover::after {
+  content: "\2192";
+  display: inline-block;
+  margin-left: 3px;
+  color: var(--sb-signal);
+}
+
+/* ── The chat's paper (Settings › Appearance › Background; papers.css) ──
+   Before the first message the paper is the whole ground, and it sets the
+   ink that reads on it, whatever the theme: dark ink on the pale papers and
+   on felt, pale ink on inkstone. Once there is a conversation the theme's own
+   ground returns with a trace of the grain, so no one reads a page on felt.
+   Both grains are fixed to the window, so the dock's matches the page's. */
+html[data-paper]:not([data-paper="none"]) {
+  background-color: var(--chat-ground);
+  background-image: var(--paper-trace);
+  background-attachment: fixed;
+}
+html[data-paper]:not([data-paper="none"]) body {
+  background: transparent;
+}
+html[data-paper]:not([data-paper="none"]) body:not(.is-empty) .dock {
+  background-color: var(--chat-ground);
+  background-image: var(--paper-trace);
+  background-attachment: fixed;
+}
+html[data-paper]:not([data-paper="none"]):has(> body.is-empty) {
+  background-color: var(--paper-ground);
+  background-image: var(--paper-grain);
+}
+html:is([data-paper="stipple"], [data-paper="washi"], [data-paper="felt"]):has(> body.is-empty) {
+  --mark-ink: #000000;
+  --chat-box: #ffffff;
+  --chat-edge: rgba(0, 0, 0, 0.16);
+  --sb-ink: #000000;
+  --sb-ink-secondary: #666666;
+  --sb-ink-muted: #6b6b6b;
+  --sb-field-bg: #f0f0f0;
+  color-scheme: light;
+}
+html:not([data-theme="sumi"]):is([data-paper="stipple"], [data-paper="washi"], [data-paper="felt"]):has(> body.is-empty) {
+  --send-arrow: #ffffff;
+}
+html[data-paper="inkstone"]:has(> body.is-empty) {
+  --mark-ink: #f2f1ee;
+  --chat-box: #1d1d1b;
+  --chat-edge: rgba(242, 241, 238, 0.18);
+  --sb-ink: #f2f1ee;
+  --sb-ink-secondary: #b3b3b0;
+  --sb-ink-muted: #999999;
+  --sb-field-bg: rgba(255, 255, 255, 0.08);
+  color-scheme: dark;
+}
+html:not([data-theme="sumi"])[data-paper="inkstone"]:has(> body.is-empty) {
+  --send-arrow: #151514;
+}
+/* What sits on the paper itself, not in the box, reads in its quiet ink. */
+html[data-paper]:not([data-paper="none"]):has(> body.is-empty) .place,
+html[data-paper]:not([data-paper="none"]):has(> body.is-empty) .notice {
+  color: var(--paper-quiet);
 }

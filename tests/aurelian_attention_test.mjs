@@ -211,9 +211,10 @@ test("the marks are Phosphor Light, and reduced motion stills every one", () => 
     assert.match(body, /var\(--arrive-shift, 0ms\)/, rule);
   }
   assert.match(reduced, /\.attention-mark \*[\s\S]*animation: none !important/);
-  // Waiting, done and failed have a colour in the light and the dark themes.
-  for (const token of ["--sb-waiting", "--sb-done", "--sb-failed"]) {
-    assert.equal(css.split(`${token}:`).length - 1, 2, token);
+  // Waiting, done and failed have a colour in the light and the dark themes;
+  // Sumi gives waiting its one orange, and keeps done's and failed's.
+  for (const [token, count] of [["--sb-waiting", 3], ["--sb-done", 2], ["--sb-failed", 2]]) {
+    assert.equal(css.split(`${token}:`).length - 1, count, token);
   }
 });
 
@@ -281,10 +282,10 @@ test("working is the Lab's Tell, thinking: twelve dots and a monochrome brightne
   assert.match(ts, /  working: 909,/);
 
   // Monochrome, never a needs-you colour: at its brightest the Lab's day ink
-  // on light, and snow white on the shared dark, Graphite and Carbon.
+  // on light, Sumi's black, and snow white on the shared dark, Graphite and Carbon.
   assert.match(css, /\.attention-mark\.working \{ color: var\(--sb-working\); \}/);
   assert.deepEqual([...css.matchAll(/--sb-working: (#[0-9A-Fa-f]{6});/g)].map((m) => m[1].toUpperCase()),
-    ["#111111", "#FFFFFF", "#FFFFFF", "#FFFFFF"]);
+    ["#111111", "#000000", "#FFFFFF", "#FFFFFF", "#FFFFFF"]);
 });
 
 test("native: reported status feeds the marks, looking clears them, closing forgets", () => {
@@ -361,10 +362,12 @@ test("phase 3: the header counts who needs you, and the jump key visits them", (
   // (its dark value covers Graphite and Carbon too).
   const tokens = read("../sources/Browser/Shared/tokens.css");
   const waiting = [...tokens.matchAll(/--sb-waiting: #([0-9A-Fa-f]{6});/g)].map((m) => m[1].toUpperCase());
-  assert.deepEqual(waiting, ["C2570C", "E0823A"]);
+  assert.deepEqual(waiting, ["C2570C", "E0762D", "E0823A"], "light, Sumi, dark");
   const srgb = (hex) => new RegExp(`colorWithSRGBRed:0x${hex.slice(0, 2)} / 255\\.0 green:0x${hex.slice(2, 4)} / 255\\.0 blue:0x${hex.slice(4, 6)} / 255\\.0 alpha:1\\]`);
   const mark = slice(header, "- (NSColor *)markColor {");
-  assert.match(mark, new RegExp(`self\\.dark \\? \\[NSColor ${srgb(waiting[1]).source}\\s*: \\[NSColor ${srgb(waiting[0]).source};`));
+  // Sumi's one orange on its pale ground; the dark and light themes keep theirs.
+  assert.match(mark, new RegExp(`if \\(!self\\.dark && iTermWorkspaceThemeIsSumi\\(iTermWorkspaceSettingsAppearanceTheme\\(\\)\\)\\) \\{\\s*return \\[NSColor ${srgb(waiting[1]).source};`));
+  assert.match(mark, new RegExp(`self\\.dark \\? \\[NSColor ${srgb(waiting[2]).source}\\s*: \\[NSColor ${srgb(waiting[0]).source};`));
   // The mark blinks like a cursor when the count rises: 530 ms halves, ending
   // on, steady under reduced motion, on a timer that runs during drags too.
   assert.match(header, /kNeedsYouBlinkHalfPeriod = 0\.53;/);

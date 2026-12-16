@@ -7,6 +7,8 @@
 
 #import "iTermWorkspaceChromeMetrics.h"
 #import "iTermWorkspaceRepoStatus.h"
+#import "iTermWorkspacePairedTheme.h"
+#import "iTermWorkspaceSettingsAccess.h"
 
 #import <QuartzCore/QuartzCore.h>
 
@@ -673,6 +675,11 @@ static const NSInteger kNeedsYouBlinkToggles = 16;
 // The mark's ink: the sidebar's needs-you orange (--sb-waiting in tokens.css),
 // on the shared dark, Graphite and Carbon, and a deeper cut on light.
 - (NSColor *)markColor {
+    // Sumi's one orange (tokens.css: --sb-waiting there), the ember in the
+    // sidebar and on the card; the other themes keep their own.
+    if (!self.dark && iTermWorkspaceThemeIsSumi(iTermWorkspaceSettingsAppearanceTheme())) {
+        return [NSColor colorWithSRGBRed:0xE0 / 255.0 green:0x76 / 255.0 blue:0x2D / 255.0 alpha:1];
+    }
     return self.dark ? [NSColor colorWithSRGBRed:0xE0 / 255.0 green:0x82 / 255.0 blue:0x3A / 255.0 alpha:1]
                      : [NSColor colorWithSRGBRed:0xC2 / 255.0 green:0x57 / 255.0 blue:0x0C / 255.0 alpha:1];
 }

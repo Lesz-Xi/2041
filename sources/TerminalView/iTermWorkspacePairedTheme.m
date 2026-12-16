@@ -11,6 +11,8 @@
 NSString *const iTermWorkspacePairedThemeGraphite = @"graphite";
 NSString *const iTermWorkspacePairedThemeCarbon = @"carbon";
 NSString *const iTermWorkspaceMainViewThemeMatchAppearance = @"match";
+NSString *const iTermWorkspaceThemeSumi = @"sumi";
+NSString *const iTermWorkspaceMainViewThemePaper = @"paper";
 
 typedef struct {
     uint32_t ground;
@@ -96,6 +98,45 @@ NSColor *iTermWorkspacePairedThemeAccentColor(NSString *theme) {
     return iTermWorkspacePairedThemeColor(0xF0883E, 1.0);
 }
 
+#pragma mark - Sumi
+
+BOOL iTermWorkspaceThemeIsSumi(NSString *theme) {
+    return [theme isEqualToString:iTermWorkspaceThemeSumi];
+}
+
+// The study's Ground, Paper and Hairline (#F0F0F0, #FFFFFF, #D9D9D9).
+NSColor *iTermWorkspaceSumiRailColor(CGFloat alpha) {
+    return iTermWorkspacePairedThemeColor(0xF0F0F0, alpha);
+}
+
+NSColor *iTermWorkspaceSumiPaperColor(CGFloat alpha) {
+    return iTermWorkspacePairedThemeColor(0xFFFFFF, alpha);
+}
+
+NSColor *iTermWorkspaceSumiHairlineColor(void) {
+    return iTermWorkspacePairedThemeColor(0xD9D9D9, 1.0);
+}
+
+NSString *iTermWorkspacePageThemeToken(NSString *chromeTheme, BOOL light) {
+    if (iTermWorkspaceThemeIsPaired(chromeTheme)) {
+        return chromeTheme;
+    }
+    if (iTermWorkspaceThemeIsSumi(chromeTheme)) {
+        return iTermWorkspaceThemeSumi;
+    }
+    return light ? @"light" : @"dark";
+}
+
+NSString *iTermWorkspaceThemeNameForEnvironment(NSString *theme) {
+    if (iTermWorkspaceThemeIsSumi(theme)) {
+        return @"light";
+    }
+    if ([theme isEqualToString:iTermWorkspaceMainViewThemePaper]) {
+        return @"white";
+    }
+    return theme;
+}
+
 #pragma mark - The main view matches the Appearance
 
 static NSString *const iTermWorkspaceMainViewThemeKey = @"NoSyncWorkspaceMainViewTheme";
@@ -105,7 +146,7 @@ static BOOL iTermWorkspaceMainViewThemeIsExplicit(NSString * _Nullable theme) {
     static NSSet<NSString *> *themes;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        themes = [NSSet setWithArray:@[ @"white", @"porcelain", @"mercury", @"silver", @"tungsten", @"black" ]];
+        themes = [NSSet setWithArray:@[ @"paper", @"white", @"porcelain", @"mercury", @"silver", @"tungsten", @"black" ]];
     });
     return theme != nil && ([themes containsObject:theme] || iTermWorkspaceThemeIsPaired(theme));
 }
@@ -120,7 +161,12 @@ NSString *iTermWorkspaceMainViewThemeForAppearance(NSString * _Nullable appearan
     if ([appearance isEqualToString:@"material-dark"] || [appearance isEqualToString:@"dark"]) {
         return @"black";
     }
-    return systemIsDark ? @"black" : @"white";
+    if ([appearance isEqualToString:@"auto"]) {
+        return systemIsDark ? @"black" : @"white";
+    }
+    // Sumi's work sits on white paper. Unset or unknown, the Appearance is
+    // Sumi, the default (as iTermWorkspaceChromeCurrentTheme reads it).
+    return iTermWorkspaceMainViewThemePaper;
 }
 
 NSString *iTermWorkspaceMainViewThemeChoice(void) {

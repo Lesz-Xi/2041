@@ -58,7 +58,7 @@ interface CreateMessage {
   rect?: { x: number; y: number; width: number; height: number };
 }
 
-const CREATE_THEMES: readonly string[] = ["light", "dark", "graphite", "carbon"];
+const CREATE_THEMES: readonly string[] = ["sumi", "light", "dark", "graphite", "carbon"];
 const ATTACHMENT_KINDS: readonly string[] = ["image", "file", "folder"];
 const THUMB_PREFIXES: readonly string[] = ["data:image/png;base64,", "data:image/jpeg;base64,"];
 const DEFAULT_MAX_TEXT = 32000;

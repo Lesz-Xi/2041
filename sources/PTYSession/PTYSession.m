@@ -298,6 +298,10 @@ static NSColor *iTermWorkspaceMainViewBackgroundColor(void) {
     if (iTermWorkspaceThemeIsPaired(theme)) {
         return iTermWorkspacePairedThemeGroundColor(theme, iTermWorkspaceContentAlpha());
     }
+    // Sumi's terminal: white paper.
+    if ([theme isEqualToString:iTermWorkspaceMainViewThemePaper]) {
+        return iTermWorkspaceSumiPaperColor(iTermWorkspaceContentAlpha());
+    }
     if ([theme isEqualToString:iTermWorkspaceMainViewThemeWhite]) {
         return [NSColor colorWithCalibratedRed:250.0 / 255.0
                                          green:250.0 / 255.0

@@ -13,8 +13,9 @@
  */
 
 // graphite and carbon are 2041's paired whole-window themes: the dark plate,
-// inked from their own ramp (sidebar.css).
-type SidebarTheme = "light" | "dark" | "graphite" | "carbon";
+// inked from their own ramp (sidebar.css). sumi is the default, a light theme
+// with its own hierarchy (tokens.css, sidebar.css).
+type SidebarTheme = "sumi" | "light" | "dark" | "graphite" | "carbon";
 type NodeKindFilter = "all" | "shell" | "agent";
 type ProjectKind = "local" | "github" | "quickstart";
 
@@ -565,12 +566,17 @@ function railTitle(title: string): string {
 // Preserve the chosen hue while moving only as far toward white/black as a
 // 3.2:1 icon contrast floor requires in either appearance.
 function sidebarThemeFrom(value: unknown): SidebarTheme {
-  return value === "light" || value === "graphite" || value === "carbon" ? value : "dark";
+  return value === "sumi" || value === "light" || value === "graphite" || value === "carbon" ? value : "dark";
+}
+
+/** Sumi and Light draw ink on a pale ground; the rest are dark. */
+function isLightTheme(theme: SidebarTheme): boolean {
+  return theme === "sumi" || theme === "light";
 }
 
 function markerColorForTheme(hex: string, theme: SidebarTheme): string {
   const rgb = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
-  const dark = theme !== "light";
+  const dark = !isLightTheme(theme);
   const surface = dark ? [66, 66, 66] : [207, 207, 207];
   const target = dark ? 255 : 0;
   const luminance = (channels: number[]): number => {

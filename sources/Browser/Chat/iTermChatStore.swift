@@ -94,6 +94,32 @@ final class iTermChatStore: NSObject {
         return Array(list.filter(isModelName).prefix(4))
     }
 
+    // MARK: - The chat's paper (Settings › Appearance › Background)
+
+    /// The papers a chat is drawn on (papers.css), none first.
+    static let papers = ["none", "stipple", "felt", "washi", "inkstone"]
+    static let paperDefaultsKey = "NoSyncSumiChatPaper"
+    /// Posted when the paper changes, so open chats and Settings redraw.
+    @objc static let paperDidChangeNotification = Notification.Name("iTermSumiChatPaperDidChange")
+
+    /// The chosen paper: Stipple until one is chosen (Chief asked for grain).
+    @objc static func chatPaper() -> String {
+        let stored = iTermUserDefaults.userDefaults().string(forKey: paperDefaultsKey) ?? ""
+        return papers.contains(stored) ? stored : "stipple"
+    }
+
+    @objc static func setChatPaper(_ paper: String) {
+        guard papers.contains(paper) else {
+            return
+        }
+        iTermUserDefaults.userDefaults().set(paper, forKey: paperDefaultsKey)
+        NotificationCenter.default.post(name: paperDidChangeNotification, object: nil)
+    }
+
+    static func paperTitle(_ paper: String) -> String {
+        return paper == "none" ? "None" : paper.prefix(1).uppercased() + paper.dropFirst()
+    }
+
     static func noteRecentModel(_ model: String, agent: String) {
         let list = [model] + recentModels(agent: agent).filter { $0 != model }
         iTermUserDefaults.userDefaults().set(Array(list.prefix(4)), forKey: "AurelianRecentModels.\(agent)")

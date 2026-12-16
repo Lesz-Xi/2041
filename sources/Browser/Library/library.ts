@@ -54,7 +54,7 @@ interface LibraryAppearance {
 
 const LIBRARY_VERSION = 1;
 const ARC_KINDS: readonly string[] = ["arc", "greeting", "command-only", "empty"];
-const THEMES: readonly string[] = ["light", "dark", "graphite", "carbon"];
+const THEMES: readonly string[] = ["sumi", "light", "dark", "graphite", "carbon"];
 
 function isString(value: unknown): value is string {
   return typeof value === "string";

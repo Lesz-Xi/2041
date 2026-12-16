@@ -376,11 +376,15 @@ function railTitle(title) {
 // Preserve the chosen hue while moving only as far toward white/black as a
 // 3.2:1 icon contrast floor requires in either appearance.
 function sidebarThemeFrom(value) {
-    return value === "light" || value === "graphite" || value === "carbon" ? value : "dark";
+    return value === "sumi" || value === "light" || value === "graphite" || value === "carbon" ? value : "dark";
+}
+/** Sumi and Light draw ink on a pale ground; the rest are dark. */
+function isLightTheme(theme) {
+    return theme === "sumi" || theme === "light";
 }
 function markerColorForTheme(hex, theme) {
     const rgb = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
-    const dark = theme !== "light";
+    const dark = !isLightTheme(theme);
     const surface = dark ? [66, 66, 66] : [207, 207, 207];
     const target = dark ? 255 : 0;
     const luminance = (channels) => {
