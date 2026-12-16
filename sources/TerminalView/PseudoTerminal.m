@@ -11061,6 +11061,13 @@ static NSString *iTermWorkspaceAttentionJumpKeyHint(void) {
         if (outside) {
             row[@"outside"] = @YES;
             row[@"agent"] = [thread[@"agent"] isKindOfClass:NSString.class] ? thread[@"agent"] : @"";
+            // The in-use guard: written to moments ago, so maybe open elsewhere.
+            // As BOOLs, so the page gets true and false (a boxed conditional
+            // is an int: found live, the page read 0 as "can open").
+            const BOOL inUse = [thread[@"inUse"] boolValue];
+            const BOOL canOpen = thread[@"canOpen"] ? [thread[@"canOpen"] boolValue] : YES;
+            row[@"inUse"] = @(inUse);
+            row[@"canOpen"] = @(canOpen);
             [rows addObject:row];
             continue;
         }

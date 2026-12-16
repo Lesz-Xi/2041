@@ -250,7 +250,7 @@ export class CodexNormalizer {
       return [{ type: "error", session: this.session, message: `${answers ?? "Codex"}: ${str(error.message) ?? "failed"}` }];
     }
     const result = obj(line.result);
-    if ((answers === "thread/start" || answers === "thread/resume") && !this.started) {
+    if ((answers === "thread/start" || answers === "thread/resume" || answers === "thread/fork") && !this.started) {
       const thread = obj(result?.thread);
       this.started = true;
       return [

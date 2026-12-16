@@ -137,7 +137,12 @@ export interface HistoryEntry {
 export type PermissionDecision = "once" | "project" | "deny";
 
 export type HostCommand =
-  | { type: "session.start"; session: string; agent: AgentId; cwd: string; model?: string; effort?: string; resume?: string }
+  /**
+   * `fork`: continue `resume` as a new session, so the original is never
+   * written (the in-use guard: another process may be writing it). Claude
+   * and Codex take it; Twin-Sparrow's RPC can't fork, so the app never asks.
+   */
+  | { type: "session.start"; session: string; agent: AgentId; cwd: string; model?: string; effort?: string; resume?: string; fork?: true }
   | { type: "prompt"; session: string; text: string }
   | { type: "abort"; session: string }
   | { type: "permission.answer"; session: string; id: string; decision: PermissionDecision; note?: string }
@@ -185,6 +190,10 @@ export function parseCommand(value: unknown): HostCommand | null {
       if (v.effort !== undefined && !(typeof v.effort === "string" && EFFORTS.includes(v.effort))) {
         return null;
       }
+      // A fork continues a session: it needs one, and an agent that can fork.
+      if (v.fork !== undefined && (typeof v.fork !== "boolean" || (v.fork && (!v.resume || agent === "twin-sparrow")))) {
+        return null;
+      }
       return {
         type: "session.start",
         session,
@@ -193,6 +202,7 @@ export function parseCommand(value: unknown): HostCommand | null {
         ...(v.model ? { model: v.model as string } : {}),
         ...(v.effort ? { effort: v.effort as string } : {}),
         ...(v.resume ? { resume: v.resume as string } : {}),
+        ...(v.fork === true ? { fork: true as const } : {}),
       };
     }
     case "prompt":

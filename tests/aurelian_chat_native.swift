@@ -284,6 +284,41 @@ struct ChatNativeTest {
         check(record.updated == Date(timeIntervalSince1970: 2), "and keeps its time until it does more")
         check(threads.chatID(forThreadID: "codex|t-new") == chat, "the same session opens the same chat")
         check(threads.chatID(forThreadID: "codex|nothing") == nil, "an unknown thread opens nothing")
+        check(record.fork == nil, "a session not in use is continued as itself")
+
+        // The in-use guard: a session written to in the last five minutes may
+        // be open elsewhere, so it is continued as a copy, or not yet.
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let ago = { (seconds: Double) -> Double in (now.timeIntervalSince1970 - seconds) * 1000 }
+        threads.receive(["type": "threads", "agent": "claude", "entries": [
+            ["resume": "c-busy", "title": "Busy", "cwd": "/p", "updated": ago(60)],
+            ["resume": "c-quiet", "title": "Quiet", "cwd": "/p", "updated": ago(6 * 60)],
+        ] as [Any]])
+        threads.receive(["type": "threads", "agent": "twin-sparrow", "entries": [
+            ["resume": "/s/--p--/busy.jsonl", "title": "Busy here too", "cwd": "/p", "updated": ago(60)],
+        ] as [Any]])
+        var marked: [String: [String: Any]] = [:]
+        for row in threads.threadRows(excludingChats: [], now: now) {
+            if let id = row["id"] as? String {
+                marked[id] = row
+            }
+        }
+        check(marked["claude|c-busy"]?["inUse"] as? Bool == true && marked["claude|c-busy"]?["canOpen"] as? Bool == true,
+              "in use, Claude's is marked, and opens")
+        check(marked["claude|c-quiet"]?["inUse"] as? Bool == false && marked["claude|c-quiet"]?["canOpen"] as? Bool == true,
+              "quiet for five minutes: not in use")
+        check(marked["twin-sparrow|/s/--p--/busy.jsonl"]?["inUse"] as? Bool == true && marked["twin-sparrow|/s/--p--/busy.jsonl"]?["canOpen"] as? Bool == false,
+              "in use, Twin-Sparrow's can't open: its RPC can't copy it")
+        let copied = threads.chatID(forThreadID: "claude|c-busy", now: now).flatMap { iTermChatStore.load($0) }
+        check(copied?.resume == "c-busy" && copied?.fork == true, "in use, the chat continues it as a copy")
+        let quiet = threads.chatID(forThreadID: "claude|c-quiet", now: now).flatMap { iTermChatStore.load($0) }
+        check(quiet?.resume == "c-quiet" && quiet?.fork == nil, "not in use, as itself")
+        check(threads.chatID(forThreadID: "twin-sparrow|/s/--p--/busy.jsonl", now: now) == nil, "Twin-Sparrow's waits while it is in use")
+        let later = threads.chatID(forThreadID: "twin-sparrow|/s/--p--/busy.jsonl", now: now.addingTimeInterval(5 * 60)).flatMap { iTermChatStore.load($0) }
+        check(later?.resume == "/s/--p--/busy.jsonl" && later?.fork == nil, "and opens, as itself, once it isn't")
+        check(iTermChatStore.createChat(inDirectory: "/p", agent: "twin-sparrow", resume: "/s/x.jsonl", title: nil, updated: nil, fork: true) == nil
+              && iTermChatStore.createChat(inDirectory: "/p", agent: "claude", resume: nil, title: nil, updated: nil, fork: true) == nil,
+              "only a Claude or Codex session that is continued is copied")
     }
 
     // MARK: - The record

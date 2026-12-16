@@ -20,6 +20,10 @@ struct iTermChatRecord: Codable, Equatable {
     var created: Date
     /// session.started's `resume`: the agent's token for continuing.
     var resume: String?
+    /// Continue `resume` as a copy (the in-use guard): it was being written
+    /// elsewhere when the chat was made. Cleared once the copy has its own
+    /// `resume`; nil otherwise.
+    var fork: Bool?
     /// The model the chat asks for; nil for the agent's own default.
     var model: String?
     /// The effort it runs at (the model card); nil for the model's default.
@@ -218,11 +222,17 @@ final class iTermChatStore: NSObject {
 
     /// A new chat that continues an agent's own session (Phase 5c): it resumes
     /// `resume`, and keeps the session's title and time until it does more.
-    static func createChat(inDirectory directory: String, agent: String, resume: String?, title: String?, updated: Date?) -> String? {
+    static func createChat(inDirectory directory: String, agent: String, resume: String?, title: String?, updated: Date?,
+                           fork: Bool = false) -> String? {
         guard directory.hasPrefix("/"), agents.contains(agent) else {
             return nil
         }
+        // Twin-Sparrow can't fork, and only a session that is continued can be.
+        if fork && (resume == nil || agent == "twin-sparrow") {
+            return nil
+        }
         var record = iTermChatRecord(id: UUID().uuidString, agent: agent, cwd: directory, created: Date(), resume: resume)
+        record.fork = fork ? true : nil
         record.title = title
         record.updated = updated
         return save(record) ? record.id : nil
