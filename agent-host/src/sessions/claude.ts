@@ -15,6 +15,7 @@ import { getSessionMessages, query } from "@anthropic-ai/claude-agent-sdk";
 import type { CanUseTool, EffortLevel, PermissionResult, PermissionUpdate, Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { homedir } from "node:os";
 import type { PermissionDecision } from "../events.ts";
+import { claudeModelChoices } from "../models.ts";
 import { ClaudeNormalizer, type ClaudeEntry } from "../normalize/claude.ts";
 import { agentEnvironment } from "./environment.ts";
 import type { AgentSession, SessionContext } from "./types.ts";
@@ -25,14 +26,21 @@ export interface ClaudeOptions {
   model?: string;
   /** A session id to continue (session.started's `resume`). */
   resume?: string;
-  /** How hard Claude works at each turn; the composer's effort. Claude's default when unset. */
-  effort?: EffortLevel;
+  /** How hard Claude works at each turn; the composer's effort. Claude's default when unset or not Claude's. */
+  effort?: string;
   /** The `claude` executable; SUMI_CLAUDE, else ~/.local/bin/claude. */
   executable?: string;
   /** True loads no settings, hooks or CLAUDE.md and saves nothing (recording, tests). */
   isolated?: boolean;
   /** Sees every raw entry, for the recorder. */
   onEntry?: (entry: ClaudeEntry) => void;
+}
+
+const CLAUDE_EFFORTS: readonly string[] = ["low", "medium", "high", "xhigh", "max"];
+
+/** An effort Claude takes (another agent's, like "minimal", isn't). */
+function isClaudeEffort(effort: string | null | undefined): effort is EffortLevel {
+  return typeof effort === "string" && CLAUDE_EFFORTS.includes(effort);
 }
 
 export function claudeExecutable(): string {
@@ -106,7 +114,7 @@ export class ClaudeSession implements AgentSession {
         stderr: (data: string) => context.log(`claude: ${data.trimEnd()}`),
         ...(options.model ? { model: options.model } : {}),
         ...(options.resume ? { resume: options.resume } : {}),
-        ...(options.effort ? { effort: options.effort } : {}),
+        ...(isClaudeEffort(options.effort) ? { effort: options.effort } : {}),
         ...(options.isolated ? { settingSources: [], persistSession: false } : {}),
       },
     });
@@ -116,6 +124,28 @@ export class ClaudeSession implements AgentSession {
   prompt(text: string): void {
     this.take({ kind: "prompt", text, at: Date.now() });
     this.prompts.push(text);
+  }
+
+  models(): void {
+    const session = this.options.session;
+    this.conversation.supportedModels().then(
+      (models) => this.context.emit({ type: "models", session, models: claudeModelChoices(models), error: null }),
+      (error: unknown) => this.context.emit({ type: "models", session, models: [], error: error instanceof Error ? error.message : String(error) }),
+    );
+  }
+
+  setModel(model: string, effort: string | null): void {
+    const session = this.options.session;
+    const change = async (): Promise<void> => {
+      await this.conversation.setModel(model);
+      if (isClaudeEffort(effort)) {
+        await this.conversation.applyFlagSettings({ effortLevel: effort });
+      }
+    };
+    change().then(
+      () => this.context.emit({ type: "model.changed", session, model, effort }),
+      (error: unknown) => this.context.emit({ type: "error", session, message: `The model didn't change: ${error instanceof Error ? error.message : String(error)}` }),
+    );
   }
 
   abort(): void {

@@ -4,6 +4,9 @@
  * can ask of it. One JSON object per line, in both directions.
  */
 
+import { EFFORTS, isModelId, type ModelChoice } from "./models.ts";
+export type { ModelChoice } from "./models.ts";
+
 export type AgentId = "twin-sparrow" | "claude" | "codex";
 
 export type ToolKind = "read" | "search" | "edit" | "shell" | "web" | "mcp" | "agent" | "other";
@@ -106,6 +109,10 @@ export type HostEvent =
    *  with when it happened: what a reopened or reloaded chat draws first. */
   | { type: "history"; session: string; entries: HistoryEntry[] }
   | { type: "session.ended"; session: string; reason: string }
+  /** The models this conversation's agent can run, for the model card; error says why there are none. */
+  | { type: "models"; session: string; models: ModelChoice[]; error: string | null }
+  /** The model and effort the next turn runs on. */
+  | { type: "model.changed"; session: string; model: string; effort: string | null }
   /** An agent's own recent sessions, newest first (Phase 5c); error says why there are none. */
   | { type: "threads"; session: string; agent: AgentId; entries: ThreadEntry[]; error: string | null }
   | { type: "error"; session: string | null; message: string };
@@ -130,13 +137,15 @@ export interface HistoryEntry {
 export type PermissionDecision = "once" | "project" | "deny";
 
 export type HostCommand =
-  | { type: "session.start"; session: string; agent: AgentId; cwd: string; model?: string; resume?: string }
+  | { type: "session.start"; session: string; agent: AgentId; cwd: string; model?: string; effort?: string; resume?: string }
   | { type: "prompt"; session: string; text: string }
   | { type: "abort"; session: string }
   | { type: "permission.answer"; session: string; id: string; decision: PermissionDecision; note?: string }
   | { type: "tool.output"; session: string; id: string }
   | { type: "history"; session: string }
   | { type: "session.stop"; session: string }
+  | { type: "models.list"; session: string }
+  | { type: "model.set"; session: string; model: string; effort: string | null }
   /** The agent's own recent sessions, answered on `session` (a channel, not a conversation). */
   | { type: "threads.list"; session: string; agent: AgentId; limit: number };
 
@@ -173,12 +182,16 @@ export function parseCommand(value: unknown): HostCommand | null {
       if (v.resume !== undefined && !text(v.resume)) {
         return null;
       }
+      if (v.effort !== undefined && !(typeof v.effort === "string" && EFFORTS.includes(v.effort))) {
+        return null;
+      }
       return {
         type: "session.start",
         session,
         agent,
         cwd: v.cwd,
         ...(v.model ? { model: v.model as string } : {}),
+        ...(v.effort ? { effort: v.effort as string } : {}),
         ...(v.resume ? { resume: v.resume as string } : {}),
       };
     }
@@ -208,6 +221,18 @@ export function parseCommand(value: unknown): HostCommand | null {
       return { type: "history", session };
     case "session.stop":
       return { type: "session.stop", session };
+    case "models.list":
+      return { type: "models.list", session };
+    case "model.set": {
+      if (typeof v.model !== "string" || !isModelId(v.model)) {
+        return null;
+      }
+      const effort = v.effort === undefined || v.effort === null ? null : v.effort;
+      if (effort !== null && !(typeof effort === "string" && EFFORTS.includes(effort))) {
+        return null;
+      }
+      return { type: "model.set", session, model: v.model, effort: effort as string | null };
+    }
     case "threads.list": {
       const agent = AGENTS.find((a) => a === v.agent);
       const limit = v.limit === undefined ? 50 : v.limit;

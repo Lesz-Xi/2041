@@ -85,11 +85,29 @@ interface ChatTurn {
   toggled: number[];
 }
 
+/** A model the card offers (agent-host/src/models.ts). */
+interface ChatModel {
+  id: string;
+  name: string;
+  provider: "Claude" | "ChatGPT";
+  description: string;
+  /** The efforts it takes, lowest first; empty when it takes none. */
+  efforts: string[];
+  defaultEffort: string | null;
+}
+
 interface ChatState {
   status: "starting" | "ready" | "stopped" | "missing";
   stoppedReason: string | null;
   agent: string;
   model: string | null;
+  /** The effort its turns run at; null for the model's default. */
+  effort: string | null;
+  /** What the agent can run: null until asked (the model card). */
+  models: ChatModel[] | null;
+  modelsError: string | null;
+  /** The models last chosen for this agent, latest first. */
+  recentModels: string[];
   cwd: string;
   folder: string;
   turns: ChatTurn[];
@@ -119,6 +137,10 @@ const SumiChatModel = (() => {
       stoppedReason: null,
       agent: "Twin-Sparrow",
       model: null,
+      effort: null,
+      models: null,
+      modelsError: null,
+      recentModels: [],
       cwd: "",
       folder: "",
       turns: [],
@@ -190,7 +212,17 @@ const SumiChatModel = (() => {
       case "session.started":
         state.status = "ready";
         state.stoppedReason = null;
-        state.model = str(event.model);
+        state.model = str(event.model) ?? state.model;
+        return true;
+      case "models": {
+        const list = Array.isArray(event.models) ? event.models.map(chatModel).filter((m): m is ChatModel => m !== null) : [];
+        state.models = list;
+        state.modelsError = list.length ? null : str(event.error) ?? "This agent offers no models here.";
+        return true;
+      }
+      case "model.changed":
+        state.model = str(event.model) ?? state.model;
+        state.effort = str(event.effort);
         return true;
       case "turn.started": {
         const waiting = state.turns.find((t) => t.startedAt === 0 && !t.finished);
@@ -404,6 +436,73 @@ const SumiChatModel = (() => {
     return !(item.kind === "step" && item.status === "running" && turn.permission);
   }
 
+  /** A model from the host, held to its shape. */
+  function chatModel(raw: unknown): ChatModel | null {
+    if (!raw || typeof raw !== "object") {
+      return null;
+    }
+    const m = raw as { [key: string]: unknown };
+    const id = str(m.id);
+    if (!id || (m.provider !== "Claude" && m.provider !== "ChatGPT")) {
+      return null;
+    }
+    const efforts = strings(m.efforts).filter((e) => EFFORT_NAMES[e] !== undefined);
+    return {
+      id,
+      name: (str(m.name) ?? id).slice(0, 80),
+      provider: m.provider,
+      description: (str(m.description) ?? "").slice(0, 200),
+      efforts,
+      defaultEffort: efforts.includes(str(m.defaultEffort) ?? "") ? str(m.defaultEffort) : null,
+    };
+  }
+
+  /** Efforts as the card says them. */
+  const EFFORT_NAMES: { [effort: string]: string } = {
+    off: "Off", minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra High", max: "Max",
+  };
+
+  function effortName(effort: string | null): string {
+    return effort ? EFFORT_NAMES[effort] ?? effort : "";
+  }
+
+  /** The model's name, once the agent has said it; its id's last part before. */
+  function modelName(state: ChatState, id: string | null = state.model): string {
+    if (!id) {
+      return "";
+    }
+    return state.models?.find((m) => m.id === id)?.name ?? id.split("/").pop() ?? id;
+  }
+
+  /** The card's sections: Recent, then the agent's Claude and ChatGPT models; a search keeps what holds every word. */
+  function modelSections(state: ChatState, query = ""): { title: string; models: ChatModel[] }[] {
+    const all = state.models ?? [];
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const holds = (m: ChatModel): boolean => {
+      const hay = `${m.name} ${m.id} ${m.provider}`.toLowerCase();
+      return words.every((word) => hay.includes(word));
+    };
+    const sections: { title: string; models: ChatModel[] }[] = [];
+    if (!words.length) {
+      const recent = state.recentModels.map((id) => all.find((m) => m.id === id)).filter((m): m is ChatModel => !!m);
+      if (recent.length) {
+        sections.push({ title: "Recent", models: recent });
+      }
+    }
+    for (const provider of ["Claude", "ChatGPT"] as const) {
+      const models = all.filter((m) => m.provider === provider && holds(m));
+      if (models.length) {
+        sections.push({ title: provider, models });
+      }
+    }
+    return sections;
+  }
+
+  /** The effort to keep when switching to `model`: the current one if it takes it, else its default. */
+  function effortFor(state: ChatState, model: ChatModel): string | null {
+    return state.effort && model.efforts.includes(state.effort) ? state.effort : model.defaultEffort;
+  }
+
   /** What the card asks. */
   function question(permission: ChatPermission): string {
     return permission.toolKind === "shell"
@@ -515,7 +614,10 @@ const SumiChatModel = (() => {
     return { changed: f.changed, ran: f.ran.length, ms: f.ms };
   }
 
-  return { create, apply, request, answer, unqueue, groups, summarize, receipt, seconds, live, isWorking, shown, question, status };
+  return {
+    create, apply, request, answer, unqueue, groups, summarize, receipt, seconds, live, isWorking, shown, question, status,
+    effortName, modelName, modelSections, effortFor,
+  };
 })();
 
 // ── The view ──────────────────────────────────────────────────────────────
@@ -543,7 +645,8 @@ function sumiChatView(): void {
   const noticeEl = byId<HTMLDivElement>("sumi-notice");
   const input = byId<HTMLTextAreaElement>("sumi-input");
   const send = byId<HTMLButtonElement>("sumi-send");
-  const agentEl = byId<HTMLSpanElement>("sumi-agent");
+  const agentEl = byId<HTMLButtonElement>("sumi-agent");
+  const cardEl = byId<HTMLDivElement>("sumi-model-card");
   const placeEl = byId<HTMLDivElement>("sumi-place");
   const stoppedEl = byId<HTMLDivElement>("sumi-stopped");
   const stoppedText = byId<HTMLSpanElement>("sumi-stopped-text");
@@ -557,6 +660,204 @@ function sumiChatView(): void {
     const handlers = (window as unknown as { webkit?: { messageHandlers?: ChatHandlers } }).webkit?.messageHandlers;
     handlers?.[SUMI_CHAT_BRIDGE.handler]?.postMessage({ action, sessionSecret: SUMI_CHAT_BRIDGE.secret, ...extra });
   }
+
+  // ── The model card (Chief, 2026-12-16) ──
+  // The chat's own agent's models, Claude's and ChatGPT's, and the effort its
+  // turns run at. A choice applies from the next turn.
+
+  let cardOpen = false;
+  let cardQuery = "";
+  let cardActive = 0;
+
+  /** The composer's label: the model, its agent, and the effort, quieter. */
+  function drawModelLabel(): void {
+    const name = SumiChatModel.modelName(state);
+    agentEl.replaceChildren();
+    agentEl.append(name ? `${name} · ${state.agent}` : state.agent);
+    if (state.effort) {
+      agentEl.append(el("span", "agent-effort", SumiChatModel.effortName(state.effort)));
+    }
+    agentEl.setAttribute("aria-expanded", cardOpen ? "true" : "false");
+    agentEl.disabled = state.status === "missing";
+    if (cardOpen) {
+      drawCard();
+    }
+  }
+
+  function openCard(): void {
+    if (cardOpen || state.status === "missing") {
+      return;
+    }
+    cardOpen = true;
+    cardQuery = "";
+    cardActive = 0;
+    if (state.models === null || state.modelsError) {
+      state.modelsError = null;
+      post("models");
+    }
+    cardEl.hidden = false;
+    placeCard();
+    drawModelLabel();
+    cardEl.querySelector<HTMLInputElement>(".model-search")?.focus();
+  }
+
+  /** Found live: an empty chat's composer sits mid-window, and a card opening up was cut off.
+   *  It opens toward the side with more room, no taller than that room. */
+  function placeCard(): void {
+    const box = cardEl.parentElement?.getBoundingClientRect();
+    if (!box) {
+      return;
+    }
+    const above = box.top - 12;
+    const below = window.innerHeight - box.bottom - 12;
+    const down = below > above;
+    cardEl.classList.toggle("opens-down", down);
+    cardEl.style.maxHeight = `${Math.max(160, Math.min(420, down ? below : above))}px`;
+  }
+
+  function closeCard(refocus = true): void {
+    if (!cardOpen) {
+      return;
+    }
+    cardOpen = false;
+    cardEl.hidden = true;
+    cardEl.replaceChildren();
+    drawModelLabel();
+    if (refocus) {
+      input.focus();
+    }
+  }
+
+  function choose(model: ChatModel, effort?: string | null): void {
+    const chosen = effort === undefined ? SumiChatModel.effortFor(state, model) : effort;
+    state.model = model.id;
+    state.effort = chosen;
+    state.recentModels = [model.id, ...state.recentModels.filter((id) => id !== model.id)].slice(0, 4);
+    post("setModel", { model: model.id, effort: chosen });
+    drawModelLabel();
+  }
+
+  function drawCard(): void {
+    const hadFocus = document.activeElement?.classList.contains("model-search") ?? false;
+    cardEl.replaceChildren();
+    const search = el("input", "model-search") as HTMLInputElement;
+    search.type = "search";
+    search.placeholder = "Search models";
+    search.setAttribute("aria-label", "Search models");
+    search.spellcheck = false;
+    search.value = cardQuery;
+    search.maxLength = 80;
+    search.addEventListener("input", () => {
+      cardQuery = search.value;
+      cardActive = 0;
+      drawCard();
+    });
+    search.addEventListener("keydown", (event) => cardKey(event));
+    cardEl.append(search);
+
+    const list = el("div", "model-list");
+    list.setAttribute("role", "listbox");
+    const sections = SumiChatModel.modelSections(state, cardQuery);
+    const rows: { model: ChatModel; node: HTMLElement }[] = [];
+    if (state.models === null) {
+      list.append(el("div", "model-empty", "Asking the agent for its models…"));
+    } else if (state.modelsError) {
+      list.append(el("div", "model-empty", state.modelsError));
+    } else if (!sections.length) {
+      list.append(el("div", "model-empty", "No model by that name."));
+    }
+    for (const section of sections) {
+      list.append(el("div", "model-section", section.title));
+      for (const model of section.models) {
+        const index = rows.length;
+        const row = el("button", `model-row${index === cardActive ? " is-active" : ""}`);
+        (row as HTMLButtonElement).type = "button";
+        row.setAttribute("role", "option");
+        row.setAttribute("aria-selected", model.id === state.model ? "true" : "false");
+        row.title = model.description ? `${model.name} — ${model.description}` : model.name;
+        row.append(el("span", "model-name", model.name));
+        if (model.id === state.model) {
+          row.append(el("span", "model-check", "✓"));
+        }
+        row.append(el("span", "model-provider", model.provider));
+        row.addEventListener("mouseenter", () => {
+          cardActive = index;
+          list.querySelectorAll(".model-row").forEach((r, i) => r.classList.toggle("is-active", i === index));
+        });
+        row.addEventListener("click", () => {
+          choose(model);
+          closeCard();
+        });
+        list.append(row);
+        rows.push({ model, node: row });
+      }
+    }
+    cardEl.append(list);
+    (cardEl as unknown as { rows: typeof rows }).rows = rows;
+
+    // Effort: the current model's, as stops along a line, lowest first.
+    const current = state.models?.find((m) => m.id === state.model);
+    if (current && current.efforts.length) {
+      const effort = el("div", "model-effort");
+      const head = el("div", "model-effort-head");
+      head.append(el("span", "", "Effort"), el("span", "model-effort-value", SumiChatModel.effortName(state.effort ?? current.defaultEffort) || "Default"));
+      effort.append(head);
+      const stops = el("div", "model-effort-stops");
+      stops.setAttribute("role", "radiogroup");
+      stops.setAttribute("aria-label", "Effort");
+      const at = current.efforts.indexOf(state.effort ?? current.defaultEffort ?? "");
+      current.efforts.forEach((level, i) => {
+        const stop = el("button", `model-effort-stop${i <= at ? " is-on" : ""}${i === at ? " is-current" : ""}`);
+        (stop as HTMLButtonElement).type = "button";
+        stop.setAttribute("role", "radio");
+        stop.setAttribute("aria-checked", i === at ? "true" : "false");
+        stop.setAttribute("aria-label", SumiChatModel.effortName(level));
+        stop.title = SumiChatModel.effortName(level);
+        stop.addEventListener("click", () => {
+          choose(current, level);
+          drawCard();
+        });
+        stops.append(stop);
+      });
+      effort.append(stops);
+      cardEl.append(effort);
+    }
+    if (hadFocus) {
+      search.focus();
+      search.setSelectionRange(search.value.length, search.value.length);
+    }
+  }
+
+  /** ↑↓ move, ⏎ chooses, ⎋ closes. */
+  function cardKey(event: KeyboardEvent): void {
+    const rows = (cardEl as unknown as { rows?: { model: ChatModel; node: HTMLElement }[] }).rows ?? [];
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeCard();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (rows.length) {
+        cardActive = (cardActive + (event.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length;
+        rows.forEach((r, i) => r.node.classList.toggle("is-active", i === cardActive));
+        rows[cardActive].node.scrollIntoView({ block: "nearest" });
+      }
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const row = rows[cardActive];
+      if (row) {
+        choose(row.model);
+        closeCard();
+      }
+    }
+  }
+
+  agentEl.addEventListener("click", () => (cardOpen ? closeCard() : openCard()));
+  document.addEventListener("mousedown", (event) => {
+    if (cardOpen && !cardEl.contains(event.target as Node) && !agentEl.contains(event.target as Node)) {
+      closeCard(false);
+    }
+  });
 
   // Theme: the web view follows the window's appearance.
   const dark = window.matchMedia("(prefers-color-scheme: dark)");
@@ -882,7 +1183,7 @@ function sumiChatView(): void {
     const working = SumiChatModel.isWorking(state);
     input.placeholder = state.turns.length ? "Reply, or say what to do next" : "What would you like to make?";
     send.disabled = !input.value.trim() || state.status === "missing";
-    agentEl.textContent = state.model ? `${state.agent} · ${state.model.split("/").pop()}` : state.agent;
+    drawModelLabel();
     stoppedEl.hidden = state.status !== "stopped";
     stoppedText.textContent = state.stoppedReason ?? "The agent stopped.";
     noticeEl.hidden = !state.notice;
@@ -1022,6 +1323,9 @@ function sumiChatView(): void {
         state.notice = `The folder this chat works in isn't there any more${typeof i.cwd === "string" ? `: ${i.cwd}` : ""}.`;
       } else {
         state.agent = i.agent === "claude" ? "Claude" : i.agent === "codex" ? "Codex" : "Twin-Sparrow";
+        state.model = typeof i.model === "string" ? i.model : state.model;
+        state.effort = typeof i.effort === "string" ? i.effort : state.effort;
+        state.recentModels = Array.isArray(i.recentModels) ? i.recentModels.filter((m): m is string => typeof m === "string").slice(0, 4) : [];
         state.cwd = typeof i.cwd === "string" ? i.cwd : "";
         state.folder = typeof i.folder === "string" ? i.folder : "";
         placeEl.textContent = state.folder ? `This Mac · ${state.folder}` : "This Mac";

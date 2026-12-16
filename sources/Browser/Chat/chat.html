@@ -48,11 +48,12 @@
         <button type="button" class="action" id="sumi-restart">Restart</button>
       </div>
       <div class="composer" id="sumi-composer">
+        <div class="model-card" id="sumi-model-card" role="dialog" aria-label="Choose a model" hidden></div>
         <textarea id="sumi-input" rows="1" placeholder="What would you like to make?" aria-label="Message"></textarea>
         <div class="controls">
           <span class="mode" title="Sumi asks before the agent runs a command or changes a file">Asks before edits</span>
           <span class="spacer"></span>
-          <span class="agent" id="sumi-agent">Twin-Sparrow</span>
+          <button type="button" class="agent" id="sumi-agent" aria-haspopup="dialog" aria-expanded="false" title="Choose the model and effort">Twin-Sparrow</button>
           <button type="button" class="send" id="sumi-send" aria-label="Send" disabled>&#8593;</button>
         </div>
       </div>

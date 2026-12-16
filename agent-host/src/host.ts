@@ -79,6 +79,12 @@ export class Host {
       case "history":
         session.history();
         break;
+      case "models.list":
+        session.models();
+        break;
+      case "model.set":
+        session.setModel(command.model, command.effort);
+        break;
       case "session.stop":
         session.stop();
         break;
