@@ -529,7 +529,7 @@ test("a reopened chat asks for its history; a chat whose folder is gone isn't st
   const start = handler.slice(handler.indexOf("private func startIfNeeded()"), handler.indexOf("private func requestHistory()"));
   assert.match(start, /receive\(\["type": "host\.stopped"[^]*return\n\s+\}\n[^]*requestHistory\(\)/);
   const ready = handler.slice(handler.indexOf("private func ready()"), handler.indexOf("private static func folderExists"));
-  assert.match(ready, /if iTermAgentHost\.shared\.isRunning\(chatID\) \{[^}]*requestHistory\(\)\s+\} else \{\s+(\/\/[^\n]*\n\s+)*terminal\?\.clearSumiPageStatus\(forURLString: urlString\)\s+startIfNeeded\(\)/);
+  assert.match(ready, /if iTermAgentHost\.shared\.isRunning\(chatID\) \{[^}]*requestHistory\(\)\s+\} else \{\s+(\/\/[^\n]*\n\s+)*terminal\?\.clearSumiPageStatus\(forURLString: urlString\)\s+(\/\/[^\n]*\n\s+)*if record\.resume != nil \{\s+startIfNeeded\(\)/);
   const receive = handler.slice(handler.indexOf("private func receive("), handler.indexOf("// MARK: - Files, links and terminals"));
   assert.doesNotMatch(receive, /"history"/, "not on session.started");
   assert.match(handler, /guard Self\.folderExists\(record\.cwd\) else \{[^}]*"no-folder"/);
@@ -753,7 +753,7 @@ test("found in the acceptance run: a file named relative to the chat's folder op
     "the receipt's planets.md, as Twin-Sparrow named it, resolves against the chat's folder");
   assert.match(handler, /path = path\.removingPercentEncoding \?\? path\s+openFile\(path\)\s+return/, "a link's path goes the same way");
   assert.doesNotMatch(handler, /guard path\.hasPrefix\("\/"\), path\.count <= 4096/, "no longer only absolute paths");
-  assert.match(handler, /\} else \{\s+(\/\/[^\n]*\n\s+)+terminal\?\.clearSumiPageStatus\(forURLString: urlString\)\s+startIfNeeded\(\)/,
+  assert.match(handler, /\} else \{\s+(\/\/[^\n]*\n\s+)+terminal\?\.clearSumiPageStatus\(forURLString: urlString\)\s+(\/\/[^\n]*\n\s+)*if record\.resume != nil \{\s+startIfNeeded\(\)/,
     "a chat whose agent isn't running clears what its tab said before");
   const pseudo = read("sources/TerminalView/PseudoTerminal.m");
   const clear = pseudo.slice(pseudo.indexOf("- (void)clearSumiPageStatusForURLString:"), pseudo.indexOf("- (void)rootTerminalView:(iTermRootTerminalView *)sender didRequestOpenDocumentAtPath:"));
@@ -819,4 +819,17 @@ test("7c: Connect your tools shows only while no MCP server can be used, and ope
   assert.match(read("sources/Aurelian/Settings/iTermMcpSignIn.swift"), /refreshing = false\s+statusKnown = true/);
   assert.match(read("sources/TerminalView/PseudoTerminal.m"), /- \(void\)showWorkspaceSettingsAtPage:\(NSString \*\)page \{\s+\[self workspaceShowRailForSettings\];[\s\S]*?\[_contentView showWorkspaceSettingsAtPage:page\];/);
   assert.match(read("sources/Browser/Chat/chat.css"), /\[data-theme="sumi"\] \.connect::after \{\s+content: " \\2192";\s+color: var\(--sb-signal\);/, "in Sumi, its way on in the one orange");
+});
+
+test("an empty chat starts its agent only when it needs one (Phase 0)", () => {
+  const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
+  const ready = handler.slice(handler.indexOf("private func ready()"), handler.indexOf("private func observeLooks()"));
+  assert.ok(ready.length > 0 && ready.length < 6000, "ready() alone");
+  // Opening a chat with nothing behind it starts nothing.
+  assert.equal((ready.match(/startIfNeeded\(\)/g) ?? []).length, 1);
+  assert.match(ready, /if record\.resume != nil \{\s+startIfNeeded\(\)\s+\}/);
+  // What needs an agent still starts one: a message, the model card, a restart.
+  assert.match(handler, /startIfNeeded\(\)\s+iTermAgentHost\.shared\.send\(\["type": "prompt", "session": chatID, "text": text\]\)/);
+  assert.match(handler, /case "models":\s+(\/\/[^\n]*\n\s+)*startIfNeeded\(\)/);
+  assert.match(handler, /case "restart":\s+startIfNeeded\(\)/);
 });

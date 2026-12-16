@@ -264,7 +264,13 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
             // Not running: a new chat, or one reopened after a restart. No card
             // or turn outlives its agent, so what the tab last said is stale.
             terminal?.clearSumiPageStatus(forURLString: urlString)
-            startIfNeeded()
+            // A conversation with something behind it starts now, so its
+            // history draws. One with nothing yet waits for what needs it (a
+            // message, the model card, a restart): an agent and its MCP servers
+            // held 0.5-0.7 GB idle (Phase 0, sumi-electron.md §6).
+            if record.resume != nil {
+                startIfNeeded()
+            }
         }
     }
 
