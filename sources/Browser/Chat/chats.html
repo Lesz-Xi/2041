@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+  A window's chats in one page (one page per window, sumi-electron.md section 7,
+  stage 3). Served as iterm2-about:chats?window=…; the host mounts each chat of
+  the window from the template and shows the one its selected tab holds, through
+  window.SumiShell, and speaks to each as window.SumiChats[chat]. Everything is
+  inlined at serve time, as for a chat alone.
+-->
+<html lang="en" data-theme="light">
+  <head>
+{{INCLUDE:chat-head.html}}
+  </head>
+  <body>
+    <div id="sumi-chats"></div>
+    <template id="sumi-chat-template">
+{{INCLUDE:chat-markup.html}}
+    </template>
+{{INCLUDE:chat-libraries.html}}
+    <script nonce="{{NONCE}}">const SUMI_SHELL_BRIDGE = { handler: {{HANDLER}}, secret: {{SECRET}} };</script>
+    <script nonce="{{NONCE}}">
+{{INCLUDE:chat.js}}
+    </script>
+  </body>
+</html>

@@ -17,6 +17,8 @@ final class iTermSumiPages: NSObject {
     static let scheme = "iterm2-about"
     static let documentPrefix = "iterm2-about:document?path="
     static let chatPrefix = "iterm2-about:chat?id="
+    /// A window's chats in one page (one page per window, sumi-electron.md §7).
+    static let chatsPrefix = "iterm2-about:chats?window="
 
     /// Kept as they are inside the query; everything else is percent-encoded,
     /// so &, =, +, # and spaces in a file name can't change the URL's meaning.
@@ -85,10 +87,32 @@ final class iTermSumiPages: NSObject {
         return uuid.uuidString
     }
 
-    /// True for every page Sumi serves as its own: documents and chats.
+    /// The page holding a window's chats, by the window's id (a UUID).
+    @objc(chatsURLStringForWindowID:)
+    static func chatsURLString(forWindowID id: String) -> String? {
+        guard UUID(uuidString: id) != nil else {
+            return nil
+        }
+        return chatsPrefix + id.uppercased()
+    }
+
+    /// The window a chats page belongs to; nil for anything that isn't exactly one.
+    static func chatsWindowID(fromURLString urlString: String?) -> String? {
+        guard let urlString, urlString.hasPrefix(chatsPrefix) else {
+            return nil
+        }
+        let id = String(urlString.dropFirst(chatsPrefix.count))
+        guard let uuid = UUID(uuidString: id), uuid.uuidString == id else {
+            return nil
+        }
+        return uuid.uuidString
+    }
+
+    /// True for every page Sumi serves as its own: documents, chats and a window's chats.
     @objc(isSumiPageURLString:)
     static func isSumiPageURLString(_ urlString: String?) -> Bool {
         return isDocumentURLString(urlString) || chatID(fromURLString: urlString) != nil
+            || chatsWindowID(fromURLString: urlString) != nil
     }
 
     /// True when a command holds a line break of any kind. "\r\n" is one

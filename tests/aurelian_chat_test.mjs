@@ -9,6 +9,11 @@ import test from "node:test";
 import vm from "node:vm";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+// chat.html as served: its {{INCLUDE:chat-markup.html}} expanded, as the template loader does.
+const chatPage = () => ["chat-head.html", "chat-markup.html", "chat-libraries.html"].reduce(
+  (page, part) => page.replace(`{{INCLUDE:${part}}}`, read(`sources/Browser/Chat/${part}`)),
+  read("sources/Browser/Chat/chat.html"),
+);
 
 /** chat.js without a page: only the model runs (the view needs #sumi-chat). */
 function model() {
@@ -294,7 +299,7 @@ test("the mark is One breath in halftone: ink and brush end always, dots only wh
 // ── The page's bounds ─────────────────────────────────────────────────────
 
 test("the page fetches nothing and runs only its own scripts", () => {
-  const html = read("sources/Browser/Chat/chat.html");
+  const html = chatPage();
   const csp = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /script-src 'nonce-\{\{NONCE\}\}';/);
@@ -718,7 +723,7 @@ test("switching model keeps the effort when the new one takes it, else its defau
 });
 
 test("the composer's label opens the card; the handler asks the agent and keeps what is chosen", () => {
-  const html = read("sources/Browser/Chat/chat.html");
+  const html = chatPage();
   assert.match(html, /<button type="button" class="agent" id="sumi-agent" data-part="sumi-agent" aria-haspopup="dialog" aria-expanded="false"/);
   assert.match(html, /<div class="model-card" id="sumi-model-card" data-part="sumi-model-card" role="dialog" aria-label="Choose a model" hidden><\/div>/);
   const ts = read("sources/Browser/Chat/chat.ts");
@@ -765,7 +770,7 @@ test("found in the acceptance run: a file named relative to the chat's folder op
 // ── Phase 7: where a new chat runs, Ask about this document, Connect your tools ──
 
 test("7a: before the first message the place row chooses this folder or a new room, made when the message goes", () => {
-  const html = read("sources/Browser/Chat/chat.html");
+  const html = chatPage();
   assert.match(html, /<button type="button" class="place" id="sumi-place" data-part="sumi-place" aria-haspopup="menu" aria-expanded="false" disabled><\/button>/);
   assert.match(html, /<div class="place-menu" id="sumi-place-menu" data-part="sumi-place-menu" role="menu" aria-label="Where this chat runs" hidden><\/div>/);
   const ts = read("sources/Browser/Chat/chat.ts");
@@ -806,7 +811,7 @@ test("7b: Ask about this document puts the document in a chat's box, not sent", 
 });
 
 test("7c: Connect your tools shows only while no MCP server can be used, and opens Plugins & MCP", () => {
-  assert.match(read("sources/Browser/Chat/chat.html"), /<button type="button" class="connect" id="sumi-connect" data-part="sumi-connect" hidden>Connect your tools<\/button>/);
+  assert.match(chatPage(), /<button type="button" class="connect" id="sumi-connect" data-part="sumi-connect" hidden>Connect your tools<\/button>/);
   const ts = read("sources/Browser/Chat/chat.ts");
   assert.match(ts, /connectEl\.hidden = !\(connectTools && state\.turns\.length === 0 && state\.status !== "missing"\);/, "an empty chat only");
   assert.match(ts, /connectEl\.addEventListener\("click", \(\) => post\("connectTools"\)\);/);
@@ -836,9 +841,9 @@ test("an empty chat starts its agent only when it needs one (Phase 0)", () => {
 
 test("one page plan, stage 1: a chat mounts into a frame and speaks through a bridge", () => {
   const page = read("sources/Browser/Chat/chat.ts");
-  const html = read("sources/Browser/Chat/chat.html");
+  const html = chatPage();
   // The view takes nothing from the document itself: the frame gives it.
-  const view = page.slice(page.indexOf("function mountChat("), page.indexOf("if (typeof document !== \"undefined\""));
+  const view = page.slice(page.indexOf("function mountChat("), page.indexOf("interface SumiShellAPI"));
   for (const leak of ["document.body", "document.documentElement", "document.getElementById", "document.addEventListener", "window.scrollTo", "window.innerHeight", "messageHandlers", "SUMI_CHAT_BRIDGE"]) {
     assert.ok(!view.includes(leak), `mountChat still uses ${leak}`);
   }
@@ -854,7 +859,7 @@ test("one page plan, stage 1: a chat mounts into a frame and speaks through a br
 
 test("one page plan, stage 2: every message names its chat, and the host calls a chat by its id", () => {
   const page = read("sources/Browser/Chat/chat.ts");
-  const html = read("sources/Browser/Chat/chat.html");
+  const html = chatPage();
   const handler = read("sources/Browser/Chat/iTermBrowserChatPageHandler.swift");
   // Out: the chat's id and secret come after the payload, so no payload can claim another chat.
   assert.match(page, /postMessage\(\{\s+\.\.\.extra,\s+chat: SUMI_CHAT_BRIDGE\.chat,\s+action,\s+sessionSecret: SUMI_CHAT_BRIDGE\.secret,\s+\}\)/);
@@ -870,3 +875,29 @@ test("one page plan, stage 2: every message names its chat, and the host calls a
   assert.doesNotMatch(page, /\.SumiChat = /);
 });
 
+
+test("one page plan, stage 3.1: a window's chats page mounts chats and routes each message to its chat", () => {
+  const router = read("sources/Browser/Chat/iTermBrowserChatsPageHandler.swift");
+  const shellPage = read("sources/Browser/Chat/chats.html");
+  const page = read("sources/Browser/Chat/chat.ts");
+  // The shell says it is ready with the page's own secret; only then are chats mounted.
+  assert.match(router, /if message\["action"\] as\? String == "shell\.ready" \{\s+guard message\["sessionSecret"\] as\? String == secret else \{/);
+  // Every other message goes to the chat it names, whose handler checks that chat's id and secret.
+  assert.match(router, /guard let chatID = message\["chat"\] as\? String, let handler = chats\[chatID\] else \{[^}]*\}\s+handler\.handleMessage\(message, webView: webView\)/);
+  // A chat is mounted with its own secret, which only its bridge holds.
+  assert.match(router, /shell\("mount", \[handler\.chatID, urlString, handler\.secret\]\)/);
+  assert.match(read("sources/Browser/LocalPages/iTermBrowserLocalPageManager.swift"), /if let chatsHandler = context\.handler as\? iTermBrowserChatsPageHandler/);
+  // The window's page shares the chat page's head, markup and scripts, and has its own bridge.
+  for (const part of ["chat-head.html", "chat-libraries.html", "chat.js"]) {
+    assert.ok(shellPage.includes(`{{INCLUDE:${part}}}`), part);
+  }
+  assert.match(shellPage, /<template id="sumi-chat-template">\s+\{\{INCLUDE:chat-markup\.html\}\}\s+<\/template>/);
+  assert.match(shellPage, /const SUMI_SHELL_BRIDGE = \{ handler: \{\{HANDLER\}\}, secret: \{\{SECRET\}\} \};/);
+  // In the page: a copy's ids are dropped, only the chat shown hears keys and clicks.
+  const shell = page.slice(page.indexOf("function windowShell("), page.indexOf("const sumiChatTemplate"));
+  assert.match(shell, /root\.querySelectorAll\("\[id\]"\)\.forEach\(\(element\) => element\.removeAttribute\("id"\)\)/);
+  assert.match(shell, /document\.addEventListener\(type, \(event\) => \{\s+if \(shown === chat\) \{\s+listener\(event\);/);
+  assert.match(shell, /handlers\?\.\[handler\]\?\.postMessage\(\{ \.\.\.extra, chat, action, sessionSecret: secret \}\)/);
+  // The loader expands an include's includes, a few levels deep.
+  assert.match(read("sources/Browser/LocalPages/iTermBrowserTemplateLoader.swift"), /for _ in 0\.\.<4 \{[^]*if matches\.isEmpty \{\s+break/);
+});

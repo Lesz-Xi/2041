@@ -1410,7 +1410,117 @@ function mountChat(frame, bridge) {
     post("ready");
     return api;
 }
-if (typeof document !== "undefined" && document.getElementById("sumi-chat")) {
+function windowShell(template, host) {
+    const page = window;
+    const chats = (page.SumiChats ?? (page.SumiChats = {}));
+    const roots = new Map();
+    /** Where each hidden chat was scrolled; Infinity for "at its end". */
+    const scrolled = new Map();
+    let shown = null;
+    const STATE = ["is-empty", "is-working"];
+    // The paper and the dock key off body's classes: they follow the chat shown.
+    const mirror = new MutationObserver(() => mirrorState());
+    const mirrorState = () => {
+        const root = shown ? roots.get(shown) : undefined;
+        for (const name of STATE) {
+            document.body.classList.toggle(name, root?.classList.contains(name) ?? false);
+        }
+    };
+    const atEnd = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 2;
+    function frameFor(chat, root) {
+        return {
+            root,
+            stateEl: root,
+            // A window's chats wear the app's one theme and paper.
+            lookEl: document.documentElement,
+            // Only the chat shown hears the keyboard and outside clicks.
+            events: {
+                addEventListener(type, listener) {
+                    document.addEventListener(type, (event) => {
+                        if (shown === chat) {
+                            listener(event);
+                        }
+                    });
+                },
+            },
+            viewportHeight: () => window.innerHeight,
+            nearEnd: (slack) => shown === chat
+                ? window.innerHeight + window.scrollY >= document.body.scrollHeight - slack
+                : scrolled.get(chat) === Infinity,
+            scrollToEnd: () => {
+                if (shown === chat) {
+                    window.scrollTo(0, document.body.scrollHeight);
+                }
+                else {
+                    scrolled.set(chat, Infinity);
+                }
+            },
+        };
+    }
+    return {
+        mount(chat, handler, secret) {
+            if (roots.has(chat)) {
+                return;
+            }
+            const root = document.createElement("div");
+            root.className = "chat-root is-empty";
+            root.hidden = true;
+            root.append(template.content.cloneNode(true));
+            // A copy's ids would repeat another chat's: parts are found by data-part.
+            root.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+            host.append(root);
+            roots.set(chat, root);
+            scrolled.set(chat, Infinity);
+            const bridge = {
+                post(action, extra) {
+                    const handlers = window.webkit?.messageHandlers;
+                    handlers?.[handler]?.postMessage({ ...extra, chat, action, sessionSecret: secret });
+                },
+            };
+            chats[chat] = mountChat(frameFor(chat, root), bridge);
+        },
+        show(chat) {
+            const root = roots.get(chat);
+            if (!root || shown === chat) {
+                return;
+            }
+            if (shown) {
+                scrolled.set(shown, atEnd() ? Infinity : window.scrollY);
+                const previous = roots.get(shown);
+                if (previous) {
+                    previous.hidden = true;
+                }
+            }
+            shown = chat;
+            root.hidden = false;
+            mirror.disconnect();
+            mirror.observe(root, { attributes: true, attributeFilter: ["class"] });
+            mirrorState();
+            const y = scrolled.get(chat) ?? Infinity;
+            window.scrollTo(0, y === Infinity ? document.body.scrollHeight : y);
+        },
+        unmount(chat) {
+            roots.get(chat)?.remove();
+            roots.delete(chat);
+            scrolled.delete(chat);
+            delete chats[chat];
+            if (shown === chat) {
+                shown = null;
+                mirror.disconnect();
+                mirrorState();
+            }
+        },
+    };
+}
+const sumiChatTemplate = typeof document !== "undefined" ? document.getElementById("sumi-chat-template") : null;
+if (typeof HTMLTemplateElement !== "undefined" && sumiChatTemplate instanceof HTMLTemplateElement) {
+    // A window's page: the host mounts and shows its chats through SumiShell.
+    window.SumiShell = windowShell(sumiChatTemplate, document.getElementById("sumi-chats") ?? document.body);
+    // The host mounts chats only once the shell is there to take them.
+    const handlers = window.webkit?.messageHandlers;
+    handlers?.[SUMI_SHELL_BRIDGE.handler]?.postMessage({ action: "shell.ready", sessionSecret: SUMI_SHELL_BRIDGE.secret });
+}
+else if (typeof document !== "undefined" && document.getElementById("sumi-chat")) {
     // A chat alone in its page: the document is its frame. The host calls it
     // by its id, as it will when a window's chats share one page.
     const page = window;

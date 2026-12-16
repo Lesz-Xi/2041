@@ -315,6 +315,9 @@ private extension iTermBrowserLocalPageManager {
             if let documentHandler = iTermBrowserDocumentPageHandler(urlString: urlString) {
                 documentHandler.delegate = self
                 context = iTermBrowserPageContext(handler: documentHandler, requiresMessageHandler: true)
+            } else if let chatsHandler = iTermBrowserChatsPageHandler(urlString: urlString) {
+                // A window's chats in one page: it routes each message to its chat.
+                context = iTermBrowserPageContext(handler: chatsHandler, requiresMessageHandler: true)
             } else if let chatHandler = iTermBrowserChatPageHandler(urlString: urlString) {
                 // A Chat tab: one per conversation, so the URL carries its id.
                 context = iTermBrowserPageContext(handler: chatHandler, requiresMessageHandler: true)
@@ -390,6 +393,11 @@ private extension iTermBrowserLocalPageManager {
             if let chatHandler = context.handler as? iTermBrowserChatPageHandler,
                let webView = message.webView as? iTermBrowserWebView {
                 chatHandler.handleMessage(messageDict, webView: webView)
+                return true
+            }
+            if let chatsHandler = context.handler as? iTermBrowserChatsPageHandler,
+               let webView = message.webView as? iTermBrowserWebView {
+                chatsHandler.handleMessage(messageDict, webView: webView)
                 return true
             }
             DLog("Unknown message URL: \(messageURL)")

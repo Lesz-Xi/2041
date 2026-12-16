@@ -10,6 +10,11 @@ import { join } from "node:path";
 import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+// chat.html as served: its {{INCLUDE:chat-markup.html}} expanded, as the template loader does.
+const chatPage = () => ["chat-head.html", "chat-markup.html", "chat-libraries.html"].reduce(
+  (page, part) => page.replace(`{{INCLUDE:${part}}}`, read(`sources/Browser/Chat/${part}`)),
+  read("sources/Browser/Chat/chat.html"),
+);
 const block = (css, selector) => {
   const start = css.indexOf(`${selector} {`);
   assert.ok(start >= 0, selector);
@@ -103,7 +108,7 @@ test("the papers: two after Chief's references, two of Sumi's own, each a ground
 });
 
 test("the chat wears its paper in full before the first message, and a trace of it after", () => {
-  assert.match(read("sources/Browser/Chat/chat.html"), /\{\{INCLUDE:papers\.css\}\}\s*<\/style>\s*<style>\s*\{\{INCLUDE:chat\.css\}\}/);
+  assert.match(chatPage(), /\{\{INCLUDE:papers\.css\}\}\s*<\/style>\s*<style>\s*\{\{INCLUDE:chat\.css\}\}/);
   const css = read("sources/Browser/Chat/chat.css");
   assert.match(css, /html\[data-paper\]:not\(\[data-paper="none"\]\):has\(> body\.is-empty\) \{\n\s*background-color: var\(--paper-ground\);\n\s*background-image: var\(--paper-grain\);/);
   assert.match(css, /html\[data-paper\]:not\(\[data-paper="none"\]\) \{\n\s*background-color: var\(--chat-ground\);\n\s*background-image: var\(--paper-trace\);\n\s*background-attachment: fixed;/);
