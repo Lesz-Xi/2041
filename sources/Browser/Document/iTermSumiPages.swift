@@ -112,6 +112,25 @@ final class iTermSumiPages: NSObject {
         return text.isEmpty ? nil : text
     }
 
+    /// A file a chat names, as an absolute path. An agent may name one
+    /// relative to the chat's folder (Twin-Sparrow's write does, and the
+    /// receipt shows it as said) or from home. Nil when it can't be a path.
+    static func filePath(_ path: String, inFolder folder: String) -> String? {
+        guard !path.isEmpty, path.count <= 4096, !path.contains("\0"), folder.hasPrefix("/") else {
+            return nil
+        }
+        let absolute: String
+        if path.hasPrefix("/") {
+            absolute = path
+        } else if path == "~" || path.hasPrefix("~/") {
+            absolute = (path as NSString).expandingTildeInPath
+        } else {
+            absolute = (folder as NSString).appendingPathComponent(path)
+        }
+        let standardized = (absolute as NSString).standardizingPath
+        return standardized.hasPrefix("/") ? standardized : nil
+    }
+
     /// Files the file tree opens as a Document tab rather than in the sidecar.
     @objc(isMarkdownPath:)
     static func isMarkdownPath(_ path: String) -> Bool {

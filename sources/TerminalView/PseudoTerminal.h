@@ -490,6 +490,9 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 // session in this window showing that page carries it to its sidebar mark,
 // the jump key, the Dock badge and notifications.
 - (void)setSumiPageStatus:(NSString *)status detail:(nullable NSString *)detail forURLString:(NSString *)urlString NS_SWIFT_NAME(setSumiPageStatus(_:detail:forURLString:));
+// Clears what a Sumi page's tab last said: a status restored from before a
+// restart, which no live conversation is saying now.
+- (void)clearSumiPageStatusForURLString:(NSString *)urlString NS_SWIFT_NAME(clearSumiPageStatus(forURLString:));
 
 // Both still called from PTYSession+Browser.swift's iTermBrowserViewControllerDelegate
 // conformance (requestNewWindowForURL/openNewTabForURL/openNewSplitPaneForURL) — that

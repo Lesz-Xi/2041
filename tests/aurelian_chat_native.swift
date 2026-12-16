@@ -66,6 +66,7 @@ struct ChatNativeTest {
     static func main() {
         addresses()
         commands()
+        files()
         store()
         agents()
         newTabs()
@@ -131,6 +132,25 @@ struct ChatNativeTest {
             check(!typed.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F || (0x80...0x9F).contains($0.value) },
                   "nothing typed holds a control: \(command.debugDescription)")
         }
+    }
+
+    // MARK: - A file a chat names (the acceptance run, 2026-12-16)
+
+    static func files() {
+        let folder = "/Users/me/project"
+        check(iTermSumiPages.filePath("planets.md", inFolder: folder) == "/Users/me/project/planets.md",
+              "a file named as Twin-Sparrow names it, relative to the chat's folder")
+        check(iTermSumiPages.filePath("docs/./a.md", inFolder: folder) == "/Users/me/project/docs/a.md", "standardized")
+        check(iTermSumiPages.filePath("../notes.md", inFolder: folder) == "/Users/me/notes.md", "up from the folder")
+        check(iTermSumiPages.filePath("/tmp/x.md", inFolder: folder) == "/tmp/x.md", "an absolute path as it is")
+        check(iTermSumiPages.filePath("~/x.md", inFolder: folder) == (NSHomeDirectory() as NSString).appendingPathComponent("x.md"),
+              "from home")
+        check(iTermSumiPages.filePath("~other/x.md", inFolder: folder) == "/Users/me/project/~other/x.md",
+              "only ~/ means home")
+        check(iTermSumiPages.filePath("", inFolder: folder) == nil, "nothing named")
+        check(iTermSumiPages.filePath("a\0b.md", inFolder: folder) == nil, "no NUL")
+        check(iTermSumiPages.filePath(String(repeating: "a", count: 4097), inFolder: folder) == nil, "bounded")
+        check(iTermSumiPages.filePath("a.md", inFolder: "relative") == nil, "only against a real folder")
     }
 
     // MARK: - Settings › Agents
