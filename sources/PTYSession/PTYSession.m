@@ -8527,7 +8527,10 @@ extendResultsAcrossSoftBoundaries:(BOOL)extendResultsAcrossSoftBoundaries {
         }
         return NO;
     }
-    if (_view.isBrowser) {
+    // A browser profile's session becomes a browser only after its tab is
+    // inserted: asking the profile too keeps a Metal renderer from being made
+    // and thrown away for every Sumi page (Phase 0, sumi-electron.md §6).
+    if (_view.isBrowser || [self.profile profileIsBrowser]) {
         if (reason) {
             *reason = iTermMetalUnavailableReasonNotATerminal;
         }

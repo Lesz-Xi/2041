@@ -318,6 +318,21 @@ Sumi's interface for the workload (the app plus WebKit) is **527 MB**, against C
      - Asking to typeable: **490 → 328 ms** (321–1,010).
      - A profile of one new chat no longer shows `backtrace_symbols` at all.
 3. **A lighter chat tab:** no Metal renderer, no terminal grid resize and no find view for a Sumi page, and one rail update instead of three. Taken further, a chat tab that isn't a terminal session is the native form of what Electron would have bought.
+   - **Built, 3a–3c (2026-12-16):**
+     - 3a: a new tab updates the rail once, on the next turn, instead of three times. A tab chosen by itself still updates at once.
+     - 3b: a browser profile is refused Metal from the start, not only once its session has become a browser.
+     - 3c: a template's shared part (the common CSS and its includes) is expanded once per file; each session's keys are still filled on every call.
+     - 3d (grid resize) and 3e (find view) were held, as planned.
+   - **Measured** (n = 10, with items 1 and 2 in the build):
+     - page script has run: 317 → **266 ms**;
+     - typeable: 328 → **275 ms**.
+
+     That makes it **490 → 275 ms** since Phase 0.
+   - **The page didn't arrive sooner: 233 → 232 ms.** A profile of one new chat showed the main thread doing about half the work (no Metal renderer, no template expansion, and `becomeBrowser` down from ~190 to 30 samples). So this stage isn't bound by the main thread. The handler is made only when WebKit navigates the page, which needs a fresh content process. **A correction to the table above:** Phase 0's "native work before the page exists" was partly waiting for WebKit to launch that process, in parallel. That launch is now the floor of a new chat. Starting a content process ahead of time would hide it; one page per window would remove it.
+   - **Checked:**
+     - a chat tab is refused Metal and a terminal tab is still allowed it;
+     - a chat selected at quit restores and boots;
+     - chats open and close normally.
 4. **Then measure again,** with the same probe and tool, and decide on one page per window by those numbers.
 
 Not yet built: these are proposals.
