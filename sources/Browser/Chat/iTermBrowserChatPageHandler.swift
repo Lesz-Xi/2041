@@ -36,6 +36,10 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
     private var flushScheduled = false
     /// The window's theme and the chat's paper change while the page is open.
     private var lookObservers: [NSObjectProtocol] = []
+    /// Before the first message, where it runs: "folder" or "room" (Phase 7a).
+    private var place = "folder"
+    /// The first message, held while its room is made and the agent moves in.
+    private var movingToRoom: String?
 
     init?(urlString: String) {
         guard let chatID = iTermSumiPages.chatID(fromURLString: urlString),
@@ -118,9 +122,22 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
             if let text = message["text"] as? String,
                !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                text.count <= Self.maximumPromptCharacters {
+                if place == "room", isNew, movingToRoom == nil {
+                    moveToRoom(thenSend: text)
+                    break
+                }
                 startIfNeeded()
                 iTermAgentHost.shared.send(["type": "prompt", "session": chatID, "text": text])
                 iTermChatStore.noteRequest(chatID, text: text)
+            }
+        case "connectTools":
+            terminal?.showWorkspaceSettings(atPage: "plugins")
+        case "placeOptions":
+            sendPlaceOptions()
+        case "place":
+            // Chosen before the first message, and only then.
+            if let value = message["place"] as? String, value == "folder" || value == "room", isNew, movingToRoom == nil {
+                place = value
             }
         case "models":
             // The model card opened: its agent says what it can run.
@@ -206,6 +223,8 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
             }
         }
         observeLooks()
+        // Whether any MCP server is usable, for Connect your tools; at most once a minute.
+        iTermMcpSignIn.shared.refreshIfStale(directory: record.cwd)
         let folder = (record.cwd as NSString).lastPathComponent
         call("boot", argument: ["state": "ok",
                                 "agent": record.agent,
@@ -219,6 +238,11 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                                 // What the window wears: its theme (Sumi by default) and the chat's paper.
                                 "theme": iTermWorkspaceSettingsPageTheme(),
                                 "paper": iTermChatStore.chatPaper(),
+                                // Phase 7: where a new chat runs, Connect your tools, and words put in its box.
+                                "place": place,
+                                "placeOpen": isNew,
+                                "connectTools": iTermMcpSignIn.shared.showsConnectYourTools == true,
+                                "draft": iTermChatStore.takeDraft(forChatID: chatID) ?? NSNull(),
                                 // The in-use guard: the page says it continues a copy.
                                 "fork": record.fork == true && record.resume != nil])
         if let started = iTermAgentHost.shared.startedEvent(chatID) {
@@ -253,6 +277,120 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
                 }
             })
         }
+        lookObservers.append(NotificationCenter.default.addObserver(forName: iTermMcpSignIn.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.call("connectTools", argument: iTermMcpSignIn.shared.showsConnectYourTools == true)
+            }
+        })
+        // Words put in this chat's box while its page is open (Ask about this document).
+        lookObservers.append(NotificationCenter.default.addObserver(forName: iTermChatStore.draftDidChangeNotification, object: nil, queue: .main) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard let self, note.userInfo?["chat"] as? String == self.chatID,
+                      let draft = iTermChatStore.takeDraft(forChatID: self.chatID) else {
+                    return
+                }
+                self.call("draft", argument: draft)
+            }
+        })
+    }
+
+    /// No request yet: its place can still be chosen. A chat continuing an
+    /// agent's own session has its title from the start, so it never is.
+    private var isNew: Bool {
+        return record?.title == nil
+    }
+
+    // MARK: - Where a new chat runs (Phase 7a)
+
+    /// What a room of this chat's folder would be, asked before anything is made.
+    private func sendPlaceOptions() {
+        guard let record else {
+            return
+        }
+        let folder = record.cwd
+        let factory = iTermRooms.factory()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let probe = factory.probe(folder: folder)
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    self?.call("placeOptions", argument: Self.placeOptions(probe, folder: folder))
+                }
+            }
+        }
+    }
+
+    static func placeOptions(_ probe: iTermRoomProbe, folder: String) -> [String: Any] {
+        let name = (folder as NSString).lastPathComponent
+        let room: [String: Any]
+        switch probe.kind {
+        case .worktree:
+            room = ["available": true, "detail": "A worktree on a branch of its own, from \(probe.base ?? "the last commit")."]
+        case .clone:
+            room = ["available": true, "detail": "An instant copy of \(name), changed apart from it."]
+        case .unavailable:
+            room = ["available": false, "detail": probe.reason ?? "This folder can't be a room."]
+        }
+        return ["folder": name, "room": room]
+    }
+
+    /// The first message, in a new room: the room is made (off the main
+    /// thread, as the brief makes one), the chat's folder becomes the room's,
+    /// and the agent, already running in the old folder, is stopped and started
+    /// again there before the message goes. If the room can't be made, the
+    /// page is told why and keeps the words.
+    private func moveToRoom(thenSend text: String) {
+        guard let record, let template = iTermRoomTemplates.defaults.first(where: { $0.name == "Blank" }) else {
+            return
+        }
+        movingToRoom = text
+        call("notice", argument: "Making a room for this chat…")
+        let folder = record.cwd
+        let projectTitle = (folder as NSString).lastPathComponent
+        let title = iTermRoomFactory.roomTitle(template: template.name, brief: text)
+        let factory = iTermRooms.factory()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome = Result { try factory.makeRoom(folder: folder, projectTitle: projectTitle, title: title, template: template) }
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    self?.finishMove(outcome, text: text)
+                }
+            }
+        }
+    }
+
+    private func finishMove(_ outcome: Result<iTermRoom, Error>, text: String) {
+        switch outcome {
+        case .failure(let error):
+            movingToRoom = nil
+            place = "folder"
+            let reason = (error as? iTermRoomFailure)?.message ?? error.localizedDescription
+            call("roomFailed", argument: ["message": "The room couldn't be made: \(reason)", "text": text])
+        case .success(let room):
+            iTermRoomsStore.shared.add(room)
+            if var record {
+                record.cwd = room.workPath
+                record.resume = nil
+                iTermChatStore.save(record)
+            }
+            call("place", argument: ["folder": (room.workPath as NSString).lastPathComponent, "cwd": (room.workPath as NSString).abbreviatingWithTildeInPath, "room": room.title])
+            if iTermAgentHost.shared.isRunning(chatID) {
+                // Started in the old folder; once it has ended, it starts again in the room (receive).
+                iTermAgentHost.shared.send(["type": "session.stop", "session": chatID])
+            } else {
+                sendMovedPrompt()
+            }
+        }
+    }
+
+    private func sendMovedPrompt() {
+        guard let text = movingToRoom else {
+            return
+        }
+        movingToRoom = nil
+        call("notice", argument: NSNull())
+        startIfNeeded()
+        iTermAgentHost.shared.send(["type": "prompt", "session": chatID, "text": text])
+        iTermChatStore.noteRequest(chatID, text: text)
     }
 
     private static func folderExists(_ path: String) -> Bool {
@@ -294,6 +432,15 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
     }
 
     private func receive(_ event: [String: Any]) {
+        // The agent that ran in the old folder has ended: start it in the room, then send.
+        if event["type"] as? String == "session.ended", movingToRoom != nil {
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    self?.sendMovedPrompt()
+                }
+            }
+            return
+        }
         if event["type"] as? String == "turn.finished" {
             iTermChatStore.noteActivity(chatID)
         }

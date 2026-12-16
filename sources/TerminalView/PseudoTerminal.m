@@ -1641,6 +1641,16 @@ ITERM_WEAKLY_REFERENCEABLE
 }
 
 - (IBAction)showWorkspaceSettings:(id)sender {
+    [self workspaceShowRailForSettings];
+    [self.window makeKeyAndOrderFront:sender];
+    [_contentView layoutSubtreeIfNeeded];
+    // Settings is a place (plan 2026-12-15, Phase 3); the gear's right-click
+    // keeps the quick menu.
+    [_contentView toggleWorkspaceSettingsAtPage:nil];
+}
+
+// Settings' index is the sidebar: it shows the rail if it was hidden.
+- (void)workspaceShowRailForSettings {
     if (!_contentView.shouldShowWorkspaceRail) {
         _contentView.shouldShowWorkspaceRail = YES;
         [self updateWorkspaceRail];
@@ -1648,11 +1658,43 @@ ITERM_WEAKLY_REFERENCEABLE
         [self fitTabsToWindow];
         [self notifyTmuxOfWindowResize];
     }
-    [self.window makeKeyAndOrderFront:sender];
+}
+
+- (void)showWorkspaceSettingsAtPage:(NSString *)page {
+    [self workspaceShowRailForSettings];
+    [self.window makeKeyAndOrderFront:nil];
     [_contentView layoutSubtreeIfNeeded];
-    // Settings is a place (plan 2026-12-15, Phase 3); the gear's right-click
-    // keeps the quick menu.
-    [_contentView toggleWorkspaceSettingsAtPage:nil];
+    [_contentView showWorkspaceSettingsAtPage:page];
+}
+
+- (void)askAboutDocumentAtPath:(NSString *)path {
+    NSMutableArray<NSString *> *open = [NSMutableArray array];
+    for (PTYTab *tab in self.tabs) {
+        for (PTYSession *session in tab.sessions) {
+            NSString *chatID = [self workspaceChatIDForSession:session];
+            if (chatID.length && ![open containsObject:chatID]) {
+                [open addObject:chatID];
+            }
+        }
+    }
+    NSMutableArray<NSString *> *projects = [NSMutableArray array];
+    for (iTermAurelianProject *project in [iTermAurelianProjectsModel sharedInstance].orderedProjects) {
+        if (project.path.length) {
+            [projects addObject:project.path];
+        }
+    }
+    NSDictionary<NSString *, NSString *> *ask = [iTermChatStore askAboutDocument:path openChatIDs:open projectPaths:projects];
+    NSString *chatID = ask[@"chat"];
+    if (!chatID.length) {
+        chatID = [iTermChatStore createChatInDirectory:ask[@"folder"] agent:[iTermNewTabKind agentForNewChat]];
+        if (!chatID.length) {
+            DLog(@"Couldn't make a chat to ask about %@", path);
+            return;
+        }
+    }
+    // Put before the chat is shown: a new chat's page takes it as it boots.
+    [iTermChatStore setDraft:ask[@"draft"] forChatID:chatID];
+    [self workspaceOpenThread:chatID];
 }
 
 - (void)rootTerminalViewDidRequestToggleWorkspaceSidecar:(iTermRootTerminalView *)sender {

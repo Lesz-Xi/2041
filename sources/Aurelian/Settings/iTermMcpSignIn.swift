@@ -29,6 +29,13 @@ final class iTermMcpSignIn {
     private(set) var states: [String: iTermMcpSignInState] = [:]
     /// Why the states could not be read (the CLI is missing, say), or nil.
     private(set) var problem: String?
+    /// A status has come back at least once, so `states` says what there is.
+    private(set) var statusKnown = false
+
+    /// Whether an empty chat offers Connect your tools; nil while unknown.
+    var showsConnectYourTools: Bool? {
+        return iTermMcpShowsConnectYourTools(states, statusKnown: statusKnown)
+    }
     private var lastRefresh: Date?
     private var refreshing = false
     private var logins: [String: Process] = [:]
@@ -87,6 +94,7 @@ final class iTermMcpSignIn {
 
     private func finishRefresh(_ fresh: [String: iTermMcpSignInState]?, problem: String?) {
         refreshing = false
+        statusKnown = true
         self.problem = problem
         if let fresh {
             // A sign-in under way keeps its state until it ends.

@@ -24,6 +24,7 @@ const pathEl = byId("sumi-path");
 const renderedTab = byId("sumi-rendered");
 const sourceTab = byId("sumi-source");
 const openButton = byId("sumi-open");
+const askButton = byId("sumi-ask");
 const docEl = byId("sumi-doc");
 const sourceEl = byId("sumi-src");
 const stateEl = byId("sumi-state");
@@ -194,6 +195,8 @@ for (const tab of [renderedTab, sourceTab]) {
 }
 // ── Actions ──
 openButton.addEventListener("click", () => post("openInEditor"));
+// The document, as an @mention in a chat's message box, for a question about it.
+askButton.addEventListener("click", () => post("ask"));
 pathEl.addEventListener("click", () => {
     copyButton = null;
     post("copyPath");

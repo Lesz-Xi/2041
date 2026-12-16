@@ -25,6 +25,7 @@ struct McpSignInTest {
     typealias M = iTermMcpSignInModel
 
     static func main() {
+        connectYourTools()
         status()
         events()
         links()
@@ -110,5 +111,19 @@ struct McpSignInTest {
         check(iTermMcpSignInState.signedIn.meta == "signed in" && iTermMcpSignInState.needsSignIn.meta == "needs sign-in"
               && iTermMcpSignInState.signingIn.meta == "waiting for the browser…" && iTermMcpSignInState.key.meta == "listed",
               "each state's words")
+    }
+
+    // MARK: - Connect your tools (plan 2026-12-15 §1, Phase 7c)
+
+    static func connectYourTools() {
+        check(iTermMcpShowsConnectYourTools([:], statusKnown: false) == nil, "nothing known yet: not shown, so it never flashes")
+        check(iTermMcpShowsConnectYourTools([:], statusKnown: true) == true, "no servers at all: shown")
+        check(iTermMcpShowsConnectYourTools(["a": .signedOut, "b": .needsSignIn, "c": .failed("x"), "d": .unreachable("y")], statusKnown: true) == true,
+              "none usable: shown")
+        for usable: iTermMcpSignInState in [.signedIn, .local, .key, .open] {
+            check(iTermMcpShowsConnectYourTools(["a": .signedOut, "b": usable], statusKnown: true) == false, "one usable (\(usable)): hidden")
+        }
+        check(iTermMcpShowsConnectYourTools(["a": .signedOut, "b": .checking], statusKnown: true) == nil, "one still checking: not yet known")
+        check(iTermMcpShowsConnectYourTools(["a": .signingIn], statusKnown: true) == true, "a sign-in under way isn't yet usable")
     }
 }

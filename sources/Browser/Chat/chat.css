@@ -301,10 +301,73 @@ body.is-empty .dock {
   background: var(--sb-field-bg);
   color: var(--sb-ink-muted);
 }
-.place {
+/* Where the chat runs, under the box (Phase 7a): before the first message it
+   is a choice, this folder or a new room, in a menu square like the card. */
+.place-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin-top: 8px;
+}
+.place {
   font: 11px/16px var(--sumi-mono);
   color: var(--sb-ink-muted);
+}
+.place.is-choosable:hover,
+.place[aria-expanded="true"] {
+  color: var(--sb-ink);
+}
+.place.is-choosable::after {
+  content: " \25BE";
+}
+.place-menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  min-width: 300px;
+  max-width: 420px;
+  border: 1px solid var(--chat-edge);
+  background: linear-gradient(var(--chat-box), var(--chat-box)), var(--chat-ground);
+}
+.place-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 12px;
+}
+.place-option + .place-option {
+  border-top: 1px solid var(--sb-hairline);
+}
+.place-option:hover:not(:disabled) {
+  background: var(--sb-hover);
+}
+.place-option.is-chosen {
+  box-shadow: inset 2px 0 0 var(--sb-ink);
+}
+.place-option:disabled {
+  color: var(--sb-ink-muted);
+}
+.place-option-title {
+  font-size: 13px;
+}
+.place-option-detail {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--sb-ink-secondary);
+}
+.place-menu > .place-option-detail {
+  padding: 8px 12px;
+}
+/* Shown only while no MCP server can be used (Phase 7c). */
+.connect {
+  font-size: 12px;
+  color: var(--sb-ink-secondary);
+}
+.connect:hover {
+  color: var(--sb-ink);
 }
 .stopped {
   display: flex;
@@ -652,6 +715,10 @@ body.is-empty .dock {
 [data-theme="sumi"] .permission-question {
   font-weight: 400;
 }
+[data-theme="sumi"] .connect::after {
+  content: " \2192";
+  color: var(--sb-signal);
+}
 [data-theme="sumi"] .permission-terminal::after {
   content: " \2192";
   color: var(--sb-signal);
@@ -717,6 +784,7 @@ html:not([data-theme="sumi"])[data-paper="inkstone"]:has(> body.is-empty) {
 }
 /* What sits on the paper itself, not in the box, reads in its quiet ink. */
 html[data-paper]:not([data-paper="none"]):has(> body.is-empty) .place,
+html[data-paper]:not([data-paper="none"]):has(> body.is-empty) .connect,
 html[data-paper]:not([data-paper="none"]):has(> body.is-empty) .notice {
   color: var(--paper-quiet);
 }
