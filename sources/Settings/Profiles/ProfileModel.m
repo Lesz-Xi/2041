@@ -675,7 +675,7 @@ static NSInteger gLessLoggingCount;
                            @(i),
                            bookmarks_[i][KEY_GUID],
                            bookmark[KEY_GUID],
-                           [NSThread callStackSymbols]]];
+                           [NSThread it_callStackAddresses]]];
     }
     [bookmarks_ replaceObjectAtIndex:i withObject:bookmark];
     if (needJournal) {

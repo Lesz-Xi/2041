@@ -312,6 +312,11 @@ Sumi's interface for the workload (the app plus WebKit) is **527 MB**, against C
    - **Decided by Chief, and built (2026-12-16).** A chat with nothing behind it (no `resume`) starts its agent at its first message, when its model card opens, or on a restart. A conversation with something behind it still starts as its page opens, because the host can only send its history from a live session.
    - **Verified live:** three new chats booted with no agent host and no agent at all, at 824 MB for the instance (2,415 MB before). Opening the model card then started exactly one session, for that chat.
 2. **Stop formatting call stacks on every profile change.** Keep the addresses, and turn them into text only when a decree is printed. A small diff in iTerm2's own code, saving about 30% of the native new-chat time in this build.
+   - **Built (2026-12-16).** The three sites that ran on every profile change (a session's divorce decree, its divorce log, and `ProfileModel`'s bookmark log) now record return addresses with `+[NSThread it_callStackAddresses]`. A crash report's binary images and `atos` name the frames afterwards. The site that runs only once a divorce bug is detected keeps its symbols.
+   - **Measured** the same way as above (n = 10). The build also has item 1, but that runs only after the page exists, so it can't shorten the native stage.
+     - Native work before the page exists: **383 → 233 ms** (221–823).
+     - Asking to typeable: **490 → 328 ms** (321–1,010).
+     - A profile of one new chat no longer shows `backtrace_symbols` at all.
 3. **A lighter chat tab:** no Metal renderer, no terminal grid resize and no find view for a Sumi page, and one rail update instead of three. Taken further, a chat tab that isn't a terminal session is the native form of what Electron would have bought.
 4. **Then measure again,** with the same probe and tool, and decide on one page per window by those numbers.
 
