@@ -104,7 +104,7 @@ test("a Claude turn: the trail, the question, the answer and the receipt", () =>
   const kinds = parts[0].items.map((item) => (item.kind === "step" ? item.toolKind : item.kind));
   assert.deepEqual(plain(kinds), ["shell", "edit", "note", "thinking", "shell"]);
   assert.equal(parts[0].items[2].text, "Always allowed in this project", "the answer stays in the trail");
-  assert.equal(M.summarize(parts[0].items), "Ran 2 commands and changed 1 file · thought for 1 s");
+  assert.equal(M.summarize(parts[0].items), "Ran 2 commands and changed notes.txt · thought for 1 s");
   const receipt = M.receipt(turn);
   assert.deepEqual(plain(receipt.changed), ["/tmp/sumi-scratch/notes.txt"]);
   assert.equal(receipt.ran, 2);
@@ -238,6 +238,26 @@ test("folded summaries read as a sentence", () => {
   );
   assert.equal(M.summarize([{ kind: "thinking", ms: 400 }]), "Thought for 1 s");
   assert.equal(M.summarize([{ kind: "note", text: "x" }]), "Worked");
+});
+
+test("a folded line names a step when it is the only one of its kind (Chief, 2026-12-16)", () => {
+  const M = model();
+  const step = (toolKind, title, target) => ({ kind: "step", toolKind, title, target });
+  // The acceptance run's turn: one command, one write, one read.
+  assert.equal(M.summarize([step("shell", "Ran", "ls"), step("edit", "Wrote", "/p/planets.md"), step("read", "Read", "/p/planets.md")]),
+    "Ran ls, changed planets.md and read planets.md");
+  assert.equal(M.summarize([step("edit", "Edited", "src/a.ts/")]), "Changed a.ts", "a file by its name, not its path");
+  // Two of a kind are counted, named or not.
+  assert.equal(M.summarize([step("shell", "Ran", "ls"), step("shell", "Ran", "pwd"), step("read", "Read", "/p/a.md")]),
+    "Ran 2 commands and read a.md");
+  // Counted, not named: a step that isn't plainly a command or a file.
+  assert.equal(M.summarize([step("shell", "Read the output of", "bash_1")]), "Ran 1 command");
+  assert.equal(M.summarize([step("read", "Listed", ".")]), "Read 1 file");
+  assert.equal(M.summarize([step("shell", "Ran", null)]), "Ran 1 command", "nothing to name");
+  assert.equal(M.summarize([step("shell", "Ran", "make\ninstall")]), "Ran 1 command", "more than one line");
+  assert.equal(M.summarize([step("shell", "Ran", `python3 -c "${"x".repeat(40)}"`)]), "Ran 1 command", "too long for the line");
+  assert.equal(M.summarize([step("search", "Searched", "TODO")]), "Searched once", "searches keep their count");
+  assert.equal(M.summarize([step("shell", "Ran", "ls"), { kind: "thinking", ms: 2000 }]), "Ran ls · thought for 2 s");
 });
 
 // ── The mark ──────────────────────────────────────────────────────────────
@@ -439,7 +459,7 @@ test("a reopened chat draws its history: requests, trails, answers, receipts", (
   const [read, refused, bang] = state.turns;
   assert.equal(read.finished.ok, true);
   const parts = M.groups(read);
-  assert.equal(M.summarize(parts[0].items), "Read 1 file · thought", "a thought without its time says only that");
+  assert.equal(M.summarize(parts[0].items), "Read plan.md · thought", "a thought without its time says only that");
   assert.match(parts[1].text, /two items: \*\*try the chat\*\*/);
   assert.equal(read.finished.ms, 5000, "the receipt's time comes from the messages, not from now");
   assert.equal(refused.finished.ok, false);

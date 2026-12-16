@@ -574,9 +574,34 @@ const SumiChatModel = (() => {
     return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
   }
 
-  /** A folded group in one line: "Read 3 files and ran 2 commands · thought for 9 s". */
+  /** The titles a step has when it plainly ran a command, or read or changed a file. */
+  const NAMED_TITLES: { [kind: string]: readonly string[] } = { shell: ["Ran"], read: ["Read"], edit: ["Wrote", "Edited"] };
+  const MAX_NAME = 40;
+
+  /**
+   * What a step alone of its kind is called in the folded line (Chief,
+   * 2026-12-16): the command it ran, or the file it read or changed, by name.
+   * Null when it should be counted: another kind of step (reading a command's
+   * output, listing a folder), no target, more than one line, or too long.
+   */
+  function stepName(step: ChatStep): string | null {
+    const titles = NAMED_TITLES[step.toolKind];
+    const target = typeof step.target === "string" ? step.target.trim() : "";
+    if (!titles || !titles.includes(step.title) || !target || /[\r\n]/.test(target)) {
+      return null;
+    }
+    const name = step.toolKind === "shell" ? target : (target.replace(/\/+$/, "").split("/").pop() ?? "");
+    return name && name.length <= MAX_NAME ? name : null;
+  }
+
+  /**
+   * A folded group in one line: "Read 3 files and ran 2 commands · thought
+   * for 9 s", naming a step when it is the only one of its kind: "Ran ls,
+   * changed planets.md and read planets.md".
+   */
   function summarize(items: ChatItem[]): string {
     const counts = new Map<string, number>();
+    const firsts = new Map<string, ChatStep>();
     let thought = 0;
     let thoughts = 0;
     let timed = 0;
@@ -584,6 +609,9 @@ const SumiChatModel = (() => {
       if (item.kind === "step") {
         const key = PHRASES[item.toolKind] ? item.toolKind : "other";
         counts.set(key, (counts.get(key) ?? 0) + 1);
+        if (!firsts.has(key)) {
+          firsts.set(key, item);
+        }
       } else if (item.kind === "thinking") {
         thoughts += 1;
         if (item.ms !== null) {
@@ -595,7 +623,9 @@ const SumiChatModel = (() => {
     const parts: string[] = [];
     for (const [kind, n] of counts) {
       const [verb, noun] = PHRASES[kind];
-      const what = kind === "search" ? (n === 1 ? "once" : `${n} times`) : `${n} ${noun}${n === 1 ? "" : "s"}`;
+      const lone = n === 1 ? firsts.get(kind) : undefined;
+      const name = lone ? stepName(lone) : null;
+      const what = name ?? (kind === "search" ? (n === 1 ? "once" : `${n} times`) : `${n} ${noun}${n === 1 ? "" : "s"}`);
       parts.push(`${verb} ${what}`);
     }
     let text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "";
