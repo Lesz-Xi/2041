@@ -14,7 +14,9 @@
 //  which looks like a leak (Phase 0's follow-ups found this). `…reusechat`
 //  makes a new chat and loads it into the current tab's web view, whose web
 //  content process is already running: what a chat costs in a page that
-//  exists, for the one-page-per-window decision (§5).
+//  exists, for the one-page-per-window decision (§5). `…shell` loads a
+//  window's chats page into the current tab, and `…shellchat` mounts a new
+//  chat in it and shows it: stage 3.1's measure (§7).
 //
 
 import AppKit
@@ -37,6 +39,9 @@ final class iTermSumiTiming: NSObject {
     private static var token: Int32 = 0
     private static var closeToken: Int32 = 0
     private static var reuseToken: Int32 = 0
+    private static var shellToken: Int32 = 0
+    private static var shellChatToken: Int32 = 0
+    private static var shellWindowID: String?
 
     @objc static var enabled: Bool {
         logPath != nil
@@ -73,6 +78,44 @@ final class iTermSumiTiming: NSObject {
                 return
             }
             browser.loadURL(url)
+        }
+        notify_register_dispatch("sumi.timing.\(getpid()).shell", &shellToken, DispatchQueue.main) { _ in
+            let windowID = UUID().uuidString
+            guard let browser = iTermController.sharedInstance()?.currentTerminal?.currentSession()?.view?.browserViewController,
+                  let url = iTermSumiPages.chatsURLString(forWindowID: windowID) else {
+                mark("shell.failed")
+                return
+            }
+            shellWindowID = windowID
+            mark("shell.asked", detail: windowID)
+            browser.loadURL(url)
+            Task { @MainActor in
+                // Ready once its shell has said so; given up after ten seconds.
+                for _ in 0..<500 {
+                    if iTermBrowserChatsPageHandler.page(forWindowID: windowID)?.isReady == true {
+                        mark("shell.ready", detail: windowID)
+                        return
+                    }
+                    try? await Task.sleep(nanoseconds: 20_000_000)
+                }
+                mark("shell.failed", detail: "not ready")
+            }
+        }
+        notify_register_dispatch("sumi.timing.\(getpid()).shellchat", &shellChatToken, DispatchQueue.main) { _ in
+            mark("chat.asked", detail: "shell")
+            // Notifications arrive on the main queue, where the page lives.
+            MainActor.assumeIsolated {
+            guard let windowID = shellWindowID,
+                  let page = iTermBrowserChatsPageHandler.page(forWindowID: windowID),
+                  let terminal = iTermController.sharedInstance()?.currentTerminal,
+                  let chatID = iTermChatStore.createChat(inDirectory: terminal.directoryForNewChat(),
+                                                         agent: iTermNewTabKind.agentForNewChat()) else {
+                mark("chat.shell-failed")
+                return
+            }
+            page.mount(chatID: chatID)
+            page.show(chatID: chatID)
+            }
         }
     }
 

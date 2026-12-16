@@ -3949,6 +3949,10 @@
 		A6F1DOC00000000000000107 /* iTermBrowserDocumentPageHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000007 /* iTermBrowserDocumentPageHandler.swift */; };
 		A6F1DOC00000000000000108 /* iTermSumiPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1DOC00000000000000008 /* iTermSumiPages.swift */; };
 		A6F1CHT00000000000000101 /* chat.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000001 /* chat.html */; };
+		A6F1OPW00000000000000101 /* chat-markup.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1OPW00000000000000001 /* chat-markup.html */; };
+		A6F1OPW00000000000000104 /* chats.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1OPW00000000000000004 /* chats.html */; };
+		A6F1OPW00000000000000103 /* chat-libraries.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1OPW00000000000000003 /* chat-libraries.html */; };
+		A6F1OPW00000000000000102 /* chat-head.html in Resources */ = {isa = PBXBuildFile; fileRef = A6F1OPW00000000000000002 /* chat-head.html */; };
 		A6F1CHT00000000000000102 /* chat.css in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000002 /* chat.css */; };
 		A6F1CHT00000000000000103 /* chat.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000003 /* chat.js */; };
 		A6F1CHT00000000000000104 /* mark.js in Resources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000004 /* mark.js */; };
@@ -3962,6 +3966,7 @@
 		A6F1CHT00000000000000114 /* iTermChatAgents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000014 /* iTermChatAgents.swift */; };
 		A6F1CHT00000000000000116 /* iTermNewTabKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000016 /* iTermNewTabKind.swift */; };
 		A6F1TIM00000000000000101 /* iTermSumiTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1TIM00000000000000001 /* iTermSumiTiming.swift */; };
+		A6F1OPW00000000000000105 /* iTermBrowserChatsPageHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1OPW00000000000000005 /* iTermBrowserChatsPageHandler.swift */; };
 		A6F1CHT00000000000000117 /* iTermOutsideThreads.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000017 /* iTermOutsideThreads.swift */; };
 		A6F1CHT00000000000000111 /* src in Copy agent host */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000011 /* src */; };
 		A6F1CHT00000000000000112 /* twin-sparrow in Copy agent host */ = {isa = PBXBuildFile; fileRef = A6F1CHT00000000000000012 /* twin-sparrow */; };
@@ -5857,6 +5862,10 @@
 		A6F1DOC00000000000000007 /* iTermBrowserDocumentPageHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Document/iTermBrowserDocumentPageHandler.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1DOC00000000000000008 /* iTermSumiPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Document/iTermSumiPages.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000001 /* chat.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Chat/chat.html"; sourceTree = SOURCE_ROOT; };
+		A6F1OPW00000000000000001 /* chat-markup.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Chat/chat-markup.html"; sourceTree = SOURCE_ROOT; };
+		A6F1OPW00000000000000004 /* chats.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Chat/chats.html"; sourceTree = SOURCE_ROOT; };
+		A6F1OPW00000000000000003 /* chat-libraries.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Chat/chat-libraries.html"; sourceTree = SOURCE_ROOT; };
+		A6F1OPW00000000000000002 /* chat-head.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "sources/Browser/Chat/chat-head.html"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000002 /* chat.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = "sources/Browser/Chat/chat.css"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000003 /* chat.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Chat/chat.js"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000004 /* mark.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "sources/Browser/Shared/mark.js"; sourceTree = SOURCE_ROOT; };
@@ -5870,6 +5879,7 @@
 		A6F1CHT00000000000000014 /* iTermChatAgents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermChatAgents.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000016 /* iTermNewTabKind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermNewTabKind.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1TIM00000000000000001 /* iTermSumiTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermSumiTiming.swift"; sourceTree = SOURCE_ROOT; };
+		A6F1OPW00000000000000005 /* iTermBrowserChatsPageHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermBrowserChatsPageHandler.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000017 /* iTermOutsideThreads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "sources/Browser/Chat/iTermOutsideThreads.swift"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000011 /* src */ = {isa = PBXFileReference; lastKnownFileType = folder; name = src; path = "agent-host/src"; sourceTree = SOURCE_ROOT; };
 		A6F1CHT00000000000000012 /* twin-sparrow */ = {isa = PBXFileReference; lastKnownFileType = folder; name = twin-sparrow; path = "agent-host/twin-sparrow"; sourceTree = SOURCE_ROOT; };
@@ -15898,6 +15908,10 @@
 			isa = PBXGroup;
 			children = (
 				A6F1CHT00000000000000001 /* chat.html */,
+				A6F1OPW00000000000000001 /* chat-markup.html */,
+				A6F1OPW00000000000000004 /* chats.html */,
+				A6F1OPW00000000000000003 /* chat-libraries.html */,
+				A6F1OPW00000000000000002 /* chat-head.html */,
 				A6F1CHT00000000000000002 /* chat.css */,
 				A6F1CHT00000000000000003 /* chat.js */,
 				A6F1CHT00000000000000004 /* mark.js */,
@@ -15911,6 +15925,7 @@
 				A6F1CHT00000000000000014 /* iTermChatAgents.swift */,
 				A6F1CHT00000000000000016 /* iTermNewTabKind.swift */,
 				A6F1TIM00000000000000001 /* iTermSumiTiming.swift */,
+				A6F1OPW00000000000000005 /* iTermBrowserChatsPageHandler.swift */,
 				A6F1CHT00000000000000017 /* iTermOutsideThreads.swift */,
 				A6F1CHT00000000000000011 /* src */,
 				A6F1CHT00000000000000012 /* twin-sparrow */,
@@ -18243,6 +18258,10 @@
 				A6F1DOC00000000000000105 /* markdown-it-LICENSE.txt in Resources */,
 				A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */,
 				A6F1CHT00000000000000101 /* chat.html in Resources */,
+				A6F1OPW00000000000000101 /* chat-markup.html in Resources */,
+				A6F1OPW00000000000000104 /* chats.html in Resources */,
+				A6F1OPW00000000000000103 /* chat-libraries.html in Resources */,
+				A6F1OPW00000000000000102 /* chat-head.html in Resources */,
 				A6F1CHT00000000000000102 /* chat.css in Resources */,
 				A6F1CHT00000000000000103 /* chat.js in Resources */,
 				A6F1CHT00000000000000104 /* mark.js in Resources */,
@@ -18771,6 +18790,10 @@
 				A6F1DOC00000000000000105 /* markdown-it-LICENSE.txt in Resources */,
 				A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */,
 				A6F1CHT00000000000000101 /* chat.html in Resources */,
+				A6F1OPW00000000000000101 /* chat-markup.html in Resources */,
+				A6F1OPW00000000000000104 /* chats.html in Resources */,
+				A6F1OPW00000000000000103 /* chat-libraries.html in Resources */,
+				A6F1OPW00000000000000102 /* chat-head.html in Resources */,
 				A6F1CHT00000000000000102 /* chat.css in Resources */,
 				A6F1CHT00000000000000103 /* chat.js in Resources */,
 				A6F1CHT00000000000000104 /* mark.js in Resources */,
@@ -19846,6 +19869,10 @@
 				A6F1DOC00000000000000105 /* markdown-it-LICENSE.txt in Resources */,
 				A6F1DOC00000000000000106 /* sumi-markdown.js in Resources */,
 				A6F1CHT00000000000000101 /* chat.html in Resources */,
+				A6F1OPW00000000000000101 /* chat-markup.html in Resources */,
+				A6F1OPW00000000000000104 /* chats.html in Resources */,
+				A6F1OPW00000000000000103 /* chat-libraries.html in Resources */,
+				A6F1OPW00000000000000102 /* chat-head.html in Resources */,
 				A6F1CHT00000000000000102 /* chat.css in Resources */,
 				A6F1CHT00000000000000103 /* chat.js in Resources */,
 				A6F1CHT00000000000000104 /* mark.js in Resources */,
@@ -20935,6 +20962,7 @@
 				A6F1CHT00000000000000114 /* iTermChatAgents.swift in Sources */,
 				A6F1CHT00000000000000116 /* iTermNewTabKind.swift in Sources */,
 				A6F1TIM00000000000000101 /* iTermSumiTiming.swift in Sources */,
+				A6F1OPW00000000000000105 /* iTermBrowserChatsPageHandler.swift in Sources */,
 				A6F1CHT00000000000000117 /* iTermOutsideThreads.swift in Sources */,
 				A6F1CRE00000000000000108 /* iTermCreateBriefStore.swift in Sources */,
 				A6F1CRE00000000000000109 /* iTermCreateLaunchCommand.swift in Sources */,

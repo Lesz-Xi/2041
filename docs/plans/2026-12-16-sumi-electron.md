@@ -408,6 +408,21 @@ One PR per stage, each measured with the probe, as above.
    - Selecting a chat tab moves that web view into the tab and shows its chat. Hidden chats stay mounted, so they keep their scroll and drafts, up to a limit, past which the least recent is unmounted.
    - A chat tab stops making a web view of its own.
    - **Kill criterion:** ⌘T to typeable ≤ ~100 ms, and memory for each extra chat ≤ ~10 MB. If not, stage 3 is reverted. Stages 1–2 stay, because Electron or any other host needs them too.
+   - **Stage 3.1, built and measured (2026-12-16): the window's page, before any tab uses it.**
+     - **The page.** `iterm2-about:chats?window=<uuid>` serves `chats.html`: the chat's head, markup and scripts are shared includes now, so a chat alone and a window's chats are drawn by the same files. A shell, `window.SumiShell`, mounts each chat from a template, strips the copy's ids, and shows one chat at a time. The chat shown hears the keys and clicks, carries its state onto `body`, and keeps where each chat was scrolled.
+     - **The router.** `iTermBrowserChatsPageHandler` mounts chats once the shell has said `shell.ready` with the page's own secret, passing each chat its own secret. It routes every other message to the chat it names, whose handler still checks that chat's id and secret. The template loader now expands an include's includes, a few levels deep; only the new files nest.
+     - **Measured** (the probe's `shell` and `shellchat`; 5 chats mounted, one at a time, in a test instance):
+       - asking for a chat to typeable: **18 ms** median (13–23), where a tab of its own takes 209–275 ms;
+       - the window's page held 87.7 MB with one chat and 88.9 MB with five: **about 0.3 MB per extra chat**, where a tab of its own costs about 25–50 MB.
+
+       Both are well inside the kill criterion.
+     - **Not measured:** frames. The test window wasn't treated as on screen at the time (an ordinary chat tab in it said `hidden` too), so no frame was drawn. "Typeable" doesn't depend on that.
+     - **Checked:** an ordinary chat tab is unchanged, pixel for pixel, empty and with its model card open. Node passes 416; ModernTests ran 2,625, 0 failures.
+   - **Stage 3.2, next: tabs use the window's page.**
+     - A window owns one host: its chats page in one browser controller. A chat tab's session no longer builds a controller of its own (`PTYSession.becomeBrowser`); the host's view is installed in the selected chat's `SessionView` without owning it, and that chat is shown.
+     - The tab's identity comes from its profile's `KEY_INITIAL_URL` (`workspaceSumiPageURLStringForSession`), so the sidebar, status and reveal keep working.
+     - Closing unmounts that one chat (`terminateBrowser`). Focus, the split move and the title each need their own path.
+     - Restoration is unchanged, because tabs stay browser-profile sessions.
 4. **The sidebar and Document tabs join the page.** Only once stage 3 holds.
 
 ### Risks, named before building

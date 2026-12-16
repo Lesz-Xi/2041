@@ -58,35 +58,42 @@ class iTermBrowserTemplateLoader: NSObject {
             result = result.replacingOccurrences(of: "{{COMMON_CSS}}", with: commonCSS)
         }
         
-        // Handle {{INCLUDE:filename}} patterns
+        // Handle {{INCLUDE:filename}} patterns. An included file may include
+        // others (a Sumi chat page's shared head includes its styles), so this
+        // repeats until none are left, a few levels deep at most.
         let includePattern = "\\{\\{INCLUDE:([^}]+)\\}\\}"
         let regex = try! NSRegularExpression(pattern: includePattern)
-        let range = NSRange(location: 0, length: result.utf16.count)
-        
-        // Find all include matches and replace them
-        let matches = regex.matches(in: result, range: range).reversed() // Reverse to avoid index issues
-        for match in matches {
-            if let filenameRange = Range(match.range(at: 1), in: result) {
-                let filename = String(result[filenameRange])
+        for _ in 0..<4 {
+            let range = NSRange(location: 0, length: result.utf16.count)
+
+            // Find all include matches and replace them
+            let matches = Array(regex.matches(in: result, range: range).reversed()) // Reverse to avoid index issues
+            if matches.isEmpty {
+                break
+            }
+            for match in matches {
+                if let filenameRange = Range(match.range(at: 1), in: result) {
+                    let filename = String(result[filenameRange])
                 
-                // Extract name and extension from filename
-                let components = filename.split(separator: ".")
-                if components.count >= 2 {
-                    let name = String(components.dropLast().joined(separator: "."))
-                    let ext = String(components.last!)
+                    // Extract name and extension from filename
+                    let components = filename.split(separator: ".")
+                    if components.count >= 2 {
+                        let name = String(components.dropLast().joined(separator: "."))
+                        let ext = String(components.last!)
                     
-                    // Load the included file
-                    if let includePath = Bundle.main.path(forResource: name, ofType: ext),
-                       let includeContent = try? String(contentsOfFile: includePath) {
-                        let fullRange = Range(match.range(at: 0), in: result)!
-                        result.replaceSubrange(fullRange, with: includeContent)
-                    } else {
-                        it_fatalError("Could not load included file \(name).\(ext)")
+                        // Load the included file
+                        if let includePath = Bundle.main.path(forResource: name, ofType: ext),
+                           let includeContent = try? String(contentsOfFile: includePath) {
+                            let fullRange = Range(match.range(at: 0), in: result)!
+                            result.replaceSubrange(fullRange, with: includeContent)
+                        } else {
+                            it_fatalError("Could not load included file \(name).\(ext)")
+                        }
                     }
                 }
             }
         }
-        
+
         return result
     }
 

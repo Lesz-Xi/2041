@@ -28,7 +28,9 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
 
     let urlString: String
     let chatID: String
-    private let secret: String
+    /// What this chat's messages must carry. A window's chats page passes it
+    /// to the chat it mounts, and only that chat's bridge holds it.
+    let secret: String
     private let nonce: String
     private weak var webView: iTermBrowserWebView?
     private var attached = false
@@ -67,7 +69,7 @@ final class iTermBrowserChatPageHandler: NSObject, iTermBrowserPageHandler {
     }
 
     /// Newsreader, for the user's own words: inlined, so the page fetches nothing.
-    private static let newsreader: String = {
+    static let newsreader: String = {
         guard let url = Bundle.main.url(forResource: "Newsreader", withExtension: "ttf"),
               let data = try? Data(contentsOf: url) else {
             return ""
