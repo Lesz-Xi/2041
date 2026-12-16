@@ -1843,6 +1843,12 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
         }
         return;
     }
+    if ([action isEqualToString:@"jumpDone"]) {
+        if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidFinishJump:)]) {
+            [self.delegate workspaceRailViewDidFinishJump:self];
+        }
+        return;
+    }
     if ([action isEqualToString:@"newChat"]) {
         if ([self.delegate respondsToSelector:@selector(workspaceRailViewDidRequestNewChat:)]) {
             [self.delegate workspaceRailViewDidRequestNewChat:self];
@@ -2780,6 +2786,13 @@ static const CFTimeInterval kSidebarPushMinimumInterval = 0.1;
     [self flushSidebarState];
     [self.window makeFirstResponder:self.filesWebView];
     [self.filesWebView evaluateJavaScript:@"window.AurelianSidebar && window.AurelianSidebar.focusSettingsSearch()"
+                        completionHandler:nil];
+}
+
+- (void)focusSidebarJump {
+    [self flushSidebarState];
+    [self.window makeFirstResponder:self.filesWebView];
+    [self.filesWebView evaluateJavaScript:@"window.AurelianSidebar && window.AurelianSidebar.focusJump()"
                         completionHandler:nil];
 }
 

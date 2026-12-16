@@ -1403,6 +1403,8 @@ function wireJump() {
             jumpQuery = "";
             input.blur();
             renderScroll();
+            // Back to the tab you were in.
+            post({ action: "jumpDone" });
         }
         else if (event.key === "Enter" && jumpQuery) {
             event.preventDefault();
@@ -1455,10 +1457,18 @@ function setState(state) {
     }
     render();
 }
+/** ⇧⌘O: the cursor into Search or jump to, its text selected to type over. */
+function focusJump() {
+    const input = document.getElementById("jumpInput");
+    if (!input || settingsOpen())
+        return;
+    input.focus();
+    input.select();
+}
 function commitActiveRenameAndNewSession() {
     return activeRenameFinisher?.(false, true) ?? false;
 }
-w.AurelianSidebar = { setState, commitActiveRenameAndNewSession, focusSettingsSearch };
+w.AurelianSidebar = { setState, commitActiveRenameAndNewSession, focusSettingsSearch, focusJump };
 wireChrome();
 wireReorder();
 post({ action: "ready" });

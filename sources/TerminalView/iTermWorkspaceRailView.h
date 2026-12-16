@@ -127,6 +127,8 @@ typedef NS_ENUM(NSInteger, iTermWorkspaceBranchState) {
 // Rename ended by commit or cancel. The owner should return keyboard focus to
 // the active terminal session so subsequent shortcuts cannot stay in WKWebView.
 - (void)workspaceRailViewDidFinishSidebarRename:(iTermWorkspaceRailView *)railView;
+// ⎋ in Search or jump to (⇧⌘O): focus goes back to the session.
+- (void)workspaceRailViewDidFinishJump:(iTermWorkspaceRailView *)railView;
 // Plain Command-T received while the inline rename field owns WebKit focus.
 // Routes to the app's canonical New Tab action after committing the draft.
 - (void)workspaceRailViewDidRequestNewSessionShortcut:(iTermWorkspaceRailView *)railView;
@@ -241,6 +243,8 @@ FOUNDATION_EXPORT NSString * const iTermWorkspaceRailChooseFolderPath;
 @property(nonatomic, copy, nullable) NSDictionary *sidebarSettings;
 @property(nonatomic, weak, nullable) id<iTermWorkspaceRailSettingsDelegate> settingsDelegate;
 - (void)focusSidebarSettingsSearch;
+// ⇧⌘O: the cursor into the sidebar's Search or jump to.
+- (void)focusSidebarJump;
 // Plugins & MCP, as Settings shows them (iTermWorkspaceSettingsPluginSource).
 - (NSArray<NSDictionary *> *)settingsMcpConnections;
 - (NSString *)settingsMcpIssue;

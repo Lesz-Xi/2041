@@ -464,6 +464,9 @@ extern NSString *const iTermDidCreateTerminalWindowNotification;
 // an active inline rename through its WebKit bridge.
 - (BOOL)commitActiveSidebarRenameAndRequestNewSessionIfNeeded;
 - (BOOL)commitActiveSidebarRenameAndRequestNewChatIfNeeded;
+// ⇧⌘O: shows the sidebar if it's hidden, leaves Settings, and puts the cursor
+// in Search or jump to. NO when this window has no sidebar.
+- (BOOL)focusWorkspaceJump;
 
 // Opens a shell in the selected tab's Project root or unfiled local directory.
 // Returns NO when no valid local context exists, so New Tab can use its usual path.

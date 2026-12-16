@@ -2957,7 +2957,13 @@ static iTermKeyEventReplayer *gReplayer;
     [iTermWarning toggleShowRememberedAlerts];
 }
 
+// ⇧⌘O: the sidebar's Search or jump to (Chief, 2026-12-16), in the window in
+// front. With no window, iTerm2's own Open Quickly panel.
 - (IBAction)openQuickly:(id)sender {
+    PseudoTerminal *term = [[iTermController sharedInstance] currentTerminal];
+    if ([term focusWorkspaceJump]) {
+        return;
+    }
     [[iTermOpenQuicklyWindowController sharedInstance] presentWindow];
 }
 

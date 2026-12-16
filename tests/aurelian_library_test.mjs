@@ -914,7 +914,7 @@ test("the page takes the sidebar's four themes and nothing else", () => {
 
 const SHOW = "- (void)showWorkspaceLibraryInDirectory:(NSString *)directory\n                              activeArc:(NSString *)activeArc\n                               liveArcs:(NSArray<NSString *> *)liveArcs {";
 
-test("the history icon opens the Library on the active tab's folder; Open Quickly keeps ⌘⇧O", () => {
+test("the history icon opens the Library on the active tab's folder; ⌘⇧O stays on the Open Quickly item", () => {
   const terminal = read("sources/TerminalView/PseudoTerminal.m");
   const search = method(terminal, "- (void)workspaceRailViewDidRequestSearch:(iTermWorkspaceRailView *)railView {");
   assert.match(search, /\[_contentView toggleWorkspaceLibraryInDirectory:self\.currentSession\.currentLocalWorkingDirectory\s+activeArc:\[PseudoTerminal workspaceLibraryArcOfSession:self\.currentSession\]\s+liveArcs:\[self workspaceLibraryLiveArcs\]\];/);
@@ -938,7 +938,9 @@ test("the history icon opens the Library on the active tab's folder; Open Quickl
   assert.match(read("sources/Browser/Sidebar/sidebar.html"), /<div id="searchTrigger" class="iconbtn" title="Library"><\/div>/);
   assert.doesNotMatch(search, /OpenQuickly/);
   const menu = read("sources/MainMenu/MainMenu.xib");
-  assert.match(menu, /<menuItem title="Open Quickly" keyEquivalent="O"[^>]*>\s*<connections>\s*<action selector="openQuickly:"/);
+  // Since 2026-12-16 it is the sidebar's Search or jump to, named for that (its
+  // identifier stays); with no window, the Open Quickly panel still answers.
+  assert.match(menu, /<menuItem title="Search or Jump To" keyEquivalent="O" identifier="Open Quickly"[^>]*>\s*<connections>\s*<action selector="openQuickly:"/);
   // Choosing a terminal tab closes the Library, so the tab is what you see.
   assert.match(terminal, /restoreWorkspaceSidecarFromExpandedModeForTerminalTabSelection\];\n[^\n]*\n\s*\[_contentView hideWorkspaceLibrary\];/);
 });
