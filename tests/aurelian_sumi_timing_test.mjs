@@ -18,8 +18,9 @@ test("the timing probe is off unless this launch asks for it", () => {
   // While it is off, nothing is written and no notification is listened for.
   assert.match(probe, /static func start\(\) \{\n\s+guard let logPath else \{\n\s+return/);
   assert.match(probe, /static func mark\([^)]*\) \{\n\s+guard enabled, let handle else \{/);
-  // Asking for a chat takes the menu's own path.
+  // Asking for a chat takes the menu's own path; closing one takes ⌘W's.
   assert.match(probe, /NSApp\.sendAction\(Selector\(\("newChat:"\)\), to: nil, from: nil\)/);
+  assert.match(probe, /"sumi\.timing\.\\\(getpid\(\)\)\.closetab"[^]*currentTerminal\?\.closeCurrentTab\(nil\)/);
 });
 
 test("the probe marks a chat on its way to being typed in", () => {
@@ -78,4 +79,21 @@ test("a lighter chat tab: one rail update, no Metal, templates expanded once (Ph
   assert.match(shared, /COMMON_CSS/);
   assert.match(shared, /INCLUDE/);
   assert.doesNotMatch(shared, /for \(key, value\) in substitutions/, "a session's keys are never cached");
+});
+
+test("a closed tab is not kept as a hidden workspace's tab", () => {
+  const pseudo = read("sources/TerminalView/PseudoTerminal.m");
+  const willRemove = pseudo.slice(pseudo.indexOf("- (void)tabView:(NSTabView *)tabView willRemoveTabViewItem:"), pseudo.indexOf("- (void)tabView:(NSTabView *)tabView willAddTabViewItem:"));
+  // After the rail's projection, which may detach the leaving item, it's let go.
+  assert.match(willRemove, /\[self updateWorkspaceRail\];\s+(\/\/[^\n]*\n\s+)*\[_workspaceDetachedTabViewItems removeObject:tabViewItem\];/);
+  // Only outside a projection: the projection's own removals hide tabs, not close them.
+  assert.match(willRemove, /if \(!_workspaceApplyingTabProjection\) \{/);
+});
+
+test("a browser tab's trigger handler doesn't keep its view controller", () => {
+  // controller → manager → trigger handler → controller was a cycle: every
+  // closed chat kept its web view and web content process.
+  const handler = read("sources/Browser/Triggers/iTermBrowserTriggerHandler.swift");
+  assert.match(handler, /\n\s+weak var delegate: iTermBrowserTriggerHandlerDelegate\?\n/);
+  assert.match(read("sources/Browser/Core/iTermBrowserManager.swift"), /weak var delegate: iTermBrowserManagerDelegate\?  \{\s+didSet \{\s+triggerHandler\?\.delegate = delegate/);
 });

@@ -335,5 +335,28 @@ Sumi's interface for the workload (the app plus WebKit) is **527 MB**, against C
      - chats open and close normally.
 4. **Then measure again,** with the same probe and tool, and decide on one page per window by those numbers.
 
+### Found while trying to warm a content process (2026-12-16)
+
+- **Warming didn't help.**
+  - Five new chats each were timed with and without WebKit's `_warmInitialProcess` (on the chats' process pool) a moment before: 228 against 238 ms to the page, and 278 against 282 ms to typeable, which is within the noise.
+  - The call started no process at all, so this is no verdict on prewarming. Nothing was built on private API.
+- **Closed chats leaked.** With 2 tabs open, a test instance held 14 web content processes (522 MB) that hadn't exited 90 s later. Its heap held 12 `PTYTab`s and 12 browser view controllers, managers and web views. There were two causes, both from the first Aurelian commit:
+  1. **The workspace projection kept closing tabs.**
+     - On closing, `willRemoveTabViewItem` updates the rail, and the rail's projection runs while the item is still in the tab view. It finds the tab in no workspace and moves its item to `_workspaceDetachedTabViewItems`, as if the tab belonged to a hidden workspace. Nothing ever took it out.
+     - **Fixed:** the leaving item is removed from that list once the projection has run.
+  2. **A browser tab's trigger handler held its view controller strongly.**
+     - `iTermBrowserManager.delegate` is weak, but it copies itself into `iTermBrowserTriggerHandler.delegate`, which was strong. That made a cycle: controller → manager → trigger handler → controller.
+     - **Fixed:** that delegate is weak too.
+- **Measured.** One chat was opened, then six more opened and closed through the probe as ⌘W closes them. Closing from a debugger leaves autoreleased objects in a pool that never drains, which looks like a leak, so the probe now has a `closetab` notification too.
+
+  | | `PTYTab`s alive (1 open) | Web content processes |
+  |---|---|---|
+  | neither fix | 12 | 14, 522 MB |
+  | the projection fix only | **1** | 8, 489 MB |
+  | the trigger handler fix only | 7 | **2, 70 MB** |
+  | both | **1** | **2, 71 MB** |
+
+  Each closed chat had kept roughly 25–110 MB of web content process, for as long as Sumi ran.
+
 Not yet built: these are proposals.
 
