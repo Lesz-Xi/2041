@@ -40,30 +40,30 @@
   <body class="is-empty">
     <main class="chat" id="sumi-chat">
       <section class="empty" id="sumi-empty" aria-label="New chat">
-        <div class="empty-mark" id="sumi-mark"></div>
+        <div class="empty-mark" id="sumi-mark" data-part="sumi-mark"></div>
       </section>
-      <div class="turns" id="sumi-turns" aria-live="polite"></div>
-      <div class="notice" id="sumi-notice" hidden></div>
+      <div class="turns" id="sumi-turns" data-part="sumi-turns" aria-live="polite"></div>
+      <div class="notice" id="sumi-notice" data-part="sumi-notice" hidden></div>
     </main>
     <footer class="dock" id="sumi-dock">
-      <div class="stopped" id="sumi-stopped" hidden>
-        <span id="sumi-stopped-text">The agent stopped.</span>
-        <button type="button" class="action" id="sumi-restart">Restart</button>
+      <div class="stopped" id="sumi-stopped" data-part="sumi-stopped" hidden>
+        <span id="sumi-stopped-text" data-part="sumi-stopped-text">The agent stopped.</span>
+        <button type="button" class="action" id="sumi-restart" data-part="sumi-restart">Restart</button>
       </div>
       <div class="composer" id="sumi-composer">
-        <div class="model-card" id="sumi-model-card" role="dialog" aria-label="Choose a model" hidden></div>
-        <textarea id="sumi-input" rows="1" placeholder="What would you like to make?" aria-label="Message"></textarea>
+        <div class="model-card" id="sumi-model-card" data-part="sumi-model-card" role="dialog" aria-label="Choose a model" hidden></div>
+        <textarea id="sumi-input" data-part="sumi-input" rows="1" placeholder="What would you like to make?" aria-label="Message"></textarea>
         <div class="controls">
           <span class="mode" title="Sumi asks before the agent runs a command or changes a file">Asks before edits</span>
           <span class="spacer"></span>
-          <button type="button" class="agent" id="sumi-agent" aria-haspopup="dialog" aria-expanded="false" title="Choose the model and effort">Twin-Sparrow</button>
-          <button type="button" class="send" id="sumi-send" aria-label="Send" disabled>&#8593;</button>
+          <button type="button" class="agent" id="sumi-agent" data-part="sumi-agent" aria-haspopup="dialog" aria-expanded="false" title="Choose the model and effort">Twin-Sparrow</button>
+          <button type="button" class="send" id="sumi-send" data-part="sumi-send" aria-label="Send" disabled>&#8593;</button>
         </div>
       </div>
       <div class="place-row">
-        <button type="button" class="place" id="sumi-place" aria-haspopup="menu" aria-expanded="false" disabled></button>
-        <button type="button" class="connect" id="sumi-connect" hidden>Connect your tools</button>
-        <div class="place-menu" id="sumi-place-menu" role="menu" aria-label="Where this chat runs" hidden></div>
+        <button type="button" class="place" id="sumi-place" data-part="sumi-place" aria-haspopup="menu" aria-expanded="false" disabled></button>
+        <button type="button" class="connect" id="sumi-connect" data-part="sumi-connect" hidden>Connect your tools</button>
+        <div class="place-menu" id="sumi-place-menu" data-part="sumi-place-menu" role="menu" aria-label="Where this chat runs" hidden></div>
       </div>
     </footer>
     <script nonce="{{NONCE}}">

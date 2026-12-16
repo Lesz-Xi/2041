@@ -385,6 +385,11 @@ One PR per stage, each measured with the probe, as above.
    - `sumiChatView()` becomes `mountChat(root, bridge)`. Its 13 ids become parts found inside `root`; the `body` and `html` classes it sets become classes on `root`; the CSS's 19 document-level rules are scoped to the chat's root.
    - The single-chat page mounts one chat and keeps `window.SumiChat` as it is, so nothing native changes.
    - **Acceptance:** captures of a chat, before and after, show no difference a person would point at, papers included. Every test passes.
+   - **Built (2026-12-16).**
+     - `mountChat(frame, bridge)` returns the chat's API. A `ChatFrame` gives the view what it took from the document: the root holding its parts (found by `data-part`), where its state classes and its look go, where outside clicks and keys are heard, the viewport's height, and its scrolling.
+     - The `ChatBridge` carries what it posts.
+     - Alone in its page, the chat gets `documentFrame()` and `webkitBridge()`, which behave exactly as before, and the host still calls `window.SumiChat`. Nothing native and no CSS changed.
+     - **Verified:** a fresh chat, empty and then with its model card open (the card's list comes over the bridge), was captured at the same size in the builds before and after. The captures were identical, pixel for pixel (2200×1520, no channel differing). Node passes 414: one test pins the frame and bridge, and three pinned HTML patterns gained `data-part`.
 2. **One typed bridge.**
    - A `SumiBridge` interface (`post(action)`, and the calls the page receives) with a WebKit adapter.
    - Every message names its chat and carries that chat's secret. The native side routes each message by chat to its handler.

@@ -719,8 +719,8 @@ test("switching model keeps the effort when the new one takes it, else its defau
 
 test("the composer's label opens the card; the handler asks the agent and keeps what is chosen", () => {
   const html = read("sources/Browser/Chat/chat.html");
-  assert.match(html, /<button type="button" class="agent" id="sumi-agent" aria-haspopup="dialog" aria-expanded="false"/);
-  assert.match(html, /<div class="model-card" id="sumi-model-card" role="dialog" aria-label="Choose a model" hidden><\/div>/);
+  assert.match(html, /<button type="button" class="agent" id="sumi-agent" data-part="sumi-agent" aria-haspopup="dialog" aria-expanded="false"/);
+  assert.match(html, /<div class="model-card" id="sumi-model-card" data-part="sumi-model-card" role="dialog" aria-label="Choose a model" hidden><\/div>/);
   const ts = read("sources/Browser/Chat/chat.ts");
   assert.match(ts, /if \(state\.models === null \|\| state\.modelsError\) \{\s+state\.modelsError = null;\s+post\("models"\);/, "asks once, and again after a failure");
   assert.match(ts, /post\("setModel", \{ model: model\.id, effort: chosen \}\);/);
@@ -766,8 +766,8 @@ test("found in the acceptance run: a file named relative to the chat's folder op
 
 test("7a: before the first message the place row chooses this folder or a new room, made when the message goes", () => {
   const html = read("sources/Browser/Chat/chat.html");
-  assert.match(html, /<button type="button" class="place" id="sumi-place" aria-haspopup="menu" aria-expanded="false" disabled><\/button>/);
-  assert.match(html, /<div class="place-menu" id="sumi-place-menu" role="menu" aria-label="Where this chat runs" hidden><\/div>/);
+  assert.match(html, /<button type="button" class="place" id="sumi-place" data-part="sumi-place" aria-haspopup="menu" aria-expanded="false" disabled><\/button>/);
+  assert.match(html, /<div class="place-menu" id="sumi-place-menu" data-part="sumi-place-menu" role="menu" aria-label="Where this chat runs" hidden><\/div>/);
   const ts = read("sources/Browser/Chat/chat.ts");
   assert.match(ts, /const choosable = placeOpen && state\.turns\.length === 0 && state\.status !== "missing";/, "only before the first message");
   assert.match(ts, /if \(!roomOption\) \{\s+post\("placeOptions"\);/, "what a room would be is asked, not assumed");
@@ -806,7 +806,7 @@ test("7b: Ask about this document puts the document in a chat's box, not sent", 
 });
 
 test("7c: Connect your tools shows only while no MCP server can be used, and opens Plugins & MCP", () => {
-  assert.match(read("sources/Browser/Chat/chat.html"), /<button type="button" class="connect" id="sumi-connect" hidden>Connect your tools<\/button>/);
+  assert.match(read("sources/Browser/Chat/chat.html"), /<button type="button" class="connect" id="sumi-connect" data-part="sumi-connect" hidden>Connect your tools<\/button>/);
   const ts = read("sources/Browser/Chat/chat.ts");
   assert.match(ts, /connectEl\.hidden = !\(connectTools && state\.turns\.length === 0 && state\.status !== "missing"\);/, "an empty chat only");
   assert.match(ts, /connectEl\.addEventListener\("click", \(\) => post\("connectTools"\)\);/);
@@ -833,3 +833,22 @@ test("an empty chat starts its agent only when it needs one (Phase 0)", () => {
   assert.match(handler, /case "models":\s+(\/\/[^\n]*\n\s+)*startIfNeeded\(\)/);
   assert.match(handler, /case "restart":\s+startIfNeeded\(\)/);
 });
+
+test("one page plan, stage 1: a chat mounts into a frame and speaks through a bridge", () => {
+  const page = read("sources/Browser/Chat/chat.ts");
+  const html = read("sources/Browser/Chat/chat.html");
+  // The view takes nothing from the document itself: the frame gives it.
+  const view = page.slice(page.indexOf("function mountChat("), page.indexOf("if (typeof document !== \"undefined\""));
+  for (const leak of ["document.body", "document.documentElement", "document.getElementById", "document.addEventListener", "window.scrollTo", "window.innerHeight", "messageHandlers", "SUMI_CHAT_BRIDGE"]) {
+    assert.ok(!view.includes(leak), `mountChat still uses ${leak}`);
+  }
+  assert.match(view, /frame\.root\.querySelector\(`\[data-part="\$\{part\}"\]`\)/);
+  // Every part it looks for is in the page.
+  for (const [, part] of view.matchAll(/byId<\w+>\("([a-z-]+)"\)/g)) {
+    assert.ok(html.includes(`data-part="${part}"`), `chat.html lacks ${part}`);
+  }
+  // Alone in its page, the document is the frame and the host calls window.SumiChat, as before.
+  assert.match(page, /\.SumiChat = mountChat\(documentFrame\(\), webkitBridge\(\)\);/);
+  assert.match(page, /function documentFrame\(\): ChatFrame \{\s+return \{\s+root: document\.body,\s+stateEl: document\.body,\s+lookEl: document\.documentElement,\s+events: document,/);
+});
+

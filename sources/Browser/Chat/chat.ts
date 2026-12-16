@@ -680,15 +680,63 @@ const PAPERS: readonly string[] = ["none", "stipple", "felt", "washi", "inkstone
 
 type ChatHandlers = { [name: string]: { postMessage(message: unknown): void } | undefined };
 
-function sumiChatView(): void {
-  const byId = <T extends HTMLElement>(id: string): T => {
-    const element = document.getElementById(id);
+/**
+ * Where a chat is mounted, and everything it would otherwise take from the
+ * document (the one-page plan, sumi-electron.md §7). A chat alone in its page
+ * gets documentFrame(): today's behaviour exactly. Several chats in one page
+ * will each get a frame over their own container.
+ */
+interface ChatFrame {
+  /** Holds the chat's parts, found by data-part. */
+  root: HTMLElement;
+  /** Carries is-empty and is-working. */
+  stateEl: HTMLElement;
+  /** Carries data-theme and data-paper. */
+  lookEl: HTMLElement;
+  /** Where outside clicks and the chat's keys are heard. */
+  events: EventTarget;
+  viewportHeight(): number;
+  /** Whether the chat is scrolled to within `slack` of its end. */
+  nearEnd(slack: number): boolean;
+  scrollToEnd(): void;
+}
+
+/** How a chat speaks to its host. */
+interface ChatBridge {
+  post(action: string, extra: { [key: string]: unknown }): void;
+}
+
+function documentFrame(): ChatFrame {
+  return {
+    root: document.body,
+    stateEl: document.body,
+    lookEl: document.documentElement,
+    events: document,
+    viewportHeight: () => window.innerHeight,
+    nearEnd: (slack) => window.innerHeight + window.scrollY >= document.body.scrollHeight - slack,
+    scrollToEnd: () => window.scrollTo(0, document.body.scrollHeight),
+  };
+}
+
+/** The page's own bridge: WebKit's message handler, with the page's secret. */
+function webkitBridge(): ChatBridge {
+  return {
+    post(action, extra) {
+      const handlers = (window as unknown as { webkit?: { messageHandlers?: ChatHandlers } }).webkit?.messageHandlers;
+      handlers?.[SUMI_CHAT_BRIDGE.handler]?.postMessage({ action, sessionSecret: SUMI_CHAT_BRIDGE.secret, ...extra });
+    },
+  };
+}
+
+function mountChat(frame: ChatFrame, bridge: ChatBridge): SumiChatAPI {
+  const byId = <T extends HTMLElement>(part: string): T => {
+    const element = frame.root.querySelector(`[data-part="${part}"]`);
     if (!element) {
-      throw new Error(`Chat page is missing #${id}`);
+      throw new Error(`Chat is missing its ${part}`);
     }
     return element as T;
   };
-  const body = document.body;
+  const body = frame.stateEl;
   const turnsEl = byId<HTMLDivElement>("sumi-turns");
   const markEl = byId<HTMLDivElement>("sumi-mark");
   const noticeEl = byId<HTMLDivElement>("sumi-notice");
@@ -767,7 +815,7 @@ function sumiChatView(): void {
 
   placeEl.addEventListener("click", () => (placeMenuShown ? closePlaceMenu() : openPlaceMenu()));
   connectEl.addEventListener("click", () => post("connectTools"));
-  document.addEventListener("mousedown", (event) => {
+  frame.events.addEventListener("mousedown", (event) => {
     if (placeMenuShown && !placeMenuEl.contains(event.target as Node) && !placeEl.contains(event.target as Node)) {
       closePlaceMenu();
     }
@@ -790,8 +838,7 @@ function sumiChatView(): void {
   let copyButton: HTMLButtonElement | null = null;
 
   function post(action: string, extra: { [key: string]: unknown } = {}): void {
-    const handlers = (window as unknown as { webkit?: { messageHandlers?: ChatHandlers } }).webkit?.messageHandlers;
-    handlers?.[SUMI_CHAT_BRIDGE.handler]?.postMessage({ action, sessionSecret: SUMI_CHAT_BRIDGE.secret, ...extra });
+    bridge.post(action, extra);
   }
 
   // ── The model card (Chief, 2026-12-16) ──
@@ -842,7 +889,7 @@ function sumiChatView(): void {
       return;
     }
     const above = box.top - 12;
-    const below = window.innerHeight - box.bottom - 12;
+    const below = frame.viewportHeight() - box.bottom - 12;
     const down = below > above;
     cardEl.classList.toggle("opens-down", down);
     cardEl.style.maxHeight = `${Math.max(160, Math.min(420, down ? below : above))}px`;
@@ -986,7 +1033,7 @@ function sumiChatView(): void {
   }
 
   agentEl.addEventListener("click", () => (cardOpen ? closeCard() : openCard()));
-  document.addEventListener("mousedown", (event) => {
+  frame.events.addEventListener("mousedown", (event) => {
     if (cardOpen && !cardEl.contains(event.target as Node) && !agentEl.contains(event.target as Node)) {
       closeCard(false);
     }
@@ -996,14 +1043,14 @@ function sumiChatView(): void {
   // web view follows the window's appearance.
   const dark = window.matchMedia("(prefers-color-scheme: dark)");
   let namedTheme: string | null = null;
-  const applyTheme = () => (document.documentElement.dataset.theme = namedTheme ?? (dark.matches ? "dark" : "light"));
+  const applyTheme = () => (frame.lookEl.dataset.theme = namedTheme ?? (dark.matches ? "dark" : "light"));
   dark.addEventListener("change", applyTheme);
   applyTheme();
   const applyLook = (look: { [key: string]: unknown }): void => {
     namedTheme = typeof look.theme === "string" && NAMED_THEMES.includes(look.theme) ? look.theme : null;
     applyTheme();
     if (typeof look.paper === "string" && PAPERS.includes(look.paper)) {
-      document.documentElement.dataset.paper = look.paper;
+      frame.lookEl.dataset.paper = look.paper;
     }
   };
 
@@ -1264,7 +1311,7 @@ function sumiChatView(): void {
   }
 
   function nearBottom(): boolean {
-    return window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+    return frame.nearEnd(120);
   }
 
   /** Finished turns, as drawn. The live turn is drawn afresh each time. */
@@ -1334,7 +1381,7 @@ function sumiChatView(): void {
     body.classList.toggle("is-working", working);
     reportStatus();
     if (follow) {
-      window.scrollTo(0, document.body.scrollHeight);
+      frame.scrollToEnd();
     }
   }
 
@@ -1387,7 +1434,7 @@ function sumiChatView(): void {
 
   function resize(): void {
     input.style.height = "auto";
-    input.style.height = `${Math.min(input.scrollHeight, Math.round(window.innerHeight * 0.4))}px`;
+    input.style.height = `${Math.min(input.scrollHeight, Math.round(frame.viewportHeight() * 0.4))}px`;
   }
 
   input.addEventListener("input", () => {
@@ -1397,7 +1444,8 @@ function sumiChatView(): void {
   send.addEventListener("click", submit);
   restart.addEventListener("click", () => post("restart"));
 
-  document.addEventListener("keydown", (event) => {
+  frame.events.addEventListener("keydown", (rawEvent) => {
+    const event = rawEvent as KeyboardEvent;
     const turn = SumiChatModel.live(state);
     const permission = turn?.permission ?? null;
     const empty = !input.value.trim();
@@ -1571,11 +1619,13 @@ function sumiChatView(): void {
       }
     },
   };
-  (window as unknown as { SumiChat: SumiChatAPI }).SumiChat = api;
   redraw();
   post("ready");
+  return api;
 }
 
 if (typeof document !== "undefined" && document.getElementById("sumi-chat")) {
-  sumiChatView();
+  // A chat alone in its page: the document is its frame, and the host calls
+  // it as window.SumiChat, as before.
+  (window as unknown as { SumiChat: SumiChatAPI }).SumiChat = mountChat(documentFrame(), webkitBridge());
 }
